@@ -55,6 +55,7 @@ const cached = ((): Data | null => {
     return usable(d) ? d : null
   } catch { return null }
 })()
+if (params.get('g')) store.set('sched.group', params.get('g')!)
 const state: State = { data: cached, error: false, group: params.get('g') ?? store.get('sched.group'), date: startDate(), tab: 'day', all: false, picking: false, follow: startDate() === currentDay() }
 
 const root = document.getElementById('app')!
@@ -229,7 +230,7 @@ const TABS: [Tab, string][] = [['day', 'День'], ['week', 'Неделя'], ['
 
 function sheetHtml(): string {
   const groups = state.data?.timetable?.groups ?? []
-  return `<div class="sheet" data-close="1"><div role="dialog" aria-modal="true" aria-label="Выбор группы"><h2>Ваша группа</h2><p>Расписание и замены будут показаны для неё.</p><div class="groups">${groups.map((g) => `<button data-group="${esc(g)}" class="${g === state.group ? 'is-on' : ''}">${esc(g)}</button>`).join('')}</div></div></div>`
+  return `<div class="sheet" data-close="1"><div role="dialog" aria-modal="true" aria-label="Выбор группы"><h2>Ваша группа</h2><p>${tgApp()?.initData ? 'Расписание, замены и уведомления бота будут для неё.' : 'Расписание и замены будут показаны для неё.'}</p><div class="groups">${groups.map((g) => `<button data-group="${esc(g)}" class="${g === state.group ? 'is-on' : ''}">${esc(g)}</button>`).join('')}</div></div></div>`
 }
 
 function render(): void {
@@ -269,6 +270,7 @@ root.addEventListener('click', (e) => {
     state.group = ds.group
     state.picking = false
     store.set('sched.group', ds.group)
+    void syncGroup(ds.group)
   } else if (ds.pick) state.picking = true
   else if (ds.all) state.all = ds.all === '1'
   else if (ds.tab) {
@@ -315,14 +317,41 @@ async function load(): Promise<void> {
   }
 }
 
-const tgApp = (window as unknown as { Telegram?: { WebApp?: { ready(): void; expand(): void; setHeaderColor?(c: string): void; setBackgroundColor?(c: string): void } } }).Telegram?.WebApp
-try {
-  tgApp?.ready()
-  tgApp?.expand()
-  tgApp?.setHeaderColor?.('#f1f2f4')
-  tgApp?.setBackgroundColor?.('#f1f2f4')
-} catch { /* вне Telegram этих функций нет */ }
+type TgApp = { initData?: string; ready(): void; expand(): void; setHeaderColor?(c: string): void; setBackgroundColor?(c: string): void }
+const tgApp = (): TgApp | undefined => (window as unknown as { Telegram?: { WebApp?: TgApp } }).Telegram?.WebApp
 
+/** Группа общая для бота и приложения: открыли в Telegram — узнаём её у сервера, сменили — сообщаем ему. */
+async function syncGroup(pick?: string): Promise<void> {
+  const initData = tgApp()?.initData
+  if (!initData) return
+  try {
+    const res = await fetch(`${API}/me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pick ? { initData, group: pick } : { initData }) })
+    if (!res.ok) return
+    const me = (await res.json()) as { group: string | null }
+    if (pick) return
+    // главная — группа, выбранная в боте (если её не задали прямо в адресе); если в боте её ещё нет, сообщаем свою
+    if (me.group && me.group !== state.group && !params.get('g')) {
+      state.group = me.group
+      store.set('sched.group', me.group)
+      safeRender()
+    } else if (!me.group && state.group) void syncGroup(state.group)
+  } catch { /* без связи группа останется той, что запомнена на устройстве */ }
+}
+/** Скрипт Telegram грузится отдельно: дожидаемся его недолго. */
+function whenTelegram(run: () => void, tries = 20): void {
+  if (tgApp()) run()
+  else if (tries > 0) setTimeout(() => whenTelegram(run, tries - 1), 150)
+}
+whenTelegram(() => {
+  const app = tgApp()!
+  try {
+    app.ready()
+    app.expand()
+    app.setHeaderColor?.('#f1f2f4')
+    app.setBackgroundColor?.('#f1f2f4')
+  } catch { /* старые версии Telegram не знают части этих функций */ }
+  void syncGroup()
+})
 /** Перерисовка, которая не оставит пустой экран: если данные оказались негодными, они сбрасываются и запрашиваются заново. */
 function safeRender(): void {
   try {

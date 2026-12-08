@@ -952,6 +952,34 @@ function readBlock(sheet, mergeAt, col, r1, r2, colors) {
   });
 }
 
+// src/server/initdata.ts
+var enc = new TextEncoder();
+async function hmac(key2, data) {
+  const k = await crypto.subtle.importKey("raw", key2, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(data)));
+}
+async function checkInitData(initData, token, nowSec = Math.floor(Date.now() / 1e3)) {
+  if (!initData || !token) return null;
+  const p = new URLSearchParams(initData);
+  const hash = p.get("hash");
+  if (!hash) return null;
+  const check = [...p.entries()].filter(([k]) => k !== "hash").map(([k, v]) => `${k}=${v}`).sort().join("\n");
+  const sig = await hmac(await hmac(enc.encode("WebAppData"), token), check);
+  const hex = [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (hex.length !== hash.length) return null;
+  let diff = 0;
+  for (let i2 = 0; i2 < hex.length; i2++) diff |= hex.charCodeAt(i2) ^ hash.charCodeAt(i2);
+  if (diff !== 0) return null;
+  const at = Number(p.get("auth_date"));
+  if (!Number.isFinite(at) || nowSec - at > 86400) return null;
+  try {
+    const id = JSON.parse(p.get("user") ?? "").id;
+    return typeof id === "number" && Number.isSafeInteger(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 // src/server/render.ts
 var esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 var plural = (n, one, few, many) => {
@@ -1269,7 +1297,7 @@ ${esc(ev.url)}` });
   }
   return report;
 }
-var CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, OPTIONS" };
+var CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, POST, OPTIONS" };
 var json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...extra } });
 Deno.serve(async (req) => {
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
@@ -1281,6 +1309,19 @@ Deno.serve(async (req) => {
       const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6)).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]));
       const unread = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today);
       return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, anchor: state.anchor, today }, 200, { ...CORS, "cache-control": "public, max-age=60" });
+    }
+    if (route === "me" && req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      const chat = await checkInitData(String(body.initData ?? ""), env("TELEGRAM_BOT_TOKEN"));
+      if (!chat) return json({ error: "forbidden" }, 403, CORS);
+      const state = await loadState();
+      const groups = state.timetable?.data.groups ?? [];
+      let user = await getUser(chat);
+      if (typeof body.group === "string" && groups.includes(body.group) && body.group !== user?.grp) {
+        await putUser({ chat_id: chat, grp: body.group, blocked: false });
+        user = { chat_id: chat, grp: body.group, mode: user?.mode ?? "all" };
+      }
+      return json({ group: user?.grp && groups.includes(user.grp) ? user.grp : null, mode: user?.mode ?? "all" }, 200, CORS);
     }
     if (route === "tg" && req.method === "POST") {
       if (!env("WEBHOOK_SECRET") || req.headers.get("x-telegram-bot-api-secret-token") !== env("WEBHOOK_SECRET")) return json({ error: "forbidden" }, 403);

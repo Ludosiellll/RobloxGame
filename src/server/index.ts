@@ -1,5 +1,6 @@
 // Серверная часть (Supabase Edge Function): данные для приложения, ответы бота в Telegram и слежение за сайтом колледжа.
 //   GET  …/data  — расписание и замены для приложения
+//   POST …/me    — группа того, кто открыл приложение в Telegram (узнать или сменить)
 //   POST …/tg    — сообщения от Telegram
 //   POST …/tick  — проверка сайта по расписанию (вызывает база данных)
 
@@ -10,6 +11,7 @@ import { parseSitePage, type SitePage, type SiteSub } from '../core/site'
 import { parseSubs } from '../core/subs'
 import { parseTimetable } from '../core/timetable'
 import { readXlsx } from '../core/xlsx'
+import { checkInitData } from './initdata'
 import { dayText, esc, subsText } from './render'
 import { applySubs, emptyState, groupPart, prune, type Event, type State } from './watch'
 
@@ -280,7 +282,7 @@ async function tick(): Promise<Record<string, unknown>> {
 
 // ---------- вход ----------
 
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, OPTIONS' }
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } })
 
 Deno.serve(async (req) => {
@@ -293,6 +295,20 @@ Deno.serve(async (req) => {
       const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6)).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]))
       const unread = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today)
       return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, anchor: state.anchor, today }, 200, { ...CORS, 'cache-control': 'public, max-age=60' })
+    }
+    if (route === 'me' && req.method === 'POST') {
+      // приложение, открытое в Telegram, спрашивает или меняет группу: она одна на бота и приложение
+      const body = (await req.json().catch(() => ({}))) as { initData?: string; group?: string }
+      const chat = await checkInitData(String(body.initData ?? ''), env('TELEGRAM_BOT_TOKEN'))
+      if (!chat) return json({ error: 'forbidden' }, 403, CORS)
+      const state = await loadState()
+      const groups = state.timetable?.data.groups ?? []
+      let user = await getUser(chat)
+      if (typeof body.group === 'string' && groups.includes(body.group) && body.group !== user?.grp) {
+        await putUser({ chat_id: chat, grp: body.group, blocked: false })
+        user = { chat_id: chat, grp: body.group, mode: user?.mode ?? 'all' }
+      }
+      return json({ group: user?.grp && groups.includes(user.grp) ? user.grp : null, mode: user?.mode ?? 'all' }, 200, CORS)
     }
     if (route === 'tg' && req.method === 'POST') {
       if (!env('WEBHOOK_SECRET') || req.headers.get('x-telegram-bot-api-secret-token') !== env('WEBHOOK_SECRET')) return json({ error: 'forbidden' }, 403)
