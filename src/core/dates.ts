@@ -1,0 +1,61 @@
+// Даты: колледж живёт по минскому времени (UTC+3, без перевода часов).
+
+export type Week = 'upper' | 'lower'
+
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+const DAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота']
+const DAYS_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
+
+/** Дата без времени как 'ГГГГ-ММ-ДД'. */
+export const iso = (y: number, m: number, d: number): string => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+const utc = (date: string): Date => new Date(date + 'T00:00:00Z')
+/** День недели: 0 — воскресенье … 6 — суббота. */
+export const weekday = (date: string): number => utc(date).getUTCDay()
+export const addDays = (date: string, n: number): string => new Date(utc(date).getTime() + n * 86400000).toISOString().slice(0, 10)
+/** Понедельник той недели, в которую попадает дата. */
+export const mondayOf = (date: string): string => addDays(date, -((weekday(date) + 6) % 7))
+
+/** Сегодняшняя дата и минуты от полуночи в Минске. */
+export function minskNow(now: Date = new Date()): { date: string; minutes: number } {
+  const t = new Date(now.getTime() + 3 * 3600000)
+  return { date: t.toISOString().slice(0, 10), minutes: t.getUTCHours() * 60 + t.getUTCMinutes() }
+}
+
+/** «8 декабря (вторник) 2026г. верхняя неделя» → дата и неделя. Год берётся из текста, иначе — подходящий к today. */
+export function parseRuDate(text: string, today?: string): { date: string | null; week: Week | null } {
+  const low = text.toLowerCase()
+  const week: Week | null = /верхн/.test(low) ? 'upper' : /нижн/.test(low) ? 'lower' : null
+  const m = new RegExp(`(\\d{1,2})\\s+(${MONTHS.join('|')})`).exec(low)
+  if (!m) return { date: null, week }
+  const month = MONTHS.indexOf(m[2]) + 1
+  const day = Number(m[1])
+  const ym = /(20\d{2})/.exec(low.slice(m.index))
+  let year = ym ? Number(ym[1]) : Number((today ?? minskNow().date).slice(0, 4))
+  if (!ym && today) {
+    // без года: берём ближайшую к сегодняшнему дню дату (замены на январь выкладывают в декабре)
+    const best = [year - 1, year, year + 1].map((y) => iso(y, month, day)).sort((a, b) => Math.abs(utc(a).getTime() - utc(today).getTime()) - Math.abs(utc(b).getTime() - utc(today).getTime()))[0]
+    year = Number(best.slice(0, 4))
+  }
+  return { date: iso(year, month, day), week }
+}
+
+/** Какая неделя у даты, если известно, какая была у опорной даты. Недели чередуются. */
+export function weekOf(date: string, anchor: { date: string; week: Week } | null): Week | null {
+  if (!anchor) return null
+  const diff = Math.round((utc(mondayOf(date)).getTime() - utc(mondayOf(anchor.date)).getTime()) / (7 * 86400000))
+  return Math.abs(diff) % 2 === 0 ? anchor.week : anchor.week === 'upper' ? 'lower' : 'upper'
+}
+
+export const dayName = (date: string): string => DAYS[weekday(date)]
+export const dayShort = (date: string): string => DAYS_SHORT[weekday(date)]
+/** «8 декабря» */
+export const dayMonth = (date: string): string => `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`
+export const weekName = (w: Week | null): string => (w === 'upper' ? 'верхняя неделя' : w === 'lower' ? 'нижняя неделя' : '')
+export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** '8:00' → минуты от полуночи. */
+export const toMin = (hm: string): number => {
+  const [h, m] = hm.split(':').map(Number)
+  return h * 60 + m
+}
+export const fromMin = (min: number): string => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
