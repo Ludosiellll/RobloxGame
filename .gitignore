@@ -1,6 +1,5 @@
 node_modules/
 dist/
-shots/
 *.log
-artifact/
-release/
+.env
+.env.*
