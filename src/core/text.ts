@@ -6,7 +6,8 @@ const LATIN: Record<string, string> = { a: 'а', c: 'с', e: 'е', o: 'о', p: '
 export function fixLatin(s: string): string {
   return /[а-яё]/i.test(s) ? s.replace(/[aceopxyABCEHKMOPTX]/g, (ch) => LATIN[ch]) : s
 }
-export const squash = (s: string): string => fixLatin(s.replace(/\s+/g, ' ').trim())
+/** Пробелы схлопываются; перенос слова из ячейки Excel («Общество- ведение») склеивается обратно. */
+export const squash = (s: string): string => fixLatin(s.replace(/\s+/g, ' ').replace(/([а-яёa-z])- (?=[а-яё])/g, '$1').trim())
 
 /** Название группы для сравнения: «лх02-26/1» и «ЛХ02-26/1 » — одно и то же. */
 export const groupKey = (s: string): string => s.replace(/\s+/g, '').toUpperCase().replace(/[ACEOPXYBHKMT]/g, (ch) => LATIN[ch] ?? ch)

@@ -1,0 +1,1209 @@
+// Собрано из src/server/index.ts командой npm run build. Не править вручную.
+
+// src/core/dates.ts
+var MONTHS = ["\u044F\u043D\u0432\u0430\u0440\u044F", "\u0444\u0435\u0432\u0440\u0430\u043B\u044F", "\u043C\u0430\u0440\u0442\u0430", "\u0430\u043F\u0440\u0435\u043B\u044F", "\u043C\u0430\u044F", "\u0438\u044E\u043D\u044F", "\u0438\u044E\u043B\u044F", "\u0430\u0432\u0433\u0443\u0441\u0442\u0430", "\u0441\u0435\u043D\u0442\u044F\u0431\u0440\u044F", "\u043E\u043A\u0442\u044F\u0431\u0440\u044F", "\u043D\u043E\u044F\u0431\u0440\u044F", "\u0434\u0435\u043A\u0430\u0431\u0440\u044F"];
+var DAYS = ["\u0432\u043E\u0441\u043A\u0440\u0435\u0441\u0435\u043D\u044C\u0435", "\u043F\u043E\u043D\u0435\u0434\u0435\u043B\u044C\u043D\u0438\u043A", "\u0432\u0442\u043E\u0440\u043D\u0438\u043A", "\u0441\u0440\u0435\u0434\u0430", "\u0447\u0435\u0442\u0432\u0435\u0440\u0433", "\u043F\u044F\u0442\u043D\u0438\u0446\u0430", "\u0441\u0443\u0431\u0431\u043E\u0442\u0430"];
+var iso = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+var utc = (date) => /* @__PURE__ */ new Date(date + "T00:00:00Z");
+var weekday = (date) => utc(date).getUTCDay();
+var addDays = (date, n) => new Date(utc(date).getTime() + n * 864e5).toISOString().slice(0, 10);
+var mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
+function minskNow(now = /* @__PURE__ */ new Date()) {
+  const t = new Date(now.getTime() + 3 * 36e5);
+  return { date: t.toISOString().slice(0, 10), minutes: t.getUTCHours() * 60 + t.getUTCMinutes() };
+}
+function parseRuDate(text, today) {
+  const low = text.toLowerCase();
+  const week = /верхн/.test(low) ? "upper" : /нижн/.test(low) ? "lower" : null;
+  const m = new RegExp(`(\\d{1,2})\\s+(${MONTHS.join("|")})`).exec(low);
+  if (!m) return { date: null, week };
+  const month = MONTHS.indexOf(m[2]) + 1;
+  const day = Number(m[1]);
+  const ym = /(20\d{2})/.exec(low.slice(m.index));
+  let year = ym ? Number(ym[1]) : Number((today ?? minskNow().date).slice(0, 4));
+  if (!ym && today) {
+    const best = [year - 1, year, year + 1].map((y) => iso(y, month, day)).sort((a, b) => Math.abs(utc(a).getTime() - utc(today).getTime()) - Math.abs(utc(b).getTime() - utc(today).getTime()))[0];
+    year = Number(best.slice(0, 4));
+  }
+  return { date: iso(year, month, day), week };
+}
+function weekOf(date, anchor) {
+  if (!anchor) return null;
+  const diff = Math.round((utc(mondayOf(date)).getTime() - utc(mondayOf(anchor.date)).getTime()) / (7 * 864e5));
+  return Math.abs(diff) % 2 === 0 ? anchor.week : anchor.week === "upper" ? "lower" : "upper";
+}
+var dayName = (date) => DAYS[weekday(date)];
+var dayMonth = (date) => `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
+var weekName = (w) => w === "upper" ? "\u0432\u0435\u0440\u0445\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F" : w === "lower" ? "\u043D\u0438\u0436\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F" : "";
+var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+var toMin = (hm) => {
+  const [h, m] = hm.split(":").map(Number);
+  return h * 60 + m;
+};
+var fromMin = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+
+// src/core/text.ts
+var LATIN = { a: "\u0430", c: "\u0441", e: "\u0435", o: "\u043E", p: "\u0440", x: "\u0445", y: "\u0443", A: "\u0410", B: "\u0412", C: "\u0421", E: "\u0415", H: "\u041D", K: "\u041A", M: "\u041C", O: "\u041E", P: "\u0420", T: "\u0422", X: "\u0425", Y: "\u0423" };
+function fixLatin(s) {
+  return /[а-яё]/i.test(s) ? s.replace(/[aceopxyABCEHKMOPTX]/g, (ch) => LATIN[ch]) : s;
+}
+var squash = (s) => fixLatin(s.replace(/\s+/g, " ").replace(/([а-яёa-z])- (?=[а-яё])/g, "$1").trim());
+var groupKey = (s) => s.replace(/\s+/g, "").toUpperCase().replace(/[ACEOPXYBHKMT]/g, (ch) => LATIN[ch] ?? ch);
+var groupMatches = (subGroup, group) => {
+  const a = groupKey(subGroup);
+  const b = groupKey(group);
+  return a === b || b.startsWith(a + "/");
+};
+var isNone = (s) => /^[-–—\s/]*$/.test(s);
+
+// src/core/day.ts
+var KIND = { \u043B\u0440: "\u043B\u0430\u0431\u043E\u0440\u0430\u0442\u043E\u0440\u043D\u0430\u044F", \u043A\u043F: "\u043A\u0443\u0440\u0441\u043E\u0432\u043E\u0439 \u043F\u0440\u043E\u0435\u043A\u0442", \u043F\u0437: "\u043F\u0440\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0435 \u0437\u0430\u043D\u044F\u0442\u0438\u0435" };
+var join = (xs) => xs.join(", ");
+function dayView(tt, group, date, week, doc) {
+  const wd = weekday(date);
+  const idx = wd - 1;
+  const out = { group, date, week, pairs: [], notes: [], subs: doc ? "none" : "pending", changed: 0 };
+  const rows = doc ? doc.rows.filter((r) => groupMatches(r.group, group)) : [];
+  if (doc) out.notes = doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group))).map((n) => n.text);
+  if (rows.length || out.notes.length) out.subs = "yes";
+  if (idx < 0 || idx > 5) return out;
+  if (out.notes.length) return out;
+  const base = tt.days[group]?.[idx] ?? [];
+  const bells = tt.bells[idx] ?? [];
+  const numbers = [.../* @__PURE__ */ new Set([...base.map((p) => p.n), ...rows.map((r) => r.n)])].sort((a, b) => a - b);
+  for (const n of numbers) {
+    const bell = bells.find((b) => b.n === n);
+    const start = bell?.start ?? "";
+    const end = bell?.end ?? "";
+    const halves = start ? [[start, fromMin(toMin(start) + 45)], [fromMin(toMin(end) - 45), end]] : [["", ""], ["", ""]];
+    const lessons = (base.find((p) => p.n === n)?.lessons ?? []).filter((l) => l.week === "both" || week === null || l.week === week);
+    const plain = (l, s, e) => ({ subject: l.subject, teachers: join(l.teachers), rooms: join(l.rooms), start: s, end: e, mark: "", was: "", kind: "", week: week === null && l.week !== "both" ? l.week : "" });
+    const fromSub = (r, s, e) => ({
+      subject: r.subject || "\u041F\u0430\u0440\u044B \u043D\u0435\u0442",
+      teachers: r.teacher,
+      rooms: r.room,
+      start: s,
+      end: e,
+      mark: !r.subject ? "cancelled" : r.oldSubject ? "sub" : "added",
+      was: [r.oldSubject, r.oldTeacher].filter(Boolean).join(", "),
+      kind: KIND[r.kind] ?? r.kind,
+      week: ""
+    });
+    const mine = rows.filter((r) => r.n === n);
+    const whole = mine.filter((r) => r.half === 0);
+    const items = [];
+    if (whole.length) for (const r of whole) items.push(fromSub(r, start, end));
+    else {
+      for (const h of [1, 2]) {
+        const [s, e] = halves[h - 1];
+        const subs = mine.filter((r) => r.half === h);
+        if (subs.length) for (const r of subs) items.push(fromSub(r, s, e));
+        else if (mine.length) {
+          for (const l of lessons) if (l.part === "full" || l.part === (h === 1 ? "first" : "second")) items.push(plain(l, s, e));
+        }
+      }
+      if (!mine.length) for (const l of lessons) items.push(l.part === "full" ? plain(l, start, end) : plain(l, ...halves[l.part === "first" ? 0 : 1]));
+    }
+    if (items.length) out.pairs.push({ n, start, end, items });
+  }
+  out.changed = out.pairs.reduce((a, p) => a + (p.items.some((i2) => i2.mark) ? 1 : 0), 0);
+  return out;
+}
+
+// node_modules/fflate/esm/browser.js
+var u8 = Uint8Array;
+var u16 = Uint16Array;
+var i32 = Int32Array;
+var fleb = new u8([
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  1,
+  1,
+  2,
+  2,
+  2,
+  2,
+  3,
+  3,
+  3,
+  3,
+  4,
+  4,
+  4,
+  4,
+  5,
+  5,
+  5,
+  5,
+  0,
+  /* unused */
+  0,
+  0,
+  /* impossible */
+  0
+]);
+var fdeb = new u8([
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  2,
+  2,
+  3,
+  3,
+  4,
+  4,
+  5,
+  5,
+  6,
+  6,
+  7,
+  7,
+  8,
+  8,
+  9,
+  9,
+  10,
+  10,
+  11,
+  11,
+  12,
+  12,
+  13,
+  13,
+  /* unused */
+  0,
+  0
+]);
+var clim = new u8([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
+var freb = function(eb, start) {
+  var b = new u16(31);
+  for (var i2 = 0; i2 < 31; ++i2) {
+    b[i2] = start += 1 << eb[i2 - 1];
+  }
+  var r = new i32(b[30]);
+  for (var i2 = 1; i2 < 30; ++i2) {
+    for (var j = b[i2]; j < b[i2 + 1]; ++j) {
+      r[j] = j - b[i2] << 5 | i2;
+    }
+  }
+  return { b, r };
+};
+var _a = freb(fleb, 2);
+var fl = _a.b;
+var revfl = _a.r;
+fl[28] = 258, revfl[258] = 28;
+var _b = freb(fdeb, 0);
+var fd = _b.b;
+var revfd = _b.r;
+var rev = new u16(32768);
+for (i = 0; i < 32768; ++i) {
+  x = (i & 43690) >> 1 | (i & 21845) << 1;
+  x = (x & 52428) >> 2 | (x & 13107) << 2;
+  x = (x & 61680) >> 4 | (x & 3855) << 4;
+  rev[i] = ((x & 65280) >> 8 | (x & 255) << 8) >> 1;
+}
+var x;
+var i;
+var hMap = (function(cd, mb, r) {
+  var s = cd.length;
+  var i2 = 0;
+  var l = new u16(mb);
+  for (; i2 < s; ++i2) {
+    if (cd[i2])
+      ++l[cd[i2] - 1];
+  }
+  var le = new u16(mb);
+  for (i2 = 1; i2 < mb; ++i2) {
+    le[i2] = le[i2 - 1] + l[i2 - 1] << 1;
+  }
+  var co;
+  if (r) {
+    co = new u16(1 << mb);
+    var rvb = 15 - mb;
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        var sv = i2 << 4 | cd[i2];
+        var r_1 = mb - cd[i2];
+        var v = le[cd[i2] - 1]++ << r_1;
+        for (var m = v | (1 << r_1) - 1; v <= m; ++v) {
+          co[rev[v] >> rvb] = sv;
+        }
+      }
+    }
+  } else {
+    co = new u16(s);
+    for (i2 = 0; i2 < s; ++i2) {
+      if (cd[i2]) {
+        co[i2] = rev[le[cd[i2] - 1]++] >> 15 - cd[i2];
+      }
+    }
+  }
+  return co;
+});
+var flt = new u8(288);
+for (i = 0; i < 144; ++i)
+  flt[i] = 8;
+var i;
+for (i = 144; i < 256; ++i)
+  flt[i] = 9;
+var i;
+for (i = 256; i < 280; ++i)
+  flt[i] = 7;
+var i;
+for (i = 280; i < 288; ++i)
+  flt[i] = 8;
+var i;
+var fdt = new u8(32);
+for (i = 0; i < 32; ++i)
+  fdt[i] = 5;
+var i;
+var flrm = /* @__PURE__ */ hMap(flt, 9, 1);
+var fdrm = /* @__PURE__ */ hMap(fdt, 5, 1);
+var max = function(a) {
+  var m = a[0];
+  for (var i2 = 1; i2 < a.length; ++i2) {
+    if (a[i2] > m)
+      m = a[i2];
+  }
+  return m;
+};
+var bits = function(d, p, m) {
+  var o = p / 8 | 0;
+  return (d[o] | d[o + 1] << 8) >> (p & 7) & m;
+};
+var bits16 = function(d, p) {
+  var o = p / 8 | 0;
+  return (d[o] | d[o + 1] << 8 | d[o + 2] << 16) >> (p & 7);
+};
+var shft = function(p) {
+  return (p + 7) / 8 | 0;
+};
+var slc = function(v, s, e) {
+  if (s == null || s < 0)
+    s = 0;
+  if (e == null || e > v.length)
+    e = v.length;
+  return new u8(v.subarray(s, e));
+};
+var ec = [
+  "unexpected EOF",
+  "invalid block type",
+  "invalid length/literal",
+  "invalid distance",
+  "stream finished",
+  "no stream handler",
+  ,
+  // determined by compression function
+  "no callback",
+  "invalid UTF-8 data",
+  "invalid extra field",
+  "date not in range 1980-2099",
+  "filename too long",
+  "stream finishing",
+  "invalid zip data",
+  // determined by unknown compression method
+  "comment too long"
+];
+var err = function(ind, msg, nt) {
+  var e = new Error(msg || ec[ind]);
+  e.code = ind;
+  if (Error.captureStackTrace)
+    Error.captureStackTrace(e, err);
+  if (!nt)
+    throw e;
+  return e;
+};
+var inflt = function(dat, st, buf, dict) {
+  var sl = dat.length, dl = dict ? dict.length : 0, tbts = sl * 8;
+  var noBuf = !buf, fst = st.i;
+  var resize = noBuf || fst != 2;
+  var final = st.f || 0, pos = st.p || 0, bt = st.b || 0, lm = st.l, dm = st.d, lbt = st.m, dbt = st.n;
+  if (!sl || final && !lm)
+    return noBuf ? new u8(0) : buf.subarray(0, st.b || 0);
+  if (noBuf)
+    buf = new u8(sl * 3);
+  var cbuf = function(l2) {
+    var bl = buf.length;
+    if (l2 > bl) {
+      var nbuf = new u8(Math.max(bl * 2, l2));
+      nbuf.set(buf);
+      buf = nbuf;
+    }
+  };
+  do {
+    if (!lm) {
+      final = bits(dat, pos, 1);
+      var type = bits(dat, pos + 1, 3);
+      pos += 3;
+      if (!type) {
+        var s = shft(pos) + 4, l = dat[s - 4] | dat[s - 3] << 8, t = s + l;
+        if (t > sl) {
+          if (fst)
+            err(0);
+          break;
+        }
+        if (resize)
+          cbuf(bt + l);
+        buf.set(dat.subarray(s, Math.min(t, s + buf.length - bt)), bt);
+        st.b = bt += l, st.p = pos = t * 8, st.f = final;
+        continue;
+      } else if (type == 1)
+        lm = flrm, dm = fdrm, lbt = 9, dbt = 5;
+      else if (type == 2) {
+        var hLit = bits(dat, pos, 31) + 257, hcLen = bits(dat, pos + 10, 15) + 4;
+        var tl = hLit + bits(dat, pos + 5, 31) + 1;
+        pos += 14;
+        var ldt = new u8(tl);
+        var clt = new u8(19);
+        for (var i2 = 0; i2 < hcLen; ++i2) {
+          clt[clim[i2]] = bits(dat, pos + i2 * 3, 7);
+        }
+        pos += hcLen * 3;
+        var clb = max(clt), clbmsk = (1 << clb) - 1;
+        var clm = hMap(clt, clb, 1);
+        for (var i2 = 0; i2 < tl; ) {
+          var r = clm[bits(dat, pos, clbmsk)];
+          pos += r & 15;
+          var s = r >> 4;
+          if (s < 16) {
+            ldt[i2++] = s;
+          } else {
+            var c = 0, n = 0;
+            if (s == 16)
+              n = 3 + bits(dat, pos, 3), pos += 2, c = ldt[i2 - 1];
+            else if (s == 17)
+              n = 3 + bits(dat, pos, 7), pos += 3;
+            else if (s == 18)
+              n = 11 + bits(dat, pos, 127), pos += 7;
+            while (n--)
+              ldt[i2++] = c;
+          }
+        }
+        var lt = ldt.subarray(0, hLit), dt = ldt.subarray(hLit);
+        lbt = max(lt);
+        dbt = max(dt);
+        lm = hMap(lt, lbt, 1);
+        dm = hMap(dt, dbt, 1);
+      } else
+        err(1);
+      if (pos > tbts) {
+        if (fst)
+          err(0);
+        break;
+      }
+    }
+    if (resize)
+      cbuf(bt + 131072);
+    var lms = (1 << lbt) - 1, dms = (1 << dbt) - 1;
+    var lpos = pos;
+    for (; ; lpos = pos) {
+      var c = lm[bits16(dat, pos) & lms], sym = c >> 4;
+      pos += c & 15;
+      if (pos > tbts) {
+        if (fst)
+          err(0);
+        break;
+      }
+      if (!c)
+        err(2);
+      if (sym < 256)
+        buf[bt++] = sym;
+      else if (sym == 256) {
+        lpos = pos, lm = null;
+        break;
+      } else {
+        var add = sym - 254;
+        if (sym > 264) {
+          var i2 = sym - 257, b = fleb[i2];
+          add = bits(dat, pos, (1 << b) - 1) + fl[i2];
+          pos += b;
+        }
+        var d = dm[bits16(dat, pos) & dms], dsym = d >> 4;
+        if (!d)
+          err(3);
+        pos += d & 15;
+        var dt = fd[dsym];
+        if (dsym > 3) {
+          var b = fdeb[dsym];
+          dt += bits16(dat, pos) & (1 << b) - 1, pos += b;
+        }
+        if (pos > tbts) {
+          if (fst)
+            err(0);
+          break;
+        }
+        if (resize)
+          cbuf(bt + 131072);
+        var end = bt + add;
+        if (bt < dt) {
+          var shift = dl - dt, dend = Math.min(dt, end);
+          if (shift + bt < 0)
+            err(3);
+          for (; bt < dend; ++bt)
+            buf[bt] = dict[shift + bt];
+        }
+        for (; bt < end; ++bt)
+          buf[bt] = buf[bt - dt];
+      }
+    }
+    st.l = lm, st.p = lpos, st.b = bt, st.f = final;
+    if (lm)
+      final = 1, st.m = lbt, st.d = dm, st.n = dbt;
+  } while (!final && (resize || bt < buf.length));
+  return bt != buf.length && noBuf ? slc(buf, 0, bt) : buf.subarray(0, bt);
+};
+var et = /* @__PURE__ */ new u8(0);
+var b2 = function(d, b) {
+  return d[b] | d[b + 1] << 8;
+};
+var b4 = function(d, b) {
+  return (d[b] | d[b + 1] << 8 | d[b + 2] << 16 | d[b + 3] << 24) >>> 0;
+};
+var b8 = function(d, b) {
+  return b4(d, b) + b4(d, b + 4) * 4294967296;
+};
+function inflateSync(data, opts) {
+  return inflt(data, { i: 2 }, opts && opts.out, opts && opts.dictionary);
+}
+var td = typeof TextDecoder != "undefined" && /* @__PURE__ */ new TextDecoder();
+var tds = 0;
+try {
+  td.decode(et, { stream: true });
+  tds = 1;
+} catch (e) {
+}
+var dutf8 = function(d) {
+  for (var r = "", i2 = 0; ; ) {
+    var c = d[i2++];
+    var eb = (c > 127) + (c > 223) + (c > 239);
+    if (i2 + eb > d.length)
+      return { s: r, r: slc(d, i2 - 1) };
+    if (!eb)
+      r += String.fromCharCode(c);
+    else if (eb == 3) {
+      c = ((c & 15) << 18 | (d[i2++] & 63) << 12 | (d[i2++] & 63) << 6 | d[i2++] & 63) - 65536, r += String.fromCharCode(55296 | c >> 10, 56320 | c & 1023);
+    } else if (eb & 1)
+      r += String.fromCharCode((c & 31) << 6 | d[i2++] & 63);
+    else
+      r += String.fromCharCode((c & 15) << 12 | (d[i2++] & 63) << 6 | d[i2++] & 63);
+  }
+};
+function strFromU8(dat, latin1) {
+  if (latin1) {
+    var r = "";
+    for (var i2 = 0; i2 < dat.length; i2 += 16384)
+      r += String.fromCharCode.apply(null, dat.subarray(i2, i2 + 16384));
+    return r;
+  } else if (td) {
+    return td.decode(dat);
+  } else {
+    var _a2 = dutf8(dat), s = _a2.s, r = _a2.r;
+    if (r.length)
+      err(8);
+    return s;
+  }
+}
+var slzh = function(d, b) {
+  return b + 30 + b2(d, b + 26) + b2(d, b + 28);
+};
+var dzs = function(d, u, c) {
+  return u ? strFromU8(d) : c ? c(d) : strFromU8(d, true);
+};
+var rzd = function(e) {
+  return new Date((e >> 25) + 1980, (e >> 21 & 15) - 1, e >> 16 & 31, e >> 11 & 31, e >> 5 & 63, (e & 31) << 1);
+};
+var zh = function(d, b, c) {
+  var fnl = b2(d, b + 28), efl = b2(d, b + 30), fn = dzs(d.subarray(b + 46, b + 46 + fnl), b2(d, b + 8) & 2048, c), es = b + 46 + fnl;
+  var _a2 = z64hs(d, es, efl, b4(d, b + 20), b4(d, b + 24), b4(d, b + 42)), sc = _a2[0], su = _a2[1], off = _a2[2];
+  return [b2(d, b + 10), rzd(b4(d, b + 12)), sc, su, fn, es + efl + b2(d, b + 32), b4(d, b + 38), off];
+};
+var z64hs = function(d, b, l, sc, su, off) {
+  var nsc = sc == 4294967295, nsu = su == 4294967295, noff = off == 4294967295, e = b + l;
+  var nf = nsc + nsu + noff;
+  if (nf) {
+    for (; b + 4 < e; b += 4 + b2(d, b + 2)) {
+      if (b2(d, b) == 1) {
+        return [
+          nsc ? b8(d, b + 4 + 8 * nsu) : sc,
+          nsu ? b8(d, b + 4) : su,
+          noff ? b8(d, b + 4 + 8 * (nsu + nsc)) : off,
+          1
+        ];
+      }
+    }
+  }
+  return [sc, su, off, 0];
+};
+function unzipSync(data, opts) {
+  var files = /* @__PURE__ */ Object.create(null);
+  var l = data.length;
+  var e = l - 22;
+  for (; b4(data, e) != 101010256; --e) {
+    if (e < 0 || l - e > 65558)
+      err(13);
+  }
+  ;
+  var c = b2(data, e + 8);
+  var o = b4(data, e + 16);
+  if (b4(data, e - 20) == 117853008) {
+    var ze = b8(data, e - 12);
+    if (b4(data, ze) == 101075792) {
+      c = b4(data, ze + 32);
+      o = b8(data, ze + 48);
+    }
+  }
+  if (!c)
+    return files;
+  var fltr = opts && opts.filter;
+  var fnd = opts && opts.filenameDecoder;
+  for (var i2 = 0; i2 < c; ++i2) {
+    var _a2 = zh(data, o, fnd), c_1 = _a2[0], mtm = _a2[1], sc = _a2[2], su = _a2[3], fn = _a2[4], no = _a2[5], ea = _a2[6], off = _a2[7], b = slzh(data, off);
+    o = no;
+    if (o > l || b + sc > l || c_1 == 8 && su > sc * 1032)
+      err(13);
+    if (!fltr || fltr({
+      name: fn,
+      compression: c_1,
+      mtime: mtm,
+      attrs: ea,
+      size: sc,
+      originalSize: su
+    })) {
+      if (!c_1)
+        files[fn] = slc(data, b, b + sc);
+      else if (c_1 == 8)
+        files[fn] = inflateSync(data.subarray(b, b + sc), { out: new u8(su) });
+      else
+        err(14, "unknown compression type " + c_1);
+    }
+  }
+  return files;
+}
+
+// src/core/xml.ts
+var ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+var unescapeXml = (s) => s.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-z]+);/g, (m, e) => e[0] === "#" ? String.fromCodePoint(e[1] === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e] ?? m);
+function parseXml(src) {
+  const root = { name: "#root", attrs: {}, children: [], text: "" };
+  const stack = [root];
+  const re = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([^\s>\/]+)([^>]*?)(\/?)>|([^<]+)/g;
+  let m;
+  while (m = re.exec(src)) {
+    const top = stack[stack.length - 1];
+    if (m[1] !== void 0) top.text += m[1];
+    else if (m[6] !== void 0) top.text += unescapeXml(m[6]);
+    else if (m[3]) {
+      if (m[2]) {
+        if (stack.length > 1) stack.pop();
+        continue;
+      }
+      const attrs = {};
+      const ar = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
+      let a;
+      while (a = ar.exec(m[4])) attrs[a[1]] = unescapeXml(a[3] ?? a[4] ?? "");
+      const node = { name: m[3], attrs, children: [], text: "" };
+      top.children.push(node);
+      if (!m[5]) stack.push(node);
+    }
+  }
+  return root;
+}
+function findAll(node, name, out = []) {
+  for (const c of node.children) {
+    if (c.name === name) out.push(c);
+    findAll(c, name, out);
+  }
+  return out;
+}
+var child = (node, name) => node?.children.find((c) => c.name === name);
+
+// src/core/docx.ts
+function textOf(node) {
+  let s = "";
+  for (const c of node.children) {
+    if (c.name === "w:t") s += c.text;
+    else if (c.name === "w:tab") s += " ";
+    else if (c.name === "w:br" || c.name === "w:cr") s += "\n";
+    else if (c.name === "w:p") s += (s && !s.endsWith("\n") ? "\n" : "") + textOf(c);
+    else s += textOf(c);
+  }
+  return s;
+}
+var clean = (s) => s.replace(/[ \t ]+/g, " ").replace(/ ?\n ?/g, "\n").trim();
+function readDocx(bytes) {
+  const files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
+  const xml = files["word/document.xml"];
+  if (!xml) throw new Error("\u0432 \u0444\u0430\u0439\u043B\u0435 \u043D\u0435\u0442 word/document.xml \u2014 \u044D\u0442\u043E \u043D\u0435 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442 Word");
+  const doc = parseXml(strFromU8(xml));
+  const body = doc.children[0]?.children.find((c) => c.name === "w:body");
+  if (!body) throw new Error("\u0432 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0435 \u043D\u0435\u0442 \u0442\u0435\u043A\u0441\u0442\u0430");
+  const out = { paragraphs: [], tables: [] };
+  const walk = (node) => {
+    for (const c of node.children) {
+      if (c.name === "w:p") {
+        const t = clean(textOf(c));
+        if (t) out.paragraphs.push(t);
+      } else if (c.name === "w:tbl") {
+        const rows = [];
+        for (const tr of c.children) {
+          if (tr.name !== "w:tr") continue;
+          rows.push(tr.children.filter((x2) => x2.name === "w:tc").map((tc) => clean(textOf(tc)).replace(/\n/g, " ")));
+        }
+        out.tables.push(rows);
+      } else if (c.name === "w:sdt" || c.name === "w:sdtContent") walk(c);
+    }
+  };
+  walk(body);
+  return out;
+}
+
+// src/core/site.ts
+var strip = (s) => unescapeXml(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+function parseSitePage(html, base) {
+  const abs = (href) => new URL(unescapeXml(href), base).toString();
+  const xlsx = /href="([^"]+\.xlsx?)"/i.exec(html);
+  const subs = [];
+  const seen = /* @__PURE__ */ new Set();
+  const re = /<h3[^>]*>([^<]*замен[^<]*)<\/h3>([\s\S]{0,3000}?)href="([^"]+\.docx?)"/gi;
+  let m;
+  while (m = re.exec(html)) {
+    const url = abs(m[3]);
+    if (seen.has(url)) continue;
+    seen.add(url);
+    const path = m[3].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const at = new RegExp(`"${path}","(\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z)"`).exec(html);
+    subs.push({ title: strip(m[1]), url, publishedAt: at ? at[1] : null });
+  }
+  return { timetableUrl: xlsx ? abs(xlsx[1]) : null, subs };
+}
+
+// src/core/subs.ts
+var PAIR = /^(\d)\s*(?:\/\s*([12]))?\s*([а-яё.]*)$/i;
+function parseSubs(doc, siteTitle = "", today) {
+  const title = doc.paragraphs.find((p) => /замен/i.test(p)) ?? siteTitle;
+  const fromDoc = parseRuDate(title, today);
+  const fromSite = parseRuDate(siteTitle, today);
+  const out = { title: squash(title), date: fromDoc.date ?? fromSite.date, week: fromDoc.week ?? fromSite.week, rows: [], notes: [] };
+  let group = "";
+  for (const table of doc.tables) {
+    for (const raw of table) {
+      const cells = raw.map(squash);
+      if (!cells.some(Boolean) || /^группа$/i.test(cells[0] ?? "")) continue;
+      const first = cells[0] ?? "";
+      const sameGroup = /^-\s*\/\/\s*-$/.test(first) || first === "";
+      const m = PAIR.exec((cells[1] ?? "").toLowerCase());
+      if (cells.length >= 7 && m) {
+        if (!sameGroup) group = first;
+        if (!group) continue;
+        const none = (s) => isNone(s) ? "" : s;
+        out.rows.push({
+          group,
+          pairRaw: cells[1],
+          n: Number(m[1]),
+          half: m[2] ? Number(m[2]) : 0,
+          kind: m[3].replace(/\./g, ""),
+          room: none(cells[2]),
+          subject: none(cells[3]),
+          teacher: none(cells[4]),
+          oldSubject: none(cells[5]),
+          oldTeacher: none(cells[6])
+        });
+      } else {
+        const text = cells.slice(1).filter((c) => !isNone(c)).join(" ").replace(/^[-–—\s]+/, "").trim();
+        const groups = sameGroup ? group ? [group] : [] : first.split(/[,;]/).map((g) => g.trim()).filter(Boolean);
+        if (!sameGroup) group = groups[groups.length - 1] ?? group;
+        if (text && groups.length) out.notes.push({ groups, text });
+      }
+    }
+  }
+  return out;
+}
+
+// src/core/xlsx.ts
+var key = (r, c) => `${r},${c}`;
+function colIndex(letters) {
+  let n = 0;
+  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n;
+}
+function parseRef(ref) {
+  const m = /^([A-Z]+)(\d+)$/.exec(ref);
+  if (!m) throw new Error(`\u043D\u0435\u043F\u043E\u043D\u044F\u0442\u043D\u044B\u0439 \u0430\u0434\u0440\u0435\u0441 \u044F\u0447\u0435\u0439\u043A\u0438: ${ref}`);
+  return { r: Number(m[2]), c: colIndex(m[1]) };
+}
+var runsText = (si) => {
+  let s = "";
+  for (const c of si.children) {
+    if (c.name === "t") s += c.text;
+    else if (c.name === "r") s += child(c, "t")?.text ?? "";
+  }
+  return s;
+};
+function readXlsx(bytes) {
+  const files = unzipSync(bytes, { filter: (f) => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/[^/]+\.xml)$/.test(f.name) });
+  const get = (name) => files[name] ? parseXml(strFromU8(files[name])) : null;
+  let sheetPath = "xl/worksheets/sheet1.xml";
+  const wb = get("xl/workbook.xml");
+  const rels = get("xl/_rels/workbook.xml.rels");
+  const first = wb ? findAll(wb, "sheet")[0] : void 0;
+  if (first && rels) {
+    const rel = findAll(rels, "Relationship").find((r) => r.attrs.Id === first.attrs["r:id"]);
+    if (rel) sheetPath = "xl/" + rel.attrs.Target.replace(/^\/?(xl\/)?/, "");
+  }
+  const sheet = get(sheetPath);
+  if (!sheet) throw new Error("\u0432 \u0444\u0430\u0439\u043B\u0435 \u043D\u0435\u0442 \u043B\u0438\u0441\u0442\u0430 \u0441 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435\u043C");
+  const strings = (() => {
+    const ss = get("xl/sharedStrings.xml");
+    return ss ? findAll(ss, "si").map(runsText) : [];
+  })();
+  const fillOf = (() => {
+    const st = get("xl/styles.xml");
+    if (!st) return [];
+    const fills = findAll(child(st.children[0], "fills") ?? st, "fill").map((f) => {
+      const pf = child(f, "patternFill");
+      if (!pf || !pf.attrs.patternType || pf.attrs.patternType === "none") return null;
+      const fg = child(pf, "fgColor");
+      if (!fg) return null;
+      return fg.attrs.rgb ?? (fg.attrs.theme !== void 0 ? `theme:${fg.attrs.theme}` : fg.attrs.indexed !== void 0 ? `indexed:${fg.attrs.indexed}` : null);
+    });
+    const xfs = child(st.children[0], "cellXfs");
+    return (xfs?.children ?? []).filter((x2) => x2.name === "xf").map((x2) => fills[Number(x2.attrs.fillId ?? 0)] ?? null);
+  })();
+  const out = { cells: /* @__PURE__ */ new Map(), merges: [], rows: 0, cols: 0 };
+  for (const c of findAll(sheet, "c")) {
+    const { r, c: col } = parseRef(c.attrs.r);
+    const t = c.attrs.t;
+    const raw = child(c, "v")?.text ?? "";
+    const v = t === "s" ? strings[Number(raw)] ?? "" : t === "inlineStr" ? runsText(child(c, "is") ?? c) : raw;
+    const fill = c.attrs.s !== void 0 ? fillOf[Number(c.attrs.s)] ?? null : null;
+    if (v === "" && fill === null) continue;
+    out.cells.set(key(r, col), { v, fill });
+    if (r > out.rows) out.rows = r;
+    if (col > out.cols) out.cols = col;
+  }
+  for (const m of findAll(sheet, "mergeCell")) {
+    const [a, b] = m.attrs.ref.split(":");
+    const p = parseRef(a);
+    const q = parseRef(b ?? a);
+    out.merges.push({ r1: p.r, c1: p.c, r2: q.r, c2: q.c });
+  }
+  return out;
+}
+
+// src/core/timetable.ts
+var DAY_NAMES = ["\u041F\u041E\u041D\u0415\u0414\u0415\u041B\u042C\u041D\u0418\u041A", "\u0412\u0422\u041E\u0420\u041D\u0418\u041A", "\u0421\u0420\u0415\u0414\u0410", "\u0427\u0415\u0422\u0412\u0415\u0420\u0413", "\u041F\u042F\u0422\u041D\u0418\u0426\u0410", "\u0421\u0423\u0411\u0411\u041E\u0422\u0410"];
+var FALLBACK = { half: "FFFF66CC", upper: "FF0066FF", lower: "FF33CCFF" };
+function parseTimetable(sheet) {
+  const val = (r, c) => sheet.cells.get(key(r, c))?.v ?? "";
+  const mergeAt = /* @__PURE__ */ new Map();
+  for (const m of sheet.merges) for (let r = m.r1; r <= m.r2; r++) for (let c = m.c1; c <= m.c2; c++) mergeAt.set(key(r, c), m);
+  let headRow = 0;
+  const teacherCols = [];
+  for (let r = 1; r <= Math.min(sheet.rows, 15) && !headRow; r++) {
+    const cols = [];
+    for (let c = 1; c <= sheet.cols; c++) if (/^преподаватель/i.test(val(r, c).trim())) cols.push(c);
+    if (cols.length >= 3) {
+      headRow = r;
+      teacherCols.push(...cols);
+    }
+  }
+  if (!headRow) throw new Error("\u0432 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0438 \u043D\u0435 \u043D\u0430\u0448\u043B\u0430\u0441\u044C \u0441\u0442\u0440\u043E\u043A\u0430 \u0441 \u043A\u043E\u043B\u043E\u043D\u043A\u0430\u043C\u0438 \xAB\u041F\u0440\u0435\u043F\u043E\u0434\u0430\u0432\u0430\u0442\u0435\u043B\u044C\xBB");
+  const groups = [];
+  for (const c of teacherCols) {
+    const m = mergeAt.get(key(headRow - 1, c));
+    const name = squash(m ? val(m.r1, m.c1) : val(headRow - 1, c));
+    if (name) groups.push({ name, col: c });
+  }
+  const colors = { ...FALLBACK };
+  for (const [k, cell] of sheet.cells) {
+    const t = cell.v.toLowerCase();
+    const what = t.includes("45 \u043C\u0438\u043D\u0443\u0442") ? "half" : t.includes("\u0432\u0435\u0440\u0445\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F") ? "upper" : t.includes("\u043D\u0438\u0436\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F") ? "lower" : null;
+    if (!what) continue;
+    const [r, c] = k.split(",").map(Number);
+    for (let d = 1; d <= 6; d++) {
+      const f = sheet.cells.get(key(r, c - d))?.fill;
+      if (f && /^[0-9A-F]{8}$/i.test(f) && !/^FFFFFFFF$/i.test(f)) {
+        colors[what] = f.toUpperCase();
+        break;
+      }
+    }
+  }
+  let dayCol = 0;
+  for (let c = 1; c <= 6 && !dayCol; c++) for (let r = headRow; r <= sheet.rows; r++) if (DAY_NAMES.includes(val(r, c).trim().toUpperCase())) {
+    dayCol = c;
+    break;
+  }
+  if (!dayCol) throw new Error("\u0432 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0438 \u043D\u0435 \u043D\u0430\u0448\u043B\u0438\u0441\u044C \u0434\u043D\u0438 \u043D\u0435\u0434\u0435\u043B\u0438");
+  const slots = [];
+  let day = -1;
+  let lastData = headRow;
+  for (let r = headRow + 1; r <= sheet.rows; r++) {
+    const d = DAY_NAMES.indexOf(val(r, dayCol).trim().toUpperCase());
+    if (d >= 0) day = d;
+    else if (val(r, dayCol).trim() && day >= 0 && !/^\d/.test(val(r, dayCol + 1))) break;
+    const m = /^(\d)\s+(\d{1,2})[.:](\d{2})\s*-\s*(\d{1,2})[.:](\d{2})/.exec(val(r, dayCol + 1).trim());
+    if (m && day >= 0) {
+      if (slots.length) slots[slots.length - 1].r2 = Math.min(slots[slots.length - 1].r2, r - 1);
+      slots.push({ day, n: Number(m[1]), start: `${Number(m[2])}:${m[3]}`, end: `${Number(m[4])}:${m[5]}`, r1: r, r2: r + 3 });
+      lastData = r + 3;
+    }
+  }
+  if (!slots.length) throw new Error("\u0432 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0438 \u043D\u0435 \u043D\u0430\u0448\u043B\u0438\u0441\u044C \u043F\u0430\u0440\u044B");
+  void lastData;
+  const bells = [[], [], [], [], [], []];
+  for (const s of slots) bells[s.day].push({ n: s.n, start: s.start, end: s.end });
+  const days = {};
+  for (const g of groups) {
+    const week = [[], [], [], [], [], []];
+    for (const s of slots) {
+      const lessons = readBlock(sheet, mergeAt, g.col, s.r1, s.r2, colors);
+      if (lessons.length) week[s.day].push({ n: s.n, start: s.start, end: s.end, lessons });
+    }
+    days[g.name] = week;
+  }
+  return { title: squash(val(1, dayCol) || val(1, dayCol + 1) || ""), groups: groups.map((g) => g.name), days, bells };
+}
+function readBlock(sheet, mergeAt, col, r1, r2, colors) {
+  const cell = (r, c) => sheet.cells.get(key(r, c));
+  const top = (r, c) => {
+    const m = mergeAt.get(key(r, c));
+    if (m) return m.r1 === r && m.c1 === c ? { v: squash(cell(r, c)?.v ?? ""), r2: Math.min(m.r2, r2), fill: cell(r, c)?.fill ?? null } : null;
+    const v = squash(cell(r, c)?.v ?? "");
+    return v ? { v, r2: r, fill: cell(r, c)?.fill ?? null } : null;
+  };
+  const segs = [];
+  for (let r = r1; r <= r2; r++) {
+    const s = top(r, col + 1);
+    if (s && s.v) segs.push({ r1: r, r2: s.r2, subject: s.v, fill: s.fill });
+  }
+  for (let i2 = 0; i2 < segs.length; i2++) {
+    const limit = i2 + 1 < segs.length ? segs[i2 + 1].r1 - 1 : r2;
+    for (let r = segs[i2].r2 + 1; r <= limit; r++) {
+      if (top(r, col)?.v || top(r, col + 2)?.v) segs[i2].r2 = r;
+      else break;
+    }
+  }
+  const mid = r1 + 1;
+  return segs.map((s) => {
+    const teachers = [];
+    const rooms = [];
+    for (let r = s.r1; r <= s.r2; r++) {
+      const t = top(r, col)?.v;
+      if (t && !teachers.includes(t)) teachers.push(t);
+      const room = top(r, col + 2)?.v;
+      if (room && !rooms.includes(room)) rooms.push(room);
+    }
+    const fill = (s.fill ?? cell(s.r1, col)?.fill ?? "").toUpperCase();
+    const pos = s.r2 <= mid ? "top" : s.r1 > mid ? "bottom" : "full";
+    let part = "full";
+    let week = "both";
+    if (fill === colors.upper) week = "upper";
+    else if (fill === colors.lower) week = "lower";
+    else if (fill === colors.half && pos !== "full") part = pos === "top" ? "first" : "second";
+    return { subject: s.subject, teachers, rooms, part, week };
+  });
+}
+
+// src/server/render.ts
+var esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+var plural = (n, one, few, many) => {
+  const a = n % 10;
+  const b = n % 100;
+  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+};
+var pairsWord = (n) => `${n} ${plural(n, "\u043F\u0430\u0440\u0430", "\u043F\u0430\u0440\u044B", "\u043F\u0430\u0440")}`;
+var itemLine = (i2, withTime) => {
+  const head = i2.mark ? `<b>${esc(i2.subject)}</b>` : esc(i2.subject);
+  const tail = [i2.rooms && `\u0430\u0443\u0434. ${esc(i2.rooms)}`, esc(i2.teachers), i2.kind && esc(i2.kind), i2.week && (i2.week === "upper" ? "\u0432\u0435\u0440\u0445\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F" : "\u043D\u0438\u0436\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F")].filter(Boolean).join(", ");
+  let s = (withTime && i2.start ? `${i2.start}\u2013${i2.end}  ` : "") + head + (tail ? ` \u2014 ${tail}` : "");
+  if (i2.mark === "sub") s += `
+   \u0437\u0430\u043C\u0435\u043D\u0430 \u0432\u043C\u0435\u0441\u0442\u043E: ${esc(i2.was)}`;
+  else if (i2.mark === "added") s += "\n   \u043F\u0430\u0440\u0443 \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B\u0438";
+  else if (i2.mark === "cancelled" && i2.was) s += `
+   \u0431\u044B\u043B\u043E: ${esc(i2.was)}`;
+  return s;
+};
+function statusLine(v) {
+  if (v.notes.length) return "\u041E\u0431\u044B\u0447\u043D\u044B\u0445 \u043F\u0430\u0440 \u043D\u0435\u0442";
+  if (v.subs === "pending") return "\u0417\u0430\u043C\u0435\u043D\u044B \u043D\u0430 \u044D\u0442\u043E\u0442 \u0434\u0435\u043D\u044C \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B";
+  if (v.subs === "none") return "\u0417\u0430\u043C\u0435\u043D \u043D\u0435\u0442";
+  return `\u0417\u0430\u043C\u0435\u043D\u044B: ${pairsWord(v.changed)}`;
+}
+function dayText(v) {
+  const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? " \xB7 " + weekName(v.week) : ""}`, `${esc(v.group)} \xB7 ${statusLine(v)}`];
+  for (const n of v.notes) lines.push("", `<b>${esc(n)}</b>`);
+  if (!v.notes.length && !v.pairs.length) lines.push("", "\u041F\u0430\u0440 \u043D\u0435\u0442.");
+  for (const p of v.pairs) {
+    const split = p.items.length > 1 && p.items.some((i2) => i2.start !== p.start || i2.end !== p.end);
+    lines.push("", `${p.n} \u043F\u0430\u0440\u0430${p.start && !split ? ` \xB7 ${p.start}\u2013${p.end}` : ""}`);
+    for (const i2 of p.items) lines.push(itemLine(i2, split));
+  }
+  return lines.join("\n");
+}
+function subsText(v, changedAgain = false) {
+  const head = `${changedAgain ? "\u0417\u0430\u043C\u0435\u043D\u044B \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C" : "\u0412\u044B\u043B\u043E\u0436\u0438\u043B\u0438 \u0437\u0430\u043C\u0435\u043D\u044B"}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? " (" + weekName(v.week) + ")" : ""}`;
+  if (v.subs !== "yes") return `${head}
+
+\u0414\u043B\u044F ${esc(v.group)} \u0437\u0430\u043C\u0435\u043D \u043D\u0435\u0442.`;
+  const lines = [head, "", v.notes.length ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> \u2014 ${pairsWord(v.changed)}`];
+  for (const n of v.notes) lines.push(esc(n));
+  for (const p of v.pairs) {
+    const marked = p.items.filter((i2) => i2.mark);
+    if (!marked.length) continue;
+    const split = marked.some((i2) => i2.start !== p.start || i2.end !== p.end);
+    lines.push("", `${p.n} \u043F\u0430\u0440\u0430${p.start && !split ? ` \xB7 ${p.start}\u2013${p.end}` : ""}`);
+    for (const i2 of marked) lines.push(itemLine(i2, split));
+  }
+  return lines.join("\n");
+}
+
+// src/server/watch.ts
+var emptyState = () => ({ timetable: null, subs: {}, anchor: null });
+var groupPart = (doc, group) => doc ? JSON.stringify([doc.rows.filter((r) => groupMatches(r.group, group)), doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group)))]) : "[[],[]]";
+function applySubs(state, doc, meta, today) {
+  if (!doc.date) return null;
+  const old = state.subs[doc.date];
+  if (old && old.hash === meta.hash) {
+    state.subs[doc.date] = { ...old, url: meta.url, publishedAt: meta.publishedAt ?? old.publishedAt };
+    return null;
+  }
+  state.subs[doc.date] = { doc, ...meta };
+  if (doc.week && (!state.anchor || doc.date >= state.anchor.date)) state.anchor = { date: doc.date, week: doc.week };
+  return doc.date >= today ? { type: "subs", date: doc.date, again: !!old, prev: old?.doc ?? null } : null;
+}
+function prune(state, today, keepDays = 14) {
+  const limit = new Date((/* @__PURE__ */ new Date(today + "T00:00:00Z")).getTime() - keepDays * 864e5).toISOString().slice(0, 10);
+  for (const d of Object.keys(state.subs)) if (d < limit) delete state.subs[d];
+}
+
+// src/server/index.ts
+var SITE = "http://www.bobruisk.belstu.by/students/schedule-substitutions";
+var env = (name) => Deno.env.get(name) ?? "";
+var DB = env("SUPABASE_URL") + "/rest/v1";
+var dbHeaders = () => ({ apikey: env("SUPABASE_SERVICE_ROLE_KEY"), authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`, "content-type": "application/json" });
+async function db(path, init = {}) {
+  const res = await fetch(DB + path, { ...init, headers: { ...dbHeaders(), ...init.headers } });
+  if (!res.ok) throw new Error(`\u0431\u0430\u0437\u0430 \u0434\u0430\u043D\u043D\u044B\u0445: ${res.status} ${await res.text()}`);
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+async function loadState() {
+  const rows = await db("/sched_kv?key=eq.state&select=value");
+  return rows[0]?.value ?? emptyState();
+}
+var saveState = (state) => db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "state", value: state, updated_at: (/* @__PURE__ */ new Date()).toISOString() }) });
+var getUser = async (chat) => (await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode`))[0] ?? null;
+var putUser = (u) => db("/sched_users", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(u) });
+async function tg(method, body) {
+  const token = env("TELEGRAM_BOT_TOKEN");
+  if (!token) return { ok: false, description: "\u043D\u0435\u0442 \u0442\u043E\u043A\u0435\u043D\u0430 \u0431\u043E\u0442\u0430" };
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return await res.json();
+}
+var appUrl = (group, date) => {
+  const u = new URL(env("APP_URL"));
+  if (group) u.searchParams.set("g", group);
+  if (date) u.searchParams.set("d", date);
+  return u.toString();
+};
+var keyboard = (group) => ({
+  keyboard: [[{ text: "\u0421\u0435\u0433\u043E\u0434\u043D\u044F" }, { text: "\u0417\u0430\u0432\u0442\u0440\u0430" }], [{ text: "\u0417\u0430\u043C\u0435\u043D\u044B" }, { text: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438" }], ...env("APP_URL") ? [[{ text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435", web_app: { url: appUrl(group) } }]] : []],
+  resize_keyboard: true,
+  is_persistent: true
+});
+var openButton = (group, date) => env("APP_URL") ? { inline_keyboard: [[{ text: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435", web_app: { url: appUrl(group, date) } }]] } : void 0;
+var send = (chat, text, markup) => tg("sendMessage", { chat_id: chat, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...markup ? { reply_markup: markup } : {} });
+function groupPicker(state) {
+  const groups = state.timetable?.data.groups ?? [];
+  const rows = [];
+  for (let i2 = 0; i2 < groups.length; i2 += 3) rows.push(groups.slice(i2, i2 + 3).map((g) => ({ text: g, callback_data: `g:${g}` })));
+  return { inline_keyboard: rows };
+}
+var MODES = { all: "\u0421\u043E\u043E\u0431\u0449\u0430\u0442\u044C \u043E \u043A\u0430\u0436\u0434\u044B\u0445 \u0437\u0430\u043C\u0435\u043D\u0430\u0445", mine: "\u0422\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u0433\u0434\u0430 \u0435\u0441\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u044B \u0443 \u043C\u043E\u0435\u0439 \u0433\u0440\u0443\u043F\u043F\u044B", off: "\u041D\u0435 \u043F\u0440\u0438\u0441\u044B\u043B\u0430\u0442\u044C" };
+var settings = (u) => ({
+  inline_keyboard: [...Object.keys(MODES).map((m) => [{ text: (u.mode === m ? "\u25CF " : "") + MODES[m], callback_data: `m:${m}` }]), [{ text: "\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0433\u0440\u0443\u043F\u043F\u0443", callback_data: "pick" }]]
+});
+function viewFor(state, group, date) {
+  const tt = state.timetable.data;
+  return dayView(tt, group, date, weekOf(date, state.anchor), state.subs[date]?.doc ?? null);
+}
+async function onUpdate(update) {
+  const state = await loadState();
+  const cb = update.callback_query;
+  if (cb) {
+    const chat2 = cb.message?.chat?.id;
+    const data = cb.data ?? "";
+    if (!chat2) return;
+    if (data.startsWith("g:")) {
+      const group = data.slice(2);
+      if (!state.timetable?.data.groups.includes(group)) return void await tg("answerCallbackQuery", { callback_query_id: cb.id, text: "\u0422\u0430\u043A\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B \u043D\u0435\u0442 \u0432 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0438" });
+      await putUser({ chat_id: chat2, grp: group });
+      await tg("answerCallbackQuery", { callback_query_id: cb.id });
+      await send(chat2, `\u0413\u0440\u0443\u043F\u043F\u0430 <b>${esc(group)}</b>. \u041A\u043E\u0433\u0434\u0430 \u043A\u043E\u043B\u043B\u0435\u0434\u0436 \u0432\u044B\u043B\u043E\u0436\u0438\u0442 \u0437\u0430\u043C\u0435\u043D\u044B, \u044F \u043D\u0430\u043F\u0438\u0448\u0443, \u0435\u0441\u0442\u044C \u043B\u0438 \u043E\u043D\u0438 \u0443 \u0432\u0430\u0448\u0435\u0439 \u0433\u0440\u0443\u043F\u043F\u044B. \u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u2014 \u043A\u043D\u043E\u043F\u043A\u0430\u043C\u0438 \u043D\u0438\u0436\u0435.`, keyboard(group));
+    } else if (data.startsWith("m:")) {
+      const mode = data.slice(2);
+      if (!(mode in MODES)) return;
+      await putUser({ chat_id: chat2, mode });
+      await tg("answerCallbackQuery", { callback_query_id: cb.id, text: MODES[mode] });
+      const u = await getUser(chat2);
+      if (u && cb.message?.message_id) await tg("editMessageReplyMarkup", { chat_id: chat2, message_id: cb.message.message_id, reply_markup: settings(u) });
+    } else if (data === "pick") {
+      await tg("answerCallbackQuery", { callback_query_id: cb.id });
+      await send(chat2, "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0433\u0440\u0443\u043F\u043F\u0443:", groupPicker(state));
+    }
+    return;
+  }
+  const msg = update.message;
+  const chat = msg?.chat?.id;
+  if (!chat || msg.chat.type !== "private") return;
+  const text = (msg.text ?? "").trim().toLowerCase();
+  if (!state.timetable) return void await send(chat, "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u0435\u0449\u0451 \u043D\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043E \u0441 \u0441\u0430\u0439\u0442\u0430 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043C\u0438\u043D\u0443\u0442.");
+  let user = await getUser(chat);
+  if (!user) {
+    await putUser({ chat_id: chat, mode: "all" });
+    user = { chat_id: chat, grp: null, mode: "all" };
+  }
+  if (text.startsWith("/start") || !user.grp) return void await send(chat, "\u0417\u0434\u0435\u0441\u044C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430 \u0441 \u0443\u0436\u0435 \u0443\u0447\u0442\u0451\u043D\u043D\u044B\u043C\u0438 \u0437\u0430\u043C\u0435\u043D\u0430\u043C\u0438. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u0432\u043E\u044E \u0433\u0440\u0443\u043F\u043F\u0443:", groupPicker(state));
+  const today = minskNow().date;
+  if (text === "\u0441\u0435\u0433\u043E\u0434\u043D\u044F" || text === "/today") return void await send(chat, dayText(viewFor(state, user.grp, today)), openButton(user.grp, today));
+  if (text === "\u0437\u0430\u0432\u0442\u0440\u0430" || text === "/tomorrow") {
+    let d = addDays(today, 1);
+    const sunday = weekday(d) === 0;
+    if (sunday) d = addDays(d, 1);
+    return void await send(chat, (sunday ? "\u0417\u0430\u0432\u0442\u0440\u0430 \u0432\u043E\u0441\u043A\u0440\u0435\u0441\u0435\u043D\u044C\u0435. \u041F\u043E\u043D\u0435\u0434\u0435\u043B\u044C\u043D\u0438\u043A:\n\n" : "") + dayText(viewFor(state, user.grp, d)), openButton(user.grp, d));
+  }
+  if (text === "\u0437\u0430\u043C\u0435\u043D\u044B" || text === "/subs") {
+    const dates = Object.keys(state.subs).filter((d) => d >= today).sort();
+    if (!dates.length) {
+      const next = weekday(addDays(today, 1)) === 0 ? addDays(today, 2) : addDays(today, 1);
+      return void await send(chat, `\u041D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D \u043D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043D\u0435\u0442. \u041D\u0430 ${next === addDays(today, 1) ? "\u0437\u0430\u0432\u0442\u0440\u0430" : "\u043F\u043E\u043D\u0435\u0434\u0435\u043B\u044C\u043D\u0438\u043A"} \u0438\u0445 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043B\u043E\u0436\u0438\u043B\u0438 \u2014 \u043D\u0430\u043F\u0438\u0448\u0443, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u044F\u0432\u044F\u0442\u0441\u044F.`);
+    }
+    for (const d of dates) await send(chat, subsText(viewFor(state, user.grp, d)).replace(/^Выложили замены/, "\u0417\u0430\u043C\u0435\u043D\u044B"), openButton(user.grp, d));
+    return;
+  }
+  if (text === "\u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438" || text === "/settings") return void await send(chat, `\u0413\u0440\u0443\u043F\u043F\u0430: <b>${esc(user.grp)}</b>
+\u0423\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F \u043E \u0437\u0430\u043C\u0435\u043D\u0430\u0445:`, settings(user));
+  await send(chat, "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 \u043D\u0438\u0436\u0435: \xAB\u0421\u0435\u0433\u043E\u0434\u043D\u044F\xBB, \xAB\u0417\u0430\u0432\u0442\u0440\u0430\xBB \u0438\u043B\u0438 \xAB\u0417\u0430\u043C\u0435\u043D\u044B\xBB.", keyboard(user.grp));
+}
+var sha = async (bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+var download = async (url) => {
+  const res = await fetch(url, { headers: { "user-agent": "schedule-bot" } });
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return new Uint8Array(await res.arrayBuffer());
+};
+async function tick() {
+  const state = await loadState();
+  const { date: today } = minskNow();
+  const report = {};
+  const events = [];
+  const page = parseSitePage(new TextDecoder().decode(await download(SITE)), SITE);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10))) {
+    const bytes = await download(page.timetableUrl);
+    const hash = await sha(bytes);
+    if (!state.timetable || state.timetable.hash !== hash) {
+      const data = parseTimetable(readXlsx(bytes));
+      if (state.timetable) events.push({ type: "timetable" });
+      state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now };
+    } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now };
+  }
+  const failed = [];
+  for (const s of page.subs) {
+    const known = Object.values(state.subs).find((x2) => x2.url === s.url && x2.publishedAt === s.publishedAt);
+    if (known) continue;
+    try {
+      const bytes = await download(s.url);
+      const doc = parseSubs(readDocx(bytes), s.title, today);
+      const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today);
+      if (ev) events.push(ev);
+    } catch (e) {
+      failed.push(`${s.title}: ${String(e)}`);
+    }
+  }
+  prune(state, today);
+  await saveState(state);
+  report.events = events.map((e) => e.type === "subs" ? `${e.type}:${e.date}${e.again ? ":again" : ""}` : e.type);
+  if (failed.length) report.failed = failed;
+  let sent = 0;
+  if (events.length && state.timetable && env("TELEGRAM_BOT_TOKEN")) {
+    const users = await db("/sched_users?grp=not.is.null&mode=neq.off&select=chat_id,grp,mode");
+    for (const ev of events) {
+      for (const u of users) {
+        if (!u.grp || !state.timetable.data.groups.includes(u.grp)) continue;
+        let text;
+        let markup;
+        if (ev.type === "timetable") text = "\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u043E\u0431\u043D\u043E\u0432\u0438\u043B \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435. \u0412 \u0431\u043E\u0442\u0435 \u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u0443\u0436\u0435 \u043D\u043E\u0432\u043E\u0435.";
+        else {
+          const cur = state.subs[ev.date].doc;
+          if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue;
+          const v = viewFor(state, u.grp, ev.date);
+          if (u.mode === "mine" && v.subs !== "yes" && !ev.again) continue;
+          text = subsText(v, ev.again);
+          markup = openButton(u.grp, ev.date);
+        }
+        const r = await send(u.chat_id, text, markup);
+        if (r.ok) sent++;
+        else if (r.error_code === 403) await putUser({ chat_id: u.chat_id, mode: "off" });
+        await new Promise((done) => setTimeout(done, 40));
+      }
+    }
+  }
+  report.sent = sent;
+  if (env("TELEGRAM_BOT_TOKEN")) {
+    const hook = `${env("SUPABASE_URL")}/functions/v1/sched/tg`;
+    const flag = await db("/sched_kv?key=eq.webhook&select=value");
+    if (flag[0]?.value !== hook) {
+      const r = await tg("setWebhook", { url: hook, secret_token: env("WEBHOOK_SECRET"), allowed_updates: ["message", "callback_query"] });
+      report.webhook = r.ok ? "set" : r.description;
+      if (r.ok) {
+        await db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "webhook", value: hook, updated_at: now }) });
+        await tg("setMyCommands", { commands: [{ command: "today", description: "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F" }, { command: "tomorrow", description: "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0430 \u0437\u0430\u0432\u0442\u0440\u0430" }, { command: "subs", description: "\u0417\u0430\u043C\u0435\u043D\u044B" }, { command: "settings", description: "\u0413\u0440\u0443\u043F\u043F\u0430 \u0438 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F" }] });
+        if (env("APP_URL")) await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435", web_app: { url: env("APP_URL") } } });
+      }
+    }
+  }
+  return report;
+}
+var CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET, OPTIONS" };
+var json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...extra } });
+Deno.serve(async (req) => {
+  const route = new URL(req.url).pathname.split("/").filter(Boolean).pop();
+  try {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    if (route === "data" && req.method === "GET") {
+      const state = await loadState();
+      const today = minskNow().date;
+      const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6)).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]));
+      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, anchor: state.anchor, today, bot: env("BOT_NAME") || null }, 200, { ...CORS, "cache-control": "public, max-age=60" });
+    }
+    if (route === "tg" && req.method === "POST") {
+      if (!env("WEBHOOK_SECRET") || req.headers.get("x-telegram-bot-api-secret-token") !== env("WEBHOOK_SECRET")) return json({ error: "forbidden" }, 403);
+      const update = await req.json();
+      try {
+        await onUpdate(update);
+      } catch (e) {
+        console.error("tg", e);
+      }
+      return json({ ok: true });
+    }
+    if (route === "tick" && req.method === "POST") {
+      if (!env("CRON_SECRET") || req.headers.get("x-cron-secret") !== env("CRON_SECRET")) return json({ error: "forbidden" }, 403);
+      return json(await tick());
+    }
+    return json({ error: "not found" }, 404);
+  } catch (e) {
+    console.error(route, e);
+    return json({ error: String(e) }, 500);
+  }
+});

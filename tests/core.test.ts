@@ -51,6 +51,9 @@ describe('расписание из Excel', () => {
     expect(p.lessons.map((l) => [l.part, l.week])).toEqual([['full', 'both'], ['full', 'both']])
     expect(JSON.stringify(tt)).not.toMatch(/[А-Яа-я][a-z][а-я]/)
   })
+  it('слово, перенесённое в ячейке по слогам, склеивается', () => {
+    expect(tt.days['ЛХ02-26/1'][0][2].lessons[0].subject).toBe('Обществоведение')
+  })
 })
 
 describe('замены из Word', () => {
