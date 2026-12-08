@@ -4,7 +4,7 @@
 // «по 45 минут» — два урока подряд, «верхняя» и «нижняя» неделя — пара бывает через неделю, без цвета — подгруппы одновременно.
 
 import type { Week } from './dates'
-import { squash } from './text'
+import { isNone, sentence, squash } from './text'
 import { key, type Merge, type Sheet } from './xlsx'
 
 export interface Lesson {
@@ -109,9 +109,19 @@ function readBlock(sheet: Sheet, mergeAt: Map<string, Merge>, col: number, r1: n
   /** значение и строки, которые оно занимает; только если это начало ячейки */
   const top = (r: number, c: number): { v: string; r2: number; fill: string | null } | null => {
     const m = mergeAt.get(key(r, c))
-    if (m) return m.r1 === r && m.c1 === c ? { v: squash(cell(r, c)?.v ?? ''), r2: Math.min(m.r2, r2), fill: cell(r, c)?.fill ?? null } : null
+    if (m) {
+      if (m.r1 !== r) return null
+      // ячейка, растянутая на несколько колонок (общее занятие для курса), — это предмет для каждой группы под ней
+      if (m.c1 !== c || m.c2 > m.c1) {
+        if (c !== col + 1 || m.c2 === m.c1) return null
+        const v = squash(cell(m.r1, m.c1)?.v ?? '')
+        return v && !isNone(v) ? { v, r2: Math.min(m.r2, r2), fill: cell(m.r1, m.c1)?.fill ?? null } : null
+      }
+      const v = squash(cell(r, c)?.v ?? '')
+      return isNone(v) ? null : { v, r2: Math.min(m.r2, r2), fill: cell(r, c)?.fill ?? null }
+    }
     const v = squash(cell(r, c)?.v ?? '')
-    return v ? { v, r2: r, fill: cell(r, c)?.fill ?? null } : null
+    return v && !isNone(v) ? { v, r2: r, fill: cell(r, c)?.fill ?? null } : null
   }
   // предметы задают отрезки блока
   const segs: { r1: number; r2: number; subject: string; fill: string | null }[] = []
@@ -144,6 +154,6 @@ function readBlock(sheet: Sheet, mergeAt: Map<string, Merge>, col: number, r1: n
     if (fill === colors.upper) week = 'upper'
     else if (fill === colors.lower) week = 'lower'
     else if (fill === colors.half && pos !== 'full') part = pos === 'top' ? 'first' : 'second'
-    return { subject: s.subject, teachers, rooms, part, week }
+    return { subject: sentence(s.subject), teachers, rooms, part, week }
   })
 }

@@ -85,6 +85,7 @@ describe('страница колледжа', () => {
   it('находит файл расписания и выложенные замены', () => {
     const page = parseSitePage(readFileSync('tests/fixtures/page.html', 'utf8'), 'http://www.bobruisk.belstu.by/students/schedule-substitutions')
     expect(page.timetableUrl).toBe('http://www.bobruisk.belstu.by/uploads/schedule/16489a48-b0f5-45ca-81ad-e9fb27c18e3d.xlsx')
+    expect(page.unreadable).toEqual([])
     expect(page.subs).toEqual([{ title: 'Замены на 8 декабря (вторник) верхняя неделя 2026 года', url: 'http://www.bobruisk.belstu.by/uploads/schedule/06fe27b5-9967-4956-a285-2d70a738b84b.docx', publishedAt: '2026-12-07T12:57:45.000Z' }])
   })
 })
@@ -105,7 +106,7 @@ describe('расписание на день', () => {
   it('замена половины пары: вторая половина остаётся, поставленная пара помечена', () => {
     const v = dayView(tt, 'ПМ04-26', '2026-12-08', 'upper', subs)
     const p = v.pairs.find((x) => x.n === 3)!
-    expect(p.items.map((i) => [i.start, i.end, i.subject, i.mark])).toEqual([['12:10', '12:55', 'ФК', 'sub'], ['13:05', '13:50', 'Рус.яз.', 'added']])
+    expect(p.items.map((i) => [i.start, i.end, i.subject, i.mark])).toEqual([['12:10', '12:55', 'ФК', 'sub'], ['13:05', '13:50', 'Рус.яз.', 'sub']])
   })
   it('неделя выбирает нужную пару; без недели показываются обе с пометкой', () => {
     const at = (w: 'upper' | 'lower' | null) => dayView(tt, 'ТЭ13-24', '2026-12-15', w, null).pairs.find((p) => p.n === 4)!.items.map((i) => i.subject + (i.week ? ` (${i.week})` : ''))

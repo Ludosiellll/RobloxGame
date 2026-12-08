@@ -15,7 +15,7 @@ const itemLine = (i: Item, withTime: boolean): string => {
   const head = i.mark ? `<b>${esc(i.subject)}</b>` : esc(i.subject)
   const tail = [i.rooms && `ауд. ${esc(i.rooms)}`, esc(i.teachers), i.kind && esc(i.kind), i.week && (i.week === 'upper' ? 'верхняя неделя' : 'нижняя неделя')].filter(Boolean).join(', ')
   let s = (withTime && i.start ? `${i.start}–${i.end}  ` : '') + head + (tail ? ` — ${tail}` : '')
-  if (i.mark === 'sub') s += `\n   замена вместо: ${esc(i.was)}`
+  if (i.mark === 'sub') s += i.was ? `\n   замена вместо: ${esc(i.was)}` : '\n   замена'
   else if (i.mark === 'added') s += '\n   пару поставили'
   else if (i.mark === 'cancelled' && i.was) s += `\n   было: ${esc(i.was)}`
   return s
@@ -44,7 +44,8 @@ export function dayText(v: DayView): string {
 /** Сообщение о выложенных заменах: только то, что касается группы. */
 export function subsText(v: DayView, changedAgain = false): string {
   const head = `${changedAgain ? 'Замены изменились' : 'Выложили замены'}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? ' (' + weekName(v.week) + ')' : ''}`
-  if (v.subs !== 'yes') return `${head}\n\nДля ${esc(v.group)} замен нет.`
+  const warn = v.warn ? '\n\nВ файле есть строки, которые не удалось разобрать, — загляните в сам файл.' : ''
+  if (v.subs !== 'yes') return `${head}\n\nДля ${esc(v.group)} замен нет.${warn}`
   const lines = [head, '', v.notes.length ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> — ${pairsWord(v.changed)}`]
   for (const n of v.notes) lines.push(esc(n))
   for (const p of v.pairs) {
@@ -54,5 +55,5 @@ export function subsText(v: DayView, changedAgain = false): string {
     lines.push('', `${p.n} пара${p.start && !split ? ` · ${p.start}–${p.end}` : ''}`)
     for (const i of marked) lines.push(itemLine(i, split))
   }
-  return lines.join('\n')
+  return lines.join('\n') + warn
 }

@@ -47,5 +47,40 @@ p = await open(`?now=2026-12-09T09:00`); await shot(p, 'first-run')
 p = await open(`?g=${G}&now=2026-12-13T12:00`); await shot(p, 'sunday')
 p = await open(`?g=${G}&now=2026-12-08T10:20`, { width: 320, height: 640 }); await shot(p, 'narrow')
 const overflow = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
-console.log(JSON.stringify({ errors, overflowAt320: overflow }))
+// проверки на ошибки, найденные при разборе кода
+const checks = {}
+const text = (pg, sel) => pg.evaluate((q) => document.querySelector(q)?.textContent ?? '', sel)
+p = await open(`?g=${G}&now=2026-12-10T14:10`)
+checks.thursdayPair4 = (await text(p, '.hero')).includes('Кураторский')
+p = await open(`?g=${G}&now=2026-12-08T10:20&d=2026-13-45`)
+checks.badDateParam = (await text(p, '.top h1')) === 'Вторник'
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const pg = await ctx.newPage()
+  pg.on('pageerror', (e) => errors.push(String(e)))
+  await pg.route('**/telegram-web-app.js', (r) => r.fulfill({ body: '', contentType: 'text/javascript' }))
+  await pg.route('**/functions/v1/sched/data', (r) => r.fulfill({ body: data, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } }))
+  await pg.addInitScript(() => { try { localStorage.setItem('sched.data', '{"timetable":{}}') } catch {} })
+  await pg.goto(base + `?g=${G}&now=2026-12-08T10:20`)
+  await pg.waitForSelector('.hero', { timeout: 8000 }).catch(() => {})
+  checks.corruptCache = (await text(pg, '.hero')).includes('Биология')
+  // сервер недоступен, а данные сохранены: расписание видно, есть пометка «нет связи»
+  const off = await ctx.newPage()
+  await off.route('**/telegram-web-app.js', (r) => r.fulfill({ body: '', contentType: 'text/javascript' }))
+  await off.route('**/functions/v1/sched/data', (r) => r.abort())
+  await off.addInitScript((d) => { try { localStorage.setItem('sched.data', d) } catch {} }, data)
+  await off.goto(base + `?g=${G}&now=2026-12-08T10:20`)
+  await off.waitForFunction(() => document.querySelector('.top p')?.textContent?.includes('нет связи'), null, { timeout: 8000 }).catch(() => {})
+  checks.offline = (await text(off, '.top p')).includes('нет связи') && (await text(off, '.hero')).includes('Биология')
+}
+// выбор группы при первом запуске, затем разделы не теряют её
+p = await open(`?now=2026-12-08T10:20`)
+await p.click('[data-group="ТЭ13-25"]')
+checks.firstRun = (await text(p, '.group')) === 'ТЭ13-25' && (await p.locator('.sheet').count()) === 0
+await p.click('[data-tab="subs"]')
+checks.subsOnlyFuture = !(await text(p, 'main')).includes('7 декабря')
+p = await open(`?g=${G}&now=2026-12-09T08:00`)
+await p.click('[data-tab="subs"]')
+checks.oldSubsHidden = (await text(p, 'main')).includes('Новых замен на сайте нет')
+console.log(JSON.stringify({ errors, overflowAt320: overflow, checks }))
 await browser.close(); server.close()

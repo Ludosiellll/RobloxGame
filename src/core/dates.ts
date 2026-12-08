@@ -9,6 +9,12 @@ const DAYS_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 /** Дата без времени как 'ГГГГ-ММ-ДД'. */
 export const iso = (y: number, m: number, d: number): string => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 const utc = (date: string): Date => new Date(date + 'T00:00:00Z')
+/** Такой день есть в календаре (30 февраля — нет). */
+export const valid = (y: number, m: number, d: number): boolean => {
+  const t = new Date(Date.UTC(y, m - 1, d))
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
+}
+export const validIso = (date: string): boolean => /^\d{4}-\d\d-\d\d$/.test(date) && valid(Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10)))
 /** День недели: 0 — воскресенье … 6 — суббота. */
 export const weekday = (date: string): number => utc(date).getUTCDay()
 export const addDays = (date: string, n: number): string => new Date(utc(date).getTime() + n * 86400000).toISOString().slice(0, 10)
@@ -25,7 +31,10 @@ export function minskNow(now: Date = new Date()): { date: string; minutes: numbe
 export function parseRuDate(text: string, today?: string): { date: string | null; week: Week | null } {
   const low = text.toLowerCase()
   const week: Week | null = /верхн/.test(low) ? 'upper' : /нижн/.test(low) ? 'lower' : null
-  const m = new RegExp(`(\\d{1,2})\\s+(${MONTHS.join('|')})`).exec(low)
+  // дата цифрами: 09.12.2026
+  const num = /(\d{1,2})\.(\d{1,2})\.(20\d{2})/.exec(low)
+  if (num && valid(Number(num[3]), Number(num[2]), Number(num[1]))) return { date: iso(Number(num[3]), Number(num[2]), Number(num[1])), week }
+  const m = new RegExp(`(\\d{1,2})(?:-?(?:е|го|ое))?\\s+(${MONTHS.join('|')})`).exec(low)
   if (!m) return { date: null, week }
   const month = MONTHS.indexOf(m[2]) + 1
   const day = Number(m[1])
@@ -36,7 +45,7 @@ export function parseRuDate(text: string, today?: string): { date: string | null
     const best = [year - 1, year, year + 1].map((y) => iso(y, month, day)).sort((a, b) => Math.abs(utc(a).getTime() - utc(today).getTime()) - Math.abs(utc(b).getTime() - utc(today).getTime()))[0]
     year = Number(best.slice(0, 4))
   }
-  return { date: iso(year, month, day), week }
+  return { date: valid(year, month, day) ? iso(year, month, day) : null, week }
 }
 
 /** Какая неделя у даты, если известно, какая была у опорной даты. Недели чередуются. */

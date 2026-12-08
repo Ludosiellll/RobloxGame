@@ -5,6 +5,10 @@ var MONTHS = ["\u044F\u043D\u0432\u0430\u0440\u044F", "\u0444\u0435\u0432\u0440\
 var DAYS = ["\u0432\u043E\u0441\u043A\u0440\u0435\u0441\u0435\u043D\u044C\u0435", "\u043F\u043E\u043D\u0435\u0434\u0435\u043B\u044C\u043D\u0438\u043A", "\u0432\u0442\u043E\u0440\u043D\u0438\u043A", "\u0441\u0440\u0435\u0434\u0430", "\u0447\u0435\u0442\u0432\u0435\u0440\u0433", "\u043F\u044F\u0442\u043D\u0438\u0446\u0430", "\u0441\u0443\u0431\u0431\u043E\u0442\u0430"];
 var iso = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 var utc = (date) => /* @__PURE__ */ new Date(date + "T00:00:00Z");
+var valid = (y, m, d) => {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
 var weekday = (date) => utc(date).getUTCDay();
 var addDays = (date, n) => new Date(utc(date).getTime() + n * 864e5).toISOString().slice(0, 10);
 var mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
@@ -15,7 +19,9 @@ function minskNow(now = /* @__PURE__ */ new Date()) {
 function parseRuDate(text, today) {
   const low = text.toLowerCase();
   const week = /верхн/.test(low) ? "upper" : /нижн/.test(low) ? "lower" : null;
-  const m = new RegExp(`(\\d{1,2})\\s+(${MONTHS.join("|")})`).exec(low);
+  const num = /(\d{1,2})\.(\d{1,2})\.(20\d{2})/.exec(low);
+  if (num && valid(Number(num[3]), Number(num[2]), Number(num[1]))) return { date: iso(Number(num[3]), Number(num[2]), Number(num[1])), week };
+  const m = new RegExp(`(\\d{1,2})(?:-?(?:\u0435|\u0433\u043E|\u043E\u0435))?\\s+(${MONTHS.join("|")})`).exec(low);
   if (!m) return { date: null, week };
   const month = MONTHS.indexOf(m[2]) + 1;
   const day = Number(m[1]);
@@ -25,7 +31,7 @@ function parseRuDate(text, today) {
     const best = [year - 1, year, year + 1].map((y) => iso(y, month, day)).sort((a, b) => Math.abs(utc(a).getTime() - utc(today).getTime()) - Math.abs(utc(b).getTime() - utc(today).getTime()))[0];
     year = Number(best.slice(0, 4));
   }
-  return { date: iso(year, month, day), week };
+  return { date: valid(year, month, day) ? iso(year, month, day) : null, week };
 }
 function weekOf(date, anchor) {
   if (!anchor) return null;
@@ -48,13 +54,16 @@ function fixLatin(s) {
   return /[а-яё]/i.test(s) ? s.replace(/[aceopxyABCEHKMOPTX]/g, (ch) => LATIN[ch]) : s;
 }
 var squash = (s) => fixLatin(s.replace(/\s+/g, " ").replace(/([а-яёa-z])- (?=[а-яё])/g, "$1").trim());
-var groupKey = (s) => s.replace(/\s+/g, "").toUpperCase().replace(/[ACEOPXYBHKMT]/g, (ch) => LATIN[ch] ?? ch);
+var groupKey = (s) => s.replace(/\s+/g, "").replace(/[–—−‑]/g, "-").toUpperCase().replace(/[ACEOPXYBHKMT]/g, (ch) => LATIN[ch] ?? ch);
 var groupMatches = (subGroup, group) => {
+  if (subGroup === "*") return true;
   const a = groupKey(subGroup);
   const b = groupKey(group);
   return a === b || b.startsWith(a + "/");
 };
-var isNone = (s) => /^[-–—\s/]*$/.test(s);
+var isNone = (s) => /^[-–—−‑\s/]*$/.test(s);
+var dropNoneParts = (s) => s.includes("/") && s.split("/").some(isNone) ? s.split("/").filter((p) => !isNone(p)).join("/") : s;
+var sentence = (s) => s.length > 8 && s === s.toUpperCase() && /[А-ЯЁ]{4}/.test(s) ? s.charAt(0) + s.slice(1).toLowerCase() : s;
 
 // src/core/day.ts
 var KIND = { \u043B\u0440: "\u043B\u0430\u0431\u043E\u0440\u0430\u0442\u043E\u0440\u043D\u0430\u044F", \u043A\u043F: "\u043A\u0443\u0440\u0441\u043E\u0432\u043E\u0439 \u043F\u0440\u043E\u0435\u043A\u0442", \u043F\u0437: "\u043F\u0440\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0435 \u0437\u0430\u043D\u044F\u0442\u0438\u0435" };
@@ -62,13 +71,12 @@ var join = (xs) => xs.join(", ");
 function dayView(tt, group, date, week, doc) {
   const wd = weekday(date);
   const idx = wd - 1;
-  const out = { group, date, week, pairs: [], notes: [], subs: doc ? "none" : "pending", changed: 0 };
+  const out = { group, date, week, pairs: [], notes: [], subs: doc ? "none" : "pending", changed: 0, warn: !!doc?.unparsed?.length };
   const rows = doc ? doc.rows.filter((r) => groupMatches(r.group, group)) : [];
   if (doc) out.notes = doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group))).map((n) => n.text);
   if (rows.length || out.notes.length) out.subs = "yes";
   if (idx < 0 || idx > 5) return out;
-  if (out.notes.length) return out;
-  const base = tt.days[group]?.[idx] ?? [];
+  const base = out.notes.length ? [] : tt.days[group]?.[idx] ?? [];
   const bells = tt.bells[idx] ?? [];
   const numbers = [.../* @__PURE__ */ new Set([...base.map((p) => p.n), ...rows.map((r) => r.n)])].sort((a, b) => a - b);
   for (const n of numbers) {
@@ -78,13 +86,15 @@ function dayView(tt, group, date, week, doc) {
     const halves = start ? [[start, fromMin(toMin(start) + 45)], [fromMin(toMin(end) - 45), end]] : [["", ""], ["", ""]];
     const lessons = (base.find((p) => p.n === n)?.lessons ?? []).filter((l) => l.week === "both" || week === null || l.week === week);
     const plain = (l, s, e) => ({ subject: l.subject, teachers: join(l.teachers), rooms: join(l.rooms), start: s, end: e, mark: "", was: "", kind: "", week: week === null && l.week !== "both" ? l.week : "" });
+    const had = lessons;
     const fromSub = (r, s, e) => ({
       subject: r.subject || "\u041F\u0430\u0440\u044B \u043D\u0435\u0442",
       teachers: r.teacher,
       rooms: r.room,
       start: s,
       end: e,
-      mark: !r.subject ? "cancelled" : r.oldSubject ? "sub" : "added",
+      // «кого заменяет» пусто, но по расписанию пара была — это всё равно замена
+      mark: !r.subject ? "cancelled" : r.oldSubject || had.length ? "sub" : "added",
       was: [r.oldSubject, r.oldTeacher].filter(Boolean).join(", "),
       kind: KIND[r.kind] ?? r.kind,
       week: ""
@@ -92,8 +102,14 @@ function dayView(tt, group, date, week, doc) {
     const mine = rows.filter((r) => r.n === n);
     const whole = mine.filter((r) => r.half === 0);
     const items = [];
-    if (whole.length) for (const r of whole) items.push(fromSub(r, start, end));
-    else {
+    const halved = mine.some((r) => r.half !== 0);
+    if (whole.length && !halved) for (const r of whole) items.push(fromSub(r, start, end));
+    else if (whole.length) {
+      for (const h of [1, 2]) {
+        const own = mine.filter((r) => r.half === h);
+        for (const r of own.length ? own : whole) items.push(fromSub(r, ...halves[h - 1]));
+      }
+    } else {
       for (const h of [1, 2]) {
         const [s, e] = halves[h - 1];
         const subs = mine.filter((r) => r.half === h);
@@ -672,59 +688,71 @@ function readDocx(bytes) {
 var strip = (s) => unescapeXml(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 function parseSitePage(html, base) {
   const abs = (href) => new URL(unescapeXml(href), base).toString();
-  const xlsx = /href="([^"]+\.xlsx?)"/i.exec(html);
-  const subs = [];
+  const xlsx = /href="([^"]+\.xlsx)"/i.exec(html);
+  const out = { timetableUrl: xlsx ? abs(xlsx[1]) : null, subs: [], unreadable: [] };
   const seen = /* @__PURE__ */ new Set();
-  const re = /<h3[^>]*>([^<]*замен[^<]*)<\/h3>([\s\S]{0,3000}?)href="([^"]+\.docx?)"/gi;
-  let m;
-  while (m = re.exec(html)) {
-    const url = abs(m[3]);
-    if (seen.has(url)) continue;
+  const heads = [...html.matchAll(/<h3[^>]*>([^<]*замен[^<]*)<\/h3>/gi)];
+  heads.forEach((h, k) => {
+    const from = (h.index ?? 0) + h[0].length;
+    const part = html.slice(from, Math.min(heads[k + 1]?.index ?? html.length, from + 4e3));
+    const title = strip(h[1]);
+    const docx = /href="([^"]+\.docx)"/i.exec(part);
+    const other = /href="([^"]+\.(?:doc|pdf|rtf|odt))"/i.exec(part);
+    const href = docx?.[1] ?? other?.[1];
+    if (!href) return;
+    const url = abs(href);
+    if (seen.has(url)) return;
     seen.add(url);
-    const path = m[3].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const path = href.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const at = new RegExp(`"${path}","(\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z)"`).exec(html);
-    subs.push({ title: strip(m[1]), url, publishedAt: at ? at[1] : null });
-  }
-  return { timetableUrl: xlsx ? abs(xlsx[1]) : null, subs };
+    (docx ? out.subs : out.unreadable).push({ title, url, publishedAt: at ? at[1] : null });
+  });
+  return out;
 }
 
 // src/core/subs.ts
-var PAIR = /^(\d)\s*(?:\/\s*([12]))?\s*([а-яё.]*)$/i;
+var PAIR = /^(\d)\s*(?:\/\s*([12]))?\s*\(?([а-яё.]*)\)?$/i;
+var MANY = /^(\d)\s*(?:[-–—−,;]|и)\s*(\d)\s*\(?([а-яё.]*)\)?$/i;
+var SAME = /^[-–—−]\s*\/{1,2}\s*[-–—−]$/;
+var GROUP = /^[а-яёa-z]{2,3}\s?\d{1,2}(?:[-–—−]\d{2})?[а-яё]?(?:\/\d)?$/i;
 function parseSubs(doc, siteTitle = "", today) {
   const title = doc.paragraphs.find((p) => /замен/i.test(p)) ?? siteTitle;
   const fromDoc = parseRuDate(title, today);
   const fromSite = parseRuDate(siteTitle, today);
-  const out = { title: squash(title), date: fromDoc.date ?? fromSite.date, week: fromDoc.week ?? fromSite.week, rows: [], notes: [] };
+  const out = { title: squash(title), date: fromDoc.date ?? fromSite.date, week: fromDoc.week ?? fromSite.week, rows: [], notes: [], unparsed: [] };
   let group = "";
+  const none = (x2) => isNone(x2) ? "" : dropNoneParts(x2);
   for (const table of doc.tables) {
     for (const raw of table) {
       const cells = raw.map(squash);
-      if (!cells.some(Boolean) || /^группа$/i.test(cells[0] ?? "")) continue;
+      if (!cells.some((c) => c && !isNone(c))) continue;
+      if (/^группа$/i.test(cells[0] ?? "") || cells.some((c) => /^(учебный предмет|ф\.?\s?и\.?\s?о\.?|кто заменяет|кого заменяет)$/i.test(c))) continue;
       const first = cells[0] ?? "";
-      const sameGroup = /^-\s*\/\/\s*-$/.test(first) || first === "";
-      const m = PAIR.exec((cells[1] ?? "").toLowerCase());
-      if (cells.length >= 7 && m) {
+      const sameGroup = SAME.test(first) || first === "";
+      const pairCell = (cells[1] ?? "").toLowerCase();
+      const one = PAIR.exec(pairCell);
+      const many = MANY.exec(pairCell);
+      if (cells.length >= 7 && (one || many)) {
         if (!sameGroup) group = first;
         if (!group) continue;
-        const none = (s) => isNone(s) ? "" : s;
-        out.rows.push({
-          group,
-          pairRaw: cells[1],
-          n: Number(m[1]),
-          half: m[2] ? Number(m[2]) : 0,
-          kind: m[3].replace(/\./g, ""),
-          room: none(cells[2]),
-          subject: none(cells[3]),
-          teacher: none(cells[4]),
-          oldSubject: none(cells[5]),
-          oldTeacher: none(cells[6])
-        });
-      } else {
-        const text = cells.slice(1).filter((c) => !isNone(c)).join(" ").replace(/^[-–—\s]+/, "").trim();
-        const groups = sameGroup ? group ? [group] : [] : first.split(/[,;]/).map((g) => g.trim()).filter(Boolean);
-        if (!sameGroup) group = groups[groups.length - 1] ?? group;
-        if (text && groups.length) out.notes.push({ groups, text });
+        const base = { group, pairRaw: cells[1], room: none(cells[2]), subject: none(cells[3]), teacher: none(cells[4]), oldSubject: none(cells[5]), oldTeacher: none(cells[6]) };
+        if (one) out.rows.push({ ...base, n: Number(one[1]), half: one[2] ? Number(one[2]) : 0, kind: one[3].replace(/\./g, "") });
+        else if (many) {
+          const [a, b] = [Number(many[1]), Number(many[2])];
+          const list = /[-–—−]/.test(pairCell) && b > a ? Array.from({ length: b - a + 1 }, (_, k) => a + k) : [a, b];
+          for (const n of list) out.rows.push({ ...base, n, half: 0, kind: many[3].replace(/\./g, "") });
+        }
+        continue;
       }
+      const text = cells.slice(1).filter((c) => !isNone(c)).join(" ").replace(/^[-–—−\s]+/, "").trim();
+      const everyone = /^(все группы|всем группам|для всех групп)$/i.test(first);
+      const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean);
+      const groups = everyone ? ["*"] : sameGroup ? group ? [group] : [] : names;
+      const looksLikeNote = cells.length < 7 && text && groups.length && (everyone || sameGroup || names.every((g) => GROUP.test(g)));
+      if (looksLikeNote) {
+        if (!sameGroup && !everyone) group = names[names.length - 1];
+        out.notes.push({ groups, text });
+      } else out.unparsed.push(cells.filter(Boolean).join(" \xB7 "));
     }
   }
   return out;
@@ -878,9 +906,18 @@ function readBlock(sheet, mergeAt, col, r1, r2, colors) {
   const cell = (r, c) => sheet.cells.get(key(r, c));
   const top = (r, c) => {
     const m = mergeAt.get(key(r, c));
-    if (m) return m.r1 === r && m.c1 === c ? { v: squash(cell(r, c)?.v ?? ""), r2: Math.min(m.r2, r2), fill: cell(r, c)?.fill ?? null } : null;
+    if (m) {
+      if (m.r1 !== r) return null;
+      if (m.c1 !== c || m.c2 > m.c1) {
+        if (c !== col + 1 || m.c2 === m.c1) return null;
+        const v3 = squash(cell(m.r1, m.c1)?.v ?? "");
+        return v3 && !isNone(v3) ? { v: v3, r2: Math.min(m.r2, r2), fill: cell(m.r1, m.c1)?.fill ?? null } : null;
+      }
+      const v2 = squash(cell(r, c)?.v ?? "");
+      return isNone(v2) ? null : { v: v2, r2: Math.min(m.r2, r2), fill: cell(r, c)?.fill ?? null };
+    }
     const v = squash(cell(r, c)?.v ?? "");
-    return v ? { v, r2: r, fill: cell(r, c)?.fill ?? null } : null;
+    return v && !isNone(v) ? { v, r2: r, fill: cell(r, c)?.fill ?? null } : null;
   };
   const segs = [];
   for (let r = r1; r <= r2; r++) {
@@ -911,7 +948,7 @@ function readBlock(sheet, mergeAt, col, r1, r2, colors) {
     if (fill === colors.upper) week = "upper";
     else if (fill === colors.lower) week = "lower";
     else if (fill === colors.half && pos !== "full") part = pos === "top" ? "first" : "second";
-    return { subject: s.subject, teachers, rooms, part, week };
+    return { subject: sentence(s.subject), teachers, rooms, part, week };
   });
 }
 
@@ -927,8 +964,8 @@ var itemLine = (i2, withTime) => {
   const head = i2.mark ? `<b>${esc(i2.subject)}</b>` : esc(i2.subject);
   const tail = [i2.rooms && `\u0430\u0443\u0434. ${esc(i2.rooms)}`, esc(i2.teachers), i2.kind && esc(i2.kind), i2.week && (i2.week === "upper" ? "\u0432\u0435\u0440\u0445\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F" : "\u043D\u0438\u0436\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F")].filter(Boolean).join(", ");
   let s = (withTime && i2.start ? `${i2.start}\u2013${i2.end}  ` : "") + head + (tail ? ` \u2014 ${tail}` : "");
-  if (i2.mark === "sub") s += `
-   \u0437\u0430\u043C\u0435\u043D\u0430 \u0432\u043C\u0435\u0441\u0442\u043E: ${esc(i2.was)}`;
+  if (i2.mark === "sub") s += i2.was ? `
+   \u0437\u0430\u043C\u0435\u043D\u0430 \u0432\u043C\u0435\u0441\u0442\u043E: ${esc(i2.was)}` : "\n   \u0437\u0430\u043C\u0435\u043D\u0430";
   else if (i2.mark === "added") s += "\n   \u043F\u0430\u0440\u0443 \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B\u0438";
   else if (i2.mark === "cancelled" && i2.was) s += `
    \u0431\u044B\u043B\u043E: ${esc(i2.was)}`;
@@ -953,9 +990,10 @@ function dayText(v) {
 }
 function subsText(v, changedAgain = false) {
   const head = `${changedAgain ? "\u0417\u0430\u043C\u0435\u043D\u044B \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C" : "\u0412\u044B\u043B\u043E\u0436\u0438\u043B\u0438 \u0437\u0430\u043C\u0435\u043D\u044B"}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? " (" + weekName(v.week) + ")" : ""}`;
+  const warn = v.warn ? "\n\n\u0412 \u0444\u0430\u0439\u043B\u0435 \u0435\u0441\u0442\u044C \u0441\u0442\u0440\u043E\u043A\u0438, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0440\u0430\u0437\u043E\u0431\u0440\u0430\u0442\u044C, \u2014 \u0437\u0430\u0433\u043B\u044F\u043D\u0438\u0442\u0435 \u0432 \u0441\u0430\u043C \u0444\u0430\u0439\u043B." : "";
   if (v.subs !== "yes") return `${head}
 
-\u0414\u043B\u044F ${esc(v.group)} \u0437\u0430\u043C\u0435\u043D \u043D\u0435\u0442.`;
+\u0414\u043B\u044F ${esc(v.group)} \u0437\u0430\u043C\u0435\u043D \u043D\u0435\u0442.${warn}`;
   const lines = [head, "", v.notes.length ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> \u2014 ${pairsWord(v.changed)}`];
   for (const n of v.notes) lines.push(esc(n));
   for (const p of v.pairs) {
@@ -965,7 +1003,7 @@ function subsText(v, changedAgain = false) {
     lines.push("", `${p.n} \u043F\u0430\u0440\u0430${p.start && !split ? ` \xB7 ${p.start}\u2013${p.end}` : ""}`);
     for (const i2 of marked) lines.push(itemLine(i2, split));
   }
-  return lines.join("\n");
+  return lines.join("\n") + warn;
 }
 
 // src/server/watch.ts
@@ -974,12 +1012,14 @@ var groupPart = (doc, group) => doc ? JSON.stringify([doc.rows.filter((r) => gro
 function applySubs(state, doc, meta, today) {
   if (!doc.date) return null;
   const old = state.subs[doc.date];
+  if (old && old.url !== meta.url && old.publishedAt && meta.publishedAt && meta.publishedAt < old.publishedAt) return null;
   if (old && old.hash === meta.hash) {
     state.subs[doc.date] = { ...old, url: meta.url, publishedAt: meta.publishedAt ?? old.publishedAt };
     return null;
   }
   state.subs[doc.date] = { doc, ...meta };
   if (doc.week && (!state.anchor || doc.date >= state.anchor.date)) state.anchor = { date: doc.date, week: doc.week };
+  state.seen ??= {};
   return doc.date >= today ? { type: "subs", date: doc.date, again: !!old, prev: old?.doc ?? null } : null;
 }
 function prune(state, today, keepDays = 14) {
@@ -1003,7 +1043,7 @@ async function loadState() {
   return rows[0]?.value ?? emptyState();
 }
 var saveState = (state) => db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "state", value: state, updated_at: (/* @__PURE__ */ new Date()).toISOString() }) });
-var getUser = async (chat) => (await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode`))[0] ?? null;
+var getUser = async (chat) => (await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked`))[0] ?? null;
 var putUser = (u) => db("/sched_users", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(u) });
 async function tg(method, body) {
   const token = env("TELEGRAM_BOT_TOKEN");
@@ -1036,7 +1076,7 @@ var settings = (u) => ({
 });
 function viewFor(state, group, date) {
   const tt = state.timetable.data;
-  return dayView(tt, group, date, weekOf(date, state.anchor), state.subs[date]?.doc ?? null);
+  return dayView(tt, group, date, state.subs[date]?.doc.week ?? weekOf(date, state.anchor), state.subs[date]?.doc ?? null);
 }
 async function onUpdate(update) {
   const state = await loadState();
@@ -1048,7 +1088,7 @@ async function onUpdate(update) {
     if (data.startsWith("g:")) {
       const group = data.slice(2);
       if (!state.timetable?.data.groups.includes(group)) return void await tg("answerCallbackQuery", { callback_query_id: cb.id, text: "\u0422\u0430\u043A\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B \u043D\u0435\u0442 \u0432 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0438" });
-      await putUser({ chat_id: chat2, grp: group });
+      await putUser({ chat_id: chat2, grp: group, blocked: false });
       await tg("answerCallbackQuery", { callback_query_id: cb.id });
       await send(chat2, `\u0413\u0440\u0443\u043F\u043F\u0430 <b>${esc(group)}</b>. \u041A\u043E\u0433\u0434\u0430 \u043A\u043E\u043B\u043B\u0435\u0434\u0436 \u0432\u044B\u043B\u043E\u0436\u0438\u0442 \u0437\u0430\u043C\u0435\u043D\u044B, \u044F \u043D\u0430\u043F\u0438\u0448\u0443, \u0435\u0441\u0442\u044C \u043B\u0438 \u043E\u043D\u0438 \u0443 \u0432\u0430\u0448\u0435\u0439 \u0433\u0440\u0443\u043F\u043F\u044B. \u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u2014 \u043A\u043D\u043E\u043F\u043A\u0430\u043C\u0438 \u043D\u0438\u0436\u0435.`, keyboard(group));
     } else if (data.startsWith("m:")) {
@@ -1074,6 +1114,8 @@ async function onUpdate(update) {
     await putUser({ chat_id: chat, mode: "all" });
     user = { chat_id: chat, grp: null, mode: "all" };
   }
+  if (user.blocked) await putUser({ chat_id: chat, blocked: false });
+  if (user.grp && !state.timetable.data.groups.includes(user.grp)) return void await send(chat, `\u0413\u0440\u0443\u043F\u043F\u044B ${esc(user.grp)} \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442 \u0432 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0438 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0433\u0440\u0443\u043F\u043F\u0443 \u0437\u0430\u043D\u043E\u0432\u043E:`, groupPicker(state));
   if (text.startsWith("/start") || !user.grp) return void await send(chat, "\u0417\u0434\u0435\u0441\u044C \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430 \u0441 \u0443\u0436\u0435 \u0443\u0447\u0442\u0451\u043D\u043D\u044B\u043C\u0438 \u0437\u0430\u043C\u0435\u043D\u0430\u043C\u0438. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0441\u0432\u043E\u044E \u0433\u0440\u0443\u043F\u043F\u0443:", groupPicker(state));
   const today = minskNow().date;
   if (text === "\u0441\u0435\u0433\u043E\u0434\u043D\u044F" || text === "/today") return void await send(chat, dayText(viewFor(state, user.grp, today)), openButton(user.grp, today));
@@ -1104,70 +1146,122 @@ var download = async (url) => {
 };
 async function tick() {
   const state = await loadState();
+  state.seen ??= {};
+  state.unread ??= {};
+  state.outbox ??= [];
   const { date: today } = minskNow();
+  const now = (/* @__PURE__ */ new Date()).toISOString();
   const report = {};
   const events = [];
-  const page = parseSitePage(new TextDecoder().decode(await download(SITE)), SITE);
-  const now = (/* @__PURE__ */ new Date()).toISOString();
-  if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10))) {
-    const bytes = await download(page.timetableUrl);
-    const hash = await sha(bytes);
-    if (!state.timetable || state.timetable.hash !== hash) {
-      const data = parseTimetable(readXlsx(bytes));
-      if (state.timetable) events.push({ type: "timetable" });
-      state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now };
-    } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now };
+  const problems = [];
+  let page = null;
+  try {
+    page = parseSitePage(new TextDecoder().decode(await download(SITE)), SITE);
+  } catch (e) {
+    problems.push(`\u0441\u0430\u0439\u0442: ${String(e)}`);
   }
-  const failed = [];
-  for (const s of page.subs) {
-    const known = Object.values(state.subs).find((x2) => x2.url === s.url && x2.publishedAt === s.publishedAt);
-    if (known) continue;
-    try {
-      const bytes = await download(s.url);
-      const doc = parseSubs(readDocx(bytes), s.title, today);
-      const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today);
-      if (ev) events.push(ev);
-    } catch (e) {
-      failed.push(`${s.title}: ${String(e)}`);
+  if (page) {
+    if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10))) {
+      try {
+        const bytes = await download(page.timetableUrl);
+        const hash = await sha(bytes);
+        if (!state.timetable || state.timetable.hash !== hash) {
+          const data = parseTimetable(readXlsx(bytes));
+          if (!data.groups.length) throw new Error("\u0432 \u0444\u0430\u0439\u043B\u0435 \u043D\u0435 \u043D\u0430\u0448\u043B\u043E\u0441\u044C \u043D\u0438 \u043E\u0434\u043D\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B");
+          if (state.timetable) events.push({ type: "timetable" });
+          state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now };
+        } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now };
+      } catch (e) {
+        problems.push(`\u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435: ${String(e)}`);
+      }
     }
+    const unreadable = (s) => {
+      const old = state.unread[s.url];
+      if (old && old.publishedAt === s.publishedAt) return;
+      const date = parseRuDate(s.title, today).date;
+      state.unread[s.url] = { title: s.title, url: s.url, date, publishedAt: s.publishedAt };
+      if (!date || date >= today) events.push({ type: "unread", title: s.title, url: s.url });
+    };
+    for (const s of page.subs) {
+      const stamp = s.publishedAt ?? "";
+      if (state.seen[s.url] === stamp) continue;
+      let bytes;
+      try {
+        bytes = await download(s.url);
+      } catch (e) {
+        problems.push(`${s.title}: ${String(e)}`);
+        continue;
+      }
+      try {
+        const doc = parseSubs(readDocx(bytes), s.title, today);
+        if (!doc.date) throw new Error("\u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043D\u044F\u0442\u044C, \u043D\u0430 \u043A\u0430\u043A\u043E\u0439 \u0434\u0435\u043D\u044C \u0437\u0430\u043C\u0435\u043D\u044B");
+        const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today);
+        if (ev) events.push(ev);
+        state.seen[s.url] = stamp;
+        delete state.unread[s.url];
+      } catch (e) {
+        problems.push(`${s.title}: ${String(e)}`);
+        unreadable(s);
+      }
+    }
+    for (const s of page.unreadable) unreadable(s);
+    const live = new Set([...page.subs, ...page.unreadable].map((s) => s.url));
+    for (const u of Object.keys(state.seen)) if (!live.has(u)) delete state.seen[u];
+    for (const u of Object.keys(state.unread)) if (!live.has(u) || (state.unread[u].date ?? today) < today) delete state.unread[u];
   }
   prune(state, today);
-  await saveState(state);
-  report.events = events.map((e) => e.type === "subs" ? `${e.type}:${e.date}${e.again ? ":again" : ""}` : e.type);
-  if (failed.length) report.failed = failed;
-  let sent = 0;
-  if (events.length && state.timetable && env("TELEGRAM_BOT_TOKEN")) {
-    const users = await db("/sched_users?grp=not.is.null&mode=neq.off&select=chat_id,grp,mode");
+  report.events = events.map((e) => e.type === "subs" ? `subs:${e.date}${e.again ? ":again" : ""}` : e.type);
+  if (problems.length) report.problems = problems;
+  if (events.length && state.timetable) {
+    const users = await db("/sched_users?grp=not.is.null&mode=neq.off&blocked=is.false&select=chat_id,grp,mode");
     for (const ev of events) {
       for (const u of users) {
         if (!u.grp || !state.timetable.data.groups.includes(u.grp)) continue;
-        let text;
-        let markup;
-        if (ev.type === "timetable") text = "\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u043E\u0431\u043D\u043E\u0432\u0438\u043B \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435. \u0412 \u0431\u043E\u0442\u0435 \u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u0443\u0436\u0435 \u043D\u043E\u0432\u043E\u0435.";
+        if (ev.type === "timetable") state.outbox.push({ chat: u.chat_id, text: "\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u043E\u0431\u043D\u043E\u0432\u0438\u043B \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435. \u0412 \u0431\u043E\u0442\u0435 \u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u0443\u0436\u0435 \u043D\u043E\u0432\u043E\u0435." });
+        else if (ev.type === "unread") state.outbox.push({ chat: u.chat_id, text: `\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u0432\u044B\u043B\u043E\u0436\u0438\u043B \u0437\u0430\u043C\u0435\u043D\u044B (\xAB${esc(ev.title)}\xBB), \u043D\u043E \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u0430\u0439\u043B \u0443 \u043C\u0435\u043D\u044F \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0435\u0433\u043E \u0441\u0430\u043C\u0438:
+${esc(ev.url)}` });
         else {
-          const cur = state.subs[ev.date].doc;
+          const cur = state.subs[ev.date]?.doc;
+          if (!cur) continue;
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue;
           const v = viewFor(state, u.grp, ev.date);
           if (u.mode === "mine" && v.subs !== "yes" && !ev.again) continue;
-          text = subsText(v, ev.again);
-          markup = openButton(u.grp, ev.date);
+          state.outbox.push({ chat: u.chat_id, text: subsText(v, ev.again), date: ev.date, group: u.grp });
         }
-        const r = await send(u.chat_id, text, markup);
-        if (r.ok) sent++;
-        else if (r.error_code === 403) await putUser({ chat_id: u.chat_id, mode: "off" });
-        await new Promise((done) => setTimeout(done, 40));
       }
     }
   }
+  await saveState(state);
+  let sent = 0;
+  if (env("TELEGRAM_BOT_TOKEN")) {
+    while (state.outbox.length && sent < 600) {
+      const m = state.outbox[0];
+      let r;
+      try {
+        r = await send(m.chat, m.text, m.date && m.group ? openButton(m.group, m.date) : void 0);
+      } catch {
+        break;
+      }
+      if (r.error_code === 429) break;
+      state.outbox.shift();
+      if (r.ok) sent++;
+      else if (r.error_code === 403) await putUser({ chat_id: m.chat, blocked: true });
+      if (sent % 15 === 14) await saveState(state);
+      await new Promise((done) => setTimeout(done, 40));
+    }
+    await saveState(state);
+  }
   report.sent = sent;
+  if (state.outbox.length) report.waiting = state.outbox.length;
   if (env("TELEGRAM_BOT_TOKEN")) {
     const hook = `${env("SUPABASE_URL")}/functions/v1/sched/tg`;
+    const mark = `${hook}#${(await sha(new TextEncoder().encode(env("TELEGRAM_BOT_TOKEN") + env("WEBHOOK_SECRET") + env("APP_URL")))).slice(0, 16)}`;
     const flag = await db("/sched_kv?key=eq.webhook&select=value");
-    if (flag[0]?.value !== hook) {
+    if (flag[0]?.value !== mark) {
       const r = await tg("setWebhook", { url: hook, secret_token: env("WEBHOOK_SECRET"), allowed_updates: ["message", "callback_query"] });
       report.webhook = r.ok ? "set" : r.description;
       if (r.ok) {
-        await db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "webhook", value: hook, updated_at: now }) });
+        await db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "webhook", value: mark, updated_at: now }) });
         await tg("setMyCommands", { commands: [{ command: "today", description: "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F" }, { command: "tomorrow", description: "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u043D\u0430 \u0437\u0430\u0432\u0442\u0440\u0430" }, { command: "subs", description: "\u0417\u0430\u043C\u0435\u043D\u044B" }, { command: "settings", description: "\u0413\u0440\u0443\u043F\u043F\u0430 \u0438 \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F" }] });
         if (env("APP_URL")) await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435", web_app: { url: env("APP_URL") } } });
       }
@@ -1185,7 +1279,8 @@ Deno.serve(async (req) => {
       const state = await loadState();
       const today = minskNow().date;
       const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6)).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]));
-      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, anchor: state.anchor, today, bot: env("BOT_NAME") || null }, 200, { ...CORS, "cache-control": "public, max-age=60" });
+      const unread = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today);
+      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, anchor: state.anchor, today }, 200, { ...CORS, "cache-control": "public, max-age=60" });
     }
     if (route === "tg" && req.method === "POST") {
       if (!env("WEBHOOK_SECRET") || req.headers.get("x-telegram-bot-api-secret-token") !== env("WEBHOOK_SECRET")) return json({ error: "forbidden" }, 403);

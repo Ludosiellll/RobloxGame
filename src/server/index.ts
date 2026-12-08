@@ -3,10 +3,10 @@
 //   POST …/tg    — сообщения от Telegram
 //   POST …/tick  — проверка сайта по расписанию (вызывает база данных)
 
-import { addDays, minskNow, weekOf, weekday } from '../core/dates'
+import { addDays, minskNow, parseRuDate, weekOf, weekday } from '../core/dates'
 import { dayView } from '../core/day'
 import { readDocx } from '../core/docx'
-import { parseSitePage } from '../core/site'
+import { parseSitePage, type SitePage, type SiteSub } from '../core/site'
 import { parseSubs } from '../core/subs'
 import { parseTimetable } from '../core/timetable'
 import { readXlsx } from '../core/xlsx'
@@ -20,7 +20,7 @@ const env = (name: string): string => Deno.env.get(name) ?? ''
 const DB = env('SUPABASE_URL') + '/rest/v1'
 const dbHeaders = (): Record<string, string> => ({ apikey: env('SUPABASE_SERVICE_ROLE_KEY'), authorization: `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`, 'content-type': 'application/json' })
 
-interface User { chat_id: number; grp: string | null; mode: 'all' | 'mine' | 'off' }
+interface User { chat_id: number; grp: string | null; mode: 'all' | 'mine' | 'off'; blocked?: boolean }
 
 async function db(path: string, init: RequestInit = {}): Promise<unknown> {
   const res = await fetch(DB + path, { ...init, headers: { ...dbHeaders(), ...(init.headers as Record<string, string> | undefined) } })
@@ -33,7 +33,7 @@ async function loadState(): Promise<State> {
   return rows[0]?.value ?? emptyState()
 }
 const saveState = (state: State): Promise<unknown> => db('/sched_kv', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key: 'state', value: state, updated_at: new Date().toISOString() }) })
-const getUser = async (chat: number): Promise<User | null> => ((await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode`)) as User[])[0] ?? null
+const getUser = async (chat: number): Promise<User | null> => ((await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked`)) as User[])[0] ?? null
 const putUser = (u: Partial<User> & { chat_id: number }): Promise<unknown> => db('/sched_users', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(u) })
 
 // ---------- Telegram ----------
@@ -71,7 +71,8 @@ const settings = (u: User) => ({
 
 function viewFor(state: State, group: string, date: string) {
   const tt = state.timetable!.data
-  return dayView(tt, group, date, weekOf(date, state.anchor), state.subs[date]?.doc ?? null)
+  // неделя берётся из файла замен на этот день, если он есть: опечатка в другом файле её не испортит
+  return dayView(tt, group, date, state.subs[date]?.doc.week ?? weekOf(date, state.anchor), state.subs[date]?.doc ?? null)
 }
 
 async function onUpdate(update: any): Promise<void> {
@@ -84,7 +85,7 @@ async function onUpdate(update: any): Promise<void> {
     if (data.startsWith('g:')) {
       const group = data.slice(2)
       if (!state.timetable?.data.groups.includes(group)) return void (await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Такой группы нет в расписании' }))
-      await putUser({ chat_id: chat, grp: group })
+      await putUser({ chat_id: chat, grp: group, blocked: false })
       await tg('answerCallbackQuery', { callback_query_id: cb.id })
       await send(chat, `Группа <b>${esc(group)}</b>. Когда колледж выложит замены, я напишу, есть ли они у вашей группы. Расписание — кнопками ниже.`, keyboard(group))
     } else if (data.startsWith('m:')) {
@@ -110,6 +111,9 @@ async function onUpdate(update: any): Promise<void> {
     await putUser({ chat_id: chat, mode: 'all' })
     user = { chat_id: chat, grp: null, mode: 'all' }
   }
+  // человек снова пишет боту — значит, бот не заблокирован
+  if (user.blocked) await putUser({ chat_id: chat, blocked: false })
+  if (user.grp && !state.timetable.data.groups.includes(user.grp)) return void (await send(chat, `Группы ${esc(user.grp)} больше нет в расписании колледжа. Выберите группу заново:`, groupPicker(state)))
   if (text.startsWith('/start') || !user.grp) return void (await send(chat, 'Здесь расписание колледжа с уже учтёнными заменами. Выберите свою группу:', groupPicker(state)))
   const today = minskNow().date
   if (text === 'сегодня' || text === '/today') return void (await send(chat, dayText(viewFor(state, user.grp, today)), openButton(user.grp, today)))
@@ -144,75 +148,128 @@ const download = async (url: string): Promise<Uint8Array> => {
 
 async function tick(): Promise<Record<string, unknown>> {
   const state = await loadState()
+  state.seen ??= {}
+  state.unread ??= {}
+  state.outbox ??= []
   const { date: today } = minskNow()
+  const now = new Date().toISOString()
   const report: Record<string, unknown> = {}
   const events: Event[] = []
-  const page = parseSitePage(new TextDecoder().decode(await download(SITE)), SITE)
-  // основное расписание: перечитываем при смене адреса и раз в сутки
-  const now = new Date().toISOString()
-  if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10))) {
-    const bytes = await download(page.timetableUrl)
-    const hash = await sha(bytes)
-    if (!state.timetable || state.timetable.hash !== hash) {
-      const data = parseTimetable(readXlsx(bytes))
-      if (state.timetable) events.push({ type: 'timetable' })
-      state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now }
-    } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now }
+  const problems: string[] = []
+  let page: SitePage | null = null
+  try {
+    page = parseSitePage(new TextDecoder().decode(await download(SITE)), SITE)
+  } catch (e) {
+    problems.push(`сайт: ${String(e)}`)
   }
-  const failed: string[] = []
-  for (const s of page.subs) {
-    const known = Object.values(state.subs).find((x) => x.url === s.url && x.publishedAt === s.publishedAt)
-    if (known) continue
-    try {
-      const bytes = await download(s.url)
-      const doc = parseSubs(readDocx(bytes), s.title, today)
-      const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today)
-      if (ev) events.push(ev)
-    } catch (e) {
-      failed.push(`${s.title}: ${String(e)}`)
+  if (page) {
+    // основное расписание: перечитываем при смене адреса и раз в сутки; если файл не читается — остаётся прежнее
+    if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10))) {
+      try {
+        const bytes = await download(page.timetableUrl)
+        const hash = await sha(bytes)
+        if (!state.timetable || state.timetable.hash !== hash) {
+          const data = parseTimetable(readXlsx(bytes))
+          if (!data.groups.length) throw new Error('в файле не нашлось ни одной группы')
+          if (state.timetable) events.push({ type: 'timetable' })
+          state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now }
+        } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now }
+      } catch (e) {
+        problems.push(`расписание: ${String(e)}`)
+      }
     }
+    // файл выложен, но прочитать его нельзя: об этом надо сказать, а не молчать как будто замен нет
+    const unreadable = (s: SiteSub): void => {
+      const old = state.unread![s.url]
+      if (old && old.publishedAt === s.publishedAt) return
+      const date = parseRuDate(s.title, today).date
+      state.unread![s.url] = { title: s.title, url: s.url, date, publishedAt: s.publishedAt }
+      if (!date || date >= today) events.push({ type: 'unread', title: s.title, url: s.url })
+    }
+    for (const s of page.subs) {
+      const stamp = s.publishedAt ?? ''
+      if (state.seen[s.url] === stamp) continue
+      let bytes: Uint8Array
+      try {
+        bytes = await download(s.url)
+      } catch (e) {
+        problems.push(`${s.title}: ${String(e)}`) // сеть: попробуем при следующей проверке
+        continue
+      }
+      try {
+        const doc = parseSubs(readDocx(bytes), s.title, today)
+        if (!doc.date) throw new Error('не удалось понять, на какой день замены')
+        const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today)
+        if (ev) events.push(ev)
+        state.seen[s.url] = stamp
+        delete state.unread[s.url]
+      } catch (e) {
+        problems.push(`${s.title}: ${String(e)}`)
+        unreadable(s)
+      }
+    }
+    for (const s of page.unreadable) unreadable(s)
+    // помним только то, что сейчас есть на странице
+    const live = new Set([...page.subs, ...page.unreadable].map((s) => s.url))
+    for (const u of Object.keys(state.seen)) if (!live.has(u)) delete state.seen[u]
+    for (const u of Object.keys(state.unread)) if (!live.has(u) || (state.unread[u].date ?? today) < today) delete state.unread[u]
   }
   prune(state, today)
-  await saveState(state)
-  report.events = events.map((e) => (e.type === 'subs' ? `${e.type}:${e.date}${e.again ? ':again' : ''}` : e.type))
-  if (failed.length) report.failed = failed
+  report.events = events.map((e) => (e.type === 'subs' ? `subs:${e.date}${e.again ? ':again' : ''}` : e.type))
+  if (problems.length) report.problems = problems
 
-  // рассылка
-  let sent = 0
-  if (events.length && state.timetable && env('TELEGRAM_BOT_TOKEN')) {
-    const users = (await db('/sched_users?grp=not.is.null&mode=neq.off&select=chat_id,grp,mode')) as User[]
+  // письма сначала записываются в очередь и сохраняются: если рассылка оборвётся, она продолжится при следующей проверке
+  if (events.length && state.timetable) {
+    const users = (await db('/sched_users?grp=not.is.null&mode=neq.off&blocked=is.false&select=chat_id,grp,mode')) as User[]
     for (const ev of events) {
       for (const u of users) {
         if (!u.grp || !state.timetable.data.groups.includes(u.grp)) continue
-        let text: string
-        let markup: unknown
-        if (ev.type === 'timetable') text = 'Колледж обновил основное расписание. В боте и приложении уже новое.'
+        if (ev.type === 'timetable') state.outbox.push({ chat: u.chat_id, text: 'Колледж обновил основное расписание. В боте и приложении уже новое.' })
+        else if (ev.type === 'unread') state.outbox.push({ chat: u.chat_id, text: `Колледж выложил замены («${esc(ev.title)}»), но прочитать файл у меня не получилось. Откройте его сами:\n${esc(ev.url)}` })
         else {
-          const cur = state.subs[ev.date].doc
+          const cur = state.subs[ev.date]?.doc
+          if (!cur) continue
           // перевыложенный файл: пишем только тем, у кого что-то поменялось
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue
           const v = viewFor(state, u.grp, ev.date)
           if (u.mode === 'mine' && v.subs !== 'yes' && !ev.again) continue
-          text = subsText(v, ev.again)
-          markup = openButton(u.grp, ev.date)
+          state.outbox.push({ chat: u.chat_id, text: subsText(v, ev.again), date: ev.date, group: u.grp })
         }
-        const r = await send(u.chat_id, text, markup)
-        if (r.ok) sent++
-        else if (r.error_code === 403) await putUser({ chat_id: u.chat_id, mode: 'off' }) // бота заблокировали
-        await new Promise((done) => setTimeout(done, 40))
       }
     }
   }
+  await saveState(state)
+  let sent = 0
+  if (env('TELEGRAM_BOT_TOKEN')) {
+    while (state.outbox.length && sent < 600) {
+      const m = state.outbox[0]
+      let r: { ok: boolean; error_code?: number }
+      try {
+        r = await send(m.chat, m.text, m.date && m.group ? openButton(m.group, m.date) : undefined)
+      } catch {
+        break // связь с Telegram пропала: остальное уйдёт при следующей проверке
+      }
+      if (r.error_code === 429) break
+      state.outbox.shift()
+      if (r.ok) sent++
+      else if (r.error_code === 403) await putUser({ chat_id: m.chat, blocked: true }) // бота заблокировали; настройка уведомлений остаётся прежней
+      if (sent % 15 === 14) await saveState(state)
+      await new Promise((done) => setTimeout(done, 40))
+    }
+    await saveState(state)
+  }
   report.sent = sent
-  // адрес для сообщений Telegram регистрируется сам, как только появился токен бота
+  if (state.outbox.length) report.waiting = state.outbox.length
+  // адрес для сообщений Telegram регистрируется сам, как только появился или сменился токен бота
   if (env('TELEGRAM_BOT_TOKEN')) {
     const hook = `${env('SUPABASE_URL')}/functions/v1/sched/tg`
+    const mark = `${hook}#${(await sha(new TextEncoder().encode(env('TELEGRAM_BOT_TOKEN') + env('WEBHOOK_SECRET') + env('APP_URL')))).slice(0, 16)}`
     const flag = (await db('/sched_kv?key=eq.webhook&select=value')) as { value: string }[]
-    if (flag[0]?.value !== hook) {
+    if (flag[0]?.value !== mark) {
       const r = await tg('setWebhook', { url: hook, secret_token: env('WEBHOOK_SECRET'), allowed_updates: ['message', 'callback_query'] })
       report.webhook = r.ok ? 'set' : r.description
       if (r.ok) {
-        await db('/sched_kv', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key: 'webhook', value: hook, updated_at: now }) })
+        await db('/sched_kv', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key: 'webhook', value: mark, updated_at: now }) })
         await tg('setMyCommands', { commands: [{ command: 'today', description: 'Расписание на сегодня' }, { command: 'tomorrow', description: 'Расписание на завтра' }, { command: 'subs', description: 'Замены' }, { command: 'settings', description: 'Группа и уведомления' }] })
         if (env('APP_URL')) await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Расписание', web_app: { url: env('APP_URL') } } })
       }
@@ -234,7 +291,8 @@ Deno.serve(async (req) => {
       const state = await loadState()
       const today = minskNow().date
       const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6)).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]))
-      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, anchor: state.anchor, today, bot: env('BOT_NAME') || null }, 200, { ...CORS, 'cache-control': 'public, max-age=60' })
+      const unread = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today)
+      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, anchor: state.anchor, today }, 200, { ...CORS, 'cache-control': 'public, max-age=60' })
     }
     if (route === 'tg' && req.method === 'POST') {
       if (!env('WEBHOOK_SECRET') || req.headers.get('x-telegram-bot-api-secret-token') !== env('WEBHOOK_SECRET')) return json({ error: 'forbidden' }, 403)

@@ -10,14 +10,21 @@ export function fixLatin(s: string): string {
 export const squash = (s: string): string => fixLatin(s.replace(/\s+/g, ' ').replace(/([а-яёa-z])- (?=[а-яё])/g, '$1').trim())
 
 /** Название группы для сравнения: «лх02-26/1» и «ЛХ02-26/1 » — одно и то же. */
-export const groupKey = (s: string): string => s.replace(/\s+/g, '').toUpperCase().replace(/[ACEOPXYBHKMT]/g, (ch) => LATIN[ch] ?? ch)
+export const groupKey = (s: string): string => s.replace(/\s+/g, '').replace(/[–—−‑]/g, '-').toUpperCase().replace(/[ACEOPXYBHKMT]/g, (ch) => LATIN[ch] ?? ch)
 
 /** Замена для группы G относится к группе T, если это она сама или её подгруппа («ЛХ02-26» → «ЛХ02-26/1»). */
 export const groupMatches = (subGroup: string, group: string): boolean => {
+  if (subGroup === '*') return true // объявление для всех групп
   const a = groupKey(subGroup)
   const b = groupKey(group)
   return a === b || b.startsWith(a + '/')
 }
 
 /** «---», «-», пусто — значит «ничего». */
-export const isNone = (s: string): boolean => /^[-–—\s/]*$/.test(s)
+export const isNone = (s: string): boolean => /^[-–—−‑\s/]*$/.test(s)
+
+/** «---/КС» → «КС»: прочерки среди частей, разделённых косой чертой, убираются. */
+export const dropNoneParts = (s: string): string => (s.includes('/') && s.split('/').some(isNone) ? s.split('/').filter((p) => !isNone(p)).join('/') : s)
+
+/** НАДПИСЬ ЗАГЛАВНЫМИ из файла → обычное предложение. Короткие сокращения («ФК», «ОТ») не трогаются. */
+export const sentence = (s: string): string => (s.length > 8 && s === s.toUpperCase() && /[А-ЯЁ]{4}/.test(s) ? s.charAt(0) + s.slice(1).toLowerCase() : s)

@@ -3,26 +3,37 @@
 import { unescapeXml } from './xml'
 
 export interface SiteSub { title: string; url: string; publishedAt: string | null }
-export interface SitePage { timetableUrl: string | null; subs: SiteSub[] }
+export interface SitePage {
+  timetableUrl: string | null
+  subs: SiteSub[]
+  /** записи о заменах, у которых нет файла Word, который можно прочитать (pdf, старый .doc) */
+  unreadable: SiteSub[]
+}
 
 const strip = (s: string): string => unescapeXml(s.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
 
 export function parseSitePage(html: string, base: string): SitePage {
   const abs = (href: string): string => new URL(unescapeXml(href), base).toString()
-  const xlsx = /href="([^"]+\.xlsx?)"/i.exec(html)
-  const subs: SiteSub[] = []
+  const xlsx = /href="([^"]+\.xlsx)"/i.exec(html)
+  const out: SitePage = { timetableUrl: xlsx ? abs(xlsx[1]) : null, subs: [], unreadable: [] }
   const seen = new Set<string>()
-  // заголовок замены, за ним — ссылка на файл Word
-  const re = /<h3[^>]*>([^<]*замен[^<]*)<\/h3>([\s\S]{0,3000}?)href="([^"]+\.docx?)"/gi
-  let m: RegExpExecArray | null
-  while ((m = re.exec(html))) {
-    const url = abs(m[3])
-    if (seen.has(url)) continue
+  // каждая запись — заголовок «Замены на …» и всё до следующего заголовка
+  const heads = [...html.matchAll(/<h3[^>]*>([^<]*замен[^<]*)<\/h3>/gi)]
+  heads.forEach((h, k) => {
+    const from = (h.index ?? 0) + h[0].length
+    const part = html.slice(from, Math.min(heads[k + 1]?.index ?? html.length, from + 4000))
+    const title = strip(h[1])
+    const docx = /href="([^"]+\.docx)"/i.exec(part)
+    const other = /href="([^"]+\.(?:doc|pdf|rtf|odt))"/i.exec(part)
+    const href = docx?.[1] ?? other?.[1]
+    if (!href) return
+    const url = abs(href)
+    if (seen.has(url)) return
     seen.add(url)
     // точное время публикации лежит во встроенных данных страницы рядом с адресом файла
-    const path = m[3].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const path = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const at = new RegExp(`"${path}","(\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z)"`).exec(html)
-    subs.push({ title: strip(m[1]), url, publishedAt: at ? at[1] : null })
-  }
-  return { timetableUrl: xlsx ? abs(xlsx[1]) : null, subs }
+    ;(docx ? out.subs : out.unreadable).push({ title, url, publishedAt: at ? at[1] : null })
+  })
+  return out
 }
