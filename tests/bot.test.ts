@@ -184,19 +184,27 @@ describe('кнопки бота', () => {
     at('2026-12-23T12:00')
     expect((await say(1, 'Завтра'))[0].text).toMatch(/23 декабря[\s\S]*практика/i)
   })
-  it('замены дают не каждый день: на сегодня их уже не будет — так и сказано, без «ещё не выложены» и без каникул', async () => {
+  it('на сайте файла нет, а в колледже замены могут висеть: бот не обещает пары по расписанию', async () => {
     await tick(); publish23(); await tick()
     users.set(1, { chat_id: 1, grp: 'РС02-24', mode: 'all', blocked: false, kb: 9 })
     at('2026-12-23T12:00')
-    expect((await say(1, 'Завтра'))[0].text).toContain('Замены ещё не выложены')
+    const tomorrow = (await say(1, 'Завтра'))[0].text
+    expect(tomorrow).toContain('Замены ещё не выложены')
+    expect(tomorrow).toContain('Ищите в чате общаги')
     // три учебных дня подряд без файла (24, 26 и 28 декабря) — так бывало 12–15 и 18–21 декабря
     for (const t of ['2026-12-24T09:00', '2026-12-28T09:00']) {
       at(t)
       const text = (await say(1, 'Сегодня'))[0].text
-      expect(text).toContain('Замен на сегодня не выкладывали')
+      expect(text).toContain('На сайте замен на сегодня нет')
+      expect(text).toContain('Ищите в чате общаги')
       expect(text).not.toMatch(/ещё не выложены|каникулы/)
     }
-    expect((await say(1, 'Замены'))[0].text).toMatch(/не каждый день/)
+    const subs = (await say(1, 'Замены'))[0].text
+    expect(subs).toContain('Ищите в чате общаги')
+    expect(subs).not.toContain('по расписанию')
+    // файл на сайте есть — про чат не напоминаем
+    at('2026-12-23T08:00')
+    expect((await say(1, 'Сегодня'))[0].text).not.toContain('общаги')
   })
   it('файлов нет больше учебной недели: бот предупреждает, что могут быть каникулы', async () => {
     await tick(); publish23(); await tick()

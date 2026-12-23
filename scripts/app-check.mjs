@@ -121,10 +121,12 @@ const all = [
   async function день_без_замен() {
     const d = await phone(); let p = await d.open(q({ g: 'РС02-24', now: '2026-12-24T09:00' }))
     const today = await text(p, '.status')
+    const board = (await text(p)).includes('Ищите в чате общаги')
+    await p.screenshot({ path: join(out, 'n6.png') })
     await p.click('[data-date="2026-12-26"]'); const later = await text(p, '.status')
     await p.click('[data-date="2026-12-21"]'); const past = await text(p, '.status')
     await p.click('[data-date="2026-12-24"]'); const all = await text(p)
-    return today === 'Замен на сегодня не выкладывали' && later === 'Замены ещё не выложены' && past === 'Замен не выкладывали' && !all.includes('каникулы')
+    return board && today === 'На сайте замен на сегодня нет' && later === 'Замены ещё не выложены' && past === 'На сайте замен не было' && !all.includes('каникулы')
   },
   async function все_группы() {
     const d = await phone(); const p = await d.open(q({ g: 'РС02-24', now }))

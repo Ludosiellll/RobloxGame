@@ -4,7 +4,7 @@
 import './styles.css'
 import { addDays, cap, dayMonth, dayName, dayShort, fromMin, minskNow, mondayOf, toMin, validIso, weekName, weekOf, weekday, type Week } from '../core/dates'
 import { dayView, type DayView, type Item, type ViewPair } from '../core/day'
-import { dayHint, noFile, onDay } from '../core/hints'
+import { ASK_CHAT, dayHint, noFile, onDay } from '../core/hints'
 import { nextStudyDay } from '../core/holidays'
 import type { SubsDoc } from '../core/subs'
 import { calm } from '../core/text'
@@ -189,7 +189,7 @@ function subsHtml(): string {
   const lost = (d.unread ?? []).filter((u) => !u.date || u.date >= today).map((u) => `<div class="empty" style="margin-top:12px;color:var(--ink)">${esc(u.title || 'Замены')}: файл выложен, но прочитать его не получилось. <a href="${esc(u.url)}" target="_blank" rel="noopener" style="font-weight:700">Открыть файл</a></div>`).join('')
   if (!dates.length) {
     if (lost) return lost
-    return `<div class="empty" style="margin-top:16px">Новых замен на сайте нет. На ${onDay(nextStudyDay(addDays(today, 1)), today)} их ещё не выложили. Колледж даёт замены не каждый день: если их не будет, пары по расписанию.</div>`
+    return `<div class="empty" style="margin-top:16px">Новых замен на сайте нет. На ${onDay(nextStudyDay(addDays(today, 1)), today)} их ещё не выложили. ${ASK_CHAT}</div>`
   }
   const blocks = dates.map((date) => {
     const head = `<h2 class="day"><span>${cap(dayName(date))}, ${dayMonth(date)}${date === today ? ' · сегодня' : ''}</span><small>${weekName(weekAt(date))}</small></h2>`

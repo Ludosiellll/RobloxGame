@@ -8,7 +8,7 @@ import { addDays, minskNow, parseRuDate, weekOf } from '../core/dates'
 import { bindGroups } from '../core/bind'
 import { dayView } from '../core/day'
 import { readDocx } from '../core/docx'
-import { dayHint, onDay } from '../core/hints'
+import { ASK_CHAT, dayHint, onDay } from '../core/hints'
 import { dayOff, nextStudyDay } from '../core/holidays'
 import { parseSitePage, type SitePage, type SiteSub } from '../core/site'
 import { parseSubs } from '../core/subs'
@@ -152,7 +152,7 @@ async function onUpdate(update: any): Promise<void> {
     const dates = Object.keys(state.subs).filter((d) => d >= today).sort()
     const lost = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today)
     for (const u of lost) await send(chat, `«${esc(u.title || 'Замены')}»: файл выложен, но прочитать его у меня не получилось. Откройте его сами:\n${esc(u.url)}`)
-    if (!dates.length && !lost.length) return void (await send(chat, `Новых замен на сайте нет. На ${onDay(study, today)} их ещё не выложили — напишу, когда появятся. Колледж даёт замены не каждый день: если их не будет, пары по расписанию.`))
+    if (!dates.length && !lost.length) return void (await send(chat, `Новых замен на сайте нет. На ${onDay(study, today)} их ещё не выложили — напишу, когда появятся. ${ASK_CHAT}`))
     for (const d of dates) await answer(user, subsText(viewFor(state, user.grp, d)).replace(/^Выложили замены/, 'Замены'), d)
     return
   }
