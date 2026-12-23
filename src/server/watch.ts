@@ -6,7 +6,7 @@ import { groupMatches } from '../core/text'
 import type { Timetable } from '../core/timetable'
 
 /** Версия разбора файлов: после исправления ошибок увеличивается, и уже прочитанные файлы разбираются заново. */
-export const PARSER = 3
+export const PARSER = 4
 /** Откуда файл: title — заголовок на сайте; day — названный в заголовке день недели, если он не сходится с датой. */
 export interface Source { url: string; publishedAt: string | null; hash: string; title?: string; day?: number }
 export interface StoredSubs extends Source { doc: SubsDoc; v?: number }
@@ -21,7 +21,7 @@ export interface State {
   /** выложенные замены, которые не удалось прочитать: адрес → запись */
   unread?: Record<string, Lost>
   /** о каких нечитаемых файлах уже написали: адрес → время публикации и день, когда написали. Запись может исчезнуть со страницы и вернуться */
-  told?: Record<string, { at: string | null; on: string }>
+  told?: Record<string, { at: string | null; on: string; /** писали, что файл не открывается, а не что он не читается */ gone?: boolean }>
   /** файлы, которые не скачиваются: адрес → с какого времени */
   failed?: Record<string, string>
   /** прежнее место очереди писем; теперь она хранится отдельно */

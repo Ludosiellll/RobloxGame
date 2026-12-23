@@ -65,8 +65,8 @@ main { flex: 1; padding: 0 16px calc(96px + env(safe-area-inset-bottom, 0px)); }
 .foot a { font-weight: 600; color: var(--ink); }
 
 h2.day { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 20px 4px 8px; font-size: 18px; font-weight: 800; }
-h2.day small { flex: none; font-size: 13px; font-weight: 600; color: var(--dim); white-space: nowrap; }
-h2.day small.is-yes { color: var(--ink); background: var(--yellow); padding: 2px 8px; border-radius: 10px; }
+h2.day small { min-width: 0; font-size: 13px; font-weight: 600; color: var(--dim); text-align: right; }
+h2.day small.is-yes { flex: none; white-space: nowrap; color: var(--ink); background: var(--yellow); padding: 2px 8px; border-radius: 10px; }
 .rows { border-radius: 20px; background: var(--block); padding: 4px 16px; width: 100%; text-align: left; display: block; }
 .row { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
 .row:first-child { border-top: 0; }

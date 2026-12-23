@@ -162,6 +162,7 @@ var courseOf = (s) => {
 };
 function bindGroups(doc, tt) {
   const resolve = (name) => {
+    if (name === "*") return tt.groups;
     const course = courseOf(name);
     if (course !== null) return tt.groups.filter((g) => tt.courses?.[g] === course);
     const found = findGroup(name, tt.groups);
@@ -885,14 +886,15 @@ function noFile(k, group, date, today) {
     for (let d = addDays(last, 1); d <= today && quiet < QUIET; d = addDays(d, 1)) if (!dayOff(d)) quiet++;
   }
   const holidays = quiet >= QUIET;
-  const notes = !last || holidays ? [] : k.subs[last].doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group)) && !over(n.text, date, last)).map((n) => calm(n.text));
+  const notes = !last || holidays || date > addDays(today, 7) ? [] : k.subs[last].doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group)) && !over(n.text, date, last)).map((n) => calm(n.text));
   const practice = notes.length ? `\u0412 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u0437\u0430\u043C\u0435\u043D\u0430\u0445 (\u043D\u0430 ${dayMonth(last)}) \u0443 \u0433\u0440\u0443\u043F\u043F\u044B \u0441\u0442\u043E\u044F\u043B\u043E: \xAB${notes.join("; ")}\xBB. \u041E\u0431\u044B\u0447\u043D\u044B\u0445 \u043F\u0430\u0440 \u043C\u043E\u0436\u0435\u0442 \u043D\u0435 \u0431\u044B\u0442\u044C.` : "";
+  const doubt = holidays || !!practice;
   const near = date === today || date === nextStudyDay(addDays(today, 1));
   const lost = k.unread?.find((u) => u.date === date);
-  if (lost) return { kind: "unread", status: `\u0417\u0430\u043C\u0435\u043D\u044B \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B, \u043D\u043E \u0444\u0430\u0439\u043B \u043D\u0435 ${lost.gone ? "\u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F" : "\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F"}`, hint: practice, url: lost.url };
-  if (k.down && near) return { kind: "down", status: "\u0421\u0430\u0439\u0442 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430 \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F", hint: practice || downText(k.down, today) };
-  if (holidays) return { kind: "holidays", status, hint: `\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043D\u0435\u0442 \u043D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D \u0441 ${dayMonth(last)}. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u0441\u0435\u0439\u0447\u0430\u0441 \u043A\u0430\u043D\u0438\u043A\u0443\u043B\u044B. \u0415\u0441\u043B\u0438 \u043D\u0435\u0442, \u0438\u0449\u0438\u0442\u0435 \u0437\u0430\u043C\u0435\u043D\u044B \u0432 \u0447\u0430\u0442\u0435 \u043E\u0431\u0449\u0430\u0433\u0438.` };
-  if (practice) return { kind: "practice", status, hint: practice };
+  if (lost) return { kind: "unread", status: `\u0417\u0430\u043C\u0435\u043D\u044B \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B, \u043D\u043E \u0444\u0430\u0439\u043B \u043D\u0435 ${lost.gone ? "\u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F" : "\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F"}`, hint: practice, url: lost.url, doubt };
+  if (k.down && near) return { kind: "down", status: "\u0421\u0430\u0439\u0442 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430 \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F", hint: practice || downText(k.down, today), doubt };
+  if (holidays) return { kind: "holidays", status, hint: `\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043D\u0435\u0442 \u043D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D \u0441 ${dayMonth(last)}. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u0441\u0435\u0439\u0447\u0430\u0441 \u043A\u0430\u043D\u0438\u043A\u0443\u043B\u044B. \u0415\u0441\u043B\u0438 \u043D\u0435\u0442, \u0438\u0449\u0438\u0442\u0435 \u0437\u0430\u043C\u0435\u043D\u044B \u0432 \u0447\u0430\u0442\u0435 \u043E\u0431\u0449\u0430\u0433\u0438.`, doubt };
+  if (practice) return { kind: "practice", status, hint: practice, doubt };
   return near ? { kind: "chat", status, hint: ASK_CHAT } : { kind: "", status, hint: "" };
 }
 function dayStatus(v, none) {
@@ -942,6 +944,7 @@ var MANY = /^(\d)\s*([-–—−,;]|и)\s*(\d)\s*\(?([а-яё.]*)\)?$/i;
 var sameAsAbove = (s) => isNone(s) || /^[-–—−/\\"'«»”“„\s]+$/.test(s);
 var NO = /^нет(?:\s+пары?)?$/i;
 var COURSE = /^\d\s*[-–—−]?\s*(?:й\s*)?курс$/i;
+var LIKE = /^[а-яёa-z]{2,3}[^а-яёa-z]*\d/i;
 var GROUP = /^[а-яёa-z]{2,3}\s?\d{1,2}(?:[-–—−]\d{2})?[а-яё]?(?:\/\d)?$/i;
 function spread(cells, starts, columns) {
   if (!starts || !columns || starts[1] !== columns[1]) return null;
@@ -951,21 +954,35 @@ function spread(cells, starts, columns) {
     if (k < 0) return null;
     out[k] = cells[i2];
   }
+  if (!starts.includes(columns[3]) && !isNone(out[2]) && !NO.test(out[2])) [out[2], out[3]] = ["", out[2]];
   return out;
 }
 function parseSubs(doc, siteTitle = "", today = minskNow().date, anchor = null) {
   const title = doc.paragraphs.find((p) => /замен/i.test(p)) ?? siteTitle;
   const date = pickDate(title, siteTitle, today);
   const out = { title: squash(title), date, week: pickWeek(title, siteTitle, date, today, anchor), rows: [], notes: [], unparsed: [] };
-  let group = "";
+  let own = [];
   const none = (x2) => isNone(x2) || NO.test(x2) ? "" : dropNoneParts(x2);
   const plus = (a, b) => !b || a.split(" \u0438 ").includes(b) ? a : a ? `${a} \u0438 ${b}` : b;
+  const lastOf = (group) => {
+    for (let k = out.rows.length - 1; k >= 0; k--) if (out.rows[k].group === group) return out.rows[k];
+  };
   const add = (r) => {
-    const p = out.rows[out.rows.length - 1];
-    if (p && p.group === r.group && p.n === r.n && p.half === r.half && p.subject === r.subject && p.teacher === r.teacher && p.room === r.room && p.kind === r.kind) {
+    const p = lastOf(r.group);
+    if (p && p.n === r.n && p.half === r.half && p.subject === r.subject && p.teacher === r.teacher && p.room === r.room && p.kind === r.kind) {
       p.oldSubject = plus(p.oldSubject, r.oldSubject);
       p.oldTeacher = plus(p.oldTeacher, r.oldTeacher);
     } else out.rows.push(r);
+  };
+  const addAll = (base, one, many) => {
+    if (one) return add({ ...base, n: Number(one[1]), half: one[2] ? Number(one[2]) : 0, kind: one[3].replace(/\./g, "") });
+    if (!many) return;
+    const [a, b] = [Number(many[1]), Number(many[3])];
+    const kind = many[4].replace(/\./g, "");
+    const prev = lastOf(base.group);
+    if (many[2] !== "\u0438" && (b === 1 || b === 2) && (b <= a || prev?.n === a && prev.half === 1)) return add({ ...base, pairRaw: `${a}/${b}${kind}`, n: a, half: b, kind });
+    const list = /[-–—−]/.test(many[2]) && b > a ? Array.from({ length: b - a + 1 }, (_, k) => a + k) : [a, b];
+    for (const n of list) add({ ...base, n, half: 0, kind });
   };
   doc.tables.forEach((table, t) => {
     const grid = doc.grid?.[t];
@@ -980,32 +997,20 @@ function parseSubs(doc, siteTitle = "", today = minskNow().date, anchor = null) 
       const one = PAIR.exec(pairCell);
       const many = MANY.exec(pairCell);
       const everyone = /^(все группы|всем группам|для всех групп)$/i.test(first);
-      const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean);
-      if (!sameGroup && !everyone) group = names[names.length - 1] ?? first;
+      const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean).map((g) => /^\d$/.test(g) && /курс$/i.test(first) ? `${g} \u043A\u0443\u0440\u0441` : g);
+      if (!sameGroup) own = everyone ? ["*"] : names.length && names.every((g) => LIKE.test(g) || COURSE.test(g)) ? names : [first];
       if (cells.length < 7 && (one || many)) cells = spread(cells, grid?.[k], columns) ?? cells;
       const pairs = one || many;
-      if (cells.length >= 7 && pairs && group) {
-        const base = { group, pairRaw: cells[1], room: none(cells[2]), subject: isNone(cells[3]) || NO.test(cells[3]) ? "" : oneSubgroup(cells[3]), teacher: none(cells[4]), oldSubject: none(cells[5]), oldTeacher: none(cells[6]) };
-        if (one) add({ ...base, n: Number(one[1]), half: one[2] ? Number(one[2]) : 0, kind: one[3].replace(/\./g, "") });
-        else if (many) {
-          const [a, b] = [Number(many[1]), Number(many[3])];
-          const kind = many[4].replace(/\./g, "");
-          const prev = out.rows[out.rows.length - 1];
-          if (many[2] !== "\u0438" && (b === 1 || b === 2) && (b <= a || prev?.group === group && prev.n === a && prev.half === 1)) {
-            add({ ...base, pairRaw: `${a}/${b}${kind}`, n: a, half: b, kind });
-            return;
-          }
-          const list = /[-–—−]/.test(many[2]) && b > a ? Array.from({ length: b - a + 1 }, (_, k2) => a + k2) : [a, b];
-          for (const n of list) add({ ...base, n, half: 0, kind });
-        }
+      if (cells.length >= 7 && pairs && own.length) {
+        for (const group of own) addAll({ group, pairRaw: cells[1], room: none(cells[2]), subject: isNone(cells[3]) || NO.test(cells[3]) ? "" : oneSubgroup(cells[3]), teacher: none(cells[4]), oldSubject: none(cells[5]), oldTeacher: none(cells[6]) }, one, many);
         return;
       }
       const text = cells.slice(1).filter((c) => !isNone(c)).join(" ").replace(/^[-–—−\s]+/, "").trim();
-      const groups = everyone ? ["*"] : sameGroup ? group ? [group] : [] : names;
+      const groups = everyone ? ["*"] : sameGroup ? own : names;
       const looksLikeNote = cells.length < 7 && !pairs && text && groups.length && (everyone || sameGroup || names.every((g) => GROUP.test(g) || COURSE.test(g)));
       if (looksLikeNote) {
         out.notes.push({ groups, text });
-      } else out.unparsed.push([sameGroup ? group || "\u0431\u0435\u0437 \u0433\u0440\u0443\u043F\u043F\u044B" : first, ...cells.slice(1)].filter((c) => c && !isNone(c)).join(" \xB7 "));
+      } else out.unparsed.push([sameGroup ? own.join(", ") || "\u0431\u0435\u0437 \u0433\u0440\u0443\u043F\u043F\u044B" : first, ...cells.slice(1)].filter((c) => c && !isNone(c)).join(" \xB7 "));
     });
   });
   return out;
@@ -1318,7 +1323,7 @@ ${v.warn ? `\u0417\u0430\u043C\u0435\u043D \u0434\u043B\u044F ${esc(v.group)} \u
 }
 
 // src/server/watch.ts
-var PARSER = 3;
+var PARSER = 4;
 var emptyState = () => ({ timetable: null, subs: {}, anchor: null });
 var groupPart = (doc, group) => (
   // значения перечислены по порядку: база данных меняет порядок полей, и сравнивать объекты целиком нельзя
@@ -1388,7 +1393,7 @@ async function loadKv() {
 }
 var loadState = async () => (await loadKv()).state;
 var saveKv = (values) => db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(Object.entries(values).map(([key2, value]) => ({ key: key2, value, updated_at: (/* @__PURE__ */ new Date()).toISOString() }))) });
-var getUser = async (chat) => (await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked,kb`))[0] ?? null;
+var getUser = async (chat) => (await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked,kb,grp_at`))[0] ?? null;
 var putUser = (u) => db("/sched_users", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(u) });
 var AVATAR = "goose.jpg";
 async function tg(method, body) {
@@ -1431,12 +1436,13 @@ function viewFor(state, group, date) {
   const tt = state.timetable.data;
   return dayView(tt, group, date, state.subs[date]?.doc.week ?? weekOf(date, state.anchor), state.subs[date]?.doc ?? null);
 }
-function subsLetter(state, u, date, kind) {
+function subsLetter(state, u, date, kind, prev = null) {
   const v = viewFor(state, u.grp, date);
   if (kind === "new" && u.mode === "mine" && v.subs !== "yes" && !v.warn) return null;
-  const end = v.pairs[v.pairs.length - 1]?.items.map((i2) => i2.end).sort().pop();
+  const was = prev ? dayView(state.timetable.data, u.grp, date, v.week, prev).pairs : [];
+  const ends = [...v.pairs, ...was].flatMap((p) => p.items).filter((i2) => i2.end).map((i2) => toMin(i2.end));
   const now = minskNow();
-  if (kind !== "new" && date === now.date && end && now.minutes > toMin(end)) return null;
+  if (kind !== "new" && date === now.date && ends.length && now.minutes > Math.max(...ends)) return null;
   return subsText(v, kind, state.subs[date].url);
 }
 async function onUpdate(update) {
@@ -1452,7 +1458,7 @@ async function onUpdate(update) {
     if (data.startsWith("g:")) {
       const group = data.slice(2);
       if (!state.timetable?.data.groups.includes(group)) return void await tg("answerCallbackQuery", { callback_query_id: cb.id, text: "\u0422\u0430\u043A\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B \u043D\u0435\u0442 \u0432 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0438" });
-      await putUser({ chat_id: chat2, grp: group, blocked: false, kb: KB });
+      await putUser({ chat_id: chat2, grp: group, grp_at: (/* @__PURE__ */ new Date()).toISOString(), blocked: false, kb: KB });
       await tg("answerCallbackQuery", { callback_query_id: cb.id });
       await send(chat2, `\u0413\u0440\u0443\u043F\u043F\u0430 <b>${esc(group)}</b>. \u041A\u043E\u0433\u0434\u0430 \u043A\u043E\u043B\u043B\u0435\u0434\u0436 \u0432\u044B\u043B\u043E\u0436\u0438\u0442 \u0437\u0430\u043C\u0435\u043D\u044B, \u044F \u043D\u0430\u043F\u0438\u0448\u0443, \u0435\u0441\u0442\u044C \u043B\u0438 \u043E\u043D\u0438 \u0443 \u0432\u0430\u0448\u0435\u0439 \u0433\u0440\u0443\u043F\u043F\u044B. \u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u2014 \u043A\u043D\u043E\u043F\u043A\u0430\u043C\u0438 \u043D\u0438\u0436\u0435.`, await keyboard(chat2));
     } else if (data.startsWith("m:")) {
@@ -1531,15 +1537,16 @@ async function tick() {
     await lockAt(`eq.${at}`, (/* @__PURE__ */ new Date(0)).toISOString()).catch((e) => console.error("\u0437\u0430\u043C\u043E\u043A", e));
   }
 }
-async function regroup(state, was, outbox) {
-  const groups = state.timetable.data.groups;
+async function regroup(groups, was) {
+  const letters = [];
   const users = await db("/sched_users?grp=not.is.null&select=chat_id,grp,mode,blocked,kb");
   for (const u of users) {
     if (!u.grp || groups.includes(u.grp)) continue;
     const to = findGroup(u.grp, groups);
     if (to && groups.includes(to)) await putUser({ chat_id: u.chat_id, grp: to });
-    else if (was.includes(u.grp) && u.mode !== "off" && !u.blocked) outbox.push({ chat: u.chat_id, pick: true, grp: u.grp, text: `\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u043E\u0431\u043D\u043E\u0432\u0438\u043B \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435, \u0438 \u0433\u0440\u0443\u043F\u043F\u044B ${esc(u.grp)} \u0432 \u043D\u0451\u043C \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0433\u0440\u0443\u043F\u043F\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0438\u043D\u0430\u0447\u0435 \u044F \u043D\u0435 \u0441\u043C\u043E\u0433\u0443 \u043F\u0440\u0438\u0441\u044B\u043B\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u044B:` });
+    else if (was.includes(u.grp) && u.mode !== "off" && !u.blocked) letters.push({ chat: u.chat_id, pick: true, grp: u.grp, text: `\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u043E\u0431\u043D\u043E\u0432\u0438\u043B \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435, \u0438 \u0433\u0440\u0443\u043F\u043F\u044B ${esc(u.grp)} \u0432 \u043D\u0451\u043C \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0433\u0440\u0443\u043F\u043F\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0438\u043D\u0430\u0447\u0435 \u044F \u043D\u0435 \u0441\u043C\u043E\u0433\u0443 \u043F\u0440\u0438\u0441\u044B\u043B\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u044B:` });
   }
+  return letters;
 }
 function renew(state, m, u, today) {
   if (!u || u.mode === "off" || u.blocked || m.date && m.date < today) return null;
@@ -1583,8 +1590,9 @@ async function check() {
           const data = parseTimetable(readXlsx(bytes));
           if (!data.groups.length) throw new Error("\u0432 \u0444\u0430\u0439\u043B\u0435 \u043D\u0435 \u043D\u0430\u0448\u043B\u043E\u0441\u044C \u043D\u0438 \u043E\u0434\u043D\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B");
           const old = state.timetable;
+          if (old) outbox.push(...await regroup(data.groups, old.data.groups));
           state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now, v: PARSER };
-          if (old) await regroup(state, old.data.groups, outbox);
+          for (const x2 of Object.values(state.subs)) x2.doc = bindGroups(x2.doc, data);
           if (old && old.hash !== hash) events.push({ type: "timetable" });
         } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now };
       } catch (e) {
@@ -1607,7 +1615,7 @@ async function check() {
         state.told[s.url] ??= { at: s.publishedAt, on: today };
         return;
       }
-      state.told[s.url] = { at: s.publishedAt, on: today };
+      state.told[s.url] = { at: s.publishedAt, on: today, ...gone ? { gone } : {} };
       if (file.date >= today) events.push({ type: "unread", file });
     };
     const live = new Set([...page.subs, ...page.unreadable].map((s) => s.url));
@@ -1625,10 +1633,10 @@ async function check() {
         continue;
       }
       delete state.failed[s.url];
-      if (state.unread[s.url]?.gone) {
+      if (state.told[s.url]?.gone) {
         delete state.unread[s.url];
         delete state.told[s.url];
-      }
+      } else if (state.unread[s.url]) delete state.unread[s.url].gone;
       try {
         const hash = await sha(bytes);
         const from = day(s.publishedAt);
@@ -1684,7 +1692,7 @@ ${esc(ev.file.url)}`, { date: ev.file.date });
           if (!cur) continue;
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue;
           const kind = ev.fix ? "fix" : ev.again ? "again" : "new";
-          const text = subsLetter(state, u, ev.date, kind);
+          const text = subsLetter(state, u, ev.date, kind, ev.prev);
           if (text) letter(text, { date: ev.date, grp: u.grp, kind });
         }
       }
@@ -1703,7 +1711,9 @@ ${esc(ev.file.url)}`, { date: ev.file.date });
         for (const u of await db(`/sched_users?chat_id=in.(${chats.join(",")})&select=chat_id,grp,mode,blocked,kb`)) readers.set(u.chat_id, u);
       }
       const m = outbox[0];
-      const fresh = renew(state, m, readers.get(m.chat), today);
+      const reader = readers.get(m.chat);
+      const twin = !!m.grp && reader?.grp !== m.grp && outbox.some((x2, i2) => i2 > 0 && x2.chat === m.chat && x2.date === m.date && !!x2.grp);
+      const fresh = twin ? null : renew(state, m, reader, today);
       if (!fresh) {
         outbox.shift();
         await saveKv({ outbox });
@@ -1790,8 +1800,10 @@ Deno.serve(async (req) => {
       const state = await loadState();
       const groups = state.timetable?.data.groups ?? [];
       let user = await getUser(chat);
-      if (typeof body.group === "string" && groups.includes(body.group) && body.group !== user?.grp) {
-        await putUser({ chat_id: chat, grp: body.group, blocked: false });
+      const at = Date.now() - Math.min(Math.max(Number(body.age) || 0, 0), 1e11);
+      const last = !user?.grp || !user.grp_at || at >= Date.parse(user.grp_at) || Array.isArray(body.over) && body.over.includes(user.grp);
+      if (typeof body.group === "string" && groups.includes(body.group) && body.group !== user?.grp && last) {
+        await putUser({ chat_id: chat, grp: body.group, grp_at: new Date(at).toISOString(), blocked: false });
         user = { chat_id: chat, grp: body.group, mode: user?.mode ?? "all" };
       }
       return json({ group: user?.grp && groups.includes(user.grp) ? user.grp : null, mode: user?.mode ?? "all" }, 200, CORS);

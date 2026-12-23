@@ -13,6 +13,7 @@ const courseOf = (s: string): number | null => {
 export function bindGroups(doc: SubsDoc, tt: Timetable): SubsDoc {
   /** группы расписания, которые имелись в виду; пусто — таких нет */
   const resolve = (name: string): string[] => {
+    if (name === '*') return tt.groups
     const course = courseOf(name)
     if (course !== null) return tt.groups.filter((g) => tt.courses?.[g] === course)
     const found = findGroup(name, tt.groups)

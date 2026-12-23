@@ -93,10 +93,10 @@ function noneFor(date: string): NoFile | null {
   if (date < addDays(today, -6)) return { kind: '', status: 'Замены за прошлые недели не хранятся', hint: '' }
   const t = trust()
   if (t === 'yes' || date < today || none.kind === 'unread') return none
-  return { kind: none.kind === 'practice' ? 'practice' : '', status: UNSURE[t], hint: none.kind === 'practice' ? none.hint : '' }
+  // пока идёт проверка, «ищите в чате» остаётся: это верно в любом случае, и список не прыгает
+  const keep = none.kind === 'practice' || (t === 'checking' && none.kind === 'chat')
+  return { kind: keep ? none.kind : '', status: UNSURE[t], hint: keep ? none.hint : '', doubt: none.doubt }
 }
-/** Похоже, что обычных пар в этот день не будет. */
-const doubtful = (n: NoFile | null): boolean => n?.kind === 'practice' || n?.kind === 'holidays'
 
 function view(date: string): DayView | null {
   const d = state.data
@@ -191,7 +191,7 @@ function dayHtml(): string {
   // объявление (практика, сессия) и пары из файла замен бывают в один день: показываем и то и другое
   const body = `${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${notesHtml(v)}${pairs}` || `<div class="empty">${v.off ? `${esc(v.off)}, пар нет.` : 'В этот день пар нет.'}</div>`
   // на практике и в каникулы обычных пар, скорее всего, нет: «сейчас идёт» было бы неправдой
-  return `${doubtful(none) ? '' : heroHtml(v)}${stripHtml()}${status}<div class="list">${body}</div>${published(state.date, v.warn)}`
+  return `${none?.doubt ? '' : heroHtml(v)}${stripHtml()}${status}<div class="list">${body}</div>${published(state.date, v.warn)}`
 }
 
 // ---------- неделя ----------
@@ -210,7 +210,7 @@ function weekHtml(): string {
   })
   const w = weekAt(mon)
   // практика или каникулы касаются всех оставшихся дней: говорим об этом один раз, над неделей
-  const doubt = [0, 1, 2, 3, 4, 5].map((k) => noneFor(addDays(mon, k))).find(doubtful)
+  const doubt = [0, 1, 2, 3, 4, 5].map((k) => noneFor(addDays(mon, k))).find((n) => (n?.kind === 'practice' || n?.kind === 'holidays') && n.hint)
   return `<div class="strip"><button class="nav" data-date="${addDays(mon, -7)}" aria-label="Прошлая неделя">‹</button><button data-date="${mon}" style="flex-direction:row;gap:6px;font-size:15px;font-weight:600;color:var(--ink)">${mon.slice(0, 7) === addDays(mon, 5).slice(0, 7) ? `${Number(mon.slice(8))}–` : `${dayMonth(mon)} – `}${dayMonth(addDays(mon, 5))}${w ? ' · ' + weekName(w) : ''}</button><button class="nav" data-date="${addDays(mon, 7)}" aria-label="Следующая неделя">›</button></div>${doubt ? `<div class="hint" style="margin-top:12px">${esc(doubt.hint)}</div>` : ''}${days.join('')}`
 }
 
@@ -330,9 +330,7 @@ root.addEventListener('click', (e) => {
     state.picking = false
     store.set('sched.group', ds.group)
     picks++
-    justPicked = true
-    // запоминаем и группу, которая была у бота: если её потом сменят там, тот выбор окажется новее
-    store.set('sched.push', JSON.stringify({ group: ds.group, bot: store.get('sched.bot') || null }))
+    remember(ds.group)
     void syncGroup()
   } else if (ds.pick) state.picking = true
   else if (ds.all) state.all = ds.all === '1'
@@ -358,10 +356,10 @@ document.addEventListener('keydown', (e) => {
 })
 
 /** Запрос к серверу с двумя повторами: он изредка отвечает ошибкой, когда просыпается. */
-async function request(path: string, init: RequestInit): Promise<Response> {
+async function request(path: string, init: () => RequestInit): Promise<Response> {
   for (let left = 2; ; left--) {
     try {
-      const res = await fetch(API + path, { ...init, signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(12000) : undefined })
+      const res = await fetch(API + path, { ...init(), signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(12000) : undefined })
       // отказ (403 и подобное) повторять бесполезно
       if (res.ok || (res.status >= 400 && res.status < 500)) {
         if (!res.ok) throw Object.assign(new Error(String(res.status)), { final: true })
@@ -380,7 +378,7 @@ async function load(): Promise<void> {
   if (loading) return
   loading = true
   try {
-    const text = await (await request('/data', { cache: 'no-store' })).text()
+    const text = await (await request('/data', () => ({ cache: 'no-store' }))).text()
     const data: unknown = JSON.parse(text)
     if (!usable(data)) throw new Error('пусто')
     const changed = store.get('sched.data') !== text || trust() !== 'yes'
@@ -390,6 +388,8 @@ async function load(): Promise<void> {
     store.set('sched.at', String(state.at))
     store.set('sched.data', text)
     if (changed || !root.firstChild) safeRender()
+    // связь есть: самое время отправить выбор, который не дошёл
+    if (pending()) void syncGroup()
   } catch {
     const was = state.error
     state.error = true
@@ -411,79 +411,65 @@ function identity(): { initData: string } | { key: string } | null {
   const key = params.get('u')
   return initData ? { initData } : key ? { key } : null
 }
+/** Выбор, о котором бот ещё не знает. at — когда сделан; sent — его уже отправляли; over — прежние выборы, про которые неизвестно, дошли ли они. */
+interface Pick { group: string; at: number; sent: boolean; over: string[] }
+function pending(): Pick | null {
+  const raw = store.get('sched.push')
+  if (!raw) return null
+  let p: Partial<Pick> | null
+  // прежние версии записывали просто группу или не записывали время
+  try { p = JSON.parse(raw) as Partial<Pick> | null } catch { p = { group: raw } }
+  return typeof p?.group === 'string' ? { group: p.group, at: Number(p.at) || Date.now(), sent: !!p.sent, over: Array.isArray(p.over) ? p.over : [] } : null
+}
+const keepPick = (p: Pick): void => store.set('sched.push', JSON.stringify(p))
+function remember(group: string): void {
+  const was = pending()
+  keepPick({ group, at: Date.now(), sent: false, over: was ? [...was.over, ...(was.sent ? [was.group] : [])].slice(-5) : [] })
+}
+/** сколько раз группу выбирали: ответ на вопрос, заданный до выбора, уже не важен */
+let picks = 0
+/** выборы, которые сейчас в пути; overlap — их было несколько сразу, и порядок, в котором они дошли, неизвестен */
+const flying = new Set<number>()
+let overlap = false
 /**
- * Группа общая для бота и приложения. Выбрали здесь — сообщаем боту; не получилось — запоминаем и сообщим при следующем открытии.
- * Иначе спрашиваем у бота: его группа главная.
+ * Группа общая для бота и приложения, важнее последний выбор: сервер сравнивает время. Выбрали здесь — сообщаем сразу;
+ * не получилось — выбор остаётся в памяти и уйдёт, когда появится связь. Ответ сервера — та группа, которая в силе.
  */
 async function syncGroup(): Promise<void> {
   const who = identity()
-  if (!who) {
-    // скрипт Telegram на месте, а человека нет: это обычная страница, сообщать некому
-    if (tgApp()) store.set('sched.push', '')
-    return
+  if (!who) return // открыто не из Telegram: сообщать некому
+  const n = picks
+  const pick = pending()
+  if (pick) {
+    if (flying.has(pick.at)) return
+    if (flying.size) overlap = true
+    flying.add(pick.at)
+    keepPick({ ...pick, sent: true })
   }
-  // запросы идут по одному: иначе прежний выбор мог бы дойти последним
-  if (syncing) {
-    again = true
-    return
-  }
-  syncing = true
+  let group: string | null | undefined
   try {
-    do {
-      again = false
-      await syncOnce(who)
-    } while (again)
-  } catch { /* без связи группа останется той, что запомнена на устройстве */ } finally {
-    syncing = false
+    // без заголовков: тогда браузер не тратит лишний запрос на разрешение, а keepalive доводит дело до конца, даже если приложение закрыли
+    const res = await request('/me', () => ({ method: 'POST', keepalive: true, body: JSON.stringify(pick ? { ...who, group: pick.group, age: Math.max(0, Date.now() - pick.at), over: pick.over } : who) }))
+    group = ((await res.json()) as { group: string | null }).group
+  } catch { /* без связи группа останется той, что запомнена на устройстве */ }
+  if (pick) {
+    flying.delete(pick.at)
+    if (overlap) {
+      if (flying.size) return
+      // прежний выбор мог дойти позже нового: повторяем последний
+      overlap = false
+      return syncGroup()
+    }
   }
-}
-let syncing = false
-let again = false
-/** сколько раз группу выбирали: ответ на вопрос, заданный до выбора, уже не важен */
-let picks = 0
-let justPicked = false
-/** Выбор, о котором бот ещё не знает. */
-function pending(): { group: string; bot: string | null } | null {
-  const raw = store.get('sched.push')
-  if (!raw) return null
-  try {
-    const p = JSON.parse(raw) as { group?: unknown; bot?: unknown }
-    return typeof p?.group === 'string' ? { group: p.group, bot: typeof p.bot === 'string' ? p.bot : null } : null
-  } catch { return { group: raw, bot: null } } // так записывала прежняя версия
-}
-async function syncOnce(who: { initData: string } | { key: string }): Promise<void> {
-  const ask = async (group?: string): Promise<string | null> => {
-    const res = await request('/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(group ? { ...who, group } : who) })
-    const me = ((await res.json()) as { group: string | null }).group
-    store.set('sched.bot', me ?? '')
-    return me
-  }
-  const adopt = (group: string): void => {
+  if (group === undefined || n !== picks) return
+  if (pick) store.set('sched.push', '')
+  if (group && group !== state.group) {
     state.group = group
     store.set('sched.group', group)
     safeRender()
-  }
-  const n = picks
-  const pick = pending()
-  const quick = justPicked
-  justPicked = false
-  if (pick && !quick) {
-    // выбор остался с прошлого раза: пока не было связи, группу могли сменить в боте
-    const bot = await ask()
-    if (n !== picks) return void (again = true)
-    if (pick.bot && bot && bot !== pick.bot && bot !== pick.group) {
-      store.set('sched.push', '')
-      return adopt(bot)
-    }
-  }
-  const bot = await ask(pick?.group)
-  if (n !== picks) return void (again = true)
-  if (pick) store.set('sched.push', '')
-  else if (bot && bot !== state.group) adopt(bot)
-  else if (!bot && known()) {
-    store.set('sched.push', JSON.stringify({ group: state.group, bot: null }))
-    justPicked = true
-    again = true
+  } else if (!group && !pick && known()) {
+    remember(state.group!)
+    return syncGroup()
   }
 }
 /** Скрипт Telegram грузится отдельно: дожидаемся его недолго. */

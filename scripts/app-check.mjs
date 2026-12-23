@@ -27,22 +27,27 @@ const gate = () => { let open; const shut = new Promise((done) => { open = done 
  */
 async function phone({ group = null, failData = 0, failMe = 0, noStorage = false, tg = null, edit = null, memory = null, slow = {}, clock = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'America/New_York' })
-  const srv = { group, me: [], failData, failMe, slow }
+  // как настоящий сервер: помнит, когда группу выбрали, и из двух выборов оставляет более поздний
+  const srv = { group, at: 0, me: [], failData, failMe, slow, tg, bot(g) { srv.group = g; srv.at = Date.now() } }
   const own = edit ? JSON.stringify(edit(JSON.parse(data))) : data
   if (clock) await ctx.clock.install({ time: new Date(clock) })
   if (memory) await ctx.addInitScript((m) => { for (const [k, v] of Object.entries(m)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v) }, memory)
   if (noStorage) await ctx.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied') } }))
-  await ctx.route('**/telegram-web-app.js', async (r) => { await later(slow.tg ?? 0); await r.fulfill({ contentType: 'text/javascript', body: tg ? `window.Telegram={WebApp:{initData:${JSON.stringify(tg)},ready(){},expand(){}}}` : '' }) })
+  await ctx.route('**/telegram-web-app.js', async (r) => { await later(slow.tg ?? 0); await r.fulfill({ contentType: 'text/javascript', body: srv.tg !== null ? `window.Telegram={WebApp:{initData:${JSON.stringify(srv.tg)},ready(){},expand(){}}}` : '' }) })
   await ctx.route('**/functions/v1/sched/data', async (r) => { await later(slow.data ?? 0); await (srv.failData-- > 0 ? r.fulfill({ status: 503, body: 'upstream connect error' }) : r.fulfill({ body: own, contentType: 'application/json', headers: CORS })) })
   await ctx.route('**/functions/v1/sched/me', async (r) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS })
     if (srv.failMe-- > 0) return r.abort()
     const b = r.request().postDataJSON()
     srv.me.push(b)
-    const had = b.group ?? srv.group // сервер ответил сейчас, а ответ ещё в пути
+    let answer = srv.group // на вопрос сервер ответил сейчас, а ответ ещё в пути
     await later(srv.slow.me?.shift() ?? 0)
-    if (b.group) srv.group = b.group
-    await r.fulfill({ body: JSON.stringify({ group: had, mode: 'all' }), contentType: 'application/json', headers: CORS })
+    if (b.group) {
+      const at = Date.now() - (b.age ?? 0)
+      if (!srv.group || at >= srv.at || b.over?.includes(srv.group)) { srv.group = b.group; srv.at = at }
+      answer = srv.group
+    }
+    await r.fulfill({ body: JSON.stringify({ group: answer, mode: 'all' }), contentType: 'application/json', headers: CORS }).catch(() => {}) // страницу уже закрыли
   })
   const open = async (query) => {
     const page = await ctx.newPage()
@@ -73,7 +78,7 @@ const all = [
     const got = await wait(p, '.group', 'РС02-24')
     await pick(p, 'РС02-23'); await p.waitForTimeout(400)
     const sent = d.srv.group === 'РС02-23' && d.srv.me.every((b) => b.key === '5.key')
-    d.srv.group = 'ЛХ02-24' // сменили в боте
+    d.srv.bot('ЛХ02-24')
     await p.close(); p = await d.open(q({ u: '5.key', now }))
     return got && sent && (await wait(p, '.group', 'ЛХ02-24'))
   },
@@ -171,9 +176,70 @@ const all = [
     let p = await d.open(q({ now })); await wait(p, '.group', 'РС02-24')
     d.srv.failMe = 99
     await pick(p, 'РС02-23'); await p.waitForTimeout(300); await p.close()
-    d.srv.failMe = 0; d.srv.group = 'ЛХ02-24'
+    d.srv.failMe = 0; d.srv.bot('ЛХ02-24')
     p = await d.open(q({ now }))
     return (await wait(p, '.group', 'ЛХ02-24')) && d.srv.group === 'ЛХ02-24'
+  },
+  async function промахнулся_исправился_и_закрыл() {
+    const [shut, open] = gate()
+    const d = await phone({ group: 'РС02-24', tg: 'signed' })
+    let p = await d.open(q({ now })); await wait(p, '.group', 'РС02-24')
+    d.srv.slow.me = [shut]
+    await pick(p, 'РС02-23'); await pick(p, 'РС02-24'); await p.waitForTimeout(300); await p.close()
+    open(); await later(100)
+    p = await d.open(q({ now })); await p.waitForTimeout(500)
+    return d.srv.group === 'РС02-24' && (await text(p, '.group')) === 'РС02-24'
+  },
+  async function выбор_уходит_не_дожидаясь_первого_ответа() {
+    const [shut, open] = gate()
+    const d = await phone({ tg: 'signed', slow: { me: [shut] } })
+    const p = await d.open(q({ g: 'ЛХ02-24', now })); while (!d.srv.me.length) await p.waitForTimeout(50)
+    await pick(p, 'РС02-23'); await p.waitForTimeout(300)
+    const at_once = d.srv.group === 'РС02-23'; open()
+    return at_once
+  },
+  async function выбор_при_плохой_связи_доходит_когда_связь_вернулась() {
+    const d = await phone({ group: 'РС02-24', tg: 'signed', failMe: 99 })
+    const p = await d.open(q({ g: 'ЛХ02-24', now })); await pick(p, 'РС02-23'); await p.waitForTimeout(3500)
+    d.srv.failMe = 0; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(600)
+    return d.srv.group === 'РС02-23' && (await text(p, '.group')) === 'РС02-23'
+  },
+  async function сменил_в_боте_потом_в_приложении_без_связи() {
+    const d = await phone({ group: 'РС02-24', tg: 'signed' })
+    let p = await d.open(q({ now })); await wait(p, '.group', 'РС02-24'); await p.close()
+    d.srv.bot('ЛХ02-24'); d.srv.failMe = 99
+    p = await d.open(q({ now })); await pick(p, 'РС02-23'); await p.waitForTimeout(300); await p.close()
+    d.srv.failMe = 0; p = await d.open(q({ now })); await p.waitForTimeout(500)
+    return d.srv.group === 'РС02-23' && (await text(p, '.group')) === 'РС02-23'
+  },
+  async function кнопка_без_ключа_не_стирает_неотправленный_выбор() {
+    const d = await phone({ group: 'РС02-24', tg: 'signed' })
+    let p = await d.open(q({ now })); await wait(p, '.group', 'РС02-24')
+    d.srv.failMe = 99; await pick(p, 'РС02-23'); await p.waitForTimeout(300); await p.close()
+    d.srv.failMe = 0; d.srv.tg = ''
+    p = await d.open(q({ g: 'РС02-24', now })); await p.waitForTimeout(400); await p.close()
+    d.srv.tg = 'signed'; p = await d.open(q({ now })); await p.waitForTimeout(500)
+    return d.srv.group === 'РС02-23' && (await text(p, '.group')) === 'РС02-23'
+  },
+  async function файл_прочитан_не_весь_неделя_не_ездит_вбок() {
+    const d = await phone({ edit: (x) => { x.subs['2026-12-28'] = structuredClone(x.subs['2026-12-23']); Object.assign(x.subs['2026-12-28'].doc, { rows: [], notes: [], unparsed: ['РС02-42 · 2 · 7 · История'] }); return x } })
+    const p = await d.open(q({ g: 'РС02-24', now, d: '2026-12-28' })); await p.click('[data-tab="week"]')
+    let ok = (await text(p)).includes('прочитан не весь')
+    for (const width of [320, 360, 390, 430]) { await p.setViewportSize({ width, height: 700 }); ok &&= await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth) }
+    await p.setViewportSize({ width: 360, height: 700 }); await p.screenshot({ path: join(out, 'n12.png') })
+    return ok
+  },
+  async function практика_и_сайт_лежит_карточки_сейчас_нет() {
+    const d = await phone({ edit: (x) => ({ ...x, down: '2026-12-24T05:10:00.000Z' }) }); const p = await d.open(q({ g: 'ТЭ13-23', now: '2026-12-24T10:20' }))
+    return !(await p.$('.hero.is-on')) && (await text(p)).includes('«Практика»')
+  },
+  async function возвращение_в_приложение_без_скачка() {
+    const [shut, open] = gate()
+    const d = await phone({ memory: { 'sched.data': data, 'sched.at': '1000', 'sched.group': 'РС02-24' }, slow: { data: shut } })
+    const p = await d.open(q({ now: '2026-12-24T09:00' })); const top = () => p.evaluate(() => document.querySelector('.pair').getBoundingClientRect().top)
+    const [status, before] = [await text(p, '.status'), await top()]
+    open(); const fresh = await wait(p, '.status', 'На сайте замен на сегодня нет')
+    return status === 'Проверяю замены…' && fresh && before === (await top())
   },
   async function без_связи_не_утверждает_что_замен_нет() {
     const d = await phone({ failData: 99, memory: { 'sched.data': data, 'sched.at': '1000', 'sched.group': 'РС02-24' } })

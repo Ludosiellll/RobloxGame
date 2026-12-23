@@ -25,6 +25,8 @@ let log: Row[]
 let calls: Call[]
 let photos: FormData[]
 let site: { page: string; files: Record<string, Uint8Array>; down?: boolean }
+/** какие запросы к базе срываются */
+let broken: (url: URL, init: RequestInit) => boolean
 let telegram: (method: string, body: Row) => { status?: number; json: Row } | 'offline'
 const jsonb = <T>(x: T): T => JSON.parse(JSON.stringify(x), (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v)) as T
 const entry = (title: string, name: string, at = ''): string => `<h3 class="t">${title}</h3><a href="/uploads/schedule/${name}">Скачать</a><script>["\\u002Fuploads\\u002Fschedule\\u002F${name}","${at}"]</script>`
@@ -44,6 +46,7 @@ vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
     return new Response(JSON.stringify(r.json), { status: r.status ?? 200 })
   }
   if (url.hostname === 'db.test') {
+    if (broken(url, init)) return new Response('upstream connect error', { status: 503 })
     const table = url.pathname.split('/').pop()
     const list = (x: any): any[] => (Array.isArray(x) ? x : [x])
     if (table === 'sched_kv') {
@@ -91,6 +94,7 @@ const appKey = (m: Row): string => { const b = m.reply_markup.keyboard.flat().fi
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
+  broken = () => false
   kv = new Map(); kvAt = new Map(); users = new Map(); log = []; calls = []; photos = []
   telegram = () => ({ json: { ok: true, result: {} } })
   site = { page: page(entry('Замены на 22 декабря (вторник) верхняя неделя 2026 года', 'a22.docx', '2026-12-21T14:10:00.000Z')), files: { 'main.xlsx': file('sched.xlsx'), 'a22.docx': file('subs-2026-12-22.docx'), 'a23.docx': file('subs-2026-12-23.docx') } }
@@ -318,6 +322,51 @@ describe('сбои и ошибки колледжа', () => {
     telegram = () => ({ json: { ok: true } })
     expect((await tick()).sent).toBe(1)
   })
+  it('база не ответила во время обновления расписания: следующая проверка всё доделает', async () => {
+    await tick(); sub(1, 'РС02-24'); sub(2, 'ТЭ13-23')
+    site.files['v2.xlsx'] = edited('sched.xlsx', 'xl/sharedStrings.xml', (x) => x.replace('ТЭ13-23', 'ТЭ13-33'))
+    site.page = site.page.replace('main.xlsx', 'v2.xlsx')
+    broken = (u, i) => u.pathname.endsWith('sched_users') && !i.method
+    await tick().catch(() => null)
+    broken = () => false
+    await tick()
+    expect(texts(1)).toEqual([expect.stringContaining('обновил основное расписание')])
+    expect(texts(2)).toEqual([expect.stringContaining('больше нет')])
+  })
+  it('группу переименовали, а замены на завтра уже лежат: они не пропадают', async () => {
+    await tick(); publish23(); await tick(); sub(1, 'РС02-24')
+    site.files['v2.xlsx'] = edited('sched.xlsx', 'xl/sharedStrings.xml', (x) => x.replace('РС02-24', 'РСО2-24'))
+    site.page = site.page.replace('main.xlsx', 'v2.xlsx'); await tick()
+    expect(users.get(1)!.grp).toBe('РСО2-24')
+    expect((await say(1, 'Завтра'))[0].text).toContain('Замены: 3 пары')
+  })
+  it('нечитаемый файл то скачивается, то нет: письмо о нём одно', async () => {
+    await tick(); sub(1, 'РС02-24')
+    site.files['bad.docx'] = new Uint8Array([1]); site.page = page(entry(T23, 'bad.docx', '2026-12-22T14:00:00.000Z')); at('2026-12-22T17:30'); await tick()
+    for (const h of ['18', '20']) {
+      const f = site.files['bad.docx']; delete site.files['bad.docx']; kv.get('state').seen = {}
+      at(`2026-12-22T${h}:00`); await tick(); at(`2026-12-22T${h}:40`); await tick()
+      site.files['bad.docx'] = f; at(`2026-12-22T${h}:50`); await tick()
+    }
+    expect(texts(1)).toHaveLength(1)
+  })
+  it('последнюю пару, которую ставили, убрали: письмо приходит, хотя оставшиеся пары уже кончились', async () => {
+    const T16 = 'Замены на 16 декабря (среда) нижняя неделя 2026 года'
+    site.files['a16.docx'] = file('subs-2026-12-16.docx')
+    site.page = page(entry(T16, 'a16.docx', '2026-12-15T14:00:00.000Z')); at('2026-12-15T17:05'); await tick(); sub(1, 'ЛХ02-25')
+    expect((await say(1, 'Завтра'))[0].text).toContain('4 пара')
+    site.files['b16.docx'] = docx('subs-2026-12-16.docx', (x) => { const [head, ...rows] = x.split(/(?=<w:tr[ >])/); const k = rows.findIndex((r) => r.includes('Охрана труда')); return [head, ...rows.filter((_, i) => i !== k)].join('') })
+    site.page = page(entry(T16, 'b16.docx', '2026-12-16T10:50:00.000Z')); at('2026-12-16T13:55'); await tick()
+    expect(texts(1).at(-1)).toContain('Замены изменились')
+    expect(texts(1).at(-1)).not.toContain('Охрана труда')
+  })
+  it('в очереди два письма об одном дне, а группу сменили: придёт одно', async () => {
+    await tick(); sub(1, 'РС02-24'); publish23(); telegram = () => 'offline'; await tick()
+    site.files['b23.docx'] = docx('subs-2026-12-23.docx', (x) => x.replaceAll('Довнар', 'Иванов')); site.page = page(entry(T23, 'b23.docx', '2026-12-22T15:00:00.000Z')); at('2026-12-22T18:05'); await tick()
+    expect(kv.get('outbox')).toHaveLength(2)
+    telegram = () => ({ json: { ok: true } }); users.get(1)!.grp = 'РС02-23'; await tick()
+    expect(texts(1)).toHaveLength(1)
+  })
   it('две проверки одновременно: каждый получает одно письмо', async () => {
     await tick(); sub(1, 'РС02-24'); publish23()
     const both = await Promise.all([tick(), tick()])
@@ -342,6 +391,31 @@ describe('сбои и ошибки колледжа', () => {
       const data = await (await handler(new Request('https://f/sched/data'))).json() as Row
       expect(Object.keys(data.subs)).toEqual(['2026-12-23'])
     }
+  })
+})
+
+describe('группу выбирают и в боте, и в приложении: важнее последний выбор', () => {
+  const min = 60000
+  const group = async (chat: number, body: Row = {}): Promise<string | null> => (await me({ key: appKey((await say(chat, 'что'))[0]), ...body })).json.group
+  it('отложенный выбор приложения против выбора в боте', async () => {
+    await tick(); await press(1, 'g:РС02-24')
+    at('2026-12-21T18:00'); await press(1, 'g:ЛХ02-24')
+    at('2026-12-21T18:10')
+    expect(await group(1, { group: 'РС02-23', age: 30 * min })).toBe('ЛХ02-24') // выбрал раньше, чем в боте
+    expect(await group(1, { group: 'РС02-23', age: 5 * min })).toBe('РС02-23') // позже
+    expect(await group(1)).toBe('РС02-23')
+  })
+  it('промахнулся и сразу исправился: первый выбор дошёл позже второго, но важнее второй', async () => {
+    await tick(); await press(1, 'g:РС02-24')
+    expect(await group(1, { group: 'РС02-23', age: 0 })).toBe('РС02-23')
+    expect(await group(1, { group: 'ПМ04-24', age: 2000 })).toBe('РС02-23')
+    expect(await group(1, { group: 'ПМ04-24', age: 2000, over: ['РС02-23'] })).toBe('ПМ04-24')
+  })
+  it('прежняя версия приложения и мусор вместо времени: выбор принимается как сделанный сейчас', async () => {
+    await tick(); await press(1, 'g:РС02-24')
+    expect(await group(1, { group: 'РС02-23' })).toBe('РС02-23')
+    expect(await group(1, { group: 'ПМ04-24', age: 'x', over: 5 })).toBe('ПМ04-24')
+    expect(await group(1, { group: 'нет такой' })).toBe('ПМ04-24')
   })
 })
 

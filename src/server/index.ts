@@ -11,7 +11,7 @@ import { readDocx } from '../core/docx'
 import { ASK_CHAT, downText, noFile, onDay, type Known } from '../core/hints'
 import { dayOff, nextStudyDay } from '../core/holidays'
 import { parseSitePage, type SitePage, type SiteSub } from '../core/site'
-import { parseSubs } from '../core/subs'
+import { parseSubs, type SubsDoc } from '../core/subs'
 import { findGroup } from '../core/text'
 import { parseTimetable } from '../core/timetable'
 import { readXlsx } from '../core/xlsx'
@@ -26,7 +26,7 @@ const env = (name: string): string => Deno.env.get(name) ?? ''
 const DB = env('SUPABASE_URL') + '/rest/v1'
 const dbHeaders = (): Record<string, string> => ({ apikey: env('SUPABASE_SERVICE_ROLE_KEY'), authorization: `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`, 'content-type': 'application/json' })
 
-interface User { chat_id: number; grp: string | null; mode: 'all' | 'mine' | 'off'; blocked?: boolean; kb?: number }
+interface User { chat_id: number; grp: string | null; mode: 'all' | 'mine' | 'off'; blocked?: boolean; kb?: number; /** когда выбрана группа */ grp_at?: string | null }
 /** Версия кнопок под полем ввода: увеличивается, когда они меняются, и бот присылает их заново. */
 const KB = 9
 
@@ -57,7 +57,7 @@ async function loadKv(): Promise<{ state: State; outbox: Letter[]; /** с как
 const loadState = async (): Promise<State> => (await loadKv()).state
 /** Все записи сохраняются одним запросом: либо все, либо ни одной. */
 const saveKv = (values: Record<string, unknown>): Promise<unknown> => db('/sched_kv', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(Object.entries(values).map(([key, value]) => ({ key, value, updated_at: new Date().toISOString() }))) })
-const getUser = async (chat: number): Promise<User | null> => ((await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked,kb`)) as User[])[0] ?? null
+const getUser = async (chat: number): Promise<User | null> => ((await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked,kb,grp_at`)) as User[])[0] ?? null
 const putUser = (u: Partial<User> & { chat_id: number }): Promise<unknown> => db('/sched_users', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(u) })
 
 // ---------- Telegram ----------
@@ -114,13 +114,14 @@ function viewFor(state: State, group: string, date: string) {
 }
 
 /** Сообщение о заменах для подписчика; null — он просил писать только о своих, а у его группы их нет. */
-function subsLetter(state: State, u: User, date: string, kind: Kind): string | null {
+function subsLetter(state: State, u: User, date: string, kind: Kind, prev: SubsDoc | null = null): string | null {
   const v = viewFor(state, u.grp!, date)
   if (kind === 'new' && u.mode === 'mine' && v.subs !== 'yes' && !v.warn) return null
-  // поправка к сегодняшнему дню после занятий уже никому не нужна
-  const end = v.pairs[v.pairs.length - 1]?.items.map((i) => i.end).sort().pop()
+  // поправка к сегодняшнему дню после занятий уже никому не нужна. Но если последнюю пару убрали, её ещё ждут
+  const was = prev ? dayView(state.timetable!.data, u.grp!, date, v.week, prev).pairs : []
+  const ends = [...v.pairs, ...was].flatMap((p) => p.items).filter((i) => i.end).map((i) => toMin(i.end))
   const now = minskNow()
-  if (kind !== 'new' && date === now.date && end && now.minutes > toMin(end)) return null
+  if (kind !== 'new' && date === now.date && ends.length && now.minutes > Math.max(...ends)) return null
   return subsText(v, kind, state.subs[date].url)
 }
 
@@ -137,7 +138,7 @@ async function onUpdate(update: any): Promise<void> {
     if (data.startsWith('g:')) {
       const group = data.slice(2)
       if (!state.timetable?.data.groups.includes(group)) return void (await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Такой группы нет в расписании' }))
-      await putUser({ chat_id: chat, grp: group, blocked: false, kb: KB })
+      await putUser({ chat_id: chat, grp: group, grp_at: new Date().toISOString(), blocked: false, kb: KB })
       await tg('answerCallbackQuery', { callback_query_id: cb.id })
       await send(chat, `Группа <b>${esc(group)}</b>. Когда колледж выложит замены, я напишу, есть ли они у вашей группы. Расписание — кнопками ниже.`, await keyboard(chat))
     } else if (data.startsWith('m:')) {
@@ -228,15 +229,16 @@ async function tick(): Promise<Record<string, unknown>> {
 }
 
 /** Группы подписчиков в новом расписании: набрали иначе — переводим на новое название, группы не стало — просим выбрать заново. */
-async function regroup(state: State, was: string[], outbox: Letter[]): Promise<void> {
-  const groups = state.timetable!.data.groups
+async function regroup(groups: string[], was: string[]): Promise<Letter[]> {
+  const letters: Letter[] = []
   const users = (await db('/sched_users?grp=not.is.null&select=chat_id,grp,mode,blocked,kb')) as User[]
   for (const u of users) {
     if (!u.grp || groups.includes(u.grp)) continue
     const to = findGroup(u.grp, groups)
     if (to && groups.includes(to)) await putUser({ chat_id: u.chat_id, grp: to })
-    else if (was.includes(u.grp) && u.mode !== 'off' && !u.blocked) outbox.push({ chat: u.chat_id, pick: true, grp: u.grp, text: `Колледж обновил расписание, и группы ${esc(u.grp)} в нём больше нет. Выберите группу заново, иначе я не смогу присылать замены:` })
+    else if (was.includes(u.grp) && u.mode !== 'off' && !u.blocked) letters.push({ chat: u.chat_id, pick: true, grp: u.grp, text: `Колледж обновил расписание, и группы ${esc(u.grp)} в нём больше нет. Выберите группу заново, иначе я не смогу присылать замены:` })
   }
+  return letters
 }
 
 /** Текст письма из очереди на эту минуту; null — отправлять уже незачем. */
@@ -286,8 +288,11 @@ async function check(): Promise<Record<string, unknown>> {
           const data = parseTimetable(readXlsx(bytes))
           if (!data.groups.length) throw new Error('в файле не нашлось ни одной группы')
           const old = state.timetable
+          // сначала люди: если база не ответит, расписание останется прежним и следующая проверка повторит всё целиком
+          if (old) outbox.push(...(await regroup(data.groups, old.data.groups)))
           state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now, v: PARSER }
-          if (old) await regroup(state, old.data.groups, outbox)
+          // уже прочитанные замены — на новые названия групп
+          for (const x of Object.values(state.subs)) x.doc = bindGroups(x.doc, data)
           if (old && old.hash !== hash) events.push({ type: 'timetable' })
         } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now }
       } catch (e) {
@@ -312,7 +317,7 @@ async function check(): Promise<Record<string, unknown>> {
         state.told![s.url] ??= { at: s.publishedAt, on: today }
         return
       }
-      state.told![s.url] = { at: s.publishedAt, on: today }
+      state.told![s.url] = { at: s.publishedAt, on: today, ...(gone ? { gone } : {}) }
       if (file.date! >= today) events.push({ type: 'unread', file })
     }
     /** помним только то, что сейчас есть на странице */
@@ -333,10 +338,10 @@ async function check(): Promise<Record<string, unknown>> {
       }
       // файл открылся: если раньше сказали «не открывается», теперь он обрабатывается как новый
       delete state.failed[s.url]
-      if (state.unread[s.url]?.gone) {
+      if (state.told[s.url]?.gone) {
         delete state.unread[s.url]
         delete state.told[s.url]
-      }
+      } else if (state.unread[s.url]) delete state.unread[s.url].gone
       try {
         const hash = await sha(bytes)
         const from = day(s.publishedAt)
@@ -399,7 +404,7 @@ async function check(): Promise<Record<string, unknown>> {
           // перевыложенный файл: пишем только тем, у кого что-то поменялось
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue
           const kind: Kind = ev.fix ? 'fix' : ev.again ? 'again' : 'new'
-          const text = subsLetter(state, u, ev.date, kind)
+          const text = subsLetter(state, u, ev.date, kind, ev.prev)
           if (text) letter(text, { date: ev.date, grp: u.grp, kind })
         }
       }
@@ -420,7 +425,10 @@ async function check(): Promise<Record<string, unknown>> {
         for (const u of (await db(`/sched_users?chat_id=in.(${chats.join(',')})&select=chat_id,grp,mode,blocked,kb`)) as User[]) readers.set(u.chat_id, u)
       }
       const m = outbox[0]
-      const fresh = renew(state, m, readers.get(m.chat), today)
+      const reader = readers.get(m.chat)
+      // группу сменили, а писем об этом дне в очереди несколько: заново составленные были бы одинаковыми
+      const twin = !!m.grp && reader?.grp !== m.grp && outbox.some((x, i) => i > 0 && x.chat === m.chat && x.date === m.date && !!x.grp)
+      const fresh = twin ? null : renew(state, m, reader, today)
       if (!fresh) {
         outbox.shift()
         await saveKv({ outbox })
@@ -513,14 +521,17 @@ Deno.serve(async (req) => {
     }
     if (route === 'me' && req.method === 'POST') {
       // приложение, открытое в Telegram, спрашивает или меняет группу: она одна на бота и приложение
-      const body = (await req.json().catch(() => ({}))) as { initData?: string; key?: string; group?: string }
+      const body = (await req.json().catch(() => ({}))) as { initData?: string; key?: string; group?: string; /** сколько миллисекунд назад выбрали */ age?: unknown; /** прежние выборы этого телефона, дошедшие ли — неизвестно */ over?: unknown }
       const chat = (await checkInitData(String(body.initData ?? ''), env('TELEGRAM_BOT_TOKEN'))) ?? (await checkChatKey(String(body.key ?? ''), env('WEBHOOK_SECRET')))
       if (!chat) return json({ error: 'forbidden' }, 403, CORS)
       const state = await loadState()
       const groups = state.timetable?.data.groups ?? []
       let user = await getUser(chat)
-      if (typeof body.group === 'string' && groups.includes(body.group) && body.group !== user?.grp) {
-        await putUser({ chat_id: chat, grp: body.group, blocked: false })
+      // выбор в приложении мог ждать связи, а в боте за это время выбрали другую: важнее тот, что сделан позже
+      const at = Date.now() - Math.min(Math.max(Number(body.age) || 0, 0), 1e11)
+      const last = !user?.grp || !user.grp_at || at >= Date.parse(user.grp_at) || (Array.isArray(body.over) && body.over.includes(user.grp))
+      if (typeof body.group === 'string' && groups.includes(body.group) && body.group !== user?.grp && last) {
+        await putUser({ chat_id: chat, grp: body.group, grp_at: new Date(at).toISOString(), blocked: false })
         user = { chat_id: chat, grp: body.group, mode: user?.mode ?? 'all' }
       }
       return json({ group: user?.grp && groups.includes(user.grp) ? user.grp : null, mode: user?.mode ?? 'all' }, 200, CORS)

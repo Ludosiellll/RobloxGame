@@ -19,6 +19,8 @@ export interface NoFile {
   kind: '' | 'unread' | 'down' | 'practice' | 'holidays' | 'chat'
   status: string
   hint: string
+  /** обычных пар, скорее всего, нет: практика или каникулы */
+  doubt?: boolean
   /** ссылка на файл, который не прочитали */
   url?: string
 }
@@ -54,15 +56,17 @@ export function noFile(k: Known, group: string, date: string, today: string): No
   let quiet = 0
   if (last) for (let d = addDays(last, 1); d <= today && quiet < QUIET; d = addDays(d, 1)) if (!dayOff(d)) quiet++
   const holidays = quiet >= QUIET
-  const notes = !last || holidays ? [] : k.subs[last].doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group)) && !over(n.text, date, last)).map((n) => calm(n.text))
+  // на недели вперёд не загадываем
+  const notes = !last || holidays || date > addDays(today, 7) ? [] : k.subs[last].doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group)) && !over(n.text, date, last)).map((n) => calm(n.text))
   const practice = notes.length ? `В последних заменах (на ${dayMonth(last!)}) у группы стояло: «${notes.join('; ')}». Обычных пар может не быть.` : ''
+  const doubt = holidays || !!practice
   // дальше ближайшего учебного дня напоминать рано
   const near = date === today || date === nextStudyDay(addDays(today, 1))
   const lost = k.unread?.find((u) => u.date === date)
-  if (lost) return { kind: 'unread', status: `Замены выложены, но файл не ${lost.gone ? 'открывается' : 'читается'}`, hint: practice, url: lost.url }
-  if (k.down && near) return { kind: 'down', status: 'Сайт колледжа не открывается', hint: practice || downText(k.down, today) }
-  if (holidays) return { kind: 'holidays', status, hint: `На сайте нет новых замен с ${dayMonth(last!)}. Возможно, сейчас каникулы. Если нет, ищите замены в чате общаги.` }
-  if (practice) return { kind: 'practice', status, hint: practice }
+  if (lost) return { kind: 'unread', status: `Замены выложены, но файл не ${lost.gone ? 'открывается' : 'читается'}`, hint: practice, url: lost.url, doubt }
+  if (k.down && near) return { kind: 'down', status: 'Сайт колледжа не открывается', hint: practice || downText(k.down, today), doubt }
+  if (holidays) return { kind: 'holidays', status, hint: `На сайте нет новых замен с ${dayMonth(last!)}. Возможно, сейчас каникулы. Если нет, ищите замены в чате общаги.`, doubt }
+  if (practice) return { kind: 'practice', status, hint: practice, doubt }
   return near ? { kind: 'chat', status, hint: ASK_CHAT } : { kind: '', status, hint: '' }
 }
 
