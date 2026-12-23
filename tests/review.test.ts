@@ -64,10 +64,10 @@ describe('замены: непонятные строки', () => {
 })
 
 describe('расписание на день', () => {
-  it('«---/КС» показывается как «КС»; пара поверх обычной — замена, а не «поставили»', () => {
+  it('«---/КС» — занятие одной подгруппы; пара поверх обычной — замена, а не «поставили»', () => {
     const v = dayView(tt, 'РС02-23', '2026-12-08', 'upper', real)
     const three = v.pairs.find((p) => p.n === 3)!.items[0]
-    expect(three.subject).toBe('КС')
+    expect(three.subject).toBe('КС (одна подгруппа)')
     const had = tt.days['РС02-23'][1].some((p) => p.n === 3)
     expect(three.mark).toBe(had ? 'sub' : 'added')
   })

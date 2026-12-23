@@ -3,7 +3,7 @@
 import { fromMin, toMin, weekday, type Week } from './dates'
 import { dayOff } from './holidays'
 import type { SubRow, SubsDoc } from './subs'
-import { groupMatches } from './text'
+import { groupMatches, mayConcern } from './text'
 import type { Lesson, Timetable } from './timetable'
 
 export interface Item {
@@ -32,7 +32,7 @@ export interface DayView {
   /** 'yes' — замены для группы есть, 'none' — файл выложен, но группы в нём нет, 'pending' — файла на этот день нет */
   subs: 'yes' | 'none' | 'pending'
   changed: number
-  /** в файле замен есть строки, которые не удалось разобрать: стоит открыть сам файл */
+  /** в файле есть непонятые строки, которые могут касаться этой группы: стоит открыть сам файл */
   warn: boolean
   /** выходной или праздник («Воскресенье», «Новый год»); пусто — учебный день */
   off: string
@@ -44,7 +44,7 @@ const join = (xs: string[]): string => xs.join(', ')
 export function dayView(tt: Timetable, group: string, date: string, week: Week | null, doc: SubsDoc | null): DayView {
   const wd = weekday(date)
   const idx = wd - 1 // пн = 0
-  const out: DayView = { group, date, week, pairs: [], notes: [], subs: doc ? 'none' : 'pending', changed: 0, warn: !!doc?.unparsed?.length, off: doc ? '' : dayOff(date) }
+  const out: DayView = { group, date, week, pairs: [], notes: [], subs: doc ? 'none' : 'pending', changed: 0, warn: !!doc?.unparsed?.some((line) => mayConcern(line, group, tt.groups)), off: doc ? '' : dayOff(date) }
   const rows = doc ? doc.rows.filter((r) => groupMatches(r.group, group)) : []
   if (doc) out.notes = doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group))).map((n) => n.text)
   if (rows.length || out.notes.length) out.subs = 'yes'

@@ -48,22 +48,56 @@ export function parseRuDate(text: string, today?: string): { date: string | null
   return { date: valid(year, month, day) ? iso(year, month, day) : null, week }
 }
 
-/** Дата, которую подтверждает названный рядом день недели: «18 декабря (пятница)». */
-const dayAgrees = (text: string, date: string): boolean => text.toLowerCase().includes(DAYS[weekday(date)].slice(0, -1))
+/** Названный в тексте день недели: 0 — воскресенье … 6 — суббота; -1 — не назван. */
+export const namedDay = (text: string): number => { const low = text.toLowerCase(); return DAYS.findIndex((d) => low.includes(d.slice(0, -1))) }
+
+/** Дата из заголовка о заменах с поправкой на частые ошибки: не сменили год, дата выпала на воскресенье. */
+export function titleDate(text: string, today: string): string | null {
+  const { date } = parseRuDate(text, today)
+  if (!date) return null
+  const named = namedDay(text)
+  if (date < today && named >= 0) {
+    // в январе забыли сменить год: верный подсказывает день недели
+    const next = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`
+    if (validIso(next) && next >= today && next <= addDays(today, 14) && weekday(next) === named) return next
+  }
+  if (weekday(date) === 0 && named !== 0) {
+    // замен на воскресенье не бывает: берём названный день, если он сразу после; не назван — дата непонятна
+    for (let k = 1; k <= 3; k++) if (weekday(addDays(date, k)) === named) return addDays(date, k)
+    return null
+  }
+  return date
+}
 /**
  * На какой день замены, если заголовок файла и заголовок на сайте говорят разное.
  * Колледж делает файл из вчерашнего и набирает заголовок на сайте руками, так что ошибка бывает и там и там.
  * Замены выкладывают вперёд: верим дате, которая ещё впереди, недалеко и совпадает с названным днём недели.
  */
 export function pickDate(docTitle: string, siteTitle: string, today: string): string | null {
-  const a = parseRuDate(docTitle, today).date
-  const b = parseRuDate(siteTitle, today).date
+  const a = titleDate(docTitle, today)
+  const b = titleDate(siteTitle, today)
   if (!a || !b || a === b) return a ?? b
   const score = (text: string, d: string): number => {
     const ahead = (utc(d).getTime() - utc(today).getTime()) / 86400000
-    return (ahead >= 1 && ahead <= 7 ? 4 : ahead === 0 ? 2 : ahead > 7 ? 1 : 0) + (dayAgrees(text, d) ? 1 : 0)
+    return (ahead >= 1 && ahead <= 7 ? 4 : ahead === 0 ? 2 : ahead > 7 ? 1 : 0) + (namedDay(text) === weekday(d) ? 1 : 0)
   }
   return score(siteTitle, b) > score(docTitle, a) ? b : a
+}
+/**
+ * Верхняя или нижняя неделя у выбранной даты. Заголовок, где стоит другая дата, — вчерашний, и неделя в нём вчерашняя.
+ * Если два заголовка спорят, решает чередование от последнего файла; если согласны — верим им, даже когда чередование сбилось.
+ */
+export function pickWeek(docTitle: string, siteTitle: string, date: string | null, today: string, anchor: { date: string; week: Week } | null): Week | null {
+  const read = (t: string) => ({ date: titleDate(t, today), week: parseRuDate(t, today).week })
+  const [doc, site] = [read(docTitle), read(siteTitle)]
+  if (!date) return doc.week ?? site.week
+  const own = (x: { date: string | null; week: Week | null }): Week | null => (x.date === null || x.date === date ? x.week : null)
+  const [a, b] = [own(doc), own(site)]
+  const turn = weekOf(date, anchor)
+  if (a && b && a !== b) return turn ?? a
+  if (a || b) return a ?? b
+  const stale = [doc, site].find((x) => x.date && x.week)
+  return turn ?? (stale ? weekOf(date, { date: stale.date!, week: stale.week! }) : null)
 }
 
 /** Какая неделя у даты, если известно, какая была у опорной даты. Недели чередуются. */

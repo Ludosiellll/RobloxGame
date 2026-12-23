@@ -1,7 +1,8 @@
-// Замены привязываются к группам из расписания: «1 курс» раскрывается в группы курса, а строка с неизвестной группой не теряется молча.
+// Замены привязываются к группам из расписания: «1 курс» раскрывается в группы курса, опечатка в названии исправляется,
+// а строка или объявление с неизвестной группой не теряется молча.
 
-import type { SubRow, SubsDoc } from './subs'
-import { groupMatches } from './text'
+import type { SubNote, SubRow, SubsDoc } from './subs'
+import { findGroup } from './text'
 import type { Timetable } from './timetable'
 
 const courseOf = (s: string): number | null => {
@@ -10,23 +11,29 @@ const courseOf = (s: string): number | null => {
 }
 
 export function bindGroups(doc: SubsDoc, tt: Timetable): SubsDoc {
-  const inCourse = (n: number): string[] => tt.groups.filter((g) => tt.courses?.[g] === n)
+  /** группы расписания, которые имелись в виду; пусто — таких нет */
+  const resolve = (name: string): string[] => {
+    const course = courseOf(name)
+    if (course !== null) return tt.groups.filter((g) => tt.courses?.[g] === course)
+    const found = findGroup(name, tt.groups)
+    return found ? [found] : []
+  }
   const rows: SubRow[] = []
+  const notes: SubNote[] = []
   const unparsed = [...doc.unparsed]
   for (const r of doc.rows) {
-    const course = courseOf(r.group)
-    if (course !== null) {
-      const groups = inCourse(course)
-      if (groups.length) {
-        for (const g of groups) rows.push({ ...r, group: g })
-        continue
-      }
-    } else if (tt.groups.some((g) => groupMatches(r.group, g))) {
-      rows.push(r)
-      continue
-    }
-    unparsed.push([r.group, r.pairRaw, r.room, r.subject, r.teacher].filter(Boolean).join(' · '))
+    const groups = resolve(r.group)
+    for (const g of groups) rows.push({ ...r, group: g })
+    if (!groups.length) unparsed.push([r.group, r.pairRaw, r.room, r.subject, r.teacher].filter(Boolean).join(' · '))
   }
-  const notes = doc.notes.map((n) => ({ ...n, groups: n.groups.flatMap((g) => { const c = courseOf(g); return c === null ? [g] : inCourse(c) }) }))
+  for (const n of doc.notes) {
+    const groups: string[] = []
+    for (const name of n.groups) {
+      const found = name === '*' ? ['*'] : resolve(name)
+      groups.push(...found)
+      if (!found.length) unparsed.push(`${name} · ${n.text}`)
+    }
+    if (groups.length) notes.push({ ...n, groups })
+  }
   return { ...doc, rows, notes, unparsed }
 }

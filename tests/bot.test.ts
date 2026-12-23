@@ -1,14 +1,25 @@
 // Бот целиком: настоящий код сервера, а сайт колледжа, база и Telegram — поддельные.
 import { readFileSync } from 'node:fs'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const file = (name: string): Uint8Array => new Uint8Array(readFileSync(`tests/fixtures/${name}`))
+/** Настоящий файл колледжа, в котором исправлен текст: файл Office — это zip с xml внутри. */
+const edited = (name: string, inside: string, edit: (xml: string) => string): Uint8Array => {
+  const zip = unzipSync(file(name))
+  const was = strFromU8(zip[inside])
+  const now = edit(was)
+  if (was === now) throw new Error('правка ничего не изменила')
+  return zipSync({ ...zip, [inside]: strToU8(now) })
+}
+const docx = (name: string, edit: (xml: string) => string): Uint8Array => edited(name, 'word/document.xml', edit)
 const SITE = 'http://www.bobruisk.belstu.by/students/schedule-substitutions'
 type Row = Record<string, any>
 type Call = { method: string; body: Row }
 
 let handler: (req: Request) => Promise<Response>
 let kv: Map<string, any>
+let kvAt: Map<string, number>
 let users: Map<number, Row>
 let log: Row[]
 let calls: Call[]
@@ -36,15 +47,30 @@ vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
     const table = url.pathname.split('/').pop()
     const list = (x: any): any[] => (Array.isArray(x) ? x : [x])
     if (table === 'sched_kv') {
-      if (init.method === 'POST') { for (const r of list(body)) kv.set(r.key, jsonb(r.value)); return new Response('') }
+      const prefer = String((init.headers as Record<string, string>)?.prefer ?? '')
+      const put = (r: Row): void => { if ('value' in r) kv.set(r.key, jsonb(r.value)); kvAt.set(r.key, Date.parse(r.updated_at)) }
+      if (init.method === 'POST') {
+        const rows = list(body).filter((r) => !(prefer.includes('ignore-duplicates') && kv.has(r.key)))
+        rows.forEach(put)
+        return new Response(prefer.includes('return=representation') ? JSON.stringify(rows) : '')
+      }
+      if (init.method === 'PATCH') {
+        const key = url.searchParams.get('key')!.slice(3)
+        const [, op, when] = /^(lt|eq)\.(.*)$/.exec(url.searchParams.get('updated_at')!)!
+        const has = kvAt.get(key) ?? NaN
+        const hit = op === 'lt' ? has < Date.parse(when) : has === Date.parse(when)
+        if (hit) put({ key, ...body })
+        return new Response(JSON.stringify(hit ? [{ key }] : []))
+      }
       const want = /in\.\((.*)\)/.exec(url.searchParams.get('key')!)?.[1].split(',') ?? [url.searchParams.get('key')!.slice(3)]
       return new Response(JSON.stringify(want.filter((k) => kv.has(k)).map((k) => ({ key: k, value: kv.get(k) }))))
     }
     if (table === 'sched_users') {
       if (init.method === 'POST') { for (const r of list(body)) users.set(r.chat_id, { grp: null, mode: 'all', blocked: false, kb: 0, ...users.get(r.chat_id), ...r }); return new Response('') }
       const id = url.searchParams.get('chat_id')
-      if (id) return new Response(JSON.stringify([...users.values()].filter((u) => `eq.${u.chat_id}` === id)))
-      return new Response(JSON.stringify([...users.values()].filter((u) => u.grp && u.mode !== 'off' && !u.blocked)))
+      if (id) return new Response(JSON.stringify([...users.values()].filter((u) => `eq.${u.chat_id}` === id || (id.startsWith('in.') && id.slice(4, -1).split(',').includes(String(u.chat_id))))))
+      const only = url.searchParams
+      return new Response(JSON.stringify([...users.values()].filter((u) => u.grp && (only.get('mode') !== 'neq.off' || u.mode !== 'off') && (only.get('blocked') !== 'is.false' || !u.blocked))))
     }
     if (table === 'sched_log') { if (init.method === 'POST') log.push(...list(body)); return new Response('') }
   }
@@ -65,7 +91,7 @@ const appKey = (m: Row): string => { const b = m.reply_markup.keyboard.flat().fi
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
-  kv = new Map(); users = new Map(); log = []; calls = []; photos = []
+  kv = new Map(); kvAt = new Map(); users = new Map(); log = []; calls = []; photos = []
   telegram = () => ({ json: { ok: true, result: {} } })
   site = { page: page(entry('Замены на 22 декабря (вторник) верхняя неделя 2026 года', 'a22.docx', '2026-12-21T14:10:00.000Z')), files: { 'main.xlsx': file('sched.xlsx'), 'a22.docx': file('subs-2026-12-22.docx'), 'a23.docx': file('subs-2026-12-23.docx') } }
   at('2026-12-21T17:20')
@@ -149,6 +175,173 @@ describe('уведомления', () => {
     await tick()
     expect(log.length).toBe(n)
     expect(kv.get('state')).toBe(before)
+  })
+})
+
+describe('сбои и ошибки колледжа', () => {
+  const sub = (id: number, grp: string, mode = 'all'): void => void users.set(id, { chat_id: id, grp, mode, blocked: false, kb: 9 })
+  const texts = (id: number): string[] => calls.filter((c) => c.body.chat_id === id && c.method === 'sendMessage').map((c) => c.body.text)
+  const T23 = 'Замены на 23 декабря (среда) верхняя неделя 2026 года'
+
+  it('группу в расписании набрали иначе — уведомления идут; группы не стало — просьба выбрать заново, один раз', async () => {
+    await tick(); sub(1, 'РС02-24'); sub(2, 'ТЭ13-23')
+    site.files['v2.xlsx'] = edited('sched.xlsx', 'xl/sharedStrings.xml', (x) => x.replace('РС02-24', 'рс 02–24').replace('ТЭ13-23', 'ТЭ13-33'))
+    publish23(); site.page = site.page.replace('main.xlsx', 'v2.xlsx')
+    await tick()
+    expect(texts(1)).toHaveLength(2)
+    expect(texts(1)[1]).toContain('ОИБ')
+    expect(texts(2)).toHaveLength(1)
+    expect(texts(2)[0]).toContain('ТЭ13-23')
+    expect(calls.find((c) => c.body.chat_id === 2)!.body.reply_markup.inline_keyboard.flat()).toHaveLength(22)
+    await tick()
+    expect(texts(2)).toHaveLength(1)
+  })
+  it('колледж исправил неверную дату: замены не остаются на чужом дне', async () => {
+    await tick(); sub(1, 'РС02-24')
+    site.files['bad.docx'] = docx('subs-2026-12-23.docx', (x) => x.replace(/23(?=\s*декабря|<)/, '24'))
+    site.page = page(entry('Замены на 24 декабря (среда) верхняя неделя 2026 года', 'bad.docx', '2026-12-22T14:00:00.000Z')); at('2026-12-22T17:05')
+    await tick()
+    expect(Object.keys(kv.get('state').subs)).toContain('2026-12-24')
+    publish23(); await tick()
+    expect(Object.keys(kv.get('state').subs).sort()).toEqual(['2026-12-22', '2026-12-23'])
+    expect((await say(1, 'Завтра'))[0].text).toContain('Замены: 3 пары')
+  })
+  it('исправили файл на сегодня, когда уже был файл на завтра: завтрашний остаётся', async () => {
+    await tick(); publish23(); await tick()
+    site.files['a24.docx'] = docx('subs-2026-12-22.docx', (x) => x.replace(/22(?=\s*декабря|<)/, '24').replace('вторник', 'четверг'))
+    site.page = page(entry('Замены на 24 декабря (четверг) верхняя неделя 2026 года', 'a24.docx', '2026-12-23T05:00:00.000Z')); at('2026-12-23T08:05'); await tick()
+    site.files['c23.docx'] = docx('subs-2026-12-23.docx', (x) => x.replace('Довнар', 'Иванов'))
+    site.page = page(entry(T23, 'c23.docx', '2026-12-23T06:00:00.000Z')); at('2026-12-23T09:05'); await tick()
+    expect(Object.keys(kv.get('state').subs).sort()).toEqual(['2026-12-22', '2026-12-23', '2026-12-24'])
+  })
+  it('«только мои замены»: строку группы не разобрали — человек узнаёт об этом и получает ссылку', async () => {
+    await tick(); sub(1, 'РС02-24', 'mine'); sub(2, 'ЛХ02-24', 'mine')
+    site.files['a23.docx'] = docx('subs-2026-12-23.docx', (x) => x.replace('РС02-24', 'РС02-42'))
+    publish23(); await tick()
+    expect(texts(1)[0]).toMatch(/не нашлось[\s\S]*a23\.docx/)
+    expect((await say(1, 'Завтра'))[0].text).toMatch(/прочитан не весь[\s\S]*a23\.docx/)
+    expect(texts(2).join()).not.toContain('не нашлось')
+  })
+  it('сайт не открывается: бот не утверждает, что замен нет; журнал не забивается повторами', async () => {
+    await tick(); sub(1, 'РС02-24')
+    site.down = true
+    at('2026-12-22T17:30'); await tick()
+    const n = log.length
+    expect((await say(1, 'Завтра'))[0].text).toContain('ещё не выложены')
+    for (const t of ['17:35', '17:40', '18:20', '18:25']) { at(`2026-12-22T${t}`); await tick() }
+    expect(log.length).toBe(n)
+    const eve = (await say(1, 'Завтра'))[0].text
+    expect(eve).toMatch(/Сайт колледжа не открывается[\s\S]*с 17:30[\s\S]*чате общаги/)
+    expect((await say(1, 'Замены')).at(-1)!.text).toContain('Замены: вторник')
+    at('2026-12-23T07:00')
+    expect((await say(1, 'Сегодня'))[0].text).toContain('с 22 декабря')
+    expect((await say(1, 'Замены'))[0].text).toContain('не открывается')
+    const data = await (await handler(new Request('https://f/sched/data'))).json() as Row
+    expect(data.down).toBeTruthy()
+    site.down = false; await tick()
+    expect(log.at(-1)!.data.site).toBe('up')
+    expect((await say(1, 'Сегодня'))[0].text).toContain('На сайте замен на сегодня нет')
+  })
+  it('файл не читается: «Завтра» говорит то же, что и уведомление', async () => {
+    await tick(); sub(1, 'РС02-24')
+    site.page = page(entry(T23, 'a23.pdf', '2026-12-22T14:00:00.000Z')); at('2026-12-22T17:30'); await tick()
+    const t = (await say(1, 'Завтра'))[0].text
+    expect(t).toMatch(/Замены выложены, но файл не читается[\s\S]*a23\.pdf/)
+    expect(t).not.toMatch(/ещё не выложены|чате общаги/)
+    at('2026-12-28T12:00')
+    expect((await say(1, 'Сегодня'))[0].text).not.toContain('не читается')
+  })
+  it('запись без даты относится к следующему учебному дню и потом исчезает без новых писем', async () => {
+    await tick(); sub(1, 'РС02-24')
+    site.page = page(entry('Замены на завтра', 'x.pdf', '2026-12-22T14:00:00.000Z')); at('2026-12-22T17:30'); await tick()
+    expect((await say(1, 'Завтра'))[0].text).toContain('не читается')
+    const n = texts(1).length
+    at('2026-12-24T12:00'); await tick(); await tick()
+    expect(texts(1)).toHaveLength(n)
+    expect((await say(1, 'Замены'))[0].text).not.toContain('x.pdf')
+    expect((await say(1, 'Сегодня'))[0].text).toContain('На сайте замен на сегодня нет')
+  })
+  it('запись исчезла и вернулась: о нечитаемом файле второй раз не пишем', async () => {
+    await tick(); sub(1, 'РС02-24')
+    site.files['bad.docx'] = new Uint8Array([1])
+    const p = page(entry(T23, 'bad.docx', '2026-12-22T14:00:00.000Z')); at('2026-12-22T17:30')
+    site.page = p; await tick()
+    site.page = page(); await tick()
+    site.page = p; await tick()
+    expect(texts(1)).toHaveLength(1)
+  })
+  it('файл не скачивается: через полчаса сказано, что он не открывается; открылся — приходят сами замены', async () => {
+    await tick(); sub(1, 'РС02-24')
+    const f = site.files['a23.docx']; delete site.files['a23.docx']
+    publish23(); await tick()
+    expect(texts(1)).toHaveLength(0)
+    at('2026-12-22T18:05'); await tick(); await tick()
+    expect(texts(1)).toHaveLength(1)
+    expect(texts(1)[0]).toContain('не открывается')
+    site.files['a23.docx'] = f; at('2026-12-22T18:10'); await tick()
+    expect(texts(1)[1]).toContain('Выложили замены')
+    expect((await say(1, 'Завтра'))[0].text).toContain('Замены: 3 пары')
+  })
+  it('старую запись поправили на следующий день: никто не получает ложное «не прочитал»', async () => {
+    await tick(); publish23(); await tick(); sub(1, 'РС02-24')
+    site.page = page(entry(T23 + '.', 'a23.docx', '2026-12-24T07:00:00.000Z')); at('2026-12-24T10:05')
+    expect((await tick()).sent).toBe(0)
+  })
+  it('разбор исправлен, а файла на странице уже нет: сохранённый день всё равно перечитывается, один раз', async () => {
+    await tick(); publish23(); await tick(); sub(1, 'РС02-24')
+    const st = kv.get('state')
+    for (const d of ['2026-12-22', '2026-12-23']) { st.subs[d].v = 1; st.subs[d].doc.rows = [] }
+    site.page = page(); at('2026-12-22T18:00')
+    expect((await tick()).sent).toBe(1)
+    expect(texts(1)[0]).toContain('Уточнение')
+    expect(kv.get('state').subs['2026-12-22'].doc.rows.length).toBeGreaterThan(10)
+    expect((await tick()).sent).toBe(0)
+  })
+  it('письмо ждало в очереди: сменил группу — придёт для новой, выключил — не придёт, день прошёл — не придёт', async () => {
+    await tick(); sub(1, 'РС02-24'); sub(2, 'РС02-24'); sub(3, 'РС02-24')
+    publish23(); telegram = () => 'offline'; await tick()
+    telegram = () => ({ json: { ok: true } })
+    users.get(1)!.grp = 'РС02-23'; users.get(2)!.mode = 'off'
+    await tick()
+    expect(texts(1)).toHaveLength(1)
+    expect(texts(1)[0]).toContain('РС02-23')
+    expect(texts(2)).toHaveLength(0)
+    expect(texts(3)[0]).toContain('РС02-24')
+    kv.set('outbox', [{ chat: 3, text: 'старое', date: '2026-12-23' }]); at('2026-12-24T08:00'); await tick()
+    expect(texts(3)).toHaveLength(1)
+    expect(kv.get('outbox')).toEqual([])
+  })
+  it('токен бота меняют: письма ждут, а не выбрасываются', async () => {
+    await tick(); sub(1, 'РС02-24'); publish23()
+    telegram = () => ({ status: 401, json: { ok: false, error_code: 401, description: 'Unauthorized' } })
+    expect(await tick()).toMatchObject({ sent: 0, waiting: 1 })
+    telegram = () => ({ json: { ok: true } })
+    expect((await tick()).sent).toBe(1)
+  })
+  it('две проверки одновременно: каждый получает одно письмо', async () => {
+    await tick(); sub(1, 'РС02-24'); publish23()
+    const both = await Promise.all([tick(), tick()])
+    expect(both.filter((r) => r.busy)).toHaveLength(1)
+    expect(texts(1)).toHaveLength(1)
+    expect((await tick()).busy).toBeUndefined()
+  })
+  it('проверка оборвалась на полпути: следующая через пять минут работает', async () => {
+    await tick(); kv.set('lock', ''); kvAt.set('lock', Date.parse('2026-12-22T17:25:00+03:00')); sub(1, 'РС02-24'); publish23()
+    expect((await tick()).sent).toBe(1)
+  })
+  it('разблокировал бота и включил уведомления кнопкой: они приходят', async () => {
+    await tick(); sub(1, 'РС02-24'); users.get(1)!.blocked = true
+    await press(1, 'm:all'); publish23()
+    expect((await tick()).sent).toBe(1)
+  })
+  it('каникулы: подсказка не пропадает и через месяц, данные для приложения её тоже дают', async () => {
+    await tick(); publish23(); await tick(); sub(1, 'РС02-24')
+    for (const d of ['2027-01-05', '2027-01-15', '2027-02-02']) {
+      at(`${d}T12:00`); await tick()
+      expect([d, (await say(1, 'Сегодня'))[0].text.includes('каникулы')]).toEqual([d, true])
+      const data = await (await handler(new Request('https://f/sched/data'))).json() as Row
+      expect(Object.keys(data.subs)).toEqual(['2026-12-23'])
+    }
   })
 })
 

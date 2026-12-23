@@ -1,18 +1,13 @@
 // Тексты сообщений бота (разметка HTML для Telegram).
 
-import { cap, dayMonth, dayName, minskNow, weekName } from '../core/dates'
+import { cap, dayMonth, dayName, weekName } from '../core/dates'
 import type { DayView, Item } from '../core/day'
-import { noFile } from '../core/hints'
-import { calm } from '../core/text'
+import { dayStatus, type NoFile } from '../core/hints'
+import { calm, pairsWord } from '../core/text'
+
+export { pairsWord }
 
 export const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const plural = (n: number, one: string, few: string, many: string): string => {
-  const a = n % 10
-  const b = n % 100
-  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many
-}
-export const pairsWord = (n: number): string => `${n} ${plural(n, 'пара', 'пары', 'пар')}`
-
 const itemLine = (i: Item, withTime: boolean): string => {
   const head = i.mark ? `<b>${esc(i.subject)}</b>` : esc(i.subject)
   const tail = [i.rooms && `ауд. ${esc(i.rooms)}`, esc(i.teachers), i.kind && esc(i.kind), i.week && (i.week === 'upper' ? 'верхняя неделя' : 'нижняя неделя')].filter(Boolean).join(', ')
@@ -23,23 +18,20 @@ const itemLine = (i: Item, withTime: boolean): string => {
   return s
 }
 
-export function statusLine(v: DayView, today: string): string {
-  if (v.off) return 'пар нет'
-  if (v.notes.length && !v.changed) return 'Обычных пар нет'
-  if (v.subs === 'pending') return noFile(v.date, today)
-  if (v.subs === 'none') return 'Замен нет'
-  return `Замены: ${pairsWord(v.changed)}`
-}
+const warnText = (url?: string): string => `Часть строк в файле не удалось разобрать, загляните в него сами${url ? `:\n${esc(url)}` : '.'}`
 
-/** Расписание группы на день. */
-export function dayText(v: DayView, hint = '', today = minskNow().date): string {
-  const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? ' · ' + weekName(v.week) : ''}`, `${esc(v.group)} · ${statusLine(v, today)}`]
-  if (hint) lines.push('', esc(hint))
+/** Расписание группы на день. none — что известно, когда файла на этот день нет; url — файл замен. */
+export function dayText(v: DayView, none: NoFile | null = null, url?: string): string {
+  const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? ' · ' + weekName(v.week) : ''}`, `${esc(v.group)} · ${v.off ? 'пар нет' : dayStatus(v, none)}`]
+  if (none?.url) lines.push('', `Откройте файл сами:\n${esc(none.url)}`)
+  if (none?.hint) lines.push('', esc(none.hint))
+  if (v.warn) lines.push('', warnText(url))
   for (const n of v.notes) lines.push('', `<b>${esc(calm(n))}</b>`)
   if (v.off) lines.push('', `${v.off}, пар нет.`)
   else if (!v.notes.length && !v.pairs.length) lines.push('', 'Пар нет.')
   for (const p of v.pairs) {
-    const split = p.items.length > 1 && p.items.some((i) => i.start !== p.start || i.end !== p.end)
+    // занятие бывает только в одной половине пары: тогда важно его время, а не время всей пары
+    const split = p.items.some((i) => i.start !== p.start || i.end !== p.end)
     lines.push('', `${p.n} пара${p.start && !split ? ` · ${p.start}–${p.end}` : ''}`)
     for (const i of p.items) lines.push(itemLine(i, split))
   }
@@ -47,10 +39,10 @@ export function dayText(v: DayView, hint = '', today = minskNow().date): string 
 }
 
 /** Сообщение о выложенных заменах: только то, что касается группы. */
-export function subsText(v: DayView, kind: 'new' | 'again' | 'fix' = 'new'): string {
+export function subsText(v: DayView, kind: 'new' | 'again' | 'fix' = 'new', url?: string): string {
   const head = `${kind === 'fix' ? 'Уточнение, раньше часть замен была пропущена' : kind === 'again' ? 'Замены изменились' : 'Выложили замены'}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? ' (' + weekName(v.week) + ')' : ''}`
-  const warn = v.warn ? '\n\nВ файле есть строки, которые не удалось разобрать, — загляните в сам файл.' : ''
-  if (v.subs !== 'yes') return `${head}\n\nДля ${esc(v.group)} замен нет.${warn}`
+  const warn = v.warn ? `\n\n${warnText(url)}` : ''
+  if (v.subs !== 'yes') return `${head}\n\n${v.warn ? `Замен для ${esc(v.group)} в файле не нашлось, но прочитан он не весь.` : `Для ${esc(v.group)} замен нет.`}${warn}`
   const lines = [head, '', !v.changed ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> — ${pairsWord(v.changed)}`]
   for (const n of v.notes) lines.push(esc(calm(n)))
   for (const p of v.pairs) {

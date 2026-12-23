@@ -4,7 +4,7 @@
 // «по 45 минут» — два урока подряд, «верхняя» и «нижняя» неделя — пара бывает через неделю, без цвета — подгруппы одновременно.
 
 import type { Week } from './dates'
-import { isNone, sentence, squash } from './text'
+import { groupName, isNone, sentence, squash } from './text'
 import { key, type Merge, type Sheet } from './xlsx'
 
 export interface Lesson {
@@ -51,7 +51,7 @@ export function parseTimetable(sheet: Sheet): Timetable {
   const groups: { name: string; col: number }[] = []
   for (const c of teacherCols) {
     const m = mergeAt.get(key(headRow - 1, c))
-    const name = squash(m ? val(m.r1, m.c1) : val(headRow - 1, c))
+    const name = groupName(m ? val(m.r1, m.c1) : val(headRow - 1, c))
     if (name) groups.push({ name, col: c })
   }
 
@@ -124,19 +124,19 @@ export function parseTimetable(sheet: Sheet): Timetable {
 
 function readBlock(sheet: Sheet, mergeAt: Map<string, Merge>, col: number, r1: number, r2: number, colors: typeof FALLBACK): Lesson[] {
   const cell = (r: number, c: number) => sheet.cells.get(key(r, c))
-  /** значение и строки, которые оно занимает; только если это начало ячейки */
+  /** значение и строки, которые оно занимает; только если это начало ячейки или она тянется сюда с прошлой пары */
   const top = (r: number, c: number): { v: string; r2: number; fill: string | null } | null => {
     const m = mergeAt.get(key(r, c))
     if (m) {
-      if (m.r1 !== r) return null
+      if (m.r1 !== r && !(m.r1 < r && r === r1)) return null
       // ячейка, растянутая на несколько колонок (общее занятие для курса), — это предмет для каждой группы под ней
       if (m.c1 !== c || m.c2 > m.c1) {
         if (c !== col + 1 || m.c2 === m.c1) return null
         const v = squash(cell(m.r1, m.c1)?.v ?? '')
         return v && !isNone(v) ? { v, r2: Math.min(m.r2, r2), fill: cell(m.r1, m.c1)?.fill ?? null } : null
       }
-      const v = squash(cell(r, c)?.v ?? '')
-      return isNone(v) ? null : { v, r2: Math.min(m.r2, r2), fill: cell(r, c)?.fill ?? null }
+      const v = squash(cell(m.r1, c)?.v ?? '')
+      return isNone(v) ? null : { v, r2: Math.min(m.r2, r2), fill: cell(m.r1, c)?.fill ?? null }
     }
     const v = squash(cell(r, c)?.v ?? '')
     return v && !isNone(v) ? { v, r2: r, fill: cell(r, c)?.fill ?? null } : null
@@ -156,7 +156,9 @@ function readBlock(sheet: Sheet, mergeAt: Map<string, Merge>, col: number, r1: n
     }
   }
   const mid = r1 + 1 // последняя строка верхней половины
-  return segs.map((s): Lesson => {
+  /** половины с цветом, которого нет в подписи внизу листа */
+  const odd = new Set<Lesson>()
+  const lessons = segs.map((s): Lesson => {
     const teachers: string[] = []
     const rooms: string[] = []
     for (let r = s.r1; r <= s.r2; r++) {
@@ -172,6 +174,14 @@ function readBlock(sheet: Sheet, mergeAt: Map<string, Merge>, col: number, r1: n
     if (fill === colors.upper) week = 'upper'
     else if (fill === colors.lower) week = 'lower'
     else if (fill === colors.half && pos !== 'full') part = pos === 'top' ? 'first' : 'second'
-    return { subject: sentence(s.subject), teachers, rooms, part, week }
+    const lesson: Lesson = { subject: sentence(s.subject), teachers, rooms, part, week }
+    if (pos !== 'full' && /^[0-9A-F]{8}$/.test(fill) && fill !== 'FFFFFFFF' && !Object.values(colors).includes(fill)) odd.add(lesson)
+    return lesson
   })
+  // одна половина помечена неделей, а у другой цвет не из подписи: два занятия сразу у группы не бывают, значит, вторая — на другой неделе
+  if (lessons.length === 2) {
+    const [a, b] = lessons
+    for (const [x, y] of [[a, b], [b, a]]) if (odd.has(x) && x.week === 'both' && y.week !== 'both') x.week = y.week === 'upper' ? 'lower' : 'upper'
+  }
+  return lessons
 }

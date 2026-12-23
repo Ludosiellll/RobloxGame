@@ -4,19 +4,20 @@
 //   POST …/tg    — сообщения от Telegram
 //   POST …/tick  — проверка сайта по расписанию (вызывает база данных)
 
-import { addDays, minskNow, parseRuDate, weekOf } from '../core/dates'
+import { addDays, minskNow, namedDay, titleDate, toMin, weekday, weekOf } from '../core/dates'
 import { bindGroups } from '../core/bind'
 import { dayView } from '../core/day'
 import { readDocx } from '../core/docx'
-import { ASK_CHAT, dayHint, onDay } from '../core/hints'
+import { ASK_CHAT, downText, noFile, onDay, type Known } from '../core/hints'
 import { dayOff, nextStudyDay } from '../core/holidays'
 import { parseSitePage, type SitePage, type SiteSub } from '../core/site'
 import { parseSubs } from '../core/subs'
+import { findGroup } from '../core/text'
 import { parseTimetable } from '../core/timetable'
 import { readXlsx } from '../core/xlsx'
 import { chatKey, checkChatKey, checkInitData } from './initdata'
 import { dayText, esc, subsText } from './render'
-import { applySubs, emptyState, groupPart, PARSER, prune, type Event, type Letter, type State } from './watch'
+import { applySubs, dropMoved, emptyState, groupPart, PARSER, prune, type Event, type Kind, type Letter, type Lost, type Source, type State } from './watch'
 
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: (req: Request) => Response | Promise<Response>): void }
 
@@ -35,13 +36,23 @@ async function db(path: string, init: RequestInit = {}): Promise<unknown> {
   const text = await res.text()
   return text ? JSON.parse(text) : null
 }
-async function loadKv(): Promise<{ state: State; outbox: Letter[] }> {
-  const rows = (await db('/sched_kv?key=in.(state,outbox)&select=key,value')) as { key: string; value: unknown }[]
+/**
+ * С какого времени сайт колледжа не открывается; null — открывается или пропал только что.
+ * Проверки идут с 6:00 до 22:55, поэтому ночью время считается до последней проверки.
+ */
+function longDown(since: string | undefined): string | null {
+  if (!since) return null
+  const m = minskNow().minutes
+  const idle = m > 1375 ? m - 1375 : m < 360 ? m + 65 : 0
+  return Date.now() - idle * 60000 - Date.parse(since) >= 30 * 60000 ? since : null
+}
+async function loadKv(): Promise<{ state: State; outbox: Letter[]; /** с какого времени не открывается сайт; пусто — открывается */ down: string }> {
+  const rows = (await db('/sched_kv?key=in.(state,outbox,down)&select=key,value')) as { key: string; value: unknown }[]
   const get = (k: string): unknown => rows.find((r) => r.key === k)?.value
   const state = (get('state') as State | undefined) ?? emptyState()
   const outbox = [...(state.outbox ?? []), ...((get('outbox') as Letter[] | undefined) ?? [])]
   delete state.outbox
-  return { state, outbox }
+  return { state, outbox, down: (get('down') as string | undefined) ?? '' }
 }
 const loadState = async (): Promise<State> => (await loadKv()).state
 /** Все записи сохраняются одним запросом: либо все, либо ни одной. */
@@ -93,15 +104,31 @@ async function answer(u: User, text: string, date: string): Promise<void> {
   u.kb = KB
 }
 
+/** О выложенном файле, который бот не прочитал: прямо и со ссылкой. */
+const lostText = (u: Lost): string => `«${esc(u.title || 'Замены')}»: файл выложен, но ${u.gone ? 'с сайта он не открывается. Попробуйте позже' : 'прочитать его у меня не получилось. Откройте его сами'}:\n${esc(u.url)}`
+
 function viewFor(state: State, group: string, date: string) {
   const tt = state.timetable!.data
   // неделя берётся из файла замен на этот день, если он есть: опечатка в другом файле её не испортит
   return dayView(tt, group, date, state.subs[date]?.doc.week ?? weekOf(date, state.anchor), state.subs[date]?.doc ?? null)
 }
 
+/** Сообщение о заменах для подписчика; null — он просил писать только о своих, а у его группы их нет. */
+function subsLetter(state: State, u: User, date: string, kind: Kind): string | null {
+  const v = viewFor(state, u.grp!, date)
+  if (kind === 'new' && u.mode === 'mine' && v.subs !== 'yes' && !v.warn) return null
+  // поправка к сегодняшнему дню после занятий уже никому не нужна
+  const end = v.pairs[v.pairs.length - 1]?.items.map((i) => i.end).sort().pop()
+  const now = minskNow()
+  if (kind !== 'new' && date === now.date && end && now.minutes > toMin(end)) return null
+  return subsText(v, kind, state.subs[date].url)
+}
+
 async function onUpdate(update: any): Promise<void> {
-  const state = await loadState()
-  const dayMessage = (group: string, date: string): string => dayText(viewFor(state, group, date), dayHint(state.subs, group, date, minskNow().date))
+  const { state, down: since } = await loadKv()
+  const down = longDown(since)
+  const known: Known = { subs: state.subs, unread: Object.values(state.unread ?? {}), down }
+  const dayMessage = (group: string, date: string): string => dayText(viewFor(state, group, date), noFile(known, group, date, minskNow().date), state.subs[date]?.url)
   const cb = update.callback_query
   if (cb) {
     const chat: number = cb.message?.chat?.id
@@ -116,11 +143,13 @@ async function onUpdate(update: any): Promise<void> {
     } else if (data.startsWith('m:')) {
       const mode = data.slice(2) as User['mode']
       if (!(mode in MODES)) return
-      await putUser({ chat_id: chat, mode })
+      // нажал кнопку — значит, бот больше не заблокирован
+      await putUser({ chat_id: chat, mode, blocked: false })
       await tg('answerCallbackQuery', { callback_query_id: cb.id, text: MODES[mode] })
       const u = await getUser(chat)
       if (u && cb.message?.message_id) await tg('editMessageReplyMarkup', { chat_id: chat, message_id: cb.message.message_id, reply_markup: settings(u) })
     } else if (data === 'pick') {
+      await putUser({ chat_id: chat, blocked: false })
       await tg('answerCallbackQuery', { callback_query_id: cb.id })
       await send(chat, 'Выберите группу:', groupPicker(state))
     }
@@ -154,9 +183,13 @@ async function onUpdate(update: any): Promise<void> {
     // только сегодняшние и будущие: старые замены не показываем
     const dates = Object.keys(state.subs).filter((d) => d >= today).sort()
     const lost = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today)
-    for (const u of lost) await send(chat, `«${esc(u.title || 'Замены')}»: файл выложен, но прочитать его у меня не получилось. Откройте его сами:\n${esc(u.url)}`)
-    if (!dates.length && !lost.length) return void (await send(chat, `Новых замен на сайте нет. На ${onDay(study, today)} их ещё не выложили — напишу, когда появятся. ${ASK_CHAT}`))
-    for (const d of dates) await answer(user, subsText(viewFor(state, user.grp, d)).replace(/^Выложили замены/, 'Замены'), d)
+    for (const u of lost) await send(chat, lostText(u))
+    if (down && !state.subs[study]) await send(chat, downText(down, today))
+    else if (!dates.length && !lost.length) {
+      const none = noFile(known, user.grp, study, today)
+      return void (await send(chat, `Новых замен на сайте нет. На ${onDay(study, today)} их ещё не выложили — напишу, когда появятся. ${esc(none?.hint || ASK_CHAT)}`))
+    }
+    for (const d of dates) await answer(user, subsText(viewFor(state, user.grp, d), 'new', state.subs[d].url).replace(/^Выложили замены/, 'Замены'), d)
     return
   }
   if (text === 'настройки' || text === '/settings') return void (await send(chat, `Группа: <b>${esc(user.grp)}</b>\nУведомления о заменах:`, settings(user)))
@@ -167,18 +200,61 @@ async function onUpdate(update: any): Promise<void> {
 // ---------- слежение за сайтом ----------
 
 const sha = async (bytes: Uint8Array): Promise<string> => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))].map((b) => b.toString(16).padStart(2, '0')).join('')
+/** Сайт ответил отказом: файла нет. В отличие от обрыва связи, повтор вряд ли поможет. */
+class Refused extends Error {}
 const download = async (url: string): Promise<Uint8Array> => {
   const res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'schedule-bot' } })
-  if (!res.ok) throw new Error(`${url}: ${res.status}`)
+  if (!res.ok) throw new Refused(`${url}: ${res.status}`)
   return new Uint8Array(await res.arrayBuffer())
 }
 
-class PastDate extends Error {}
+// ---------- одна проверка за раз ----------
 
+/** Сколько проверка вправе работать. Следующая придёт через пять минут: к этому времени место оборванной уже свободно. */
+const LEASE = 4 * 60000
+const lockAt = (cond: string, at: string): Promise<unknown> => db(`/sched_kv?key=eq.lock&updated_at=${cond}`, { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify({ updated_at: at }) })
+
+/** Проверка сайта. Две сразу разослали бы одно и то же письмо дважды, поэтому вторая уступает. */
 async function tick(): Promise<Record<string, unknown>> {
-  const { state, outbox } = await loadKv()
+  const at = new Date().toISOString()
+  const added = (await db('/sched_kv?on_conflict=key', { method: 'POST', headers: { prefer: 'resolution=ignore-duplicates,return=representation' }, body: JSON.stringify([{ key: 'lock', value: '', updated_at: at }]) })) as unknown[] | null
+  const taken = added?.length ? added : ((await lockAt(`lt.${new Date(Date.now() - LEASE).toISOString()}`, at)) as unknown[] | null)
+  if (!taken?.length) return { busy: true }
+  try {
+    return await check()
+  } finally {
+    await lockAt(`eq.${at}`, new Date(0).toISOString()).catch((e) => console.error('замок', e))
+  }
+}
+
+/** Группы подписчиков в новом расписании: набрали иначе — переводим на новое название, группы не стало — просим выбрать заново. */
+async function regroup(state: State, was: string[], outbox: Letter[]): Promise<void> {
+  const groups = state.timetable!.data.groups
+  const users = (await db('/sched_users?grp=not.is.null&select=chat_id,grp,mode,blocked,kb')) as User[]
+  for (const u of users) {
+    if (!u.grp || groups.includes(u.grp)) continue
+    const to = findGroup(u.grp, groups)
+    if (to && groups.includes(to)) await putUser({ chat_id: u.chat_id, grp: to })
+    else if (was.includes(u.grp) && u.mode !== 'off' && !u.blocked) outbox.push({ chat: u.chat_id, pick: true, grp: u.grp, text: `Колледж обновил расписание, и группы ${esc(u.grp)} в нём больше нет. Выберите группу заново, иначе я не смогу присылать замены:` })
+  }
+}
+
+/** Текст письма из очереди на эту минуту; null — отправлять уже незачем. */
+function renew(state: State, m: Letter, u: User | undefined, today: string): string | null {
+  if (!u || u.mode === 'off' || u.blocked || (m.date && m.date < today)) return null
+  if (m.pick) return u.grp && !state.timetable?.data.groups.includes(u.grp) ? m.text : null
+  if (!m.grp || !m.date || u.grp === m.grp) return m.text
+  // о новой группе человек ещё ничего не получал, поэтому и поправка для него — просто замены
+  return u.grp && state.subs[m.date] && state.timetable?.data.groups.includes(u.grp) ? subsLetter(state, u, m.date, 'new') : null
+}
+
+async function check(): Promise<Record<string, unknown>> {
+  const started = Date.now()
+  const { state, outbox, down } = await loadKv()
   state.seen ??= {}
   state.unread ??= {}
+  state.told ??= {}
+  state.failed ??= {}
   const before = JSON.stringify(state)
   const waiting = outbox.length
   const { date: today } = minskNow()
@@ -190,7 +266,15 @@ async function tick(): Promise<Record<string, unknown>> {
   try {
     page = parseSitePage(new TextDecoder().decode(await download(SITE)), SITE)
   } catch (e) {
-    problems.push(`сайт: ${String(e)}`)
+    // в журнал и в базу попадает только начало сбоя, а не каждая неудачная проверка
+    if (!down) {
+      problems.push(`сайт: ${String(e)}`)
+      await saveKv({ down: now })
+    }
+  }
+  if (page && down) {
+    report.site = 'up'
+    await saveKv({ down: '' })
   }
   if (page) {
     // основное расписание: перечитываем при смене адреса и раз в сутки; если файл не читается — остаётся прежнее
@@ -201,21 +285,38 @@ async function tick(): Promise<Record<string, unknown>> {
         if (!state.timetable || state.timetable.hash !== hash || state.timetable.v !== PARSER) {
           const data = parseTimetable(readXlsx(bytes))
           if (!data.groups.length) throw new Error('в файле не нашлось ни одной группы')
-          if (state.timetable && state.timetable.hash !== hash) events.push({ type: 'timetable' })
+          const old = state.timetable
           state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now, v: PARSER }
+          if (old) await regroup(state, old.data.groups, outbox)
+          if (old && old.hash !== hash) events.push({ type: 'timetable' })
         } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now }
       } catch (e) {
         problems.push(`расписание: ${String(e)}`)
       }
     }
     // файл выложен, но прочитать его нельзя: об этом надо сказать, а не молчать как будто замен нет
-    const unreadable = (s: SiteSub, dated = true): void => {
-      const old = state.unread![s.url]
-      if (old && old.publishedAt === s.publishedAt) return
-      const date = dated ? parseRuDate(s.title, today).date : null
-      state.unread![s.url] = { title: s.title, url: s.url, date, publishedAt: s.publishedAt }
-      if (!date || date >= today) events.push({ type: 'unread', title: s.title, url: s.url })
+    const day = (at: string | null): string => (at ? minskNow(new Date(at)).date : today)
+    /** На какой день этот файл. Дата не понятна или уже прошла к выкладке — значит, на ближайший учебный день после неё. */
+    const guess = (s: SiteSub): string => {
+      const from = day(s.publishedAt)
+      const d = titleDate(s.title, from)
+      return d && d >= from ? d : nextStudyDay(addDays(from, 1))
     }
+    const unreadable = (s: SiteSub, gone = false): void => {
+      const old = state.unread![s.url]
+      const same = old && old.publishedAt === s.publishedAt
+      const file: Lost = { title: s.title, url: s.url, date: (same && old.date) || guess(s), publishedAt: s.publishedAt, ...(gone ? { gone } : {}) }
+      state.unread![s.url] = file
+      const told = state.told![s.url]
+      if (same || (told && told.at === s.publishedAt)) {
+        state.told![s.url] ??= { at: s.publishedAt, on: today }
+        return
+      }
+      state.told![s.url] = { at: s.publishedAt, on: today }
+      if (file.date! >= today) events.push({ type: 'unread', file })
+    }
+    /** помним только то, что сейчас есть на странице */
+    const live = new Set([...page.subs, ...page.unreadable].map((s) => s.url))
     for (const s of page.subs) {
       const stamp = `${PARSER}|${s.publishedAt ?? ''}`
       if (state.seen[s.url] === stamp) continue
@@ -223,31 +324,61 @@ async function tick(): Promise<Record<string, unknown>> {
       try {
         bytes = await download(s.url)
       } catch (e) {
-        problems.push(`${s.title}: ${String(e)}`) // сеть: попробуем при следующей проверке
+        // попробуем при следующей проверке; если не открывается уже полчаса, об этом надо сказать
+        if (!state.failed[s.url]) {
+          state.failed[s.url] = now
+          problems.push(`${s.title}: ${String(e)}`)
+        } else if (longDown(state.failed[s.url])) unreadable(s, true)
         continue
       }
+      // файл открылся: если раньше сказали «не открывается», теперь он обрабатывается как новый
+      delete state.failed[s.url]
+      if (state.unread[s.url]?.gone) {
+        delete state.unread[s.url]
+        delete state.told[s.url]
+      }
       try {
-        const parsed = parseSubs(readDocx(bytes), s.title, today)
+        const hash = await sha(bytes)
+        const from = day(s.publishedAt)
+        const parsed = parseSubs(readDocx(bytes), s.title, from, state.anchor)
         const doc = state.timetable ? bindGroups(parsed, state.timetable.data) : parsed
         if (!doc.date) throw new Error('не удалось понять, на какой день замены')
-        // выложили только что, а день уже прошёл: в заголовке опечатка
-        if (s.publishedAt && doc.date < minskNow(new Date(s.publishedAt)).date) throw new PastDate(`дата в заголовке уже прошла: ${doc.date}`)
-        const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today)
+        // выложили только что, а день уже прошёл: в заголовке опечатка. Но если это тот же самый файл, просто поправили запись
+        if (s.publishedAt && doc.date < from && state.subs[doc.date]?.hash !== hash) throw new Error(`дата в заголовке уже прошла: ${doc.date}`)
+        // день недели, названный рядом с этой датой, но с ней не совпавший
+        const named = [s.title, doc.title].filter((t) => titleDate(t, from) === doc.date).map(namedDay).filter((d) => d >= 0)
+        const odd = named.length && !named.includes(weekday(doc.date)) ? named[0] : undefined
+        const source: Source = { url: s.url, publishedAt: s.publishedAt, hash, title: s.title, ...(odd === undefined ? {} : { day: odd }) }
+        const ev = applySubs(state, doc, source, today)
         if (ev) events.push(ev)
+        if (state.subs[doc.date]?.url === s.url) dropMoved(state, doc, source, live, today)
         state.seen[s.url] = stamp
         delete state.unread[s.url]
       } catch (e) {
-        problems.push(`${s.title}: ${String(e)}`)
-        unreadable(s, !(e instanceof PastDate))
+        if (!state.unread[s.url]) problems.push(`${s.title}: ${String(e)}`)
+        unreadable(s)
       }
     }
     for (const s of page.unreadable) unreadable(s)
     // раньше записи на странице были, а теперь не нашлось ни одной: либо их убрали, либо сайт сменил вид
     if (!page.subs.length && !page.unreadable.length && Object.keys(state.seen).length) problems.push('на странице не нашлось ни одной записи о заменах')
-    // помним только то, что сейчас есть на странице
-    const live = new Set([...page.subs, ...page.unreadable].map((s) => s.url))
-    for (const u of Object.keys(state.seen)) if (!live.has(u)) delete state.seen[u]
-    for (const u of Object.keys(state.unread)) if (!live.has(u) || (state.unread[u].date ?? today) < today) delete state.unread[u]
+    for (const known of [state.seen, state.unread, state.failed]) for (const u of Object.keys(known)) if (!live.has(u)) delete known[u]
+    // разбор исправлен, а файла на странице уже нет: перечитываем его по сохранённому адресу, один раз
+    for (const [d, x] of Object.entries(state.subs)) {
+      if ((x.v ?? 1) === PARSER || live.has(x.url)) continue
+      try {
+        const bytes = await download(x.url)
+        if ((await sha(bytes)) !== x.hash) throw new Refused('по этому адресу теперь другой файл')
+        const parsed = parseSubs(readDocx(bytes), x.title ?? '', x.publishedAt ? day(x.publishedAt) : addDays(d, -1), state.anchor)
+        const read = state.timetable ? bindGroups(parsed, state.timetable.data) : parsed
+        // день уже известен: его могли взять из заголовка на сайте, которого больше нет
+        const ev = applySubs(state, { ...read, date: d, week: (read.date === d && read.week) || x.doc.week }, { url: x.url, publishedAt: x.publishedAt, hash: x.hash }, today)
+        if (ev) events.push(ev)
+      } catch (e) {
+        problems.push(`перечитать ${d}: ${String(e)}`)
+        if (e instanceof Refused) x.v = PARSER
+      }
+    }
   }
   prune(state, today)
   report.events = events.map((e) => (e.type === 'subs' ? `subs:${e.date}${e.again ? ':again' : ''}` : e.type))
@@ -259,17 +390,17 @@ async function tick(): Promise<Record<string, unknown>> {
     for (const ev of events) {
       for (const u of users) {
         if (!u.grp || !state.timetable.data.groups.includes(u.grp)) continue
-        const letter = (text: string, date?: string): void => void outbox.push({ chat: u.chat_id, text, ...(date ? { date } : {}), ...((u.kb ?? 0) !== KB ? { kb: true } : {}) })
+        const letter = (text: string, more: Partial<Letter> = {}): void => void outbox.push({ chat: u.chat_id, text, ...more, ...((u.kb ?? 0) !== KB ? { kb: true } : {}) })
         if (ev.type === 'timetable') letter('Колледж обновил основное расписание. В боте и приложении уже новое.')
-        else if (ev.type === 'unread') letter(`Колледж выложил замены${ev.title ? ` («${esc(ev.title)}»)` : ''}, но прочитать файл у меня не получилось. Откройте его сами:\n${esc(ev.url)}`)
+        else if (ev.type === 'unread') letter(`Колледж выложил замены${ev.file.title ? ` («${esc(ev.file.title)}»)` : ''}, но ${ev.file.gone ? 'файл с сайта не открывается. Как только откроется, напишу. Проверить самому' : 'прочитать файл у меня не получилось. Откройте его сами'}:\n${esc(ev.file.url)}`, { date: ev.file.date! })
         else {
           const cur = state.subs[ev.date]?.doc
           if (!cur) continue
           // перевыложенный файл: пишем только тем, у кого что-то поменялось
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue
-          const v = viewFor(state, u.grp, ev.date)
-          if (u.mode === 'mine' && v.subs !== 'yes' && !ev.again) continue
-          letter(subsText(v, ev.fix ? 'fix' : ev.again ? 'again' : 'new'), ev.date)
+          const kind: Kind = ev.fix ? 'fix' : ev.again ? 'again' : 'new'
+          const text = subsLetter(state, u, ev.date, kind)
+          if (text) letter(text, { date: ev.date, grp: u.grp, kind })
         }
       }
     }
@@ -279,22 +410,40 @@ async function tick(): Promise<Record<string, unknown>> {
   let sent = 0
   const refused: string[] = []
   if (env('TELEGRAM_BOT_TOKEN')) {
-    while (outbox.length && sent < 600) {
+    // остальное уйдёт при следующей проверке: функция не может работать дольше двух с половиной минут
+    const readers = new Map<number, User>()
+    for (let k = 0; outbox.length && sent < 600 && Date.now() - started < 100000; k++) {
+      // письмо могло ждать долго: за это время человек сменил группу или выключил уведомления
+      if (k % 50 === 0) {
+        const chats = [...new Set(outbox.slice(0, 50).map((x) => x.chat))]
+        readers.clear()
+        for (const u of (await db(`/sched_users?chat_id=in.(${chats.join(',')})&select=chat_id,grp,mode,blocked,kb`)) as User[]) readers.set(u.chat_id, u)
+      }
       const m = outbox[0]
+      const fresh = renew(state, m, readers.get(m.chat), today)
+      if (!fresh) {
+        outbox.shift()
+        await saveKv({ outbox })
+        continue
+      }
+      m.text = fresh
       let r: { ok: boolean; error_code?: number; description?: string }
       try {
-        r = await send(m.chat, m.text, m.kb ? await keyboard(m.chat) : m.date ? openButton(m.date) : undefined)
+        r = await send(m.chat, m.text, m.pick ? groupPicker(state) : m.kb ? await keyboard(m.chat) : m.date ? openButton(m.date) : undefined)
       } catch {
         break // связь с Telegram пропала: остальное уйдёт при следующей проверке
       }
-      // просят подождать или сломались на своей стороне — письмо остаётся в очереди
-      if (r.error_code === 429 || (r.error_code ?? 0) >= 500) break
+      // просят подождать, сломались на своей стороне или не приняли токен (его меняют) — письмо остаётся в очереди
+      if ([401, 404, 429].includes(r.error_code ?? 0) || (r.error_code ?? 0) >= 500) {
+        report.telegram = `${r.error_code}: ${r.description}`
+        break
+      }
       outbox.shift()
       // очередь сохраняется после каждого письма: при обрыве никто не получит его дважды
       await saveKv({ outbox })
       if (r.ok) {
         sent++
-        if (m.kb) await putUser({ chat_id: m.chat, kb: KB })
+        if (m.kb && !m.pick) await putUser({ chat_id: m.chat, kb: KB })
       } else if (r.error_code === 403) await putUser({ chat_id: m.chat, blocked: true }) // бота заблокировали; настройка уведомлений остаётся прежней
       else refused.push(`${r.error_code}: ${r.description}`)
       await new Promise((done) => setTimeout(done, 40))
@@ -337,7 +486,7 @@ async function tick(): Promise<Record<string, unknown>> {
     }
   }
   // журнал: всё, что произошло (пустые проверки не пишутся). По нему видно, что колледж выкладывал и что бот с этим сделал
-  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook || report.avatar) {
+  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook || report.avatar || report.site) {
     const files = page ? [...page.subs, ...page.unreadable].map((x) => ({ title: x.title, url: x.url, at: x.publishedAt })) : []
     await db('/sched_log', { method: 'POST', body: JSON.stringify({ data: { ...report, files } }) }).catch((e) => console.error('журнал', e))
   }
@@ -354,13 +503,13 @@ Deno.serve(async (req) => {
   try {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
     if (route === 'data' && req.method === 'GET') {
-      const state = await loadState()
+      const { state, down } = await loadKv()
       const today = minskNow().date
-      // последний файл нужен всегда: по нему приложение подсказывает про практику и каникулы
-      const last = Object.keys(state.subs).sort().pop() ?? ''
+      // последний прошедший файл нужен всегда: по нему приложение подсказывает про практику и каникулы
+      const last = Object.keys(state.subs).filter((d) => d < today).sort().pop() ?? ''
       const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6) || d === last).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]))
       const unread = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today)
-      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, anchor: state.anchor, today }, 200, { ...CORS, 'cache-control': 'public, max-age=60' })
+      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, down: longDown(down), anchor: state.anchor, today }, 200, { ...CORS, 'cache-control': 'public, max-age=60' })
     }
     if (route === 'me' && req.method === 'POST') {
       // приложение, открытое в Telegram, спрашивает или меняет группу: она одна на бота и приложение

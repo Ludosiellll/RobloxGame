@@ -9,6 +9,7 @@ var valid = (y, m, d) => {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 };
+var validIso = (date) => /^\d{4}-\d\d-\d\d$/.test(date) && valid(Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10)));
 var weekday = (date) => utc(date).getUTCDay();
 var addDays = (date, n) => new Date(utc(date).getTime() + n * 864e5).toISOString().slice(0, 10);
 var mondayOf = (date) => addDays(date, -((weekday(date) + 6) % 7));
@@ -33,16 +34,45 @@ function parseRuDate(text, today) {
   }
   return { date: valid(year, month, day) ? iso(year, month, day) : null, week };
 }
-var dayAgrees = (text, date) => text.toLowerCase().includes(DAYS[weekday(date)].slice(0, -1));
+var namedDay = (text) => {
+  const low = text.toLowerCase();
+  return DAYS.findIndex((d) => low.includes(d.slice(0, -1)));
+};
+function titleDate(text, today) {
+  const { date } = parseRuDate(text, today);
+  if (!date) return null;
+  const named = namedDay(text);
+  if (date < today && named >= 0) {
+    const next = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
+    if (validIso(next) && next >= today && next <= addDays(today, 14) && weekday(next) === named) return next;
+  }
+  if (weekday(date) === 0 && named !== 0) {
+    for (let k = 1; k <= 3; k++) if (weekday(addDays(date, k)) === named) return addDays(date, k);
+    return null;
+  }
+  return date;
+}
 function pickDate(docTitle, siteTitle, today) {
-  const a = parseRuDate(docTitle, today).date;
-  const b = parseRuDate(siteTitle, today).date;
+  const a = titleDate(docTitle, today);
+  const b = titleDate(siteTitle, today);
   if (!a || !b || a === b) return a ?? b;
   const score = (text, d) => {
     const ahead = (utc(d).getTime() - utc(today).getTime()) / 864e5;
-    return (ahead >= 1 && ahead <= 7 ? 4 : ahead === 0 ? 2 : ahead > 7 ? 1 : 0) + (dayAgrees(text, d) ? 1 : 0);
+    return (ahead >= 1 && ahead <= 7 ? 4 : ahead === 0 ? 2 : ahead > 7 ? 1 : 0) + (namedDay(text) === weekday(d) ? 1 : 0);
   };
   return score(siteTitle, b) > score(docTitle, a) ? b : a;
+}
+function pickWeek(docTitle, siteTitle, date, today, anchor) {
+  const read = (t) => ({ date: titleDate(t, today), week: parseRuDate(t, today).week });
+  const [doc, site] = [read(docTitle), read(siteTitle)];
+  if (!date) return doc.week ?? site.week;
+  const own = (x2) => x2.date === null || x2.date === date ? x2.week : null;
+  const [a, b] = [own(doc), own(site)];
+  const turn = weekOf(date, anchor);
+  if (a && b && a !== b) return turn ?? a;
+  if (a || b) return a ?? b;
+  const stale = [doc, site].find((x2) => x2.date && x2.week);
+  return turn ?? (stale ? weekOf(date, { date: stale.date, week: stale.week }) : null);
 }
 function weekOf(date, anchor) {
   if (!anchor) return null;
@@ -66,6 +96,40 @@ function fixLatin(s) {
 }
 var squash = (s) => fixLatin(s.replace(/\s+/g, " ").replace(/([а-яёa-z])- (?=[а-яё])/g, "$1").trim());
 var groupKey = (s) => s.replace(/\s+/g, "").replace(/[–—−‑]/g, "-").toUpperCase().replace(/[ACEOPXYBHKMT]/g, (ch) => LATIN[ch] ?? ch);
+var groupName = (s) => {
+  const m = /^([А-ЯЁ]+)(.*)$/.exec(groupKey(s));
+  return m && /\d/.test(m[2]) ? m[1] + m[2].toLowerCase() : squash(s);
+};
+var looseKey = (s) => groupKey(s).replace(/[^А-ЯЁ0-9/]/g, "").replace(/О(?=\d)/g, "0");
+function findGroup(name, groups) {
+  if (groups.some((g) => groupMatches(name, g))) return name;
+  const k = looseKey(name);
+  if (!k) return null;
+  const same = groups.filter((g) => looseKey(g) === k);
+  if (same.length === 1) return same[0];
+  const parent = groups.find((g) => looseKey(g.split("/")[0]) === k);
+  return parent ? parent.split("/")[0] : null;
+}
+function typos(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i2) => [i2, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i2 = 1; i2 <= a.length; i2++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i2][j] = Math.min(d[i2 - 1][j] + 1, d[i2][j - 1] + 1, d[i2 - 1][j - 1] + (a[i2 - 1] === b[j - 1] ? 0 : 1));
+      if (i2 > 1 && j > 1 && a[i2 - 1] === b[j - 2] && a[i2 - 2] === b[j - 1]) d[i2][j] = Math.min(d[i2][j], d[i2 - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+function mayConcern(line, group, groups) {
+  const names = line.split(" \xB7 ")[0].split(/[,;]|\sи\s/).map((x2) => x2.trim()).filter(Boolean);
+  return names.some((n) => {
+    const known = findGroup(n, groups);
+    if (known) return groupMatches(known, group);
+    const near = groups.filter((g) => typos(looseKey(n), looseKey(g)) <= 2);
+    return !near.length || near.includes(group);
+  });
+}
 var groupMatches = (subGroup, group) => {
   if (subGroup === "*") return true;
   const a = groupKey(subGroup);
@@ -74,6 +138,17 @@ var groupMatches = (subGroup, group) => {
 };
 var isNone = (s) => /^[-–—−‑\s/]*$/.test(s);
 var dropNoneParts = (s) => s.includes("/") && s.split("/").some(isNone) ? s.split("/").filter((p) => !isNone(p)).join("/") : s;
+var oneSubgroup = (s) => {
+  const parts = s.split("/");
+  const own = parts.filter((p) => !isNone(p));
+  return parts.length === 2 && own.length === 1 ? `${own[0].trim()} (\u043E\u0434\u043D\u0430 \u043F\u043E\u0434\u0433\u0440\u0443\u043F\u043F\u0430)` : dropNoneParts(s);
+};
+var plural = (n, one, few, many) => {
+  const a = n % 10;
+  const b = n % 100;
+  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+};
+var pairsWord = (n) => `${n} ${plural(n, "\u043F\u0430\u0440\u0430", "\u043F\u0430\u0440\u044B", "\u043F\u0430\u0440")}`;
 var calm = (s) => {
   const t = s.replace(/[А-ЯЁ]{5,}/g, (w) => w.toLowerCase());
   return t === s ? s : t.charAt(0).toUpperCase() + t.slice(1);
@@ -86,27 +161,29 @@ var courseOf = (s) => {
   return m ? Number(m[1]) : null;
 };
 function bindGroups(doc, tt) {
-  const inCourse = (n) => tt.groups.filter((g) => tt.courses?.[g] === n);
+  const resolve = (name) => {
+    const course = courseOf(name);
+    if (course !== null) return tt.groups.filter((g) => tt.courses?.[g] === course);
+    const found = findGroup(name, tt.groups);
+    return found ? [found] : [];
+  };
   const rows = [];
+  const notes = [];
   const unparsed = [...doc.unparsed];
   for (const r of doc.rows) {
-    const course = courseOf(r.group);
-    if (course !== null) {
-      const groups = inCourse(course);
-      if (groups.length) {
-        for (const g of groups) rows.push({ ...r, group: g });
-        continue;
-      }
-    } else if (tt.groups.some((g) => groupMatches(r.group, g))) {
-      rows.push(r);
-      continue;
-    }
-    unparsed.push([r.group, r.pairRaw, r.room, r.subject, r.teacher].filter(Boolean).join(" \xB7 "));
+    const groups = resolve(r.group);
+    for (const g of groups) rows.push({ ...r, group: g });
+    if (!groups.length) unparsed.push([r.group, r.pairRaw, r.room, r.subject, r.teacher].filter(Boolean).join(" \xB7 "));
   }
-  const notes = doc.notes.map((n) => ({ ...n, groups: n.groups.flatMap((g) => {
-    const c = courseOf(g);
-    return c === null ? [g] : inCourse(c);
-  }) }));
+  for (const n of doc.notes) {
+    const groups = [];
+    for (const name of n.groups) {
+      const found = name === "*" ? ["*"] : resolve(name);
+      groups.push(...found);
+      if (!found.length) unparsed.push(`${name} \xB7 ${n.text}`);
+    }
+    if (groups.length) notes.push({ ...n, groups });
+  }
   return { ...doc, rows, notes, unparsed };
 }
 
@@ -122,7 +199,7 @@ var FIXED = {
   "11-07": "\u0414\u0435\u043D\u044C \u041E\u043A\u0442\u044F\u0431\u0440\u044C\u0441\u043A\u043E\u0439 \u0440\u0435\u0432\u043E\u043B\u044E\u0446\u0438\u0438",
   "12-25": "\u0420\u043E\u0436\u0434\u0435\u0441\u0442\u0432\u043E (\u043A\u0430\u0442\u043E\u043B\u0438\u0447\u0435\u0441\u043A\u043E\u0435)"
 };
-var MOVED = { "2027-05-10": "\u0412\u044B\u0445\u043E\u0434\u043D\u043E\u0439 (\u043F\u0435\u0440\u0435\u043D\u043E\u0441 \u043D\u0430 8 \u043C\u0430\u044F)" };
+var MOVED = { "2027-05-10": "\u0420\u0430\u0431\u043E\u0447\u0438\u0439 \u0434\u0435\u043D\u044C \u043F\u0435\u0440\u0435\u043D\u0435\u0441\u0451\u043D \u043D\u0430 \u0441\u0443\u0431\u0431\u043E\u0442\u0443, 8 \u043C\u0430\u044F" };
 function easter(year) {
   const d = (19 * (year % 19) + 15) % 30;
   const e = (2 * (year % 4) + 4 * (year % 7) - d + 34) % 7;
@@ -145,7 +222,7 @@ var join = (xs) => xs.join(", ");
 function dayView(tt, group, date, week, doc) {
   const wd = weekday(date);
   const idx = wd - 1;
-  const out = { group, date, week, pairs: [], notes: [], subs: doc ? "none" : "pending", changed: 0, warn: !!doc?.unparsed?.length, off: doc ? "" : dayOff(date) };
+  const out = { group, date, week, pairs: [], notes: [], subs: doc ? "none" : "pending", changed: 0, warn: !!doc?.unparsed?.some((line) => mayConcern(line, group, tt.groups)), off: doc ? "" : dayOff(date) };
   const rows = doc ? doc.rows.filter((r) => groupMatches(r.group, group)) : [];
   if (doc) out.notes = doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group))).map((n) => n.text);
   if (rows.length || out.notes.length) out.subs = "yes";
@@ -735,10 +812,12 @@ function textOf(node) {
 }
 function tableRows(tbl) {
   const rows = [];
+  const grid = [];
   let above = /* @__PURE__ */ new Map();
   for (const tr of tbl.children) {
     if (tr.name !== "w:tr") continue;
     const row = [];
+    const starts = [];
     const here = /* @__PURE__ */ new Map();
     let col = 0;
     for (const tc of tr.children) {
@@ -748,13 +827,15 @@ function tableRows(tbl) {
       const merge = child(pr, "w:vMerge");
       const text = merge && merge.attrs["w:val"] !== "restart" ? above.get(col) ?? "" : clean(textOf(tc)).replace(/\n/g, " ");
       row.push(text);
+      starts.push(col);
       here.set(col, text);
       col += span;
     }
     rows.push(row);
+    grid.push(starts);
     above = here;
   }
-  return rows;
+  return { rows, grid };
 }
 var clean = (s) => s.replace(/[ \t ]+/g, " ").replace(/ ?\n ?/g, "\n").trim();
 function readDocx(bytes) {
@@ -764,14 +845,16 @@ function readDocx(bytes) {
   const doc = parseXml(strFromU8(xml));
   const body = doc.children[0]?.children.find((c) => c.name === "w:body");
   if (!body) throw new Error("\u0432 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0435 \u043D\u0435\u0442 \u0442\u0435\u043A\u0441\u0442\u0430");
-  const out = { paragraphs: [], tables: [] };
+  const out = { paragraphs: [], tables: [], grid: [] };
   const walk = (node) => {
     for (const c of node.children) {
       if (c.name === "w:p") {
         const t = clean(textOf(c));
         if (t) out.paragraphs.push(t);
       } else if (c.name === "w:tbl") {
-        out.tables.push(tableRows(c));
+        const t = tableRows(c);
+        out.tables.push(t.rows);
+        out.grid.push(t.grid);
       } else if (c.name === "w:sdt" || c.name === "w:sdtContent") walk(c);
     }
   };
@@ -780,19 +863,43 @@ function readDocx(bytes) {
 }
 
 // src/core/hints.ts
-var noFile = (date, today) => date > today ? "\u0417\u0430\u043C\u0435\u043D\u044B \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B" : date === today ? "\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u0437\u0430\u043C\u0435\u043D \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u043D\u0435\u0442" : "\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u0437\u0430\u043C\u0435\u043D \u043D\u0435 \u0431\u044B\u043B\u043E";
 var ASK_CHAT = "\u0411\u044B\u0432\u0430\u0435\u0442, \u0447\u0442\u043E \u0437\u0430\u043C\u0435\u043D\u044B \u0432\u0438\u0441\u044F\u0442 \u0432 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0435, \u0430 \u043D\u0430 \u0441\u0430\u0439\u0442 \u0438\u0445 \u043D\u0435 \u0432\u044B\u043B\u043E\u0436\u0438\u043B\u0438. \u0418\u0449\u0438\u0442\u0435 \u0432 \u0447\u0430\u0442\u0435 \u043E\u0431\u0449\u0430\u0433\u0438.";
 var QUIET = 7;
-function dayHint(subs, group, date, today) {
-  if (subs[date] || date < today || dayOff(date)) return "";
-  const last = Object.keys(subs).filter((d) => d < date).sort().pop();
-  if (!last) return "";
-  const notes = subs[last].doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group))).map((n) => calm(n.text));
-  if (notes.length && addDays(last, 7) >= date) return `\u0412 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u0437\u0430\u043C\u0435\u043D\u0430\u0445 (\u043D\u0430 ${dayMonth(last)}) \u0443 \u0433\u0440\u0443\u043F\u043F\u044B \u0441\u0442\u043E\u044F\u043B\u043E: \xAB${notes.join("; ")}\xBB. \u041E\u0431\u044B\u0447\u043D\u044B\u0445 \u043F\u0430\u0440 \u043C\u043E\u0436\u0435\u0442 \u043D\u0435 \u0431\u044B\u0442\u044C.`;
+function sinceWhen(at, today) {
+  const t = minskNow(new Date(at));
+  return `\u0441 ${t.date === today ? fromMin(t.minutes) : dayMonth(t.date)}`;
+}
+var downText = (down, today) => `\u0421\u0430\u0439\u0442 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430 \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F ${sinceWhen(down, today)}, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043E \u043D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D\u0430\u0445 \u044F \u043C\u043E\u0433\u0443 \u043D\u0435 \u0437\u043D\u0430\u0442\u044C. \u0418\u0449\u0438\u0442\u0435 \u0432 \u0447\u0430\u0442\u0435 \u043E\u0431\u0449\u0430\u0433\u0438.`;
+function over(note, date, near) {
+  const m = /(?:^|\s)(?:по|до)\s+(\d.*)$/i.exec(note);
+  const end = m && parseRuDate(m[1], near).date;
+  return !!end && end < date;
+}
+function noFile(k, group, date, today) {
+  if (k.subs[date]) return null;
+  const status = date > today ? "\u0417\u0430\u043C\u0435\u043D\u044B \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B" : date === today ? "\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u0437\u0430\u043C\u0435\u043D \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u043D\u0435\u0442" : "\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u0437\u0430\u043C\u0435\u043D \u043D\u0435 \u0431\u044B\u043B\u043E";
+  if (date < today || dayOff(date)) return { kind: "", status, hint: "" };
+  const last = Object.keys(k.subs).filter((d) => d < date).sort().pop();
   let quiet = 0;
-  for (let d = addDays(last, 1); d <= today && quiet < QUIET; d = addDays(d, 1)) if (!dayOff(d)) quiet++;
-  if (quiet >= QUIET) return `\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043D\u0435\u0442 \u043D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D \u0441 ${dayMonth(last)}. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u0441\u0435\u0439\u0447\u0430\u0441 \u043A\u0430\u043D\u0438\u043A\u0443\u043B\u044B. \u0415\u0441\u043B\u0438 \u043D\u0435\u0442, \u0438\u0449\u0438\u0442\u0435 \u0437\u0430\u043C\u0435\u043D\u044B \u0432 \u0447\u0430\u0442\u0435 \u043E\u0431\u0449\u0430\u0433\u0438.`;
-  return date === today || date === nextStudyDay(addDays(today, 1)) ? ASK_CHAT : "";
+  if (last) {
+    for (let d = addDays(last, 1); d <= today && quiet < QUIET; d = addDays(d, 1)) if (!dayOff(d)) quiet++;
+  }
+  const holidays = quiet >= QUIET;
+  const notes = !last || holidays ? [] : k.subs[last].doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group)) && !over(n.text, date, last)).map((n) => calm(n.text));
+  const practice = notes.length ? `\u0412 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u0437\u0430\u043C\u0435\u043D\u0430\u0445 (\u043D\u0430 ${dayMonth(last)}) \u0443 \u0433\u0440\u0443\u043F\u043F\u044B \u0441\u0442\u043E\u044F\u043B\u043E: \xAB${notes.join("; ")}\xBB. \u041E\u0431\u044B\u0447\u043D\u044B\u0445 \u043F\u0430\u0440 \u043C\u043E\u0436\u0435\u0442 \u043D\u0435 \u0431\u044B\u0442\u044C.` : "";
+  const near = date === today || date === nextStudyDay(addDays(today, 1));
+  const lost = k.unread?.find((u) => u.date === date);
+  if (lost) return { kind: "unread", status: `\u0417\u0430\u043C\u0435\u043D\u044B \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B, \u043D\u043E \u0444\u0430\u0439\u043B \u043D\u0435 ${lost.gone ? "\u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F" : "\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F"}`, hint: practice, url: lost.url };
+  if (k.down && near) return { kind: "down", status: "\u0421\u0430\u0439\u0442 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430 \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F", hint: practice || downText(k.down, today) };
+  if (holidays) return { kind: "holidays", status, hint: `\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043D\u0435\u0442 \u043D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D \u0441 ${dayMonth(last)}. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u0441\u0435\u0439\u0447\u0430\u0441 \u043A\u0430\u043D\u0438\u043A\u0443\u043B\u044B. \u0415\u0441\u043B\u0438 \u043D\u0435\u0442, \u0438\u0449\u0438\u0442\u0435 \u0437\u0430\u043C\u0435\u043D\u044B \u0432 \u0447\u0430\u0442\u0435 \u043E\u0431\u0449\u0430\u0433\u0438.` };
+  if (practice) return { kind: "practice", status, hint: practice };
+  return near ? { kind: "chat", status, hint: ASK_CHAT } : { kind: "", status, hint: "" };
+}
+function dayStatus(v, none) {
+  if (v.subs === "pending") return none?.status ?? "";
+  if (v.notes.length && !v.changed) return "\u041E\u0431\u044B\u0447\u043D\u044B\u0445 \u043F\u0430\u0440 \u043D\u0435\u0442";
+  if (v.subs === "yes") return `\u0417\u0430\u043C\u0435\u043D\u044B: ${pairsWord(v.changed)}`;
+  return v.warn ? "\u0417\u0430\u043C\u0435\u043D \u043D\u0435 \u043D\u0430\u0448\u043B\u043E\u0441\u044C, \u043D\u043E \u0444\u0430\u0439\u043B \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D \u043D\u0435 \u0432\u0435\u0441\u044C" : "\u0417\u0430\u043C\u0435\u043D \u043D\u0435\u0442";
 }
 var onDay = (date, today) => date === addDays(today, 1) ? "\u0437\u0430\u0432\u0442\u0440\u0430" : `${dayMonth(date)} (${dayName(date)})`;
 
@@ -831,16 +938,25 @@ function parseSitePage(html, base) {
 
 // src/core/subs.ts
 var PAIR = /^(\d)\s*(?:\/\s*([12]))?\s*\(?([а-яё.]*)\)?$/i;
-var MANY = /^(\d)\s*(?:[-–—−,;]|и)\s*(\d)\s*\(?([а-яё.]*)\)?$/i;
+var MANY = /^(\d)\s*([-–—−,;]|и)\s*(\d)\s*\(?([а-яё.]*)\)?$/i;
 var sameAsAbove = (s) => isNone(s) || /^[-–—−/\\"'«»”“„\s]+$/.test(s);
 var NO = /^нет(?:\s+пары?)?$/i;
 var COURSE = /^\d\s*[-–—−]?\s*(?:й\s*)?курс$/i;
 var GROUP = /^[а-яёa-z]{2,3}\s?\d{1,2}(?:[-–—−]\d{2})?[а-яё]?(?:\/\d)?$/i;
-function parseSubs(doc, siteTitle = "", today) {
+function spread(cells, starts, columns) {
+  if (!starts || !columns || starts[1] !== columns[1]) return null;
+  const out = Array(7).fill("");
+  for (let i2 = 0; i2 < cells.length; i2++) {
+    const k = columns.indexOf(starts[i2]);
+    if (k < 0) return null;
+    out[k] = cells[i2];
+  }
+  return out;
+}
+function parseSubs(doc, siteTitle = "", today = minskNow().date, anchor = null) {
   const title = doc.paragraphs.find((p) => /замен/i.test(p)) ?? siteTitle;
-  const fromDoc = parseRuDate(title, today);
-  const fromSite = parseRuDate(siteTitle, today);
-  const out = { title: squash(title), date: pickDate(title, siteTitle, today ?? minskNow().date), week: fromDoc.week ?? fromSite.week, rows: [], notes: [], unparsed: [] };
+  const date = pickDate(title, siteTitle, today);
+  const out = { title: squash(title), date, week: pickWeek(title, siteTitle, date, today, anchor), rows: [], notes: [], unparsed: [] };
   let group = "";
   const none = (x2) => isNone(x2) || NO.test(x2) ? "" : dropNoneParts(x2);
   const plus = (a, b) => !b || a.split(" \u0438 ").includes(b) ? a : a ? `${a} \u0438 ${b}` : b;
@@ -851,39 +967,47 @@ function parseSubs(doc, siteTitle = "", today) {
       p.oldTeacher = plus(p.oldTeacher, r.oldTeacher);
     } else out.rows.push(r);
   };
-  for (const table of doc.tables) {
-    for (const raw of table) {
-      const cells = raw.map(squash);
-      if (!cells.some((c) => c && !isNone(c))) continue;
-      if (/^группа$/i.test(cells[0] ?? "") || cells.some((c) => /^(учебный предмет|ф\.?\s?и\.?\s?о\.?|кто заменяет|кого заменяет)$/i.test(c))) continue;
+  doc.tables.forEach((table, t) => {
+    const grid = doc.grid?.[t];
+    const columns = grid?.find((g) => g.length === 7);
+    table.forEach((raw, k) => {
+      let cells = raw.map(squash);
+      if (!cells.some((c) => c && !isNone(c))) return;
+      if (/^группа$/i.test(cells[0] ?? "") || cells.some((c) => /^(учебный предмет|ф\.?\s?и\.?\s?о\.?|кто заменяет|кого заменяет)$/i.test(c))) return;
       const first = cells[0] ?? "";
       const sameGroup = sameAsAbove(first);
       const pairCell = (cells[1] ?? "").toLowerCase();
       const one = PAIR.exec(pairCell);
       const many = MANY.exec(pairCell);
-      if (cells.length >= 7 && (one || many)) {
-        if (!sameGroup) group = first;
-        if (!group) continue;
-        const base = { group, pairRaw: cells[1], room: none(cells[2]), subject: none(cells[3]), teacher: none(cells[4]), oldSubject: none(cells[5]), oldTeacher: none(cells[6]) };
-        if (one) add({ ...base, n: Number(one[1]), half: one[2] ? Number(one[2]) : 0, kind: one[3].replace(/\./g, "") });
-        else if (many) {
-          const [a, b] = [Number(many[1]), Number(many[2])];
-          const list = /[-–—−]/.test(pairCell) && b > a ? Array.from({ length: b - a + 1 }, (_, k) => a + k) : [a, b];
-          for (const n of list) add({ ...base, n, half: 0, kind: many[3].replace(/\./g, "") });
-        }
-        continue;
-      }
-      const text = cells.slice(1).filter((c) => !isNone(c)).join(" ").replace(/^[-–—−\s]+/, "").trim();
       const everyone = /^(все группы|всем группам|для всех групп)$/i.test(first);
       const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean);
+      if (!sameGroup && !everyone) group = names[names.length - 1] ?? first;
+      if (cells.length < 7 && (one || many)) cells = spread(cells, grid?.[k], columns) ?? cells;
+      const pairs = one || many;
+      if (cells.length >= 7 && pairs && group) {
+        const base = { group, pairRaw: cells[1], room: none(cells[2]), subject: isNone(cells[3]) || NO.test(cells[3]) ? "" : oneSubgroup(cells[3]), teacher: none(cells[4]), oldSubject: none(cells[5]), oldTeacher: none(cells[6]) };
+        if (one) add({ ...base, n: Number(one[1]), half: one[2] ? Number(one[2]) : 0, kind: one[3].replace(/\./g, "") });
+        else if (many) {
+          const [a, b] = [Number(many[1]), Number(many[3])];
+          const kind = many[4].replace(/\./g, "");
+          const prev = out.rows[out.rows.length - 1];
+          if (many[2] !== "\u0438" && (b === 1 || b === 2) && (b <= a || prev?.group === group && prev.n === a && prev.half === 1)) {
+            add({ ...base, pairRaw: `${a}/${b}${kind}`, n: a, half: b, kind });
+            return;
+          }
+          const list = /[-–—−]/.test(many[2]) && b > a ? Array.from({ length: b - a + 1 }, (_, k2) => a + k2) : [a, b];
+          for (const n of list) add({ ...base, n, half: 0, kind });
+        }
+        return;
+      }
+      const text = cells.slice(1).filter((c) => !isNone(c)).join(" ").replace(/^[-–—−\s]+/, "").trim();
       const groups = everyone ? ["*"] : sameGroup ? group ? [group] : [] : names;
-      const looksLikeNote = cells.length < 7 && text && groups.length && (everyone || sameGroup || names.every((g) => GROUP.test(g) || COURSE.test(g)));
+      const looksLikeNote = cells.length < 7 && !pairs && text && groups.length && (everyone || sameGroup || names.every((g) => GROUP.test(g) || COURSE.test(g)));
       if (looksLikeNote) {
-        if (!sameGroup && !everyone) group = names[names.length - 1];
         out.notes.push({ groups, text });
-      } else out.unparsed.push(cells.filter(Boolean).join(" \xB7 "));
-    }
-  }
+      } else out.unparsed.push([sameGroup ? group || "\u0431\u0435\u0437 \u0433\u0440\u0443\u043F\u043F\u044B" : first, ...cells.slice(1)].filter((c) => c && !isNone(c)).join(" \xB7 "));
+    });
+  });
   return out;
 }
 
@@ -979,7 +1103,7 @@ function parseTimetable(sheet) {
   const groups = [];
   for (const c of teacherCols) {
     const m = mergeAt.get(key(headRow - 1, c));
-    const name = squash(m ? val(m.r1, m.c1) : val(headRow - 1, c));
+    const name = groupName(m ? val(m.r1, m.c1) : val(headRow - 1, c));
     if (name) groups.push({ name, col: c });
   }
   const heads = [];
@@ -1049,14 +1173,14 @@ function readBlock(sheet, mergeAt, col, r1, r2, colors) {
   const top = (r, c) => {
     const m = mergeAt.get(key(r, c));
     if (m) {
-      if (m.r1 !== r) return null;
+      if (m.r1 !== r && !(m.r1 < r && r === r1)) return null;
       if (m.c1 !== c || m.c2 > m.c1) {
         if (c !== col + 1 || m.c2 === m.c1) return null;
         const v3 = squash(cell(m.r1, m.c1)?.v ?? "");
         return v3 && !isNone(v3) ? { v: v3, r2: Math.min(m.r2, r2), fill: cell(m.r1, m.c1)?.fill ?? null } : null;
       }
-      const v2 = squash(cell(r, c)?.v ?? "");
-      return isNone(v2) ? null : { v: v2, r2: Math.min(m.r2, r2), fill: cell(r, c)?.fill ?? null };
+      const v2 = squash(cell(m.r1, c)?.v ?? "");
+      return isNone(v2) ? null : { v: v2, r2: Math.min(m.r2, r2), fill: cell(m.r1, c)?.fill ?? null };
     }
     const v = squash(cell(r, c)?.v ?? "");
     return v && !isNone(v) ? { v, r2: r, fill: cell(r, c)?.fill ?? null } : null;
@@ -1074,7 +1198,8 @@ function readBlock(sheet, mergeAt, col, r1, r2, colors) {
     }
   }
   const mid = r1 + 1;
-  return segs.map((s) => {
+  const odd = /* @__PURE__ */ new Set();
+  const lessons = segs.map((s) => {
     const teachers = [];
     const rooms = [];
     for (let r = s.r1; r <= s.r2; r++) {
@@ -1090,8 +1215,15 @@ function readBlock(sheet, mergeAt, col, r1, r2, colors) {
     if (fill === colors.upper) week = "upper";
     else if (fill === colors.lower) week = "lower";
     else if (fill === colors.half && pos !== "full") part = pos === "top" ? "first" : "second";
-    return { subject: sentence(s.subject), teachers, rooms, part, week };
+    const lesson = { subject: sentence(s.subject), teachers, rooms, part, week };
+    if (pos !== "full" && /^[0-9A-F]{8}$/.test(fill) && fill !== "FFFFFFFF" && !Object.values(colors).includes(fill)) odd.add(lesson);
+    return lesson;
   });
+  if (lessons.length === 2) {
+    const [a, b] = lessons;
+    for (const [x2, y] of [[a, b], [b, a]]) if (odd.has(x2) && x2.week === "both" && y.week !== "both") x2.week = y.week === "upper" ? "lower" : "upper";
+  }
+  return lessons;
 }
 
 // src/server/initdata.ts
@@ -1105,8 +1237,8 @@ async function checkInitData(initData, token, nowSec = Math.floor(Date.now() / 1
   const p = new URLSearchParams(initData);
   const hash = p.get("hash");
   if (!hash) return null;
-  const check = [...p.entries()].filter(([k]) => k !== "hash").map(([k, v]) => `${k}=${v}`).sort().join("\n");
-  const sig = await hmac(await hmac(enc.encode("WebAppData"), token), check);
+  const check2 = [...p.entries()].filter(([k]) => k !== "hash").map(([k, v]) => `${k}=${v}`).sort().join("\n");
+  const sig = await hmac(await hmac(enc.encode("WebAppData"), token), check2);
   const hex = [...sig].map((b) => b.toString(16).padStart(2, "0")).join("");
   if (hex.length !== hash.length) return null;
   let diff = 0;
@@ -1136,12 +1268,6 @@ async function checkChatKey(key2, secret) {
 
 // src/server/render.ts
 var esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-var plural = (n, one, few, many) => {
-  const a = n % 10;
-  const b = n % 100;
-  return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
-};
-var pairsWord = (n) => `${n} ${plural(n, "\u043F\u0430\u0440\u0430", "\u043F\u0430\u0440\u044B", "\u043F\u0430\u0440")}`;
 var itemLine = (i2, withTime) => {
   const head = i2.mark ? `<b>${esc(i2.subject)}</b>` : esc(i2.subject);
   const tail = [i2.rooms && `\u0430\u0443\u0434. ${esc(i2.rooms)}`, esc(i2.teachers), i2.kind && esc(i2.kind), i2.week && (i2.week === "upper" ? "\u0432\u0435\u0440\u0445\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F" : "\u043D\u0438\u0436\u043D\u044F\u044F \u043D\u0435\u0434\u0435\u043B\u044F")].filter(Boolean).join(", ");
@@ -1153,32 +1279,32 @@ var itemLine = (i2, withTime) => {
    \u0431\u044B\u043B\u043E: ${esc(i2.was)}`;
   return s;
 };
-function statusLine(v, today) {
-  if (v.off) return "\u043F\u0430\u0440 \u043D\u0435\u0442";
-  if (v.notes.length && !v.changed) return "\u041E\u0431\u044B\u0447\u043D\u044B\u0445 \u043F\u0430\u0440 \u043D\u0435\u0442";
-  if (v.subs === "pending") return noFile(v.date, today);
-  if (v.subs === "none") return "\u0417\u0430\u043C\u0435\u043D \u043D\u0435\u0442";
-  return `\u0417\u0430\u043C\u0435\u043D\u044B: ${pairsWord(v.changed)}`;
-}
-function dayText(v, hint = "", today = minskNow().date) {
-  const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? " \xB7 " + weekName(v.week) : ""}`, `${esc(v.group)} \xB7 ${statusLine(v, today)}`];
-  if (hint) lines.push("", esc(hint));
+var warnText = (url) => `\u0427\u0430\u0441\u0442\u044C \u0441\u0442\u0440\u043E\u043A \u0432 \u0444\u0430\u0439\u043B\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0440\u0430\u0437\u043E\u0431\u0440\u0430\u0442\u044C, \u0437\u0430\u0433\u043B\u044F\u043D\u0438\u0442\u0435 \u0432 \u043D\u0435\u0433\u043E \u0441\u0430\u043C\u0438${url ? `:
+${esc(url)}` : "."}`;
+function dayText(v, none = null, url) {
+  const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? " \xB7 " + weekName(v.week) : ""}`, `${esc(v.group)} \xB7 ${v.off ? "\u043F\u0430\u0440 \u043D\u0435\u0442" : dayStatus(v, none)}`];
+  if (none?.url) lines.push("", `\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0444\u0430\u0439\u043B \u0441\u0430\u043C\u0438:
+${esc(none.url)}`);
+  if (none?.hint) lines.push("", esc(none.hint));
+  if (v.warn) lines.push("", warnText(url));
   for (const n of v.notes) lines.push("", `<b>${esc(calm(n))}</b>`);
   if (v.off) lines.push("", `${v.off}, \u043F\u0430\u0440 \u043D\u0435\u0442.`);
   else if (!v.notes.length && !v.pairs.length) lines.push("", "\u041F\u0430\u0440 \u043D\u0435\u0442.");
   for (const p of v.pairs) {
-    const split = p.items.length > 1 && p.items.some((i2) => i2.start !== p.start || i2.end !== p.end);
+    const split = p.items.some((i2) => i2.start !== p.start || i2.end !== p.end);
     lines.push("", `${p.n} \u043F\u0430\u0440\u0430${p.start && !split ? ` \xB7 ${p.start}\u2013${p.end}` : ""}`);
     for (const i2 of p.items) lines.push(itemLine(i2, split));
   }
   return lines.join("\n");
 }
-function subsText(v, kind = "new") {
+function subsText(v, kind = "new", url) {
   const head = `${kind === "fix" ? "\u0423\u0442\u043E\u0447\u043D\u0435\u043D\u0438\u0435, \u0440\u0430\u043D\u044C\u0448\u0435 \u0447\u0430\u0441\u0442\u044C \u0437\u0430\u043C\u0435\u043D \u0431\u044B\u043B\u0430 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u0430" : kind === "again" ? "\u0417\u0430\u043C\u0435\u043D\u044B \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C" : "\u0412\u044B\u043B\u043E\u0436\u0438\u043B\u0438 \u0437\u0430\u043C\u0435\u043D\u044B"}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? " (" + weekName(v.week) + ")" : ""}`;
-  const warn = v.warn ? "\n\n\u0412 \u0444\u0430\u0439\u043B\u0435 \u0435\u0441\u0442\u044C \u0441\u0442\u0440\u043E\u043A\u0438, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0440\u0430\u0437\u043E\u0431\u0440\u0430\u0442\u044C, \u2014 \u0437\u0430\u0433\u043B\u044F\u043D\u0438\u0442\u0435 \u0432 \u0441\u0430\u043C \u0444\u0430\u0439\u043B." : "";
+  const warn = v.warn ? `
+
+${warnText(url)}` : "";
   if (v.subs !== "yes") return `${head}
 
-\u0414\u043B\u044F ${esc(v.group)} \u0437\u0430\u043C\u0435\u043D \u043D\u0435\u0442.${warn}`;
+${v.warn ? `\u0417\u0430\u043C\u0435\u043D \u0434\u043B\u044F ${esc(v.group)} \u0432 \u0444\u0430\u0439\u043B\u0435 \u043D\u0435 \u043D\u0430\u0448\u043B\u043E\u0441\u044C, \u043D\u043E \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043D \u043E\u043D \u043D\u0435 \u0432\u0435\u0441\u044C.` : `\u0414\u043B\u044F ${esc(v.group)} \u0437\u0430\u043C\u0435\u043D \u043D\u0435\u0442.`}${warn}`;
   const lines = [head, "", !v.changed ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> \u2014 ${pairsWord(v.changed)}`];
   for (const n of v.notes) lines.push(esc(calm(n)));
   for (const p of v.pairs) {
@@ -1192,7 +1318,7 @@ function subsText(v, kind = "new") {
 }
 
 // src/server/watch.ts
-var PARSER = 2;
+var PARSER = 3;
 var emptyState = () => ({ timetable: null, subs: {}, anchor: null });
 var groupPart = (doc, group) => (
   // значения перечислены по порядку: база данных меняет порядок полей, и сравнивать объекты целиком нельзя
@@ -1203,21 +1329,35 @@ var groupPart = (doc, group) => (
 );
 function applySubs(state, doc, meta, today) {
   if (!doc.date) return null;
+  const setWeek = () => {
+    if (doc.week && (!state.anchor || doc.date >= state.anchor.date)) state.anchor = { date: doc.date, week: doc.week };
+  };
   const old = state.subs[doc.date];
   if (old && old.url !== meta.url && old.publishedAt && meta.publishedAt && meta.publishedAt < old.publishedAt) return null;
   if (old && old.hash === meta.hash) {
     const stale = (old.v ?? 1) !== PARSER;
-    state.subs[doc.date] = { ...old, ...stale ? { doc, v: PARSER } : {}, url: meta.url, publishedAt: meta.publishedAt ?? old.publishedAt };
+    if (stale) setWeek();
+    state.subs[doc.date] = { ...old, ...meta, ...stale ? { doc, v: PARSER } : {}, url: meta.url, publishedAt: meta.publishedAt ?? old.publishedAt };
     return stale && doc.date >= today ? { type: "subs", date: doc.date, again: true, prev: old.doc, fix: true } : null;
   }
   state.subs[doc.date] = { doc, ...meta, v: PARSER };
-  if (doc.week && (!state.anchor || doc.date >= state.anchor.date)) state.anchor = { date: doc.date, week: doc.week };
-  state.seen ??= {};
+  setWeek();
   return doc.date >= today ? { type: "subs", date: doc.date, again: !!old, prev: old?.doc ?? null } : null;
 }
+function dropMoved(state, doc, from, live, today) {
+  const body = (d) => JSON.stringify(d.rows.map((r) => [r.group, r.n, r.half, r.room, r.subject, r.teacher, r.oldSubject, r.oldTeacher]));
+  for (const [d, x2] of Object.entries(state.subs)) {
+    if (d === doc.date || d < today || x2.url !== from.url && live.has(x2.url)) continue;
+    if (x2.hash !== from.hash && !(doc.rows.length && body(x2.doc) === body(doc)) && x2.day !== weekday(doc.date)) continue;
+    delete state.subs[d];
+    if (state.anchor?.date === d && doc.week) state.anchor = { date: doc.date, week: doc.week };
+  }
+}
 function prune(state, today, keepDays = 14) {
-  const limit = new Date((/* @__PURE__ */ new Date(today + "T00:00:00Z")).getTime() - keepDays * 864e5).toISOString().slice(0, 10);
-  for (const d of Object.keys(state.subs)) if (d < limit) delete state.subs[d];
+  const limit = addDays(today, -keepDays);
+  const last = Object.keys(state.subs).filter((d) => d <= today).sort().pop();
+  for (const d of Object.keys(state.subs)) if (d < limit && d !== last) delete state.subs[d];
+  for (const [u, t] of Object.entries(state.told ?? {})) if (t.on < limit) delete state.told[u];
 }
 
 // src/server/index.ts
@@ -1232,13 +1372,19 @@ async function db(path, init = {}) {
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
+function longDown(since) {
+  if (!since) return null;
+  const m = minskNow().minutes;
+  const idle = m > 1375 ? m - 1375 : m < 360 ? m + 65 : 0;
+  return Date.now() - idle * 6e4 - Date.parse(since) >= 30 * 6e4 ? since : null;
+}
 async function loadKv() {
-  const rows = await db("/sched_kv?key=in.(state,outbox)&select=key,value");
+  const rows = await db("/sched_kv?key=in.(state,outbox,down)&select=key,value");
   const get = (k) => rows.find((r) => r.key === k)?.value;
   const state = get("state") ?? emptyState();
   const outbox = [...state.outbox ?? [], ...get("outbox") ?? []];
   delete state.outbox;
-  return { state, outbox };
+  return { state, outbox, down: get("down") ?? "" };
 }
 var loadState = async () => (await loadKv()).state;
 var saveKv = (values) => db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(Object.entries(values).map(([key2, value]) => ({ key: key2, value, updated_at: (/* @__PURE__ */ new Date()).toISOString() }))) });
@@ -1279,13 +1425,25 @@ async function answer(u, text, date) {
   if (old && r.ok) await putUser({ chat_id: u.chat_id, kb: KB });
   u.kb = KB;
 }
+var lostText = (u) => `\xAB${esc(u.title || "\u0417\u0430\u043C\u0435\u043D\u044B")}\xBB: \u0444\u0430\u0439\u043B \u0432\u044B\u043B\u043E\u0436\u0435\u043D, \u043D\u043E ${u.gone ? "\u0441 \u0441\u0430\u0439\u0442\u0430 \u043E\u043D \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u043F\u043E\u0437\u0436\u0435" : "\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0435\u0433\u043E \u0443 \u043C\u0435\u043D\u044F \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0435\u0433\u043E \u0441\u0430\u043C\u0438"}:
+${esc(u.url)}`;
 function viewFor(state, group, date) {
   const tt = state.timetable.data;
   return dayView(tt, group, date, state.subs[date]?.doc.week ?? weekOf(date, state.anchor), state.subs[date]?.doc ?? null);
 }
+function subsLetter(state, u, date, kind) {
+  const v = viewFor(state, u.grp, date);
+  if (kind === "new" && u.mode === "mine" && v.subs !== "yes" && !v.warn) return null;
+  const end = v.pairs[v.pairs.length - 1]?.items.map((i2) => i2.end).sort().pop();
+  const now = minskNow();
+  if (kind !== "new" && date === now.date && end && now.minutes > toMin(end)) return null;
+  return subsText(v, kind, state.subs[date].url);
+}
 async function onUpdate(update) {
-  const state = await loadState();
-  const dayMessage = (group, date) => dayText(viewFor(state, group, date), dayHint(state.subs, group, date, minskNow().date));
+  const { state, down: since } = await loadKv();
+  const down = longDown(since);
+  const known = { subs: state.subs, unread: Object.values(state.unread ?? {}), down };
+  const dayMessage = (group, date) => dayText(viewFor(state, group, date), noFile(known, group, date, minskNow().date), state.subs[date]?.url);
   const cb = update.callback_query;
   if (cb) {
     const chat2 = cb.message?.chat?.id;
@@ -1300,11 +1458,12 @@ async function onUpdate(update) {
     } else if (data.startsWith("m:")) {
       const mode = data.slice(2);
       if (!(mode in MODES)) return;
-      await putUser({ chat_id: chat2, mode });
+      await putUser({ chat_id: chat2, mode, blocked: false });
       await tg("answerCallbackQuery", { callback_query_id: cb.id, text: MODES[mode] });
       const u = await getUser(chat2);
       if (u && cb.message?.message_id) await tg("editMessageReplyMarkup", { chat_id: chat2, message_id: cb.message.message_id, reply_markup: settings(u) });
     } else if (data === "pick") {
+      await putUser({ chat_id: chat2, blocked: false });
       await tg("answerCallbackQuery", { callback_query_id: cb.id });
       await send(chat2, "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0433\u0440\u0443\u043F\u043F\u0443:", groupPicker(state));
     }
@@ -1337,10 +1496,13 @@ async function onUpdate(update) {
   if (text === "\u0437\u0430\u043C\u0435\u043D\u044B" || text === "/subs") {
     const dates = Object.keys(state.subs).filter((d) => d >= today).sort();
     const lost = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today);
-    for (const u of lost) await send(chat, `\xAB${esc(u.title || "\u0417\u0430\u043C\u0435\u043D\u044B")}\xBB: \u0444\u0430\u0439\u043B \u0432\u044B\u043B\u043E\u0436\u0435\u043D, \u043D\u043E \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0435\u0433\u043E \u0443 \u043C\u0435\u043D\u044F \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0435\u0433\u043E \u0441\u0430\u043C\u0438:
-${esc(u.url)}`);
-    if (!dates.length && !lost.length) return void await send(chat, `\u041D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D \u043D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043D\u0435\u0442. \u041D\u0430 ${onDay(study, today)} \u0438\u0445 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043B\u043E\u0436\u0438\u043B\u0438 \u2014 \u043D\u0430\u043F\u0438\u0448\u0443, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u044F\u0432\u044F\u0442\u0441\u044F. ${ASK_CHAT}`);
-    for (const d of dates) await answer(user, subsText(viewFor(state, user.grp, d)).replace(/^Выложили замены/, "\u0417\u0430\u043C\u0435\u043D\u044B"), d);
+    for (const u of lost) await send(chat, lostText(u));
+    if (down && !state.subs[study]) await send(chat, downText(down, today));
+    else if (!dates.length && !lost.length) {
+      const none = noFile(known, user.grp, study, today);
+      return void await send(chat, `\u041D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D \u043D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043D\u0435\u0442. \u041D\u0430 ${onDay(study, today)} \u0438\u0445 \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043B\u043E\u0436\u0438\u043B\u0438 \u2014 \u043D\u0430\u043F\u0438\u0448\u0443, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u044F\u0432\u044F\u0442\u0441\u044F. ${esc(none?.hint || ASK_CHAT)}`);
+    }
+    for (const d of dates) await answer(user, subsText(viewFor(state, user.grp, d), "new", state.subs[d].url).replace(/^Выложили замены/, "\u0417\u0430\u043C\u0435\u043D\u044B"), d);
     return;
   }
   if (text === "\u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438" || text === "/settings") return void await send(chat, `\u0413\u0440\u0443\u043F\u043F\u0430: <b>${esc(user.grp)}</b>
@@ -1349,17 +1511,49 @@ ${esc(u.url)}`);
   await putUser({ chat_id: chat, kb: KB });
 }
 var sha = async (bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+var Refused = class extends Error {
+};
 var download = async (url) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(2e4), headers: { "user-agent": "schedule-bot" } });
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  if (!res.ok) throw new Refused(`${url}: ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
 };
-var PastDate = class extends Error {
-};
+var LEASE = 4 * 6e4;
+var lockAt = (cond, at) => db(`/sched_kv?key=eq.lock&updated_at=${cond}`, { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ updated_at: at }) });
 async function tick() {
-  const { state, outbox } = await loadKv();
+  const at = (/* @__PURE__ */ new Date()).toISOString();
+  const added = await db("/sched_kv?on_conflict=key", { method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify([{ key: "lock", value: "", updated_at: at }]) });
+  const taken = added?.length ? added : await lockAt(`lt.${new Date(Date.now() - LEASE).toISOString()}`, at);
+  if (!taken?.length) return { busy: true };
+  try {
+    return await check();
+  } finally {
+    await lockAt(`eq.${at}`, (/* @__PURE__ */ new Date(0)).toISOString()).catch((e) => console.error("\u0437\u0430\u043C\u043E\u043A", e));
+  }
+}
+async function regroup(state, was, outbox) {
+  const groups = state.timetable.data.groups;
+  const users = await db("/sched_users?grp=not.is.null&select=chat_id,grp,mode,blocked,kb");
+  for (const u of users) {
+    if (!u.grp || groups.includes(u.grp)) continue;
+    const to = findGroup(u.grp, groups);
+    if (to && groups.includes(to)) await putUser({ chat_id: u.chat_id, grp: to });
+    else if (was.includes(u.grp) && u.mode !== "off" && !u.blocked) outbox.push({ chat: u.chat_id, pick: true, grp: u.grp, text: `\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u043E\u0431\u043D\u043E\u0432\u0438\u043B \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435, \u0438 \u0433\u0440\u0443\u043F\u043F\u044B ${esc(u.grp)} \u0432 \u043D\u0451\u043C \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0433\u0440\u0443\u043F\u043F\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0438\u043D\u0430\u0447\u0435 \u044F \u043D\u0435 \u0441\u043C\u043E\u0433\u0443 \u043F\u0440\u0438\u0441\u044B\u043B\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u044B:` });
+  }
+}
+function renew(state, m, u, today) {
+  if (!u || u.mode === "off" || u.blocked || m.date && m.date < today) return null;
+  if (m.pick) return u.grp && !state.timetable?.data.groups.includes(u.grp) ? m.text : null;
+  if (!m.grp || !m.date || u.grp === m.grp) return m.text;
+  return u.grp && state.subs[m.date] && state.timetable?.data.groups.includes(u.grp) ? subsLetter(state, u, m.date, "new") : null;
+}
+async function check() {
+  const started = Date.now();
+  const { state, outbox, down } = await loadKv();
   state.seen ??= {};
   state.unread ??= {};
+  state.told ??= {};
+  state.failed ??= {};
   const before = JSON.stringify(state);
   const waiting = outbox.length;
   const { date: today } = minskNow();
@@ -1371,7 +1565,14 @@ async function tick() {
   try {
     page = parseSitePage(new TextDecoder().decode(await download(SITE)), SITE);
   } catch (e) {
-    problems.push(`\u0441\u0430\u0439\u0442: ${String(e)}`);
+    if (!down) {
+      problems.push(`\u0441\u0430\u0439\u0442: ${String(e)}`);
+      await saveKv({ down: now });
+    }
+  }
+  if (page && down) {
+    report.site = "up";
+    await saveKv({ down: "" });
   }
   if (page) {
     if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10) || state.timetable.v !== PARSER)) {
@@ -1381,20 +1582,35 @@ async function tick() {
         if (!state.timetable || state.timetable.hash !== hash || state.timetable.v !== PARSER) {
           const data = parseTimetable(readXlsx(bytes));
           if (!data.groups.length) throw new Error("\u0432 \u0444\u0430\u0439\u043B\u0435 \u043D\u0435 \u043D\u0430\u0448\u043B\u043E\u0441\u044C \u043D\u0438 \u043E\u0434\u043D\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B");
-          if (state.timetable && state.timetable.hash !== hash) events.push({ type: "timetable" });
+          const old = state.timetable;
           state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now, v: PARSER };
+          if (old) await regroup(state, old.data.groups, outbox);
+          if (old && old.hash !== hash) events.push({ type: "timetable" });
         } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now };
       } catch (e) {
         problems.push(`\u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435: ${String(e)}`);
       }
     }
-    const unreadable = (s, dated = true) => {
-      const old = state.unread[s.url];
-      if (old && old.publishedAt === s.publishedAt) return;
-      const date = dated ? parseRuDate(s.title, today).date : null;
-      state.unread[s.url] = { title: s.title, url: s.url, date, publishedAt: s.publishedAt };
-      if (!date || date >= today) events.push({ type: "unread", title: s.title, url: s.url });
+    const day = (at) => at ? minskNow(new Date(at)).date : today;
+    const guess = (s) => {
+      const from = day(s.publishedAt);
+      const d = titleDate(s.title, from);
+      return d && d >= from ? d : nextStudyDay(addDays(from, 1));
     };
+    const unreadable = (s, gone = false) => {
+      const old = state.unread[s.url];
+      const same = old && old.publishedAt === s.publishedAt;
+      const file = { title: s.title, url: s.url, date: same && old.date || guess(s), publishedAt: s.publishedAt, ...gone ? { gone } : {} };
+      state.unread[s.url] = file;
+      const told = state.told[s.url];
+      if (same || told && told.at === s.publishedAt) {
+        state.told[s.url] ??= { at: s.publishedAt, on: today };
+        return;
+      }
+      state.told[s.url] = { at: s.publishedAt, on: today };
+      if (file.date >= today) events.push({ type: "unread", file });
+    };
+    const live = new Set([...page.subs, ...page.unreadable].map((s) => s.url));
     for (const s of page.subs) {
       const stamp = `${PARSER}|${s.publishedAt ?? ""}`;
       if (state.seen[s.url] === stamp) continue;
@@ -1402,28 +1618,54 @@ async function tick() {
       try {
         bytes = await download(s.url);
       } catch (e) {
-        problems.push(`${s.title}: ${String(e)}`);
+        if (!state.failed[s.url]) {
+          state.failed[s.url] = now;
+          problems.push(`${s.title}: ${String(e)}`);
+        } else if (longDown(state.failed[s.url])) unreadable(s, true);
         continue;
       }
+      delete state.failed[s.url];
+      if (state.unread[s.url]?.gone) {
+        delete state.unread[s.url];
+        delete state.told[s.url];
+      }
       try {
-        const parsed = parseSubs(readDocx(bytes), s.title, today);
+        const hash = await sha(bytes);
+        const from = day(s.publishedAt);
+        const parsed = parseSubs(readDocx(bytes), s.title, from, state.anchor);
         const doc = state.timetable ? bindGroups(parsed, state.timetable.data) : parsed;
         if (!doc.date) throw new Error("\u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043D\u044F\u0442\u044C, \u043D\u0430 \u043A\u0430\u043A\u043E\u0439 \u0434\u0435\u043D\u044C \u0437\u0430\u043C\u0435\u043D\u044B");
-        if (s.publishedAt && doc.date < minskNow(new Date(s.publishedAt)).date) throw new PastDate(`\u0434\u0430\u0442\u0430 \u0432 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0435 \u0443\u0436\u0435 \u043F\u0440\u043E\u0448\u043B\u0430: ${doc.date}`);
-        const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today);
+        if (s.publishedAt && doc.date < from && state.subs[doc.date]?.hash !== hash) throw new Error(`\u0434\u0430\u0442\u0430 \u0432 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0435 \u0443\u0436\u0435 \u043F\u0440\u043E\u0448\u043B\u0430: ${doc.date}`);
+        const named = [s.title, doc.title].filter((t) => titleDate(t, from) === doc.date).map(namedDay).filter((d) => d >= 0);
+        const odd = named.length && !named.includes(weekday(doc.date)) ? named[0] : void 0;
+        const source = { url: s.url, publishedAt: s.publishedAt, hash, title: s.title, ...odd === void 0 ? {} : { day: odd } };
+        const ev = applySubs(state, doc, source, today);
         if (ev) events.push(ev);
+        if (state.subs[doc.date]?.url === s.url) dropMoved(state, doc, source, live, today);
         state.seen[s.url] = stamp;
         delete state.unread[s.url];
       } catch (e) {
-        problems.push(`${s.title}: ${String(e)}`);
-        unreadable(s, !(e instanceof PastDate));
+        if (!state.unread[s.url]) problems.push(`${s.title}: ${String(e)}`);
+        unreadable(s);
       }
     }
     for (const s of page.unreadable) unreadable(s);
     if (!page.subs.length && !page.unreadable.length && Object.keys(state.seen).length) problems.push("\u043D\u0430 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0435 \u043D\u0435 \u043D\u0430\u0448\u043B\u043E\u0441\u044C \u043D\u0438 \u043E\u0434\u043D\u043E\u0439 \u0437\u0430\u043F\u0438\u0441\u0438 \u043E \u0437\u0430\u043C\u0435\u043D\u0430\u0445");
-    const live = new Set([...page.subs, ...page.unreadable].map((s) => s.url));
-    for (const u of Object.keys(state.seen)) if (!live.has(u)) delete state.seen[u];
-    for (const u of Object.keys(state.unread)) if (!live.has(u) || (state.unread[u].date ?? today) < today) delete state.unread[u];
+    for (const known of [state.seen, state.unread, state.failed]) for (const u of Object.keys(known)) if (!live.has(u)) delete known[u];
+    for (const [d, x2] of Object.entries(state.subs)) {
+      if ((x2.v ?? 1) === PARSER || live.has(x2.url)) continue;
+      try {
+        const bytes = await download(x2.url);
+        if (await sha(bytes) !== x2.hash) throw new Refused("\u043F\u043E \u044D\u0442\u043E\u043C\u0443 \u0430\u0434\u0440\u0435\u0441\u0443 \u0442\u0435\u043F\u0435\u0440\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0444\u0430\u0439\u043B");
+        const parsed = parseSubs(readDocx(bytes), x2.title ?? "", x2.publishedAt ? day(x2.publishedAt) : addDays(d, -1), state.anchor);
+        const read = state.timetable ? bindGroups(parsed, state.timetable.data) : parsed;
+        const ev = applySubs(state, { ...read, date: d, week: read.date === d && read.week || x2.doc.week }, { url: x2.url, publishedAt: x2.publishedAt, hash: x2.hash }, today);
+        if (ev) events.push(ev);
+      } catch (e) {
+        problems.push(`\u043F\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0442\u044C ${d}: ${String(e)}`);
+        if (e instanceof Refused) x2.v = PARSER;
+      }
+    }
   }
   prune(state, today);
   report.events = events.map((e) => e.type === "subs" ? `subs:${e.date}${e.again ? ":again" : ""}` : e.type);
@@ -1433,17 +1675,17 @@ async function tick() {
     for (const ev of events) {
       for (const u of users) {
         if (!u.grp || !state.timetable.data.groups.includes(u.grp)) continue;
-        const letter = (text, date) => void outbox.push({ chat: u.chat_id, text, ...date ? { date } : {}, ...(u.kb ?? 0) !== KB ? { kb: true } : {} });
+        const letter = (text, more = {}) => void outbox.push({ chat: u.chat_id, text, ...more, ...(u.kb ?? 0) !== KB ? { kb: true } : {} });
         if (ev.type === "timetable") letter("\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u043E\u0431\u043D\u043E\u0432\u0438\u043B \u043E\u0441\u043D\u043E\u0432\u043D\u043E\u0435 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435. \u0412 \u0431\u043E\u0442\u0435 \u0438 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u0443\u0436\u0435 \u043D\u043E\u0432\u043E\u0435.");
-        else if (ev.type === "unread") letter(`\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u0432\u044B\u043B\u043E\u0436\u0438\u043B \u0437\u0430\u043C\u0435\u043D\u044B${ev.title ? ` (\xAB${esc(ev.title)}\xBB)` : ""}, \u043D\u043E \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u0430\u0439\u043B \u0443 \u043C\u0435\u043D\u044F \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0435\u0433\u043E \u0441\u0430\u043C\u0438:
-${esc(ev.url)}`);
+        else if (ev.type === "unread") letter(`\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u0432\u044B\u043B\u043E\u0436\u0438\u043B \u0437\u0430\u043C\u0435\u043D\u044B${ev.file.title ? ` (\xAB${esc(ev.file.title)}\xBB)` : ""}, \u043D\u043E ${ev.file.gone ? "\u0444\u0430\u0439\u043B \u0441 \u0441\u0430\u0439\u0442\u0430 \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F. \u041A\u0430\u043A \u0442\u043E\u043B\u044C\u043A\u043E \u043E\u0442\u043A\u0440\u043E\u0435\u0442\u0441\u044F, \u043D\u0430\u043F\u0438\u0448\u0443. \u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0441\u0430\u043C\u043E\u043C\u0443" : "\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0444\u0430\u0439\u043B \u0443 \u043C\u0435\u043D\u044F \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0435\u0433\u043E \u0441\u0430\u043C\u0438"}:
+${esc(ev.file.url)}`, { date: ev.file.date });
         else {
           const cur = state.subs[ev.date]?.doc;
           if (!cur) continue;
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue;
-          const v = viewFor(state, u.grp, ev.date);
-          if (u.mode === "mine" && v.subs !== "yes" && !ev.again) continue;
-          letter(subsText(v, ev.fix ? "fix" : ev.again ? "again" : "new"), ev.date);
+          const kind = ev.fix ? "fix" : ev.again ? "again" : "new";
+          const text = subsLetter(state, u, ev.date, kind);
+          if (text) letter(text, { date: ev.date, grp: u.grp, kind });
         }
       }
     }
@@ -1453,20 +1695,36 @@ ${esc(ev.url)}`);
   let sent = 0;
   const refused = [];
   if (env("TELEGRAM_BOT_TOKEN")) {
-    while (outbox.length && sent < 600) {
+    const readers = /* @__PURE__ */ new Map();
+    for (let k = 0; outbox.length && sent < 600 && Date.now() - started < 1e5; k++) {
+      if (k % 50 === 0) {
+        const chats = [...new Set(outbox.slice(0, 50).map((x2) => x2.chat))];
+        readers.clear();
+        for (const u of await db(`/sched_users?chat_id=in.(${chats.join(",")})&select=chat_id,grp,mode,blocked,kb`)) readers.set(u.chat_id, u);
+      }
       const m = outbox[0];
+      const fresh = renew(state, m, readers.get(m.chat), today);
+      if (!fresh) {
+        outbox.shift();
+        await saveKv({ outbox });
+        continue;
+      }
+      m.text = fresh;
       let r;
       try {
-        r = await send(m.chat, m.text, m.kb ? await keyboard(m.chat) : m.date ? openButton(m.date) : void 0);
+        r = await send(m.chat, m.text, m.pick ? groupPicker(state) : m.kb ? await keyboard(m.chat) : m.date ? openButton(m.date) : void 0);
       } catch {
         break;
       }
-      if (r.error_code === 429 || (r.error_code ?? 0) >= 500) break;
+      if ([401, 404, 429].includes(r.error_code ?? 0) || (r.error_code ?? 0) >= 500) {
+        report.telegram = `${r.error_code}: ${r.description}`;
+        break;
+      }
       outbox.shift();
       await saveKv({ outbox });
       if (r.ok) {
         sent++;
-        if (m.kb) await putUser({ chat_id: m.chat, kb: KB });
+        if (m.kb && !m.pick) await putUser({ chat_id: m.chat, kb: KB });
       } else if (r.error_code === 403) await putUser({ chat_id: m.chat, blocked: true });
       else refused.push(`${r.error_code}: ${r.description}`);
       await new Promise((done) => setTimeout(done, 40));
@@ -1505,7 +1763,7 @@ ${esc(ev.url)}`);
       }
     }
   }
-  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook || report.avatar) {
+  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook || report.avatar || report.site) {
     const files = page ? [...page.subs, ...page.unreadable].map((x2) => ({ title: x2.title, url: x2.url, at: x2.publishedAt })) : [];
     await db("/sched_log", { method: "POST", body: JSON.stringify({ data: { ...report, files } }) }).catch((e) => console.error("\u0436\u0443\u0440\u043D\u0430\u043B", e));
   }
@@ -1518,12 +1776,12 @@ Deno.serve(async (req) => {
   try {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (route === "data" && req.method === "GET") {
-      const state = await loadState();
+      const { state, down } = await loadKv();
       const today = minskNow().date;
-      const last = Object.keys(state.subs).sort().pop() ?? "";
+      const last = Object.keys(state.subs).filter((d) => d < today).sort().pop() ?? "";
       const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6) || d === last).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]));
       const unread = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today);
-      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, anchor: state.anchor, today }, 200, { ...CORS, "cache-control": "public, max-age=60" });
+      return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, down: longDown(down), anchor: state.anchor, today }, 200, { ...CORS, "cache-control": "public, max-age=60" });
     }
     if (route === "me" && req.method === "POST") {
       const body = await req.json().catch(() => ({}));

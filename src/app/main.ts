@@ -4,12 +4,11 @@
 import './styles.css'
 import { addDays, cap, dayMonth, dayName, dayShort, fromMin, minskNow, mondayOf, toMin, validIso, weekName, weekOf, weekday, type Week } from '../core/dates'
 import { dayView, type DayView, type Item, type ViewPair } from '../core/day'
-import { ASK_CHAT, dayHint, noFile, onDay } from '../core/hints'
+import { ASK_CHAT, dayStatus, downText, noFile, onDay, type Known, type NoFile, type Unread } from '../core/hints'
 import { nextStudyDay } from '../core/holidays'
 import type { SubsDoc } from '../core/subs'
-import { calm } from '../core/text'
+import { calm, groupMatches } from '../core/text'
 import type { Timetable } from '../core/timetable'
-import { pairsWord } from '../server/render'
 
 const API = 'https://uqgmrekwgafdmcnknqlr.supabase.co/functions/v1/sched'
 
@@ -18,12 +17,15 @@ interface Data {
   timetableUrl: string | null
   subs: Record<string, { doc: SubsDoc; url: string; publishedAt: string | null }>
   /** выложенные замены, которые сервер не смог прочитать */
-  unread?: { title: string; url: string; date: string | null }[]
+  unread?: Unread[]
+  /** с какого времени не открывается сайт колледжа */
+  down?: string | null
   anchor: { date: string; week: Week } | null
   today: string
 }
 type Tab = 'day' | 'week' | 'subs' | 'bells'
-interface State { data: Data | null; error: boolean; group: string | null; date: string; tab: Tab; all: boolean; picking: boolean; follow: boolean }
+/** at — когда данные последний раз пришли с сервера; chosen — в какой день человек выбрал показанную дату */
+interface State { data: Data | null; at: number; error: boolean; group: string | null; date: string; chosen: string; tab: Tab; all: boolean; picking: boolean; follow: boolean }
 
 const params = new URLSearchParams(location.search)
 /** Память устройства; если она запрещена или переполнена — хотя бы до закрытия приложения. */
@@ -52,7 +54,8 @@ const currentDay = (): string => {
   return weekday(today) === 0 ? nextStudyDay(today) : today
 }
 const asked = params.get('d')
-const startDate = (): string => (asked && validIso(asked) ? asked : currentDay())
+/** День из адреса; кнопка старого сообщения ведёт на прошедший день — тогда открывается сегодняшний. */
+const startDate = (): string => (asked && validIso(asked) && asked >= clock().date ? asked : currentDay())
 /** Сохранённые или присланные данные годятся, только если в них расписание нужного вида. */
 const usable = (d: unknown): d is Data => {
   const t = (d as Data | null)?.timetable
@@ -67,7 +70,7 @@ const cached = ((): Data | null => {
 // группа из адреса (так открывали прежние кнопки бота) нужна только тому, кто ещё не выбирал свою:
 // иначе старая кнопка возвращала бы группу, которую человек уже сменил
 if (params.get('g') && !store.get('sched.group')) store.set('sched.group', params.get('g')!)
-const state: State = { data: cached, error: false, group: store.get('sched.group') || params.get('g'), date: startDate(), tab: 'day', all: false, picking: false, follow: startDate() === currentDay() }
+const state: State = { data: cached, at: Number(store.get('sched.at')) || 0, error: false, group: store.get('sched.group') || params.get('g'), date: startDate(), chosen: clock().date, tab: 'day', all: false, picking: false, follow: startDate() === currentDay() }
 
 const root = document.getElementById('app')!
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
@@ -75,16 +78,34 @@ const dur = (min: number): string => (min >= 60 ? `${Math.floor(min / 60)} ч${m
 
 /** Неделя дня: из файла замен на этот день, иначе по чередованию от последнего файла. */
 const weekAt = (date: string): Week | null => state.data?.subs[date]?.doc.week ?? weekOf(date, state.data?.anchor ?? null)
-const unreadFor = (date: string) => (state.data?.unread ?? []).filter((u) => u.date === date || (!u.date && date >= clock().date))
+/** Есть ли выбранная группа в загруженном расписании. Если нет, группа не забывается: данные на телефоне могли устареть. */
+const known = (): boolean => !!state.group && !!state.data?.timetable?.groups.includes(state.group)
+/** Можно ли верить, что нового файла нет: данные свежие, ещё запрашиваются или связи нет. */
+const trust = (): 'yes' | 'checking' | 'offline' => (state.error ? 'offline' : Date.now() - state.at > 5 * 60000 ? 'checking' : 'yes')
+const UNSURE = { checking: 'Проверяю замены…', offline: 'Нет связи: есть ли замены, неизвестно' }
+/** Что сказать про день без файла. Без свежих данных не утверждаем, что замен нет: их могли выложить только что. */
+function noneFor(date: string): NoFile | null {
+  const d = state.data
+  if (!d || !state.group) return null
+  const today = clock().date
+  const none = noFile(d as Known, state.group, date, today)
+  if (!none) return null
+  if (date < addDays(today, -6)) return { kind: '', status: 'Замены за прошлые недели не хранятся', hint: '' }
+  const t = trust()
+  if (t === 'yes' || date < today || none.kind === 'unread') return none
+  return { kind: none.kind === 'practice' ? 'practice' : '', status: UNSURE[t], hint: none.kind === 'practice' ? none.hint : '' }
+}
+/** Похоже, что обычных пар в этот день не будет. */
+const doubtful = (n: NoFile | null): boolean => n?.kind === 'practice' || n?.kind === 'holidays'
 
 function view(date: string): DayView | null {
   const d = state.data
-  if (!d?.timetable || !state.group) return null
+  if (!d?.timetable || !state.group || !known()) return null
   return dayView(d.timetable, state.group, date, weekAt(date), d.subs[date]?.doc ?? null)
 }
-const statusText = (v: DayView): string => (v.off ? 'Выходной' : v.subs === 'yes' ? (v.changed ? `Замены: ${pairsWord(v.changed)}` : 'Обычных пар нет') : v.subs === 'none' ? 'Замен нет' : unreadFor(v.date).length ? 'Замены выложены, но файл не читается' : v.date < addDays(clock().date, -6) ? 'Замены за этот день уже не хранятся' : noFile(v.date, clock().date))
+const statusText = (v: DayView): string => (v.off ? 'Выходной' : dayStatus(v, noneFor(v.date)))
 
-function published(date: string): string {
+function published(date: string, unclear: boolean): string {
   const s = state.data?.subs[date]
   if (!s) return ''
   let when = ''
@@ -94,7 +115,7 @@ function published(date: string): string {
     const today = clock().date
     when = `${day === today ? 'сегодня' : day === addDays(today, -1) ? 'вчера' : dayMonth(day)} в ${fromMin(t.getUTCHours() * 60 + t.getUTCMinutes())}`
   }
-  const warn = s.doc.unparsed?.length ? ' В файле есть строки, которые не удалось разобрать, — загляните в него.' : ''
+  const warn = unclear ? ' В файле есть строки, которые не удалось разобрать, — загляните в него.' : ''
   return `<p class="foot">Замены выложены${when ? ' ' + when : ''}.${warn} <a href="${esc(s.url)}" target="_blank" rel="noopener">Открыть файл</a></p>`
 }
 
@@ -112,25 +133,36 @@ function pairHtml(p: ViewPair, past: boolean): string {
   return `<div class="pair${sub ? ' is-sub' : ''}${past ? ' is-past' : ''}"><div class="num" aria-label="${p.n} пара">${p.n}</div><div class="items">${p.items.map((i) => itemHtml(i, p)).join('')}</div></div>`
 }
 
-/** Что сейчас происходит: идёт урок, перерыв до следующего, всё закончилось. */
+/** Что сейчас происходит: идёт урок, перерыв до следующего, всё закончилось. У подгрупп бывает два занятия сразу — показываем все. */
 function heroHtml(v: DayView): string {
   const now = clock()
   const items = v.pairs.flatMap((p) => p.items.filter((i) => i.start && i.mark !== 'cancelled').map((i) => ({ i, p })))
   if (v.date !== now.date || !items.length) return ''
-  const cur = items.find((x) => toMin(x.i.start) <= now.minutes && now.minutes < toMin(x.i.end))
-  const next = items.find((x) => toMin(x.i.start) > now.minutes)
-  const x = cur ?? next
+  const running = items.filter((x) => toMin(x.i.start) <= now.minutes && now.minutes < toMin(x.i.end))
+  const ahead = items.filter((x) => toMin(x.i.start) > now.minutes)
+  const first = Math.min(...ahead.map((x) => toMin(x.i.start)))
+  const list = running.length ? running : ahead.filter((x) => toMin(x.i.start) === first)
   // у пары без времени звонка (пятая и дальше) конец неизвестен — не утверждаем, что день закончился
-  if (!x) return v.pairs.some((p) => !p.start) ? '' : `<section class="hero"><div class="hero-top"><span>Пары на сегодня закончились</span></div></section>`
-  const { i, p } = x
-  const start = toMin(i.start)
-  const end = toMin(i.end)
-  const label = cur ? `Сейчас · ${p.n}-я пара` : `Дальше · ${p.n}-я пара через ${dur(start - now.minutes)}`
-  const sub = [esc(i.teachers), i.mark === 'sub' && i.was ? `вместо: ${esc(i.was.split(',')[0])}` : ''].filter(Boolean).join(' · ')
-  const bar = cur
-    ? `<div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(((now.minutes - start) / (end - start)) * 100)}"><i style="width:${(((now.minutes - start) / (end - start)) * 100).toFixed(1)}%"></i></div><div class="bar-text"><span>${i.start}</span><span>до звонка ${dur(end - now.minutes)}</span><span>${i.end}</span></div></div>`
-    : `<div class="bar-text"><span>${i.start}–${i.end}</span></div>`
-  return `<section class="hero is-on"><div class="hero-top"><span>${label}</span>${i.mark ? `<span class="tag">${i.mark === 'added' ? 'поставили' : 'замена'}</span>` : ''}</div><div class="hero-main"><div><div class="hero-title">${esc(i.subject)}</div>${sub ? `<div class="hero-sub">${sub}</div>` : ''}</div>${i.rooms ? `<div class="hero-room"><small>аудитория</small><b>${esc(i.rooms)}</b></div>` : ''}</div>${bar}</section>`
+  if (!list.length) return v.pairs.some((p) => !p.start) ? '' : `<section class="hero"><div class="hero-top"><span>Пары на сегодня закончились</span></div></section>`
+  const { i, p } = list[0]
+  // у одних занятие на всю пару, у других на половину: полоса показывает всю пару
+  const same = list.every((x) => x.i.start === i.start && x.i.end === i.end)
+  const [from, to] = same ? [i.start, i.end] : [p.start, p.end]
+  const start = toMin(from)
+  const end = toMin(to)
+  const one = list.length === 1
+  const label = running.length ? `Сейчас · ${p.n}-я пара` : `Дальше · ${p.n}-я пара через ${dur(first - now.minutes)}`
+  const cards = list.map(({ i: x }) => {
+    const was = x.mark === 'sub' && x.was ? `вместо: ${esc(x.was.split(',')[0])}` : ''
+    const mark = one ? was : x.mark === 'added' ? 'пару поставили' : x.mark === 'sub' ? `замена${was ? ' ' + was : ''}` : ''
+    const sub = [same ? '' : `${x.start}–${x.end}`, esc(x.teachers), mark].filter(Boolean).join(' · ')
+    return `<div class="hero-main"><div><div class="hero-title">${esc(x.subject)}</div>${sub ? `<div class="hero-sub">${sub}</div>` : ''}</div>${x.rooms ? `<div class="hero-room"><small>аудитория</small><b>${esc(x.rooms)}</b></div>` : ''}</div>`
+  }).join('')
+  const done = ((now.minutes - start) / (end - start)) * 100
+  const bar = running.length
+    ? `<div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(done)}"><i style="width:${done.toFixed(1)}%"></i></div><div class="bar-text"><span>${from}</span><span>до звонка ${dur(end - now.minutes)}</span><span>${to}</span></div></div>`
+    : `<div class="bar-text"><span>${from}–${to}</span></div>`
+  return `<section class="hero is-on${one ? '' : ' is-many'}"><div class="hero-top"><span>${label}</span>${one && i.mark ? `<span class="tag">${i.mark === 'added' ? 'поставили' : 'замена'}</span>` : ''}</div>${cards}${bar}</section>`
 }
 
 function stripHtml(): string {
@@ -151,13 +183,15 @@ function dayHtml(): string {
   const v = view(state.date)
   if (!v) return ''
   const now = clock()
-  const file = state.data?.subs[state.date] ?? unreadFor(state.date)[0]
-  const status = `<div class="status ${v.subs === 'yes' ? 'is-yes' : v.subs === 'pending' ? 'is-wait' : ''}"><span>${statusText(v)}</span>${file ? `<a href="${esc(file.url)}" target="_blank" rel="noopener">Файл</a>` : ''}</div>`
-  const hint = dayHint(state.data?.subs ?? {}, v.group, v.date, now.date)
+  const none = noneFor(state.date)
+  const link = state.data?.subs[state.date]?.url ?? none?.url
+  const status = `<div class="status ${v.subs === 'yes' ? 'is-yes' : v.subs === 'pending' ? 'is-wait' : ''}"><span>${statusText(v)}</span>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Файл</a>` : ''}</div>`
+  const hint = v.off ? '' : none?.hint
   const pairs = v.pairs.map((p) => pairHtml(p, v.date < now.date || (v.date === now.date && !!p.end && toMin(p.end) <= now.minutes))).join('')
   // объявление (практика, сессия) и пары из файла замен бывают в один день: показываем и то и другое
   const body = `${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${notesHtml(v)}${pairs}` || `<div class="empty">${v.off ? `${esc(v.off)}, пар нет.` : 'В этот день пар нет.'}</div>`
-  return `${heroHtml(v)}${stripHtml()}${status}<div class="list">${body}</div>${published(state.date)}`
+  // на практике и в каникулы обычных пар, скорее всего, нет: «сейчас идёт» было бы неправдой
+  return `${doubtful(none) ? '' : heroHtml(v)}${stripHtml()}${status}<div class="list">${body}</div>${published(state.date, v.warn)}`
 }
 
 // ---------- неделя ----------
@@ -175,7 +209,9 @@ function weekHtml(): string {
     return `<h2 class="day"><span>${cap(dayName(d))}, ${dayMonth(d)}${d === today ? ' · сегодня' : ''}</span><small class="${v.subs === 'yes' ? 'is-yes' : ''}">${v.off || v.subs === 'pending' ? '' : statusText(v).toLowerCase()}</small></h2><button class="rows" data-date="${d}" data-open="day" aria-label="Открыть ${dayName(d)}">${rows}</button>`
   })
   const w = weekAt(mon)
-  return `<div class="strip"><button class="nav" data-date="${addDays(mon, -7)}" aria-label="Прошлая неделя">‹</button><button data-date="${mon}" style="flex-direction:row;gap:6px;font-size:15px;font-weight:600;color:var(--ink)">${dayMonth(mon)} – ${dayMonth(addDays(mon, 5))}${w ? ' · ' + weekName(w) : ''}</button><button class="nav" data-date="${addDays(mon, 7)}" aria-label="Следующая неделя">›</button></div>${days.join('')}`
+  // практика или каникулы касаются всех оставшихся дней: говорим об этом один раз, над неделей
+  const doubt = [0, 1, 2, 3, 4, 5].map((k) => noneFor(addDays(mon, k))).find(doubtful)
+  return `<div class="strip"><button class="nav" data-date="${addDays(mon, -7)}" aria-label="Прошлая неделя">‹</button><button data-date="${mon}" style="flex-direction:row;gap:6px;font-size:15px;font-weight:600;color:var(--ink)">${mon.slice(0, 7) === addDays(mon, 5).slice(0, 7) ? `${Number(mon.slice(8))}–` : `${dayMonth(mon)} – `}${dayMonth(addDays(mon, 5))}${w ? ' · ' + weekName(w) : ''}</button><button class="nav" data-date="${addDays(mon, 7)}" aria-label="Следующая неделя">›</button></div>${doubt ? `<div class="hint" style="margin-top:12px">${esc(doubt.hint)}</div>` : ''}${days.join('')}`
 }
 
 // ---------- замены ----------
@@ -186,27 +222,41 @@ function subsHtml(): string {
   // только сегодняшние и будущие: старые замены не показываются
   const dates = Object.keys(d.subs).filter((x) => x >= today).sort()
   const seg = `<div class="seg"><button data-all="0" class="${state.all ? '' : 'is-on'}">${esc(state.group ?? '')}</button><button data-all="1" class="${state.all ? 'is-on' : ''}">Все группы</button></div>`
-  const lost = (d.unread ?? []).filter((u) => !u.date || u.date >= today).map((u) => `<div class="empty" style="margin-top:12px;color:var(--ink)">${esc(u.title || 'Замены')}: файл выложен, но прочитать его не получилось. <a href="${esc(u.url)}" target="_blank" rel="noopener" style="font-weight:700">Открыть файл</a></div>`).join('')
+  const lost = (d.unread ?? []).filter((u) => !u.date || u.date >= today).map((u) => `<div class="empty" style="margin-top:12px;color:var(--ink)">${esc(u.title || 'Замены')}: файл выложен, но ${u.gone ? 'с сайта он не открывается' : 'прочитать его не получилось'}. <a href="${esc(u.url)}" target="_blank" rel="noopener" style="font-weight:700">Открыть файл</a></div>`).join('')
+  // на ближайший учебный день файла нет: почему — сайт лежит, нет связи, каникулы или просто не выложили
+  const next = nextStudyDay(addDays(today, 1))
+  const none = noneFor(next)
+  const t = trust()
+  const unsure = t !== 'yes' ? `${UNSURE[t]}${t === 'offline' ? '. Показано то, что загрузилось раньше.' : ''}` : d.down ? downText(d.down, today) : ''
   if (!dates.length) {
     if (lost) return lost
-    return `<div class="empty" style="margin-top:16px">Новых замен на сайте нет. На ${onDay(nextStudyDay(addDays(today, 1)), today)} их ещё не выложили. ${ASK_CHAT}</div>`
+    const why = none?.kind === 'holidays' ? none.hint : `Новых замен на сайте нет. На ${onDay(next, today)} их ещё не выложили. ${none?.hint || ASK_CHAT}`
+    return `<div class="empty" style="margin-top:16px">${esc(unsure || why)}</div>`
   }
+  const warn = unsure && !d.subs[next] ? `<div class="hint" style="margin-top:12px">${esc(unsure)}</div>` : ''
   const blocks = dates.map((date) => {
     const head = `<h2 class="day"><span>${cap(dayName(date))}, ${dayMonth(date)}${date === today ? ' · сегодня' : ''}</span><small>${weekName(weekAt(date))}</small></h2>`
     if (!state.all) {
       const v = view(date)!
       const marked = v.pairs.filter((p) => p.items.some((i) => i.mark)).map((p) => ({ ...p, items: p.items.filter((i) => i.mark) }))
-      const body = notesHtml(v) + marked.map((p) => pairHtml(p, false)).join('') || `<div class="empty">Для ${esc(v.group)} замен нет.</div>`
-      return `${head}<div class="list" style="margin-top:0">${body}</div>${published(date)}`
+      const body = notesHtml(v) + marked.map((p) => pairHtml(p, false)).join('') || `<div class="empty">Для ${esc(v.group)} замен ${v.warn ? 'не нашлось, но файл прочитан не весь' : 'нет'}.</div>`
+      return `${head}<div class="list" style="margin-top:0">${body}</div>${published(date, v.warn)}`
     }
     const doc = d.subs[date].doc
     const names = [...new Set(doc.rows.map((r) => r.group))]
-    const groups = names.map((g) => `<div class="gname">${esc(g)}</div><div class="rows">${doc.rows.filter((r) => r.group === g).map((r) => `<div class="row"><span class="t">${esc(r.pairRaw)}</span><span class="s">${esc(r.subject || 'Пары нет')}<small>${[esc(r.teacher), r.oldSubject ? `${r.subject ? 'вместо' : 'было'}: ${esc(r.oldSubject)}` : r.subject ? 'пару поставили' : ''].filter(Boolean).join(' · ')}</small></span><span class="r">${esc(r.room)}</span></div>`).join('')}</div>`)
+    /** «Кого заменяет» пусто: была ли пара по расписанию, видно из расписания самой группы. */
+    const unnamed = (r: SubsDoc['rows'][number]): string => {
+      const g = d.timetable!.groups.find((x) => groupMatches(r.group, x))
+      const pair = g && dayView(d.timetable!, g, date, weekAt(date), doc).pairs.find((p) => p.n === r.n)
+      const item = pair ? pair.items.find((i) => i.mark && (r.subject ? i.subject === r.subject : i.mark === 'cancelled')) : undefined
+      return !r.subject ? (item?.was ? `было: ${esc(item.was)}` : '') : item?.mark === 'sub' ? 'замена' : 'пару поставили'
+    }
+    const groups = names.map((g) => `<div class="gname">${esc(g)}</div><div class="rows">${doc.rows.filter((r) => r.group === g).map((r) => `<div class="row"><span class="t">${esc(r.pairRaw)}</span><span class="s">${esc(r.subject || 'Пары нет')}<small>${[esc(r.teacher), r.oldSubject ? `${r.subject ? 'вместо' : 'было'}: ${esc(r.oldSubject)}` : unnamed(r)].filter(Boolean).join(' · ')}</small></span><span class="r">${esc(r.room)}</span></div>`).join('')}</div>`)
     const notes = doc.notes.map((n) => `<div class="gname">${esc(n.groups.includes('*') ? 'Все группы' : n.groups.join(', '))}</div><div class="rows"><div class="row"><span class="s">${esc(calm(n.text))}</span></div></div>`)
     const odd = doc.unparsed?.length ? `<div class="gname">Не удалось разобрать</div><div class="rows">${doc.unparsed.map((t) => `<div class="row"><span class="s" style="font-weight:500">${esc(t)}</span></div>`).join('')}</div>` : ''
-    return `${head}${groups.join('')}${notes.join('')}${odd}${published(date)}`
+    return `${head}${groups.join('')}${notes.join('')}${odd}${published(date, false)}`
   })
-  return seg + lost + blocks.join('')
+  return seg + warn + lost + blocks.join('')
 }
 
 // ---------- звонки ----------
@@ -249,19 +299,18 @@ function render(): void {
     root.innerHTML = `<main><div class="top"><div><h1>Расписание</h1><p>${state.error ? 'Не удалось загрузить. Проверьте интернет — попробую ещё раз сам.' : 'Загружаю…'}</p></div></div>${state.error ? '' : '<div class="skeleton"></div>'}</main>`
     return
   }
-  if (state.group && !d.timetable!.groups.includes(state.group)) state.group = null
-  const needGroup = !state.group
+  const needGroup = !known()
   const title = state.tab === 'day' ? cap(dayName(state.date)) : state.tab === 'week' ? 'Неделя' : state.tab === 'subs' ? 'Замены' : 'Звонки'
   const w = weekAt(state.date)
   const offline = state.error ? ' · нет связи, данные могли устареть' : ''
-  const sub = state.tab === 'day' ? `${dayMonth(state.date)}${w ? ' · ' + weekName(w) : ''}${offline}` : state.tab === 'subs' ? 'только сегодня и дальше' : state.tab === 'bells' ? 'пары по два урока по 45 минут' : ''
+  const sub = state.tab === 'day' ? `${dayMonth(state.date)}${w ? ' · ' + weekName(w) : ''}${offline}` : state.tab === 'subs' ? `только сегодня и дальше${offline}` : state.tab === 'week' ? offline.slice(3) : state.tab === 'bells' ? 'пары по два урока по 45 минут' : ''
   const body = needGroup ? '' : state.tab === 'day' ? dayHtml() : state.tab === 'week' ? weekHtml() : state.tab === 'subs' ? subsHtml() : bellsHtml()
   const keep = document.scrollingElement?.scrollTop ?? 0
   // что было в фокусе и как прокручен список групп — чтобы перерисовка не сбивала
   const f = document.activeElement instanceof HTMLElement ? document.activeElement.dataset : null
   const focus = f ? (['tab', 'date', 'group', 'all', 'pick'] as const).map((k) => (f[k] !== undefined ? `[data-${k}="${CSS.escape(f[k]!)}"]` : '')).find(Boolean) : ''
   const sheetScroll = root.querySelector('.sheet > div')?.scrollTop ?? 0
-  root.innerHTML = `<div class="top"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><button class="group" data-pick="1">${esc(state.group ?? 'Группа')}</button></div><main>${body}</main><nav class="tabs" aria-label="Разделы"><div>${TABS.map(([id, name]) => `<button data-tab="${id}" class="${state.tab === id ? 'is-on' : ''}"${state.tab === id ? ' aria-current="page"' : ''}><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[id]}</svg>${name}</button>`).join('')}</div></nav>${needGroup || state.picking ? sheetHtml() : ''}`
+  root.innerHTML = `<div class="top"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><button class="group" data-pick="1">${esc(needGroup ? 'Группа' : state.group!)}</button></div><main>${body}</main><nav class="tabs" aria-label="Разделы"><div>${TABS.map(([id, name]) => `<button data-tab="${id}" class="${state.tab === id ? 'is-on' : ''}"${state.tab === id ? ' aria-current="page"' : ''}><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[id]}</svg>${name}</button>`).join('')}</div></nav>${needGroup || state.picking ? sheetHtml() : ''}`
   if (document.scrollingElement) document.scrollingElement.scrollTop = keep
   const sheet = root.querySelector('.sheet > div')
   if (sheet) sheet.scrollTop = sheetScroll
@@ -274,13 +323,16 @@ root.addEventListener('click', (e) => {
   const ds = el.dataset
   if (ds.close) {
     // щелчок по затемнению закрывает выбор группы, если группа уже выбрана
-    if (e.target !== el || !state.group) return
+    if (e.target !== el || !known()) return
     state.picking = false
   } else if (ds.group) {
     state.group = ds.group
     state.picking = false
     store.set('sched.group', ds.group)
-    store.set('sched.push', identity() ? ds.group : '')
+    picks++
+    justPicked = true
+    // запоминаем и группу, которая была у бота: если её потом сменят там, тот выбор окажется новее
+    store.set('sched.push', JSON.stringify({ group: ds.group, bot: store.get('sched.bot') || null }))
     void syncGroup()
   } else if (ds.pick) state.picking = true
   else if (ds.all) state.all = ds.all === '1'
@@ -289,6 +341,7 @@ root.addEventListener('click', (e) => {
     window.scrollTo(0, 0)
   } else if (ds.date) {
     state.date = ds.date
+    state.chosen = clock().date
     state.follow = ds.date === currentDay()
     if (ds.open) {
       state.tab = 'day'
@@ -298,7 +351,7 @@ root.addEventListener('click', (e) => {
   safeRender()
 })
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && state.picking && state.group) {
+  if (e.key === 'Escape' && state.picking && known()) {
     state.picking = false
     safeRender()
   }
@@ -330,9 +383,11 @@ async function load(): Promise<void> {
     const text = await (await request('/data', { cache: 'no-store' })).text()
     const data: unknown = JSON.parse(text)
     if (!usable(data)) throw new Error('пусто')
-    const changed = store.get('sched.data') !== text || state.error
+    const changed = store.get('sched.data') !== text || trust() !== 'yes'
     state.data = data
     state.error = false
+    state.at = Date.now()
+    store.set('sched.at', String(state.at))
     store.set('sched.data', text)
     if (changed || !root.firstChild) safeRender()
   } catch {
@@ -362,24 +417,74 @@ function identity(): { initData: string } | { key: string } | null {
  */
 async function syncGroup(): Promise<void> {
   const who = identity()
-  if (!who) return
-  const pick = store.get('sched.push')
+  if (!who) {
+    // скрипт Telegram на месте, а человека нет: это обычная страница, сообщать некому
+    if (tgApp()) store.set('sched.push', '')
+    return
+  }
+  // запросы идут по одному: иначе прежний выбор мог бы дойти последним
+  if (syncing) {
+    again = true
+    return
+  }
+  syncing = true
   try {
-    const res = await request('/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pick ? { ...who, group: pick } : who) })
-    const me = (await res.json()) as { group: string | null }
-    if (pick) {
-      // пока ждали ответа, могли выбрать другую
-      if (store.get('sched.push') === pick) store.set('sched.push', '')
-      else void syncGroup()
-    } else if (me.group && me.group !== state.group) {
-      state.group = me.group
-      store.set('sched.group', me.group)
-      safeRender()
-    } else if (!me.group && state.group) {
-      store.set('sched.push', state.group)
-      void syncGroup()
+    do {
+      again = false
+      await syncOnce(who)
+    } while (again)
+  } catch { /* без связи группа останется той, что запомнена на устройстве */ } finally {
+    syncing = false
+  }
+}
+let syncing = false
+let again = false
+/** сколько раз группу выбирали: ответ на вопрос, заданный до выбора, уже не важен */
+let picks = 0
+let justPicked = false
+/** Выбор, о котором бот ещё не знает. */
+function pending(): { group: string; bot: string | null } | null {
+  const raw = store.get('sched.push')
+  if (!raw) return null
+  try {
+    const p = JSON.parse(raw) as { group?: unknown; bot?: unknown }
+    return typeof p?.group === 'string' ? { group: p.group, bot: typeof p.bot === 'string' ? p.bot : null } : null
+  } catch { return { group: raw, bot: null } } // так записывала прежняя версия
+}
+async function syncOnce(who: { initData: string } | { key: string }): Promise<void> {
+  const ask = async (group?: string): Promise<string | null> => {
+    const res = await request('/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(group ? { ...who, group } : who) })
+    const me = ((await res.json()) as { group: string | null }).group
+    store.set('sched.bot', me ?? '')
+    return me
+  }
+  const adopt = (group: string): void => {
+    state.group = group
+    store.set('sched.group', group)
+    safeRender()
+  }
+  const n = picks
+  const pick = pending()
+  const quick = justPicked
+  justPicked = false
+  if (pick && !quick) {
+    // выбор остался с прошлого раза: пока не было связи, группу могли сменить в боте
+    const bot = await ask()
+    if (n !== picks) return void (again = true)
+    if (pick.bot && bot && bot !== pick.bot && bot !== pick.group) {
+      store.set('sched.push', '')
+      return adopt(bot)
     }
-  } catch { /* без связи группа останется той, что запомнена на устройстве */ }
+  }
+  const bot = await ask(pick?.group)
+  if (n !== picks) return void (again = true)
+  if (pick) store.set('sched.push', '')
+  else if (bot && bot !== state.group) adopt(bot)
+  else if (!bot && known()) {
+    store.set('sched.push', JSON.stringify({ group: state.group, bot: null }))
+    justPicked = true
+    again = true
+  }
 }
 /** Скрипт Telegram грузится отдельно: дожидаемся его недолго. */
 function whenTelegram(run: () => void, tries = 100): void {
@@ -408,14 +513,17 @@ function safeRender(): void {
     try { render() } catch { root.textContent = 'Не удалось показать расписание. Обновите страницу.' }
   }
 }
-/** Наступил новый день, а человек не выбирал другой: показываем новый. */
+/** Наступил новый день: показываем его, если человек не выбирал другой или выбранный с тех пор прошёл. */
 function tickDay(): void {
+  const today = clock().date
+  if (!state.follow && state.date < today && state.date >= state.chosen) state.follow = true
   if (state.follow && state.date !== currentDay()) state.date = currentDay()
 }
 
 safeRender()
 void load()
 // «сейчас идёт» обновляется раз в полминуты; данные — раз в две минуты и при возвращении в приложение
-setInterval(() => { if (!document.hidden && !state.picking && state.group) { tickDay(); safeRender() } }, 30000)
+setInterval(() => { if (!document.hidden && !state.picking && known()) { tickDay(); safeRender() } }, 30000)
 setInterval(() => { if (!document.hidden) void load() }, 120000)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickDay(); void load(); void syncGroup(); safeRender() } })
+window.addEventListener('online', () => void load())

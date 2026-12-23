@@ -8,6 +8,8 @@ export interface DocxText {
   paragraphs: string[]
   /** таблицы: строки, в каждой — тексты ячеек */
   tables: string[][][]
+  /** колонка сетки, с которой начинается каждая ячейка: по ней видно объединённые ячейки */
+  grid?: number[][][]
 }
 
 function textOf(node: XmlNode): string {
@@ -22,12 +24,14 @@ function textOf(node: XmlNode): string {
   return s
 }
 /** Строки таблицы. Ячейка, объединённая по вертикали, повторяется в каждой строке, которую она занимает. */
-function tableRows(tbl: XmlNode): string[][] {
+function tableRows(tbl: XmlNode): { rows: string[][]; grid: number[][] } {
   const rows: string[][] = []
+  const grid: number[][] = []
   let above = new Map<number, string>()
   for (const tr of tbl.children) {
     if (tr.name !== 'w:tr') continue
     const row: string[] = []
+    const starts: number[] = []
     const here = new Map<number, string>()
     let col = 0
     for (const tc of tr.children) {
@@ -37,13 +41,15 @@ function tableRows(tbl: XmlNode): string[][] {
       const merge = child(pr, 'w:vMerge')
       const text = merge && merge.attrs['w:val'] !== 'restart' ? (above.get(col) ?? '') : clean(textOf(tc)).replace(/\n/g, ' ')
       row.push(text)
+      starts.push(col)
       here.set(col, text)
       col += span
     }
     rows.push(row)
+    grid.push(starts)
     above = here
   }
-  return rows
+  return { rows, grid }
 }
 const clean = (s: string): string => s.replace(/[ \t ]+/g, ' ').replace(/ ?\n ?/g, '\n').trim()
 
@@ -54,14 +60,16 @@ export function readDocx(bytes: Uint8Array): DocxText {
   const doc = parseXml(strFromU8(xml))
   const body = doc.children[0]?.children.find((c) => c.name === 'w:body')
   if (!body) throw new Error('в документе нет текста')
-  const out: DocxText = { paragraphs: [], tables: [] }
+  const out = { paragraphs: [] as string[], tables: [] as string[][][], grid: [] as number[][][] }
   const walk = (node: XmlNode): void => {
     for (const c of node.children) {
       if (c.name === 'w:p') {
         const t = clean(textOf(c))
         if (t) out.paragraphs.push(t)
       } else if (c.name === 'w:tbl') {
-        out.tables.push(tableRows(c))
+        const t = tableRows(c)
+        out.tables.push(t.rows)
+        out.grid.push(t.grid)
       } else if (c.name === 'w:sdt' || c.name === 'w:sdtContent') walk(c)
     }
   }

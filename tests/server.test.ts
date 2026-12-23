@@ -51,12 +51,15 @@ describe('слежение за заменами', () => {
     expect(groupPart(prev, 'ЛХ02-26/1')).not.toBe(groupPart(next, 'ЛХ02-26/1'))
     expect(groupPart(prev, 'РС02-26')).toBe(groupPart(next, 'РС02-26'))
   })
-  it('замены старше двух недель удаляются', () => {
+  it('замены старше двух недель удаляются, кроме последнего прошедшего файла', () => {
     const st = emptyState()
     applySubs(st, subs, meta, '2026-12-07')
     prune(st, '2026-12-20')
     expect(Object.keys(st.subs)).toEqual(['2026-12-08'])
     prune(st, '2026-12-23')
-    expect(st.subs).toEqual({})
+    expect(Object.keys(st.subs)).toEqual(['2026-12-08'])
+    st.subs['2026-12-22'] = st.subs['2026-12-08']
+    prune(st, '2026-12-23')
+    expect(Object.keys(st.subs)).toEqual(['2026-12-22'])
   })
 })
