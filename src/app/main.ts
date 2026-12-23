@@ -389,7 +389,7 @@ async function load(): Promise<void> {
     store.set('sched.data', text)
     if (changed || !root.firstChild) safeRender()
     // связь есть: самое время отправить выбор, который не дошёл
-    if (pending()) void syncGroup()
+    if (pending() && !flying.size) void syncGroup()
   } catch {
     const was = state.error
     state.error = true
@@ -411,26 +411,34 @@ function identity(): { initData: string } | { key: string } | null {
   const key = params.get('u')
   return initData ? { initData } : key ? { key } : null
 }
-/** Выбор, о котором бот ещё не знает. at — когда сделан; sent — его уже отправляли; over — прежние выборы, про которые неизвестно, дошли ли они. */
-interface Pick { group: string; at: number; sent: boolean; over: string[] }
+/** Выбор, о котором бот ещё не знает. at — когда сделан; sent — его уже отправляли; over — id прежних выборов, про которые неизвестно, дошли ли они. */
+interface Pick { id: string; group: string; at: number; sent: boolean; over: string[] }
 function pending(): Pick | null {
   const raw = store.get('sched.push')
   if (!raw) return null
   let p: Partial<Pick> | null
   // прежние версии записывали просто группу или не записывали время
   try { p = JSON.parse(raw) as Partial<Pick> | null } catch { p = { group: raw } }
-  return typeof p?.group === 'string' ? { group: p.group, at: Number(p.at) || Date.now(), sent: !!p.sent, over: Array.isArray(p.over) ? p.over : [] } : null
+  if (typeof p?.group !== 'string') return null
+  const at = Number(p.at) || Date.now()
+  return { id: typeof p.id === 'string' ? p.id : String(at), group: p.group, at, sent: !!p.sent, over: Array.isArray(p.over) ? p.over : [] }
 }
 const keepPick = (p: Pick): void => store.set('sched.push', JSON.stringify(p))
 function remember(group: string): void {
   const was = pending()
-  keepPick({ group, at: Date.now(), sent: false, over: was ? [...was.over, ...(was.sent ? [was.group] : [])].slice(-5) : [] })
+  const at = Date.now()
+  keepPick({ id: `${at}.${Math.random().toString(36).slice(2, 8)}`, group, at, sent: false, over: was ? [...was.over, ...(was.sent ? [was.id] : [])].slice(-5) : [] })
 }
 /** сколько раз группу выбирали: ответ на вопрос, заданный до выбора, уже не важен */
 let picks = 0
 /** выборы, которые сейчас в пути; overlap — их было несколько сразу, и порядок, в котором они дошли, неизвестен */
-const flying = new Set<number>()
+const flying = new Set<string>()
 let overlap = false
+/** пока выбор был в пути, человек возвращался в приложение: в боте группу могли сменить, надо переспросить */
+let again = false
+/** номера запросов: ответ на прежний вопрос, пришедший после ответа на новый, уже не важен */
+let turn = 0
+let applied = 0
 /**
  * Группа общая для бота и приложения, важнее последний выбор: сервер сравнивает время. Выбрали здесь — сообщаем сразу;
  * не получилось — выбор остаётся в памяти и уйдёт, когда появится связь. Ответ сервера — та группа, которая в силе.
@@ -441,19 +449,20 @@ async function syncGroup(): Promise<void> {
   const n = picks
   const pick = pending()
   if (pick) {
-    if (flying.has(pick.at)) return
+    if (flying.has(pick.id)) return void (again = true)
     if (flying.size) overlap = true
-    flying.add(pick.at)
+    flying.add(pick.id)
     keepPick({ ...pick, sent: true })
   }
+  const no = ++turn
   let group: string | null | undefined
   try {
     // без заголовков: тогда браузер не тратит лишний запрос на разрешение, а keepalive доводит дело до конца, даже если приложение закрыли
-    const res = await request('/me', () => ({ method: 'POST', keepalive: true, body: JSON.stringify(pick ? { ...who, group: pick.group, age: Math.max(0, Date.now() - pick.at), over: pick.over } : who) }))
+    const res = await request('/me', () => ({ method: 'POST', keepalive: true, body: JSON.stringify(pick ? { ...who, id: pick.id, group: pick.group, age: Math.max(0, Date.now() - pick.at), over: pick.over } : who) }))
     group = ((await res.json()) as { group: string | null }).group
   } catch { /* без связи группа останется той, что запомнена на устройстве */ }
   if (pick) {
-    flying.delete(pick.at)
+    flying.delete(pick.id)
     if (overlap) {
       if (flying.size) return
       // прежний выбор мог дойти позже нового: повторяем последний
@@ -461,7 +470,8 @@ async function syncGroup(): Promise<void> {
       return syncGroup()
     }
   }
-  if (group === undefined || n !== picks) return
+  if (group === undefined || n !== picks || no < applied) return
+  applied = no
   if (pick) store.set('sched.push', '')
   if (group && group !== state.group) {
     state.group = group
@@ -469,6 +479,10 @@ async function syncGroup(): Promise<void> {
     safeRender()
   } else if (!group && !pick && known()) {
     remember(state.group!)
+    return syncGroup()
+  }
+  if (pick && again) {
+    again = false
     return syncGroup()
   }
 }

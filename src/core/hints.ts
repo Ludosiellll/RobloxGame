@@ -62,8 +62,9 @@ export function noFile(k: Known, group: string, date: string, today: string): No
   const doubt = holidays || !!practice
   // дальше ближайшего учебного дня напоминать рано
   const near = date === today || date === nextStudyDay(addDays(today, 1))
+  // файл на этот день выложен, пусть и не читается: значит, не каникулы
   const lost = k.unread?.find((u) => u.date === date)
-  if (lost) return { kind: 'unread', status: `Замены выложены, но файл не ${lost.gone ? 'открывается' : 'читается'}`, hint: practice, url: lost.url, doubt }
+  if (lost) return { kind: 'unread', status: `Замены выложены, но файл не ${lost.gone ? 'открывается' : 'читается'}`, hint: practice, url: lost.url, doubt: !!practice }
   if (k.down && near) return { kind: 'down', status: 'Сайт колледжа не открывается', hint: practice || downText(k.down, today), doubt }
   if (holidays) return { kind: 'holidays', status, hint: `На сайте нет новых замен с ${dayMonth(last!)}. Возможно, сейчас каникулы. Если нет, ищите замены в чате общаги.`, doubt }
   if (practice) return { kind: 'practice', status, hint: practice, doubt }

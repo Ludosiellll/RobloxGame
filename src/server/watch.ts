@@ -6,9 +6,12 @@ import { groupMatches } from '../core/text'
 import type { Timetable } from '../core/timetable'
 
 /** Версия разбора файлов: после исправления ошибок увеличивается, и уже прочитанные файлы разбираются заново. */
-export const PARSER = 4
-/** Откуда файл: title — заголовок на сайте; day — названный в заголовке день недели, если он не сходится с датой. */
-export interface Source { url: string; publishedAt: string | null; hash: string; title?: string; day?: number }
+export const PARSER = 5
+/**
+ * Откуда файл: title — заголовок на сайте; day — названный в заголовке день недели, если он не сходится с датой;
+ * raw — замены, как они записаны в файле, до привязки к группам: когда меняется расписание, привязка делается по ним заново.
+ */
+export interface Source { url: string; publishedAt: string | null; hash: string; title?: string; day?: number; raw?: SubsDoc }
 export interface StoredSubs extends Source { doc: SubsDoc; v?: number }
 export interface Lost { title: string; url: string; date: string | null; publishedAt: string | null; gone?: boolean }
 export interface State {

@@ -28,7 +28,7 @@ const gate = () => { let open; const shut = new Promise((done) => { open = done 
 async function phone({ group = null, failData = 0, failMe = 0, noStorage = false, tg = null, edit = null, memory = null, slow = {}, clock = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'America/New_York' })
   // как настоящий сервер: помнит, когда группу выбрали, и из двух выборов оставляет более поздний
-  const srv = { group, at: 0, me: [], failData, failMe, slow, tg, bot(g) { srv.group = g; srv.at = Date.now() } }
+  const srv = { group, at: 0, pick: null, me: [], failData, failMe, slow, tg, bot(g) { srv.group = g; srv.at = Date.now(); srv.pick = null } }
   const own = edit ? JSON.stringify(edit(JSON.parse(data))) : data
   if (clock) await ctx.clock.install({ time: new Date(clock) })
   if (memory) await ctx.addInitScript((m) => { for (const [k, v] of Object.entries(m)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v) }, memory)
@@ -44,8 +44,9 @@ async function phone({ group = null, failData = 0, failMe = 0, noStorage = false
     await later(srv.slow.me?.shift() ?? 0)
     if (b.group) {
       const at = Date.now() - (b.age ?? 0)
-      if (!srv.group || at >= srv.at || b.over?.includes(srv.group)) { srv.group = b.group; srv.at = at }
+      if (!srv.group || at >= srv.at || (srv.pick && b.over?.includes(srv.pick))) { srv.group = b.group; srv.at = at; srv.pick = b.id ?? null }
       answer = srv.group
+      await later(srv.slow.back?.shift() ?? 0) // выбор записан, а ответ ещё в пути
     }
     await r.fulfill({ body: JSON.stringify({ group: answer, mode: 'all' }), contentType: 'application/json', headers: CORS }).catch(() => {}) // страницу уже закрыли
   })
@@ -189,6 +190,33 @@ const all = [
     open(); await later(100)
     p = await d.open(q({ now })); await p.waitForTimeout(500)
     return d.srv.group === 'РС02-24' && (await text(p, '.group')) === 'РС02-24'
+  },
+  async function отказался_от_группы_а_потом_выбрал_её_в_боте() {
+    const gates = [gate(), gate(), gate()]
+    const d = await phone({ group: 'РС02-24', tg: 'signed' })
+    let p = await d.open(q({ now })); await wait(p, '.group', 'РС02-24')
+    d.srv.slow.me = gates.map((g) => g[0])
+    await pick(p, 'РС02-23'); await pick(p, 'РС02-24'); await p.waitForTimeout(200)
+    gates[0][1](); gates[1][1](); await p.waitForTimeout(200); await p.close() // подтверждение ещё в пути
+    gates[2][1](); await later(100)
+    d.srv.bot('РС02-23'); p = await d.open(q({ now })); await p.waitForTimeout(500)
+    const online = d.srv.group === 'РС02-23' && (await text(p, '.group')) === 'РС02-23'
+    d.srv.failMe = 99; await pick(p, 'РС02-24'); await pick(p, 'ЛХ02-24'); await p.waitForTimeout(200); await p.close()
+    d.srv.failMe = 0; d.srv.bot('РС02-24'); p = await d.open(q({ now })); await p.waitForTimeout(500)
+    return online && d.srv.group === 'РС02-24' && (await text(p, '.group')) === 'РС02-24'
+  },
+  async function вернулся_из_бота_а_прежний_ответ_ещё_в_пути() {
+    const back = (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    const [shut, open] = gate(); const [shut2, open2] = gate()
+    const d = await phone({ group: 'РС02-24', tg: 'signed', memory: { 'sched.group': 'РС02-24' }, slow: { me: [shut] } })
+    let p = await d.open(q({ now })); while (!d.srv.me.length) await p.waitForTimeout(50)
+    d.srv.bot('ЛХ02-24'); await back(p); const first = await wait(p, '.group', 'ЛХ02-24')
+    open(); await p.waitForTimeout(300)
+    const stays = (await text(p, '.group')) === 'ЛХ02-24'
+    d.srv.slow.back = [shut2]; await pick(p, 'РС02-23'); await p.waitForTimeout(200)
+    d.srv.bot('ПМ04-24'); await back(p); await p.waitForTimeout(200); open2()
+    const n = d.srv.me.length; const second = await wait(p, '.group', 'ПМ04-24'); await p.waitForTimeout(300)
+    return first && stays && second && d.srv.me.length <= n + 1
   },
   async function выбор_уходит_не_дожидаясь_первого_ответа() {
     const [shut, open] = gate()

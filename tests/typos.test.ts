@@ -60,6 +60,18 @@ describe('объединённые ячейки', () => {
     expect(shown(d, 'РС02-24')).toContain('4 Пары нет *')
     expect(d.notes).toEqual(whole.notes)
   })
+  for (const text of ['нет ---', '--- нет ---', 'Пары нет', 'нет занятий', 'пары не будет', 'отмена', 'Пара отменена']) {
+    it(`«${text}» — тоже отмена: и в объединённой ячейке, и в обычной`, () => {
+      const row = (rows: string[][]): number => rows.findIndex((x, k) => k >= at(rows, 'РС02-24') && x[1].startsWith('4'))
+      const wide = typo('22', (rows, grid) => merge(rows, grid, row(rows), 2, text, 3))
+      const plain = typo('22', (rows) => { rows[row(rows)][3] = text })
+      for (const d of [wide, plain]) {
+        const r = d.rows.find((x) => x.group === 'РС02-24' && x.n === 4)!
+        expect([r.subject, r.room]).toEqual(['', ''])
+        expect(shown(d, 'РС02-24')).toContain('4 Пары нет *')
+      }
+    })
+  }
 })
 
 describe('одна строка на несколько групп', () => {
@@ -81,6 +93,22 @@ describe('одна строка на несколько групп', () => {
     const d = typo('22', (rows) => { rows.push(['РС02-25, РС02-52', '6', '7', 'История', 'Рудик В.А.', '---', '---']) })
     expect(own(d, 'РС02-25')).toContain('6 История')
     expect(d.unparsed).toEqual(['РС02-52 · 6 · 7 · История · Рудик В.А.'])
+  })
+  for (const [cell, good, bad] of [['ТМЗ, ЛХ02-23', ['ЛХ02-23'], 'ТМЗ'], ['С02-26, ЛХ02-23', ['ЛХ02-23'], ''], ['РС-О2-26, РС02-25', ['РС02-26', 'РС02-25'], ''], ['Группы РС02-26, РС02-25', ['РС02-25'], '']] as [string, string[], string][]) {
+    it(`«${cell}»: ошибка в одном названии не отнимает замену у остальных`, () => {
+      const d = typo('22', (rows) => { rows.push([cell, '6', '7', 'История', 'Рудик В.А.', '---', '---']) })
+      for (const g of good) expect(own(d, g)).toContain('6 История')
+      if (bad) expect(d.unparsed).toEqual([`${bad} · 6 · 7 · История · Рудик В.А.`])
+      const note = typo('22', (rows, grid) => { rows.push([cell, 'ЭКСКУРСИЯ']); grid.push([0, 1]) })
+      if (bad) { expect(note.notes.at(-1)).toEqual({ groups: good, text: 'ЭКСКУРСИЯ' }); expect(note.unparsed).toEqual([`${bad} · ЭКСКУРСИЯ`]) }
+    })
+  }
+  it('«1-й и 2-й курс» — то же, что «1 и 2 курс»', () => {
+    for (const cell of ['1-й и 2-й курс', '1й, 2й курс', '1, 2 курс']) {
+      const d = typo('22', (rows) => { rows.push([cell, '4', 'акт. зал', 'Собрание', 'Рудик В.А.', '---', '---']) })
+      expect(tt.groups.filter((g) => own(d, g).includes('4 Собрание'))).toEqual(tt.groups.filter((g) => [1, 2].includes(tt.courses![g])))
+      expect(d.unparsed).toEqual([])
+    }
   })
   it('объединённая ячейка с текстом — это занятие, а не «Пары нет»', () => {
     for (const count of [3, 5]) {
@@ -219,6 +247,11 @@ describe('день без файла', () => {
     expect(noFile({ subs }, 'ПМ04-24', '2027-03-10', '2026-12-22')!.hint).toBe('')
     for (const more of [{}, { down: '2026-12-22T14:30:00.000Z' }, { unread: [{ title: '', url: 'u', date: '2026-12-23' }] }]) expect(noFile({ subs, ...more }, 'ПМ04-24', '2026-12-23', '2026-12-22')!.doubt).toBe(true)
     expect(noFile({ subs: { '2026-12-22': day({}) } }, 'ПМ04-24', '2026-12-23', '2026-12-22')!.doubt).toBeFalsy()
+  })
+  it('после каникул выложили файл, а он не читается: колледж работает, пары не под вопросом', () => {
+    const k = { subs: { '2026-12-23': day({}) }, unread: [{ title: '', url: 'u', date: '2027-01-11' }] }
+    expect(noFile(k, 'РС02-24', '2027-01-11', '2027-01-11')).toMatchObject({ kind: 'unread', doubt: false })
+    expect(noFile({ subs: k.subs }, 'РС02-24', '2027-01-11', '2027-01-11')).toMatchObject({ kind: 'holidays', doubt: true })
   })
   it('файлов нет вообще: без выдумок про каникулы', () => {
     expect(kind({ subs: {} }, '2027-02-01')).toBe('chat')

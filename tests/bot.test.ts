@@ -185,6 +185,7 @@ describe('уведомления', () => {
 describe('сбои и ошибки колледжа', () => {
   const sub = (id: number, grp: string, mode = 'all'): void => void users.set(id, { chat_id: id, grp, mode, blocked: false, kb: 9 })
   const texts = (id: number): string[] => calls.filter((c) => c.body.chat_id === id && c.method === 'sendMessage').map((c) => c.body.text)
+  const T22 = 'Замены на 22 декабря (вторник) верхняя неделя 2026 года'
   const T23 = 'Замены на 23 декабря (среда) верхняя неделя 2026 года'
 
   it('группу в расписании набрали иначе — уведомления идут; группы не стало — просьба выбрать заново, один раз', async () => {
@@ -340,6 +341,47 @@ describe('сбои и ошибки колледжа', () => {
     expect(users.get(1)!.grp).toBe('РСО2-24')
     expect((await say(1, 'Завтра'))[0].text).toContain('Замены: 3 пары')
   })
+  it('в новом расписании опечатка в группе, потом её исправили: прочитанные замены и практика возвращаются', async () => {
+    await tick(); publish23(); await tick(); sub(1, 'РС02-24'); sub(2, 'ТЭ13-23')
+    site.files['v2.xlsx'] = edited('sched.xlsx', 'xl/sharedStrings.xml', (x) => x.replace('РС02-24', 'РС02-42').replace('ТЭ13-23', 'ТЭ13-32')); site.files['v3.xlsx'] = file('sched.xlsx')
+    site.page = site.page.replace('main.xlsx', 'v2.xlsx'); await tick()
+    await press(3, 'g:РС02-42')
+    expect((await say(3, 'Завтра'))[0].text).toContain('прочитан не весь') // замен «нет» утверждать нельзя
+    site.page = site.page.replace('v2.xlsx', 'v3.xlsx'); await tick()
+    expect((await say(1, 'Завтра'))[0].text).toContain('Замены: 3 пары')
+    expect((await say(2, 'Завтра'))[0].text).toMatch(/практика/i)
+    const before = texts(1).length
+    site.files['b23.docx'] = docx('subs-2026-12-23.docx', (x) => x.replaceAll('СУБД', 'История')); site.page = page(entry(T23, 'b23.docx', '2026-12-22T15:30:00.000Z')).replace('main.xlsx', 'v3.xlsx'); at('2026-12-22T18:35'); await tick()
+    expect(texts(1)).toHaveLength(before)
+  })
+  it('база сорвалась посреди перевода групп на новые названия: замены из той же проверки получают все', async () => {
+    site.files['v2.xlsx'] = edited('sched.xlsx', 'xl/sharedStrings.xml', (x) => x.replace('РС02-24', 'РСО2-24').replace('РС02-23', 'РСО2-23'))
+    for (const fail of [1, 2]) {
+      kv.clear(); kvAt.clear(); users.clear(); calls = []
+      at('2026-12-21T17:20'); site.page = page(entry(T22, 'a22.docx', '2026-12-21T14:10:00.000Z')); await tick(); sub(1, 'РС02-24'); sub(2, 'РС02-23')
+      publish23(); site.page = site.page.replace('main.xlsx', 'v2.xlsx')
+      let n = 0
+      broken = (u, i) => u.pathname.endsWith('sched_users') && i.method === 'POST' && ++n === fail
+      await tick(); broken = () => false; await tick()
+      for (const id of [1, 2]) expect(texts(id).filter((t) => t.includes('23 декабря')), `сбой ${fail}, человек ${id}`).toHaveLength(1)
+      expect([users.get(1)!.grp, users.get(2)!.grp]).toEqual(['РСО2-24', 'РСО2-23'])
+    }
+  })
+  it('пятая пара без времени в расписании звонков: поправка к ней приходит и после конца четвёртой', async () => {
+    for (const edit of ['аудитория', 'убрали']) {
+      kv.clear(); kvAt.clear(); calls = []
+      at('2026-12-21T17:20'); site.page = page(entry(T22, 'a22.docx', '2026-12-21T14:10:00.000Z')); await tick(); sub(1, 'РС02-23')
+      expect((await say(1, 'Завтра'))[0].text).toMatch(/5 пара[^]*СУБД/)
+      site.files['b22.docx'] = docx('subs-2026-12-22.docx', (x) => {
+        const [head, ...rows] = x.split(/(?=<w:tr[ >])/)
+        const from = rows.findIndex((r) => r.includes('РС02-23')); const k = rows.findIndex((r, i) => i >= from && r.includes('СУБД') && /<w:t[^>]*>5<\/w:t>/.test(r))
+        if (k < 0) throw new Error('нет строки пятой пары')
+        return [head, ...(edit === 'убрали' ? rows.filter((_, i) => i !== k) : rows.map((r, i) => (i === k ? r.replace(/(<w:t[^>]*>)3к/, '$1' + '8к') : r)))].join('')
+      })
+      site.page = page(entry(T22, 'b22.docx', '2026-12-22T12:40:00.000Z')); at('2026-12-22T15:45'); await tick()
+      expect(texts(1).at(-1), edit).toContain('Замены изменились')
+    }
+  })
   it('нечитаемый файл то скачивается, то нет: письмо о нём одно', async () => {
     await tick(); sub(1, 'РС02-24')
     site.files['bad.docx'] = new Uint8Array([1]); site.page = page(entry(T23, 'bad.docx', '2026-12-22T14:00:00.000Z')); at('2026-12-22T17:30'); await tick()
@@ -407,9 +449,21 @@ describe('группу выбирают и в боте, и в приложени
   })
   it('промахнулся и сразу исправился: первый выбор дошёл позже второго, но важнее второй', async () => {
     await tick(); await press(1, 'g:РС02-24')
-    expect(await group(1, { group: 'РС02-23', age: 0 })).toBe('РС02-23')
-    expect(await group(1, { group: 'ПМ04-24', age: 2000 })).toBe('РС02-23')
-    expect(await group(1, { group: 'ПМ04-24', age: 2000, over: ['РС02-23'] })).toBe('ПМ04-24')
+    expect(await group(1, { group: 'РС02-23', age: 0, id: 'a' })).toBe('РС02-23')
+    expect(await group(1, { group: 'ПМ04-24', age: 2000, id: 'b' })).toBe('РС02-23')
+    expect(await group(1, { group: 'ПМ04-24', age: 2000, id: 'b', over: ['a'] })).toBe('ПМ04-24')
+  })
+  it('от группы в приложении отказались, а потом выбрали её же в боте: важнее бот', async () => {
+    await tick(); await press(1, 'g:РС02-24')
+    expect(await group(1, { group: 'РС02-23', age: 0, id: 'a' })).toBe('РС02-23')
+    await press(1, 'g:РС02-23')
+    expect(await group(1, { group: 'ПМ04-24', age: 2000, id: 'b', over: ['a'] })).toBe('РС02-23')
+  })
+  it('выбрали ту же группу, что уже стоит: прежний выбор, застрявший в пути, её не сменит', async () => {
+    await tick(); await press(1, 'g:РС02-24')
+    at('2026-12-21T18:00')
+    expect(await group(1, { group: 'РС02-24', age: 0, id: 'b', over: ['a'] })).toBe('РС02-24')
+    expect(await group(1, { group: 'РС02-23', age: 1000, id: 'a' })).toBe('РС02-24')
   })
   it('прежняя версия приложения и мусор вместо времени: выбор принимается как сделанный сейчас', async () => {
     await tick(); await press(1, 'g:РС02-24')

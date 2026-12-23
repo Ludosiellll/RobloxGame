@@ -37,8 +37,8 @@ const PAIR = /^(\d)\s*(?:\/\s*([12]))?\s*\(?([а-яё.]*)\)?$/i
 const MANY = /^(\d)\s*([-–—−,;]|и)\s*(\d)\s*\(?([а-яё.]*)\)?$/i
 /** «-//-» и всё, во что оно превращается от опечаток: «-//», «//-», «-/-», кавычки */
 const sameAsAbove = (s: string): boolean => isNone(s) || /^[-–—−/\\"'«»”“„\s]+$/.test(s)
-/** «нет» вместо предмета или аудитории: пары не будет */
-const NO = /^нет(?:\s+пары?)?$/i
+/** «нет», «пары нет», «отмена» вместо предмета или аудитории: пары не будет. Прочерки рядом — от соседних объединённых ячеек */
+const NO = /^[-–—−\s]*(?:(?:пар[аы]?|занят(?:ие|ия|ий))\s+)?(?:нет|не будет|отмен[а-яё]*)(?:\s+(?:пар[аы]?|занят(?:ие|ия|ий)))?[-–—−\s.]*$/i
 const COURSE = /^\d\s*[-–—−]?\s*(?:й\s*)?курс$/i
 /** Похоже на название группы, пусть и с ошибкой: «РС0224», «РС_02-24». */
 const LIKE = /^[а-яёa-z]{2,3}[^а-яёa-z]*\d/i
@@ -101,10 +101,11 @@ export function parseSubs(doc: DocxText, siteTitle = '', today = minskNow().date
       const one = PAIR.exec(pairCell)
       const many = MANY.exec(pairCell)
       const everyone = /^(все группы|всем группам|для всех групп)$/i.test(first)
-      // «1 и 2 курс» — это «1 курс» и «2 курс»
-      const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean).map((g) => (/^\d$/.test(g) && /курс$/i.test(first) ? `${g} курс` : g))
-      // чьи это строки, запоминаем до разбора: ошибка в строке не должна отдать следующие «-//-» соседней группе
-      if (!sameGroup) own = everyone ? ['*'] : names.length && names.every((g) => LIKE.test(g) || COURSE.test(g)) ? names : [first]
+      // «1 и 2 курс», «1-й и 2-й курс» — это «1 курс» и «2 курс»
+      const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean).map((g) => (/^\d(?:\s*[-–—−]?\s*й)?$/i.test(g) && /курс$/i.test(first) ? `${g[0]} курс` : g))
+      // чьи это строки, запоминаем до разбора: ошибка в строке не должна отдать следующие «-//-» соседней группе.
+      // Хватает одного понятного названия: остальные bindGroups назовёт непонятыми, а эта группа замену получит
+      if (!sameGroup) own = everyone ? ['*'] : names.some((g) => LIKE.test(g) || COURSE.test(g)) ? names : [first]
       // в строке замены бывают объединены ячейки: она короче, но во второй колонке стоит номер пары
       if (cells.length < 7 && (one || many)) cells = spread(cells, grid?.[k], columns) ?? cells
       const pairs = one || many
@@ -115,7 +116,7 @@ export function parseSubs(doc: DocxText, siteTitle = '', today = minskNow().date
       // объявление на всю группу: «ТЭ13-23, ДП03-24с | ПРЕДДИПЛОМНАЯ ПРАКТИКА»
       const text = cells.slice(1).filter((c) => !isNone(c)).join(' ').replace(/^[-–—−\s]+/, '').trim()
       const groups = everyone ? ['*'] : sameGroup ? own : names
-      const looksLikeNote = cells.length < 7 && !pairs && text && groups.length && (everyone || sameGroup || names.every((g) => GROUP.test(g) || COURSE.test(g)))
+      const looksLikeNote = cells.length < 7 && !pairs && text && groups.length && (everyone || sameGroup || names.some((g) => GROUP.test(g) || COURSE.test(g)))
       if (looksLikeNote) {
         out.notes.push({ groups, text })
       } else out.unparsed.push([sameGroup ? own.join(', ') || 'без группы' : first, ...cells.slice(1)].filter((c) => c && !isNone(c)).join(' · '))

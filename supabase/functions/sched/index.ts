@@ -891,7 +891,7 @@ function noFile(k, group, date, today) {
   const doubt = holidays || !!practice;
   const near = date === today || date === nextStudyDay(addDays(today, 1));
   const lost = k.unread?.find((u) => u.date === date);
-  if (lost) return { kind: "unread", status: `\u0417\u0430\u043C\u0435\u043D\u044B \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B, \u043D\u043E \u0444\u0430\u0439\u043B \u043D\u0435 ${lost.gone ? "\u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F" : "\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F"}`, hint: practice, url: lost.url, doubt };
+  if (lost) return { kind: "unread", status: `\u0417\u0430\u043C\u0435\u043D\u044B \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B, \u043D\u043E \u0444\u0430\u0439\u043B \u043D\u0435 ${lost.gone ? "\u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F" : "\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F"}`, hint: practice, url: lost.url, doubt: !!practice };
   if (k.down && near) return { kind: "down", status: "\u0421\u0430\u0439\u0442 \u043A\u043E\u043B\u043B\u0435\u0434\u0436\u0430 \u043D\u0435 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F", hint: practice || downText(k.down, today), doubt };
   if (holidays) return { kind: "holidays", status, hint: `\u041D\u0430 \u0441\u0430\u0439\u0442\u0435 \u043D\u0435\u0442 \u043D\u043E\u0432\u044B\u0445 \u0437\u0430\u043C\u0435\u043D \u0441 ${dayMonth(last)}. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E, \u0441\u0435\u0439\u0447\u0430\u0441 \u043A\u0430\u043D\u0438\u043A\u0443\u043B\u044B. \u0415\u0441\u043B\u0438 \u043D\u0435\u0442, \u0438\u0449\u0438\u0442\u0435 \u0437\u0430\u043C\u0435\u043D\u044B \u0432 \u0447\u0430\u0442\u0435 \u043E\u0431\u0449\u0430\u0433\u0438.`, doubt };
   if (practice) return { kind: "practice", status, hint: practice, doubt };
@@ -942,7 +942,7 @@ function parseSitePage(html, base) {
 var PAIR = /^(\d)\s*(?:\/\s*([12]))?\s*\(?([а-яё.]*)\)?$/i;
 var MANY = /^(\d)\s*([-–—−,;]|и)\s*(\d)\s*\(?([а-яё.]*)\)?$/i;
 var sameAsAbove = (s) => isNone(s) || /^[-–—−/\\"'«»”“„\s]+$/.test(s);
-var NO = /^нет(?:\s+пары?)?$/i;
+var NO = /^[-–—−\s]*(?:(?:пар[аы]?|занят(?:ие|ия|ий))\s+)?(?:нет|не будет|отмен[а-яё]*)(?:\s+(?:пар[аы]?|занят(?:ие|ия|ий)))?[-–—−\s.]*$/i;
 var COURSE = /^\d\s*[-–—−]?\s*(?:й\s*)?курс$/i;
 var LIKE = /^[а-яёa-z]{2,3}[^а-яёa-z]*\d/i;
 var GROUP = /^[а-яёa-z]{2,3}\s?\d{1,2}(?:[-–—−]\d{2})?[а-яё]?(?:\/\d)?$/i;
@@ -997,8 +997,8 @@ function parseSubs(doc, siteTitle = "", today = minskNow().date, anchor = null) 
       const one = PAIR.exec(pairCell);
       const many = MANY.exec(pairCell);
       const everyone = /^(все группы|всем группам|для всех групп)$/i.test(first);
-      const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean).map((g) => /^\d$/.test(g) && /курс$/i.test(first) ? `${g} \u043A\u0443\u0440\u0441` : g);
-      if (!sameGroup) own = everyone ? ["*"] : names.length && names.every((g) => LIKE.test(g) || COURSE.test(g)) ? names : [first];
+      const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean).map((g) => /^\d(?:\s*[-–—−]?\s*й)?$/i.test(g) && /курс$/i.test(first) ? `${g[0]} \u043A\u0443\u0440\u0441` : g);
+      if (!sameGroup) own = everyone ? ["*"] : names.some((g) => LIKE.test(g) || COURSE.test(g)) ? names : [first];
       if (cells.length < 7 && (one || many)) cells = spread(cells, grid?.[k], columns) ?? cells;
       const pairs = one || many;
       if (cells.length >= 7 && pairs && own.length) {
@@ -1007,7 +1007,7 @@ function parseSubs(doc, siteTitle = "", today = minskNow().date, anchor = null) 
       }
       const text = cells.slice(1).filter((c) => !isNone(c)).join(" ").replace(/^[-–—−\s]+/, "").trim();
       const groups = everyone ? ["*"] : sameGroup ? own : names;
-      const looksLikeNote = cells.length < 7 && !pairs && text && groups.length && (everyone || sameGroup || names.every((g) => GROUP.test(g) || COURSE.test(g)));
+      const looksLikeNote = cells.length < 7 && !pairs && text && groups.length && (everyone || sameGroup || names.some((g) => GROUP.test(g) || COURSE.test(g)));
       if (looksLikeNote) {
         out.notes.push({ groups, text });
       } else out.unparsed.push([sameGroup ? own.join(", ") || "\u0431\u0435\u0437 \u0433\u0440\u0443\u043F\u043F\u044B" : first, ...cells.slice(1)].filter((c) => c && !isNone(c)).join(" \xB7 "));
@@ -1323,7 +1323,7 @@ ${v.warn ? `\u0417\u0430\u043C\u0435\u043D \u0434\u043B\u044F ${esc(v.group)} \u
 }
 
 // src/server/watch.ts
-var PARSER = 4;
+var PARSER = 5;
 var emptyState = () => ({ timetable: null, subs: {}, anchor: null });
 var groupPart = (doc, group) => (
   // значения перечислены по порядку: база данных меняет порядок полей, и сравнивать объекты целиком нельзя
@@ -1393,7 +1393,7 @@ async function loadKv() {
 }
 var loadState = async () => (await loadKv()).state;
 var saveKv = (values) => db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(Object.entries(values).map(([key2, value]) => ({ key: key2, value, updated_at: (/* @__PURE__ */ new Date()).toISOString() }))) });
-var getUser = async (chat) => (await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked,kb,grp_at`))[0] ?? null;
+var getUser = async (chat) => (await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked,kb,grp_at,grp_pick`))[0] ?? null;
 var putUser = (u) => db("/sched_users", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(u) });
 var AVATAR = "goose.jpg";
 async function tg(method, body) {
@@ -1440,9 +1440,9 @@ function subsLetter(state, u, date, kind, prev = null) {
   const v = viewFor(state, u.grp, date);
   if (kind === "new" && u.mode === "mine" && v.subs !== "yes" && !v.warn) return null;
   const was = prev ? dayView(state.timetable.data, u.grp, date, v.week, prev).pairs : [];
-  const ends = [...v.pairs, ...was].flatMap((p) => p.items).filter((i2) => i2.end).map((i2) => toMin(i2.end));
+  const items = [...v.pairs, ...was].flatMap((p) => p.items);
   const now = minskNow();
-  if (kind !== "new" && date === now.date && ends.length && now.minutes > Math.max(...ends)) return null;
+  if (kind !== "new" && date === now.date && items.length && items.every((i2) => i2.end && now.minutes > toMin(i2.end))) return null;
   return subsText(v, kind, state.subs[date].url);
 }
 async function onUpdate(update) {
@@ -1458,7 +1458,7 @@ async function onUpdate(update) {
     if (data.startsWith("g:")) {
       const group = data.slice(2);
       if (!state.timetable?.data.groups.includes(group)) return void await tg("answerCallbackQuery", { callback_query_id: cb.id, text: "\u0422\u0430\u043A\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B \u043D\u0435\u0442 \u0432 \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0438" });
-      await putUser({ chat_id: chat2, grp: group, grp_at: (/* @__PURE__ */ new Date()).toISOString(), blocked: false, kb: KB });
+      await putUser({ chat_id: chat2, grp: group, grp_at: (/* @__PURE__ */ new Date()).toISOString(), grp_pick: null, blocked: false, kb: KB });
       await tg("answerCallbackQuery", { callback_query_id: cb.id });
       await send(chat2, `\u0413\u0440\u0443\u043F\u043F\u0430 <b>${esc(group)}</b>. \u041A\u043E\u0433\u0434\u0430 \u043A\u043E\u043B\u043B\u0435\u0434\u0436 \u0432\u044B\u043B\u043E\u0436\u0438\u0442 \u0437\u0430\u043C\u0435\u043D\u044B, \u044F \u043D\u0430\u043F\u0438\u0448\u0443, \u0435\u0441\u0442\u044C \u043B\u0438 \u043E\u043D\u0438 \u0443 \u0432\u0430\u0448\u0435\u0439 \u0433\u0440\u0443\u043F\u043F\u044B. \u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435 \u2014 \u043A\u043D\u043E\u043F\u043A\u0430\u043C\u0438 \u043D\u0438\u0436\u0435.`, await keyboard(chat2));
     } else if (data.startsWith("m:")) {
@@ -1539,13 +1539,15 @@ async function tick() {
 }
 async function regroup(groups, was) {
   const letters = [];
+  const moved = [];
   const users = await db("/sched_users?grp=not.is.null&select=chat_id,grp,mode,blocked,kb");
   for (const u of users) {
     if (!u.grp || groups.includes(u.grp)) continue;
     const to = findGroup(u.grp, groups);
-    if (to && groups.includes(to)) await putUser({ chat_id: u.chat_id, grp: to });
+    if (to && groups.includes(to)) moved.push({ chat_id: u.chat_id, grp: to });
     else if (was.includes(u.grp) && u.mode !== "off" && !u.blocked) letters.push({ chat: u.chat_id, pick: true, grp: u.grp, text: `\u041A\u043E\u043B\u043B\u0435\u0434\u0436 \u043E\u0431\u043D\u043E\u0432\u0438\u043B \u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435, \u0438 \u0433\u0440\u0443\u043F\u043F\u044B ${esc(u.grp)} \u0432 \u043D\u0451\u043C \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435\u0442. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0433\u0440\u0443\u043F\u043F\u0443 \u0437\u0430\u043D\u043E\u0432\u043E, \u0438\u043D\u0430\u0447\u0435 \u044F \u043D\u0435 \u0441\u043C\u043E\u0433\u0443 \u043F\u0440\u0438\u0441\u044B\u043B\u0430\u0442\u044C \u0437\u0430\u043C\u0435\u043D\u044B:` });
   }
+  if (moved.length) await db("/sched_users", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(moved) });
   return letters;
 }
 function renew(state, m, u, today) {
@@ -1592,7 +1594,7 @@ async function check() {
           const old = state.timetable;
           if (old) outbox.push(...await regroup(data.groups, old.data.groups));
           state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now, v: PARSER };
-          for (const x2 of Object.values(state.subs)) x2.doc = bindGroups(x2.doc, data);
+          for (const x2 of Object.values(state.subs)) x2.doc = bindGroups(x2.raw ?? x2.doc, data);
           if (old && old.hash !== hash) events.push({ type: "timetable" });
         } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now };
       } catch (e) {
@@ -1646,7 +1648,7 @@ async function check() {
         if (s.publishedAt && doc.date < from && state.subs[doc.date]?.hash !== hash) throw new Error(`\u0434\u0430\u0442\u0430 \u0432 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0435 \u0443\u0436\u0435 \u043F\u0440\u043E\u0448\u043B\u0430: ${doc.date}`);
         const named = [s.title, doc.title].filter((t) => titleDate(t, from) === doc.date).map(namedDay).filter((d) => d >= 0);
         const odd = named.length && !named.includes(weekday(doc.date)) ? named[0] : void 0;
-        const source = { url: s.url, publishedAt: s.publishedAt, hash, title: s.title, ...odd === void 0 ? {} : { day: odd } };
+        const source = { url: s.url, publishedAt: s.publishedAt, hash, title: s.title, raw: parsed, ...odd === void 0 ? {} : { day: odd } };
         const ev = applySubs(state, doc, source, today);
         if (ev) events.push(ev);
         if (state.subs[doc.date]?.url === s.url) dropMoved(state, doc, source, live, today);
@@ -1666,8 +1668,8 @@ async function check() {
         const bytes = await download(x2.url);
         if (await sha(bytes) !== x2.hash) throw new Refused("\u043F\u043E \u044D\u0442\u043E\u043C\u0443 \u0430\u0434\u0440\u0435\u0441\u0443 \u0442\u0435\u043F\u0435\u0440\u044C \u0434\u0440\u0443\u0433\u043E\u0439 \u0444\u0430\u0439\u043B");
         const parsed = parseSubs(readDocx(bytes), x2.title ?? "", x2.publishedAt ? day(x2.publishedAt) : addDays(d, -1), state.anchor);
-        const read = state.timetable ? bindGroups(parsed, state.timetable.data) : parsed;
-        const ev = applySubs(state, { ...read, date: d, week: read.date === d && read.week || x2.doc.week }, { url: x2.url, publishedAt: x2.publishedAt, hash: x2.hash }, today);
+        const raw = { ...parsed, date: d, week: parsed.date === d && parsed.week || x2.doc.week };
+        const ev = applySubs(state, state.timetable ? bindGroups(raw, state.timetable.data) : raw, { url: x2.url, publishedAt: x2.publishedAt, hash: x2.hash, raw }, today);
         if (ev) events.push(ev);
       } catch (e) {
         problems.push(`\u043F\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0442\u044C ${d}: ${String(e)}`);
@@ -1801,9 +1803,10 @@ Deno.serve(async (req) => {
       const groups = state.timetable?.data.groups ?? [];
       let user = await getUser(chat);
       const at = Date.now() - Math.min(Math.max(Number(body.age) || 0, 0), 1e11);
-      const last = !user?.grp || !user.grp_at || at >= Date.parse(user.grp_at) || Array.isArray(body.over) && body.over.includes(user.grp);
-      if (typeof body.group === "string" && groups.includes(body.group) && body.group !== user?.grp && last) {
-        await putUser({ chat_id: chat, grp: body.group, grp_at: new Date(at).toISOString(), blocked: false });
+      const last = !user?.grp || !user.grp_at || at >= Date.parse(user.grp_at) || !!user.grp_pick && Array.isArray(body.over) && body.over.includes(user.grp_pick);
+      const id = typeof body.id === "string" ? body.id.slice(0, 40) : null;
+      if (typeof body.group === "string" && groups.includes(body.group) && last && (body.group !== user?.grp || id !== user.grp_pick)) {
+        await putUser({ chat_id: chat, grp: body.group, grp_at: new Date(at).toISOString(), grp_pick: id, blocked: false });
         user = { chat_id: chat, grp: body.group, mode: user?.mode ?? "all" };
       }
       return json({ group: user?.grp && groups.includes(user.grp) ? user.grp : null, mode: user?.mode ?? "all" }, 200, CORS);
