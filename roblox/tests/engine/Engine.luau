@@ -30,6 +30,7 @@ export type Options = {
 	noAvatarRules: boolean?,
 	deferredSignals: boolean?,
 	reducedMotion: boolean?,
+	staleSeatPart: boolean?, -- Humanoid.SeatPart не очищается, когда человек встал
 	fps: number?,
 	echo: boolean?,
 }

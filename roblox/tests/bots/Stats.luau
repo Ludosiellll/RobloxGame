@@ -27,6 +27,13 @@ export type Summary = {
 	attacks: number,
 	hits: number, -- сбит или пойман канатом, на человека за заход
 	swallowed: number,
+	eaten: number, -- доля заходов, где канат дотащил кого-нибудь до пасти
+	star: number, -- доли удачных заходов: звезда за вещи и все три
+	three: number,
+	extras: number, -- мелочи для компании за заход
+	asked: number, -- просьб за заход и сколько из них исполнено
+	served: number,
+	pepper: number, -- заходов, где морж чихал от перца, доля
 	coins: Spread,
 	perMinute: number,
 	stuck: number,
@@ -61,6 +68,7 @@ function Stats.summary(reports: { Report }): Summary
 	local n, people, wins, buttons, items, hearts, attacks = #reports, 0, 0, 0, 0, 0, 0
 	local alarms, polite, caught, dives, hits, swallowed = 0, 0, 0, 0, 0, 0
 	local paid, minutes, stuck = 0, 0, 0
+	local eaten, star, three, extras, asked, served, pepper = 0, 0, 0, 0, 0, 0, 0
 	for _, r in reports do
 		wins += if r.win then 1 else 0
 		table.insert(time, r.time)
@@ -75,6 +83,18 @@ function Stats.summary(reports: { Report }): Summary
 		hearts += if r.heart > 0 then 1 else 0
 		attacks += r.attacks
 		stuck = math.max(stuck, r.stuck)
+		star += if r.win and r.stars[3] then 1 else 0
+		three += if r.win and r.stars[2] and r.stars[3] then 1 else 0
+		extras += r.extras
+		asked += r.asked
+		local gone, hot = false, false
+		for _, p in r.people do
+			gone = gone or p.swallowed > 0
+			hot = hot or p.pepper > 0
+			served += p.served
+		end
+		eaten += if gone then 1 else 0
+		pepper += if hot then 1 else 0
 		for _, p in r.people do
 			if not counts(p, #r.people == 1) then
 				continue
@@ -121,6 +141,13 @@ function Stats.summary(reports: { Report }): Summary
 		attacks = share(attacks, n),
 		hits = share(hits, people),
 		swallowed = share(swallowed, people),
+		eaten = share(eaten, n),
+		star = share(star, wins),
+		three = share(three, wins),
+		extras = share(extras, n),
+		asked = share(asked, n),
+		served = share(served, n),
+		pepper = share(pepper, n),
 		coins = Stats.spread(coins),
 		perMinute = share(paid, minutes),
 		stuck = stuck,
@@ -143,7 +170,7 @@ local function map(list: { [string]: number }, format: string): string
 end
 
 Stats.head =
-	"setup                     runs  esc%  time p10/50/90   quiet  leave min/p10/50/90  empty  wait 50/90  ! /pers polite caught  btn  items heart% dive%  atk hits  eaten coins p10/50  c/min"
+	"setup                     runs  esc%  time p10/50/90   quiet  leave min/p10/50/90  empty  wait 50/90  ! /pers polite caught  btn  items heart% dive%  atk hits  gone  eaten%  coins p10/50  c/min"
 
 function Stats.line(name: string, s: Summary): string
 	local percent = {}
@@ -151,12 +178,13 @@ function Stats.line(name: string, s: Summary): string
 		percent[k] = v * 100
 	end
 	return string.format(
-		"%-25s %4d  %3.0f%%  %4.0f/%3.0f/%3.0f     %4.0f   %3.0f/%3.0f/%3.0f/%3.0f     %4.0f   %3.0f/%3.0f     %4.1f   %3.0f%%   %3.0f%%  %4.1f  %4.1f  %3.0f%%  %3.0f%%  %4.1f  %3.1f  %4.2f %4.0f/%4.0f  %5.1f\n    quiet ends: %s | waits: %s",
+		"%-25s %4d  %3.0f%%  %4.0f/%3.0f/%3.0f     %4.0f   %3.0f/%3.0f/%3.0f/%3.0f     %4.0f   %3.0f/%3.0f     %4.1f   %3.0f%%   %3.0f%%  %4.1f  %4.1f  %3.0f%%  %3.0f%%  %4.1f  %3.1f  %4.2f  %3.0f%%   %4.0f/%4.0f  %5.1f\n    quiet ends: %s | waits: %s\n    of wins: item star %.0f%%, three %.0f%% | extras %.1f | favours %.1f of %.1f | pepper %.0f%%",
 		name, s.runs, s.escapes * 100, s.time.low, s.time.mid, s.time.high, s.quiet.mid,
 		s.leave.min, s.leave.low, s.leave.mid, s.leave.high, s.empty.mid, s.wait.mid, s.wait.high,
 		s.alarms, s.polite * 100, s.caught * 100, s.buttons, s.items, s.heart * 100, s.dives * 100,
-		s.attacks, s.hits, s.swallowed, s.coins.low, s.coins.mid, s.perMinute,
-		map(percent, " %.0f%%"), map(s.waits, " %.1f")
+		s.attacks, s.hits, s.swallowed, s.eaten * 100, s.coins.low, s.coins.mid, s.perMinute,
+		map(percent, " %.0f%%"), map(s.waits, " %.1f"),
+		s.star * 100, s.three * 100, s.extras, s.served, s.asked, s.pepper * 100
 	)
 end
 

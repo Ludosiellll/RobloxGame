@@ -19,7 +19,7 @@ local Score = {}
 
 local PRICES = Config.prices :: { [string]: number }
 local prices: { [string]: number } = { heart = PRICES.heart }
-for _, it in Layout.items do
+for _, it in Layout.loot do
 	prices[it.id] = PRICES[it.size]
 end
 

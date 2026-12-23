@@ -1,7 +1,8 @@
 --!strict
--- Морж в тихой части: дела по дому, взгляд, «!», возврат вещей, чай и зевок. Здесь же вдох и чих для обеих частей.
+-- Морж в тихой части: дела по дому и просьбы, взгляд, «!», возврат вещей, чай и зевок. Здесь же вдох и чих для обеих частей.
 local Config = require("./Config")
 local Crew = require("./Crew")
+local Favour = require("./Favour")
 local Geo = require("./Geo")
 local Layout = require("./Layout")
 local Rng = require("./Rng")
@@ -32,9 +33,9 @@ for _, c in Layout.chores do
 	end
 end
 
--- Когда он смотрит. Чай, зевок и чих — не до того; гармонь — глаза закрыты.
+-- Когда он смотрит. Чай, зевок и чих — не до того; гармонь и поклон — глаза закрыты.
 local GAZING = { walk = true, look = true, chore = true, search = true, putback = true, hiccup = true, stare = true }
--- От этих занятий его можно оторвать: чашкой, «!», брошенной вещью.
+-- От этих занятий его можно оторвать: чашкой, просимым, «!», брошенной вещью.
 local FREE = { walk = true, look = true, chore = true, search = true, putback = true, hiccup = true }
 
 function Host.new(now: number): Host
@@ -59,6 +60,7 @@ function Host.new(now: number): Host
 		lookYaw = 0,
 		lookSide = 1,
 		quietUntil = 0,
+		asked = false,
 		seq = 0,
 		struck = false,
 		done = {},
@@ -71,6 +73,13 @@ function Host.new(now: number): Host
 		repeats = 0,
 		preyUntil = 0,
 		pathAt = 0,
+		dry = 0,
+		landed = false,
+		spot = { x = 0, z = 0, hits = 0, most = 1 },
+		roam = 0,
+		stillFrom = now,
+		stillX = 0,
+		stillZ = 0,
 		onRail = false,
 		s = 0,
 	} :: Host
@@ -82,6 +91,7 @@ function Host.setAct(w: World, act: string, seconds: number?, target: number?)
 	h.start = w.now
 	h.finish = if seconds ~= nil then w.now + seconds else nil
 	h.target = target
+	h.why = nil
 end
 
 function Host.gazing(w: World): boolean
@@ -125,6 +135,7 @@ local function pickChore(w: World)
 	end
 	h.chore = table.remove(h.bag) :: string
 	h.choreLeft = chores[h.chore].time
+	h.asked = false
 end
 
 -- Решает, куда идти теперь: сначала вернуть вещи, потом кресло с чаем, потом дело.
@@ -279,8 +290,17 @@ function Host.polite(w: World, p: Player): boolean
 	return true
 end
 
-local function carriesLoot(p: Player): boolean
-	return p.holds ~= nil and p.holds ~= "tea"
+-- Сбросил персонажа во время «!»: всё равно что попался. Вещь остаётся там, где он стоял, морж идёт за ней.
+function Host.flee(w: World, p: Player)
+	catch(w, p)
+	Crew.release(w, p)
+	local h = w.host
+	h.target = if h.grab ~= nil then w.items[h.grab].by else nil
+end
+
+-- Чашка, перечница и просимое — не добыча, с ними видеть можно.
+local function carriesLoot(w: World, p: Player): boolean
+	return Crew.loot(w, p) ~= nil
 end
 
 local function watch(w: World, dt: number)
@@ -293,7 +313,7 @@ local function watch(w: World, dt: number)
 		end
 		local seen = gazing
 			and p.state == "house"
-			and carriesLoot(p)
+			and carriesLoot(w, p)
 			and (p.safe == nil or w.now >= p.safe)
 			and visible(w, p.x, p.y, p.z)
 		p.seen = math.clamp(p.seen + (if seen then step else -step), 0, 1)
@@ -306,7 +326,7 @@ local function watch(w: World, dt: number)
 		if a == nil then
 			continue
 		end
-		local lost = p.state ~= "house" or p.holds == nil
+		local lost = p.state ~= "house" or not carriesLoot(w, p)
 		if not lost then
 			lost = true
 			for _, q in group(w, p) do
@@ -388,6 +408,23 @@ local function openMore(w: World)
 	end
 	if #list > 0 then
 		Crew.emit(w, "open", { items = list })
+	end
+end
+
+-- Полки пусты, а запертое ещё есть: открывает сам. Иначе компания ждёт, пока он пьёт чай и зевает.
+local function restock(w: World)
+	local locked = false
+	for _, item in w.order do
+		if item.id ~= "heart" and (item.state == "shelf" or item.state == "floor") then
+			w.bareFrom = nil
+			return
+		end
+		locked = locked or item.state == "locked"
+	end
+	w.bareFrom = w.bareFrom or w.now
+	if locked and w.now - (w.bareFrom :: number) >= Config.quiet.restock then
+		w.bareFrom = nil
+		openMore(w)
 	end
 end
 
@@ -509,22 +546,33 @@ local function hiccups(w: World)
 	end
 end
 
--- Новичок взял первую вещь: морж оборачивается к нему, что бы ни делал.
+-- Новичок взял первую вещь: морж оборачивается к нему, что бы ни делал. Но только когда их ничто не разделяет,
+-- иначе урок пропадёт: человек за стеной ничего не заметит.
 local function teach(w: World)
 	local h = w.host
-	local lesson = h.teach
-	if lesson == nil or w.now < lesson.at then
+	if not isFree(h) or h.seat > 0 or (h.act == "look" and h.target ~= nil) then
 		return
 	end
-	local p = w.players[lesson.id]
-	if p == nil or p.state ~= "house" or not carriesLoot(p) then
-		h.teach = nil
-	elseif isFree(h) and h.seat == 0 then
-		h.teach = nil
-		interrupt(w)
-		Walk.stop(h)
-		Host.setAct(w, "look", C.teachLook, p.id)
-		Crew.emit(w, "look", { chore = h.chore })
+	for _, p in w.list do
+		if p.teachAt == nil or w.now < p.teachAt then
+			continue
+		end
+		if p.stats.alarms > 0 then
+			p.teachAt = nil -- попался сам, учить уже нечему
+		elseif
+			p.state == "house"
+			and carriesLoot(w, p)
+			and p.z <= Layout.door.z
+			and Geo.distance(h.x, h.z, p.x, p.z) <= Host.range(w) - G.edgeForgive
+			and not hidden(w, p)
+		then
+			p.teachAt = nil
+			interrupt(w)
+			Walk.stop(h)
+			Host.setAct(w, "look", C.teachLook, p.id)
+			Crew.emit(w, "look", { chore = h.chore })
+			return
+		end
 	end
 end
 
@@ -555,6 +603,15 @@ function acts.chore(w: World, dt: number)
 		h.lookYaw = h.yaw
 	elseif done(w) then
 		finishChore(w)
+	elseif not h.asked then
+		h.asked = Favour.ask(w, h.chore)
+	end
+end
+
+function acts.thanks(w: World, dt: number)
+	faceTarget(w, dt)
+	if done(w) then
+		nextMove(w)
 	end
 end
 
@@ -668,6 +725,8 @@ function Host.step(w: World, dt: number)
 		w.tea = { state = "ready" }
 		Crew.emit(w, "teaReady")
 	end
+	Favour.step(w)
+	restock(w)
 	if h.act == "greet" or Host.stepSneeze(w, dt) then
 		return
 	end
@@ -689,13 +748,44 @@ function Host.step(w: World, dt: number)
 	watch(w, dt)
 end
 
+-- Возьмёт ли чашку прямо сейчас. То же уходит в снимок: кнопка не предлагает лишнего.
+function Host.thirsty(w: World): boolean
+	local h = w.host
+	if w.phase ~= "quiet" or not isFree(h) or #h.carry > 0 or Crew.someoneInside(w) then
+		return false
+	end
+	return h.alarmAt == nil or w.now - h.alarmAt >= Config.tea.blockedAfterAlarm
+end
+
+-- Возьмёт ли просимое. Руки при этом могут быть заняты: украденное он донесёт потом.
+function Host.free(w: World): boolean
+	return w.phase == "quiet" and isFree(w.host)
+end
+
+-- Принесли просимое: кланяется, закрыв глаза, открывает следующий шкаф и пришивает пуговицу.
+function Host.serve(w: World, p: Player): boolean
+	local f = w.favour
+	if f == nil or f.by ~= p.id or not Host.free(w) then
+		return false
+	end
+	Favour.close(w)
+	interrupt(w)
+	Walk.stop(w.host)
+	Host.setAct(w, "thanks", Config.favour.thanks, p.id)
+	local sewn = w.buttons > 0 and w.buttons < w.buttonsMax
+	if sewn then
+		w.buttons += 1
+	end
+	p.stats.served += 1
+	Crew.emit(w, "served", { id = p.id, favour = f.id, button = sewn })
+	openMore(w)
+	return true
+end
+
 -- Отдали чашку: бросает дело и идёт в кресло.
 function Host.giveTea(w: World): boolean
 	local h = w.host
-	if not isFree(h) or #h.carry > 0 or Crew.someoneInside(w) then
-		return false
-	end
-	if h.alarmAt ~= nil and w.now - h.alarmAt < Config.tea.blockedAfterAlarm then
+	if not Host.thirsty(w) then
 		return false
 	end
 	interrupt(w)

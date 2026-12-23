@@ -11,11 +11,11 @@ local DT = 1 / 20
 function RunKit.new(o: any): any
 	local players = {}
 	for i = 1, o.n or 1 do
-		table.insert(players, { id = i, name = `p{i}`, newcomer = o.newcomer == true })
+		table.insert(players, { id = i, name = `p{i}`, newcomer = o.newcomer == true, unlocked = if o.each then o.each[i] else nil })
 	end
 	local now = 1.7e9
 	local run = Run.new({ now = now, seed = o.seed or 1, level = o.level or 1, players = players, again = o.again == true, test = o.test, unlocked = o.unlocked })
-	local self: any = setmetatable({ run = run, w = (run :: any).w, now = now, at = {}, events = {}, onStep = function() end }, RunKit)
+	local self: any = setmetatable({ run = run, w = (run :: any).w, now = now, at = {}, events = {}, still = {}, onStep = function() end }, RunKit)
 	for i = 1, #players do
 		self.at[i] = { x = 0, y = 0, z = 30, ping = 0 }
 	end
@@ -39,6 +39,12 @@ end
 function RunKit.tick(self: any)
 	self.now += DT
 	self.onStep(DT)
+	-- в проверках люди подолгу стоят, но не спят: замерший — только тот, кого назвали в still
+	for id, p in self.w.players do
+		if not self.still[id] then
+			p.activeAt = self.now
+		end
+	end
 	self.run:step(self.now, self.at)
 	self:collect()
 end

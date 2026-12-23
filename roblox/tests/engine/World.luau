@@ -52,8 +52,6 @@ function World.new(engine: any, name: string, isServer: boolean, client: any): a
 		viewport = if client then client.viewport else nil,
 		device = if client then client.device else nil,
 		controls = true,
-		yaw = 0,
-		pitch = -0.35,
 		zoom = 12.5,
 	}, World)
 	world.phys = Physics.new(world)
@@ -356,6 +354,7 @@ function World.setUpPlayer(self: any, player: any)
 	local camera = Instances.make(self, "Camera")
 	camera.name = "Camera"
 	Instances.setParent(camera, self.workspace)
+	camera.props.CFrame = Data.CFrame.Angles(-0.35, 0, 0)
 	self.workspace.props.CurrentCamera = camera
 	self.camera = camera
 	for _, class in { "PlayerGui", "PlayerScripts" } do
@@ -379,7 +378,7 @@ function World.setUpPlayer(self: any, player: any)
 			self.controls = false
 		end,
 		GetMoveVector = function()
-			return Data.CFrame.Angles(0, self.yaw, 0):VectorToObjectSpace(self.device.walk)
+			return Data.CFrame.Angles(0, (self:look()), 0):VectorToObjectSpace(self.device.walk)
 		end,
 	}
 	self.modules[module] = {
@@ -413,6 +412,13 @@ function World.humanoid(self: any): any
 	return model and not model.dead and Instances.findClass(model, "Humanoid") or nil
 end
 
+-- Как BaseCamera: своего угла у камеры нет, поворот каждый кадр читается из camera.CFrame.
+-- Поэтому всё, что скрипт туда записал, становится взглядом человека.
+function World.look(self: any): (number, number)
+	local look = prop(self.workspace.props.CurrentCamera, "CFrame").LookVector
+	return math.atan2(-look.X, -look.Z), math.clamp(math.asin(math.clamp(look.Y, -1, 1)), -1.396, 1.396)
+end
+
 local function render(self: any, dt: number)
 	local hum: any = self:humanoid()
 	local camera: any = self.workspace.props.CurrentCamera
@@ -439,7 +445,8 @@ local function render(self: any, dt: number)
 		end
 		local far = math.clamp(self.zoom, prop(self.player, "CameraMinZoomDistance"), math.max(prop(self.player, "CameraMinZoomDistance"), prop(self.player, "CameraMaxZoomDistance")))
 		local focus = Data.CFrame.new(Physics.cfOf(hum.actor.root).Position + Data.v3(0, 1.5, 0))
-		local turn = focus * Data.CFrame.Angles(0, self.yaw, 0) * Data.CFrame.Angles(self.pitch, 0, 0)
+		local yaw, pitch = self:look()
+		local turn = focus * Data.CFrame.Angles(0, yaw, 0) * Data.CFrame.Angles(pitch, 0, 0)
 		Instances.write(camera, "Focus", focus)
 		Instances.write(camera, "CFrame", turn * Data.CFrame.new(prop(hum, "CameraOffset")) * Data.CFrame.new(0, 0, far))
 	end

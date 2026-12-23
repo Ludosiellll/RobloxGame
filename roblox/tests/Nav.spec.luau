@@ -90,6 +90,34 @@ return function(t: any)
 			end
 		end
 	end)
+	t.test("places to stop: in every room, clear of doorways and stairs, all joined by paths", function()
+		for room, list in Nav.stands :: any do
+			t.truthy(#list >= (if room == "hall" then 40 else 6), `{room}: {#list}`)
+			for _, s in list do
+				t.eq(Layout.roomAt(s.x, s.z), room)
+				t.eq(Nav.bars(s.x, s.z), false)
+				t.truthy(clearance(s.x, s.z) >= Nav.clearance - 0.02, `{s.x} {s.z}`)
+				t.truthy(#Nav.path(s.x, s.z, 0, 5) > 0 or (s.x == 0 and s.z == 5), `{s.x} {s.z} is cut off`)
+			end
+		end
+		for _, d in Layout.doors do
+			t.eq(Nav.bars(d.x, d.z), true, d.id)
+		end
+		for _, s in Layout.gallery.stairs do
+			t.eq(Nav.bars(if s.x0 < 0 then s.x1 + 2 else s.x0 - 2, 20), true, s.id)
+		end
+	end)
+	t.test("wherever a dash ends, there is a way back", function()
+		for i = 0, 4000 do
+			local s = Nav.stands.hall[1 + i % #Nav.stands.hall]
+			local dx, dz = math.cos(i * 2.4), math.sin(i * 2.4)
+			local go = Nav.reach(s.x, s.z, dx, dz, 45)
+			local x, z = s.x + dx * go, s.z + dz * go
+			local path = Nav.path(x, z, 0, 5, Layout.roomAt(x, z) == "hall")
+			local last = path[#path]
+			t.truthy(last and Geo.distance(last.x, last.z, 0, 5) < 0.1, `из {x} {z} не выйти`)
+		end
+	end)
 	t.test("reach is the free length of a straight dash", function()
 		t.near(Nav.reach(12, -17, 0, -1, 45), 5 - Nav.clearance, 0.3)
 		local len = Nav.reach(-14, -4, 0, 1, 45)

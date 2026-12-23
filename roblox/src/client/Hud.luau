@@ -9,6 +9,7 @@ local Button = require("./hud/Button")
 local Ink = require("./hud/Ink")
 local Results = require("./hud/Results")
 local Signs = require("./hud/Signs")
+local Speech = require("./hud/Speech")
 local Stage = require("./hud/Stage")
 local Status = require("./hud/Status")
 local Input = require("./Input")
@@ -32,9 +33,18 @@ local SAME: { [string]: string } = {
 	["guide.wheel"] = "wheel",
 	["guide.tub"] = "sit",
 	["guide.row"] = "row",
+	["guide.favour.salt"] = "fetch",
+	["guide.favour.key"] = "fetch",
+	["guide.favour.cloth"] = "fetch",
+	["guide.favour.pillow"] = "fetch",
+	["guide.serve"] = "serve",
+	["guide.pot"] = "pot",
+	["guide.pepper"] = "pepper",
 }
+-- Стрелка упирается в его голову, а там сейчас бирка с репликой
+local TO_HOST: { [string]: boolean } = { ["guide.give"] = true, ["guide.serve"] = true, ["guide.pepper"] = true }
 local LARGE: { [string]: boolean } = {}
-for _, item in Layout.items do
+for _, item in Layout.loot do
 	LARGE[item.id] = item.size == "large"
 end
 
@@ -49,6 +59,7 @@ function Hud.start(ctx: Ctx)
 	end
 	task.spawn(Ink.loadFont)
 	Status.start(ctx)
+	Speech.start(ctx)
 	Signs.start(ctx)
 	Results.start(ctx)
 end
@@ -84,7 +95,7 @@ local function line(ctx: Ctx, stage: Stage.Stage, me: Store.PlayerState?, offer:
 		key = "hint.late"
 	elseif me.alarm and not me.alarm.trust then
 		key = "hint.hide"
-	elseif me.turning and s.wheel.freeAt and ctx.store.now() < s.wheel.freeAt then
+	elseif Input.turning(ctx) and s.wheel.freeAt and ctx.store.now() < s.wheel.freeAt then
 		key = "hint.wheelLocked"
 	elseif me.holds and LARGE[me.holds] and not me.helper and s.run.count > 1 and not me.rope then
 		key = "hint.heavy"
@@ -106,6 +117,7 @@ function Hud.step(ctx: Ctx, _dt: number)
 		built = stage.version
 		Status.build(stage)
 		Signs.build(stage)
+		Speech.build(stage)
 		Button.build(stage)
 	end
 
@@ -113,7 +125,19 @@ function Hud.step(ctx: Ctx, _dt: number)
 	local me = store:me()
 	local result = store.snapshot.run.phase == "result"
 	local offer = if result or not me then nil else store.offer
-	Button.show(offer and offer.action, if offer then stage.say(offer.key) else "", offer and offer.urgent)
+	local refusal = if offer or result then nil else Input.refusal()
+	local favour = store.snapshot.favour
+	local spin = offer ~= nil and offer.action == "wheel" and Input.turning(ctx)
+	Button.show(if offer
+		then {
+			action = offer.action,
+			text = if spin then "" else stage.say(offer.key), -- крутится само: слова уже не нужны
+			urgent = offer.urgent,
+			thing = favour and favour.id,
+			spin = spin,
+		}
+		elseif refusal then { action = refusal.action, text = "", thing = favour and favour.id, dim = true }
+		else nil)
 	Button.time(if offer and me then share(ctx, offer, me, store.now()) else nil, offer ~= nil and offer.action == "wheel")
 	Button.step(store.now())
 	Button.showDrop(Input.canDrop(ctx))
@@ -126,9 +150,13 @@ function Hud.step(ctx: Ctx, _dt: number)
 	local goal = if body and me and not result
 		then Guide.step(store.snapshot, tonumber(store.id) or 0, store.now(), body.Position.X, body.Position.Y - 3, body.Position.Z, Input.near(ctx), lesson == run.id)
 		else nil
-	Status.hint(line(ctx, stage, me, offer, goal and goal.key))
+	Speech.step(ctx, stage)
+	local speaking = Speech.speaking()
+	Status.hint(stage, line(ctx, stage, me, offer, goal and goal.key), speaking, store.now())
 	Status.step(ctx)
-	Signs.step(ctx, if goal then Vector3.new(goal.x, goal.y, goal.z) else nil)
+	-- в ванне вести некуда: стрелка на неё же только закрыла бы погоню
+	local hidden = goal == nil or (me ~= nil and me.state == "tub") or (TO_HOST[goal.key] and (speaking or Speech.marked()))
+	Signs.step(ctx, if goal and not hidden then Vector3.new(goal.x, goal.y, goal.z) else nil)
 	Results.step(ctx, stage)
 end
 

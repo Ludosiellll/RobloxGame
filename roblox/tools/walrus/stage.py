@@ -25,8 +25,8 @@ INK = np.array([14, 11, 16])
 class Set:
     """Простая обстановка. Коробка: центр x, y, z, размеры, цвет, прозрачность."""
 
-    def __init__(self, floor=True, water=None):
-        self.floor, self.water, self.boxes = floor, water, []
+    def __init__(self, floor=True, water=None, murk=0.55):
+        self.floor, self.water, self.murk, self.boxes = floor, water, murk, []      # murk — насколько вода прячет то, что под ней
 
     def box(self, at, size, color=(150, 120, 90)):
         self.boxes.append((np.array(at, float), np.array(size, float), np.array(color, float)))
@@ -181,7 +181,7 @@ class Fast:
         if stage.water is not None:
             k, wet = plane(stage.water)
             wet &= k < z
-            img[wet] = img[wet] * 0.45 + np.array([46, 122, 134]) * 0.55
+            img[wet] = img[wet] * (1 - stage.murk) + np.array([46, 122, 134]) * stage.murk
             img[wet & (np.abs(k - z) < 0.25)] = (214, 232, 232)
         for m in marks:  # точка в осях файла и цвет: куда тянется рука, где упор
             q3 = np.asarray(m[0], float) * SCALE + np.asarray(offset, float) - view.eye

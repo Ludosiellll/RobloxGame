@@ -1,12 +1,14 @@
 --!strict
 -- Одна большая кнопка на всех устройствах: E, X на геймпаде, палец или мышь. Что она делает, решает Offer.best.
--- Удержание работает и там, где нужны частые нажатия.
+-- Удержание работает и там, где нужны частые нажатия. Штурвалу хватает одного: дальше крутит сервер, пока человек не отойдёт.
 
 local UserInputService = game:GetService("UserInputService")
 
 local Offer = require("@game/ReplicatedStorage/Shared/core/Offer")
 local Button = require("./hud/Button")
+local Refuse = require("./hud/Refuse")
 local Results = require("./hud/Results")
+local Status = require("./hud/Status")
 local Store = require("./Store")
 
 type Ctx = Store.Ctx
@@ -19,12 +21,13 @@ local HAND: Store.Offer = { action = "wheel", arg = true, key = "btn.wheel", urg
 local REPEAT: { [string]: number } = { struggle = 0.2, row = 0.4, cut = 0.25, wheel = 0.4 }
 local LIFT = 3 -- середина тела над ступнями у персонажа ростом 5
 local LOCK = 0.25 -- двойное нажатие не уходит на сервер дважды
+local TRUST = 0.7 -- штурвал уже вертится на экране, пока сервер отвечает
 
 local held: { [any]: boolean } = {} -- чем сейчас держат: клавиша, геймпад, палец
 local dropHeld: any = nil
 local lastAction: string? = nil
 local lastAt = 0
-local turning = false
+local refusal: Refuse.Refusal? = nil
 local known: { [TextButton]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Где морж и остальные: снимок этого не знает, а Offer и Guide нужно.
@@ -47,14 +50,23 @@ function Input.canDrop(ctx: Ctx): boolean
 	return me ~= nil and me.holds ~= nil and me.state == "house" and me.alarm == nil and me.down == nil and ctx.store.snapshot.run.phase ~= "result"
 end
 
+-- Крутит ли сейчас штурвал сам.
+function Input.turning(ctx: Ctx): boolean
+	local me = ctx.store:me()
+	return me ~= nil and (me.turning == true or (lastAction == "wheel" and ctx.store.now() - lastAt < TRUST))
+end
+
+-- Почему предложить нечего: Hud рисует серую кнопку, нажатие объясняет словами.
+function Input.refusal(): Refuse.Refusal?
+	return refusal
+end
+
 local function send(ctx: Ctx, offer: Store.Offer, now: number)
-	lastAction, lastAt = offer.action, now
-	if offer.action == "wheel" then
-		turning = true
-		ctx.press("wheel", true)
-	else
-		ctx.press(offer.action, offer.arg)
+	if offer.action == "wheel" and Input.turning(ctx) then
+		return -- второе нажатие ничего не меняет
 	end
+	lastAction, lastAt = offer.action, now
+	ctx.press(offer.action, offer.arg)
 end
 
 local function down(ctx: Ctx, source: any)
@@ -72,6 +84,9 @@ local function down(ctx: Ctx, source: any)
 	local tapped = offer ~= nil and (offer.action == "struggle" or offer.action == "row")
 	if offer and (tapped or offer.action ~= lastAction or now - lastAt > LOCK) then
 		send(ctx, offer, now)
+	elseif not offer and refusal then
+		Status.notice(refusal.key, now)
+		Button.nudge(now)
 	end
 end
 
@@ -164,31 +179,26 @@ function Input.step(ctx: Ctx, _dt: number)
 	local store = ctx.store
 	local body = store:root(store.id)
 	local now = store.now()
-	local offer: Store.Offer? = nil
+	local offer: Store.Offer?, why: Refuse.Refusal? = nil, nil
 	if body and store:ready() and store:me() then
 		local h = body.Parent and body.Parent:FindFirstChildOfClass("Humanoid")
 		local feet = body.Position.Y - body.Size.Y / 2 - (if h then h.HipHeight else 2)
-		offer = Offer.best(store.snapshot, tonumber(store.id) or 0, body.Position.X, feet, body.Position.Z, now, Input.near(ctx))
+		local id, at, near = tonumber(store.id) or 0, body.Position, Input.near(ctx)
+		offer = Offer.best(store.snapshot, id, at.X, feet, at.Z, now, near)
 		local me = store:me()
 		if not offer and me and me.turning then
-			offer = HAND -- уже крутит: нового действия нет, но кнопку держат ради этого
+			offer = HAND -- уже крутит: нового действия нет, но ход штурвала видно
+		elseif not offer then
+			why = Refuse.why(store.snapshot, id, at.X, feet, at.Z, now, near)
 		end
 	end
 	store.offer = offer
+	refusal = why
 
-	local holding = next(held) ~= nil
-	if turning and (not holding or not offer or offer.action ~= "wheel") then
-		turning = false
-		ctx.press("wheel", false)
-	end
-	if holding and offer then
+	if next(held) ~= nil and offer then
 		local every = REPEAT[offer.action]
 		if every and now - lastAt >= every then
-			-- колесо уже крутится — повторять незачем
-			local me = store:me()
-			if offer.action ~= "wheel" or not (me and me.turning) then
-				send(ctx, offer, now)
-			end
+			send(ctx, offer, now)
 		end
 	end
 end

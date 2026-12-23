@@ -100,10 +100,14 @@ local function q(x: number, y: number, z: number): (number, number, number, numb
 	return ClipMath.euler(math.rad(x), math.rad(y), math.rad(z))
 end
 
--- Выдуманный морж: 20 костей и клипы idle, walk, run, hit, chore.
-function WalrusKit.raw(): any
+-- Выдуманный морж: 20 костей и клипы idle, walk, run, hit, chore. more — ещё кости в конец.
+function WalrusKit.raw(more: { any }?): any
 	local bones, parents, rest = {}, {}, {}
-	for i, b in BONES :: { any } do
+	local list: { any } = table.clone(BONES :: { any })
+	for _, b in more or {} do
+		table.insert(list, b)
+	end
+	for i, b in list do
 		bones[i], parents[i] = b[1], b[2]
 		for c = 3, 5 do
 			table.insert(rest, b[c])
@@ -142,6 +146,129 @@ function WalrusKit.raw(): any
 		},
 	}
 end
+
+-- Все клипы, которые ждёт игра: имена, длина, миг удара и повторы как у настоящих, движения выдуманные.
+local ACTS: { { any } } = {
+	-- имя, секунд, скорость цикла, { hit, hold, part }
+	{ "attack", 2.2, nil, 0.7, { 0.47, 0.57 } },
+	{ "special", 3.4, nil, 1.3, { 0.7, 0.87 } },
+	{ "swim", 1.6, 11 },
+	{ "wade", 1.1, 6.4 },
+	{ "ram", 0.5, 22 },
+	{ "slip_chase", 1.2, 7.8 },
+	{ "reel", 2, 0 },
+	{ "surge", 0.7 },
+	{ "rage", 2.5 },
+	{ "gulp", 2.4, nil, 0.4 },
+	{ "ram_ready", 1.5, nil, 1.4, { 0.82, 1.02 } },
+	{ "ram_stun", 2 },
+	{ "miss", 0.8 },
+	{ "rope_cut", 1 },
+	{ "grab_miss", 5, nil, 0.56 },
+	{ "farewell", 7 },
+	{ "look", 3, 0 },
+	{ "lookR", 3, 0 },
+	{ "stare", 1.9, nil, nil, nil, { 0.62, 1.42 } },
+	{ "nod", 2 },
+	{ "take", 2, nil, 0.95, { 0.62, 0.78 } },
+	{ "carryback", 4 / 3, 2.5 },
+	{ "putback", 2.6, nil, 0.8 },
+	{ "sitdown", 1, nil, 0.62 },
+	{ "standup", 1 },
+	{ "sip", 3 },
+	{ "yawn", 6 },
+	{ "tea", 7, nil, nil, nil, { 1.35, 5.35 } },
+	{ "soup", 6.4, nil, nil, nil, { 1.2, 5.2 } },
+	{ "telescope", 7.4, nil, nil, nil, { 1.5, 6.1 } },
+	{ "clock", 5.7, nil, nil, nil, { 1, 2.8 } },
+	{ "accordion", 6.8, nil, nil, nil, { 1, 5.8 } },
+	{ "bed", 6.6, nil, nil, nil, { 1, 4 } },
+	{ "search", 5 },
+	{ "hiccup", 1 },
+	{ "inhale", 4, nil, nil, { 3.45, 3.95 } },
+	{ "sneeze", 1, nil, 0.07 },
+	{ "greet", 4.4, nil, nil, nil, { 2.75, 3.75 } },
+	{ "wave", 4.8, nil, nil, nil, { 2.1, 3.9 } },
+}
+
+function WalrusKit.full(): any
+	local raw = WalrusKit.raw({ { "Brow", 6, 0, 0.6, 0.6 }, { "Toe.L", 19, 0, -0.1, 0.7 }, { "Toe.R", 20, 0, -0.1, 0.7 } })
+	local n = #raw.bones
+	for i, a in ACTS do
+		local name, seconds = a[1], a[2]
+		local frames = math.round(seconds * 30)
+		local pos = {}
+		if name == "yawn" then
+			-- рот у настоящих клипов раскрывает сдвиг челюсти назад
+			pos[7] = { { 0, 0, 0, 0 }, { 36, 0, 0, -0.75 }, { 162, 0, 0, -0.75 }, { 180, 0, 0, 0 } }
+		end
+		if name == "ram" or name == "slip_chase" or name == "grab_miss" then
+			-- в броске он тянется далеко вперёд от основания
+			pos[2] = { { 0, 0, 0, 2.6 }, { frames // 2, 0, 0, 3.4 }, { frames, 0, 0, 2.6 } }
+		end
+		raw.clips[name] = {
+			seconds = seconds,
+			loop = a[3] ~= nil,
+			speed = a[3] or 0,
+			hit = a[4],
+			hold = a[5],
+			part = a[6],
+			phases = {},
+			data = WalrusKit.pack(n, frames, { [4] = { { 0, q(i % 7, 0, 0) }, { frames // 2, q(8, i % 9, 0) }, { frames, q(i % 7, 0, 0) } } }, pos),
+		}
+	end
+	local function at(bone: string, x: number, y: number, z: number): any
+		return { bone = bone, at = { x, y, z } }
+	end
+	raw.points = {
+		Mouth = at("Head", 0, 0.1, 0.9),
+		Belly = at("Belly", 0, 0, 1.4),
+		Back = at("Chest", 0, 0.7, -1.2),
+		Crown = at("Head", 0, 0.9, 0),
+		Eyes = at("Head", 0, 0.5, 1),
+		["Hand.L"] = at("Hand.L", 0.1, -0.4, 0.1),
+		["Hand.R"] = at("Hand.R", -0.1, -0.4, 0.1),
+		["Cuff.L"] = at("Forearm.L", 0.2, -0.8, 0.2),
+		["Cuff.R"] = at("Forearm.R", -0.2, -0.8, 0.2),
+		["Sole.L"] = at("Toe.L", 0, -0.2, 0),
+		["Sole.R"] = at("Toe.R", 0, -0.2, 0),
+	}
+	return raw
+end
+
+-- Кусок серверного скрипта: кладёт в Models моржа с такими костями (и пасть), как после импорта. До него — local clips = { … }.
+WalrusKit.IMPORT = [[
+	local function walrus(name: string, squash: number?): Model
+		local model = Instance.new("Model")
+		model.Name = name
+		local part = Instance.new("MeshPart")
+		part.Name, part.Size, part.Anchored = "Body", Vector3.new(4, 7.2, 3), true
+		part.CFrame = CFrame.new(20, 30, -4) * CFrame.Angles(0, 1, 0)
+		part.Parent = model
+		model.PrimaryPart = part
+		local made: { Bone } = {}
+		for i, bone in clips.bones do
+			local b = Instance.new("Bone")
+			b.Name = bone
+			local up = clips.parents[i] == 0
+			b.CFrame = CFrame.new(clips.rest[i * 3 - 2], clips.rest[i * 3 - 1] * (squash or 1) - (if up then 3.6 else 0), clips.rest[i * 3])
+			b.Parent = if up then part else made[clips.parents[i] ]
+			made[i] = b
+		end
+		return model
+	end
+	local function maw(name: string): Model
+		local model = Instance.new("Model")
+		model.Name = name
+		for i, piece in { "Maw", "Tongue", "Lid", "Button", "Fangs" } do
+			local p = Instance.new("MeshPart")
+			p.Name, p.Anchored = piece, true
+			p.CFrame = CFrame.new(40, 30, (i - 1) * 4)
+			p.Parent = model
+		end
+		return model
+	end
+]]
 
 -- Настоящие клипы и эталон из Blender: только на машине, где собран roblox/local.
 function WalrusKit.real(): (any?, any?)

@@ -21,18 +21,22 @@ local RADIUS = 0.6
 local FADE = 0.7
 local FACE = 11 -- высота лица моржа
 local SETTLE = 0.8 -- на итог всех переносят, снимаем после этого
+local AFTER = math.rad(-18) -- наклон обычной камеры после поставленного кадра
 
 local shakes: { Shake } = {}
 local params = RaycastParams.new()
 local walls: Instance? = nil
 local blend = 0 -- доля поставленного кадра
 local shot: CFrame? = nil
+local yaw, pitch = 0, AFTER -- куда посмотрит человек, когда кадр кончится
+local written: CFrame? = nil -- что записано в камеру в прошлом кадре
 local doorSide: Vector3? = nil
 local crewShot: CFrame? = nil
 
 -- ---------- мебель перед объективом
 local faded: { [string]: number } = {}
 local parts: { [string]: { BasePart } } = {}
+local view: Instance? = nil -- то, что нарисовал клиент
 
 -- Детали одного предмета ищем по месту, а не по имени: в серой версии дома у досок имён нет.
 local function visibleParts(id: string): { BasePart }
@@ -41,6 +45,19 @@ local function visibleParts(id: string): { BasePart }
 		return found
 	end
 	local list: { BasePart } = {}
+	if id == "wheel" then
+		local gate = view and view:FindFirstChild("Gate")
+		for _, name in { "Wheel", "WheelStand", "WheelLock" } do
+			local piece = gate and gate:FindFirstChild(name)
+			for _, d in if piece then piece:GetDescendants() else {} do
+				if d:IsA("BasePart") then
+					table.insert(list, d)
+				end
+			end
+		end
+		parts[id] = list
+		return list
+	end
 	local house = Workspace:FindFirstChild("WalrusHouse") or Workspace:FindFirstChild("Placeholder", true)
 	if house then
 		for _, d in house:GetDescendants() do
@@ -55,16 +72,20 @@ end
 
 local function fadeFurniture(from: Vector3, to: Vector3, dt: number)
 	local blocked = Lens.blocking(from.X, from.Y, from.Z, to.X, to.Y, to.Z)
-	if blocked then
-		faded[blocked] = faded[blocked] or 0
+	local around = Lens.under(to.X, to.Y, to.Z)
+	for _, id in { blocked or "", around or "" } do
+		if id ~= "" then
+			faded[id] = faded[id] or 0
+		end
 	end
 	for id, value in faded do
-		local goal = if id == blocked then FADE else 0
+		local wanted = id == blocked or id == around
+		local goal = if wanted then FADE else 0
 		local nextValue = value + math.clamp(goal - value, -dt * 4, dt * 4)
 		for _, part in visibleParts(id) do
 			part.LocalTransparencyModifier = nextValue
 		end
-		faded[id] = if nextValue == 0 and id ~= blocked then nil else nextValue
+		faded[id] = if nextValue == 0 and not wanted then nil else nextValue
 	end
 end
 
@@ -108,9 +129,14 @@ local function resultShot(ctx: Ctx): CFrame?
 		return crewShot
 	end
 	local sum, n = Vector3.zero, 0
-	for id in ctx.store.snapshot.players or {} do
+	local aboard = false
+	for _, p in ctx.store.snapshot.players or {} do
+		aboard = aboard or p.state == "tub"
+	end
+	for id, p in ctx.store.snapshot.players or {} do
 		local root = ctx.store:root(id)
-		if root and root.Position.X < 200 then
+		-- кто-то уплыл — снимаем уплывших: оставшийся в доме увёл бы кадр на полпути между ними
+		if root and root.Position.X < 200 and (not aboard or p.state == "tub") then
 			sum += root.Position
 			n += 1
 		end
@@ -123,7 +149,7 @@ local function resultShot(ctx: Ctx): CFrame?
 	local toHost = Vector3.new(pose.x - crew.X, 0, pose.z - crew.Z)
 	local dir = if toHost.Magnitude > 1 then toHost.Unit else -Vector3.zAxis
 	local distance = 15
-	local aim = CFrame.lookAt(crew - dir * distance + Vector3.yAxis * 3.5, crew + dir * 4 + Vector3.yAxis * 2.5)
+	local aim = CFrame.lookAt(crew - dir * distance + Vector3.yAxis * 6.5, crew + dir * 4 + Vector3.yAxis * 2.5) -- выше причальных тумб
 	local camera = Workspace.CurrentCamera
 	local window = Place.window
 	if camera and window then
@@ -153,8 +179,34 @@ local function shakeOffset(now: number): Vector3
 	return Vector3.new(x, y, 0) * (if GuiService.ReducedMotionEnabled then 0.5 else 2.2)
 end
 
+local function angles(cf: CFrame): (number, number)
+	local look = cf.LookVector
+	return math.atan2(-look.X, -look.Z), math.asin(math.clamp(look.Y, -1, 1))
+end
+
+-- Поворот обычной камеры после кадра: в ту же сторону, но чуть вниз и без крена.
+function Camera.after(posed: CFrame): CFrame
+	return CFrame.Angles(0, (angles(posed)), 0) * CFrame.Angles(AFTER, 0, 0)
+end
+
+-- Свой угол стандартная камера не хранит: каждый кадр она читает его из camera.CFrame. Оставь там кадр снизу вверх —
+-- человек так и будет смотреть в потолок. Поэтому кадр смешиваем не с ней, а со взглядом, который останется после.
+local function ownView(camera: Camera): CFrame
+	local cf = camera.CFrame
+	if written then
+		-- палец уже крутит камеру, пока кадр уходит
+		local y0, p0 = angles(written)
+		local y1, p1 = angles(cf)
+		yaw += math.atan2(math.sin(y1 - y0), math.cos(y1 - y0))
+		pitch = math.clamp(pitch + p1 - p0, -1.3, 1.3)
+	end
+	local focus = camera.Focus.Position
+	return CFrame.new(focus) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.new(0, 0, (cf.Position - focus).Magnitude)
+end
+
 function Camera.start(ctx: Ctx)
 	params.FilterType = Enum.RaycastFilterType.Include
+	view = ctx.view
 	ctx.store:onEvent("shake", function(e)
 		table.insert(shakes, { power = e.power, start = ctx.store.now(), time = math.max(0.1, e.time) })
 	end)
@@ -213,20 +265,22 @@ function Camera.step(ctx: Ctx, dt: number)
 	elseif run.phase == "result" and now - run.start > SETTLE then
 		wanted = resultShot(ctx)
 	end
+	local cf = camera.CFrame
 	if wanted then
 		shot = wanted
+		yaw, pitch = angles(Camera.after(wanted))
 		blend = math.min(1, blend + dt * speed)
 	else
 		blend = math.max(0, blend - dt * 2)
-		if blend == 0 then
-			shot = nil
+		if shot then
+			cf = ownView(camera)
 		end
 	end
-
-	local cf = camera.CFrame
 	if shot then
-		local k = blend * blend * (3 - 2 * blend)
-		cf = cf:Lerp(shot, k)
+		cf = cf:Lerp(shot, blend * blend * (3 - 2 * blend))
+		if blend == 0 then
+			shot, written = nil, nil
+		end
 	end
 
 	-- стены: один шар от головы до объектива
@@ -244,6 +298,9 @@ function Camera.step(ctx: Ctx, dt: number)
 
 	-- трясём только положение: поворот стандартная камера прочла бы в следующем кадре и уплыла
 	camera.CFrame = cf * CFrame.new(shakeOffset(now))
+	if shot then
+		written = camera.CFrame
+	end
 end
 
 return Camera

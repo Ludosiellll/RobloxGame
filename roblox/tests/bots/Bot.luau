@@ -47,6 +47,8 @@ export type Bot = {
 	loudSeen: boolean,
 	greed: number, -- до какой секунды громкой части ещё тащит добычу
 	errand: "gong" | "loot" | nil,
+	favour: number?, -- начало просьбы, о которой уже решил
+	helps: boolean?, -- решил помочь
 	idle: string?, -- почему сейчас нечего делать
 }
 
@@ -61,8 +63,8 @@ local PATIENCE = 2.5 -- дольше у края света не стоят
 local LOOK_AHEAD = { 3, 6, 9 }
 local WHEEL: Goal = { x = S.wheel.x, z = S.wheel.z, layer = GALLERY }
 
-local info: { [string]: Layout.Item } = {}
-for _, it in Layout.items do
+local info: { [string]: Layout.Item | Layout.Extra } = {}
+for _, it in Layout.loot do
 	info[it.id] = it
 end
 
@@ -202,6 +204,10 @@ local function spot(id: string, item: Types.ItemView): (number, number)
 	return math.round(item.x / 4) * 4, math.round(item.z / 4) * 4
 end
 
+local function layerOf(item: Types.ItemView): number
+	return if item.state == "shelf" and item.y >= Layout.gallery.bottom then GALLERY else FLOOR
+end
+
 -- Лучшая вещь по цене за секунду. Ту, к которой кто-то ближе, оставляет ему.
 local function bestItem(b: Bot, s: Snapshot, scene: Scene, limit: number): string?
 	local l = b.legs
@@ -212,8 +218,8 @@ local function bestItem(b: Bot, s: Snapshot, scene: Scene, limit: number): strin
 			continue
 		end
 		local x, z = spot(id, item)
-		local walk = Ground.length(level, l.x, l.z, l.layer, x, z, FLOOR) / (if level > 3 then Config.carry.swimEmpty else Config.carry.empty)
-		local back = Ground.length(level, x, z, FLOOR, TUB[1], TUB[2], FLOOR) / carrySpeed(s, id)
+		local walk = Ground.length(level, l.x, l.z, l.layer, x, z, layerOf(item)) / (if level > 3 then Config.carry.swimEmpty else Config.carry.empty)
+		local back = Ground.length(level, x, z, layerOf(item), TUB[1], TUB[2], FLOOR) / carrySpeed(s, id)
 		local seconds = walk + back + 1
 		if seconds > limit or (item.finish ~= nil and scene.now + walk > item.finish) then
 			continue
@@ -245,7 +251,7 @@ local function headForItem(b: Bot, s: Snapshot, scene: Scene, id: string): boole
 	end
 	b.target = id
 	local x, z = spot(id, item)
-	go(b, x, z)
+	go(b, x, z, layerOf(item))
 	return true
 end
 
@@ -364,11 +370,42 @@ local function quietNewcomer(b: Bot, s: Snapshot, scene: Scene): boolean
 	if step == nil then
 		return false
 	end
-	if step.key == "guide.give" then
+	if step.key == "guide.stairs" then
+		-- наверх ведут только за компасом и портретом
+		local best, bestD = nil, math.huge
+		for id, item in s.items do
+			if there(item) and layerOf(item) == GALLERY then
+				local d = Geo.distance(l.x, l.z, item.x, item.z)
+				if d < bestD then
+					best, bestD = id, d
+				end
+			end
+		end
+		return best ~= nil and headForItem(b, s, scene, best)
+	elseif step.y >= Layout.gallery.top and step.key == "guide.grab" then
+		go(b, math.round(step.x), math.round(step.z), GALLERY)
+	elseif step.key == "guide.give" or step.key == "guide.serve" or step.key == "guide.pepper" then
 		go(b, math.round(step.x / 4) * 4, math.round(step.z / 4) * 4)
 	else
 		go(b, math.round(step.x), math.round(step.z))
 	end
+	return true
+end
+
+-- Просьба хозяина: каждый решает один раз. Идёт ближайший из согласных; с пустыми полками согласен любой.
+local function favour(b: Bot, s: Snapshot, scene: Scene): boolean
+	local f = s.favour
+	if f == nil or f.state ~= "wait" then
+		return false
+	end
+	if b.favour ~= f.start then
+		b.favour, b.helps = f.start, chance(b, b.kind.help)
+	end
+	if not (b.helps or stealable(s) <= 1) or not closest(b, s, scene, f.x, f.z) then
+		return false
+	end
+	b.target = nil
+	go(b, f.x, f.z)
 	return true
 end
 
@@ -378,14 +415,14 @@ local function quiet(b: Bot, s: Snapshot, p: PlayerView, scene: Scene)
 		alarmed(b, s, p, scene)
 		return
 	end
-	if p.holds == "tea" then
+	if p.holds == "tea" or p.holds == "favour" or p.holds == "pepper" then
 		go(b, math.round(pose.x / 4) * 4, math.round(pose.z / 4) * 4)
 		return
 	elseif p.holds ~= nil then
 		carry(b, s, p, scene)
 		return
 	end
-	if b.kind.newcomer and quietNewcomer(b, s, scene) then
+	if favour(b, s, scene) or (b.kind.newcomer and quietNewcomer(b, s, scene)) then
 		return
 	end
 	if b.kind.gongAfter ~= nil and inTub(s) >= (b.kind.gongAfter :: number) then
@@ -394,7 +431,7 @@ local function quiet(b: Bot, s: Snapshot, p: PlayerView, scene: Scene)
 		return
 	end
 	local dive = wantsDive(b, s, now)
-	if dive and drinking(s) and closest(b, s, scene, S.chairMouth.x, S.chairMouth.z) then
+	if dive and drinking(s) and s.tea.divers < Config.tea.seats and closest(b, s, scene, S.chairMouth.x, S.chairMouth.z) then
 		go(b, S.chairMouth.x, S.chairMouth.z)
 		return
 	end
@@ -404,8 +441,8 @@ local function quiet(b: Bot, s: Snapshot, p: PlayerView, scene: Scene)
 		return
 	end
 	-- Сердце уже у друга: перец вытащит его раньше
-	if s.host.belly and b.kind.dive ~= "never" and stealable(s) == 0 then
-		go(b, math.round(pose.x / 4) * 4, math.round(pose.z / 4) * 4)
+	if s.host.belly and b.kind.dive ~= "never" and stealable(s) == 0 and s.pepper.state == "table" and closest(b, s, scene, S.pepper.x, S.pepper.z) then
+		go(b, S.pepper.x, S.pepper.z)
 		return
 	end
 	if headForHelp(b, s, scene) then
@@ -428,7 +465,7 @@ end
 -- Вредный: берёт вещь, встаёт на свет и молчит. Между делом бьёт в гонг и сыплет перец.
 local function grief(b: Bot, s: Snapshot, p: PlayerView, scene: Scene)
 	local pose = scene.pose
-	if p.holds ~= nil or s.host.belly then
+	if p.holds ~= nil then
 		go(b, math.round(pose.x / 4) * 4, math.round(pose.z / 4) * 4)
 		return
 	end
@@ -577,7 +614,7 @@ local function loud(b: Bot, s: Snapshot, p: PlayerView, scene: Scene)
 			return
 		end
 		local step = Guide.step(s, b.id, now, l.x, l.y, l.z, scene.near)
-		if step and step.key ~= "guide.wheel" then
+		if step and step.key ~= "guide.wheel" and step.key ~= "guide.stairs" then
 			go(b, math.round(step.x / 4) * 4, math.round(step.z / 4) * 4)
 			return
 		end

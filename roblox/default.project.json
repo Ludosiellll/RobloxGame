@@ -5,7 +5,19 @@
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Shared": { "$path": "src/shared" },
-      "Models": { "$className": "Folder" }
+      "Models": { "$className": "Folder" },
+      "Clips": {
+        "$className": "Folder",
+        "WalrusClips": { "$path": { "optional": "local/WalrusClips.luau" } },
+        "WalrusClips2": { "$path": { "optional": "local/WalrusClips2.luau" } },
+        "WalrusClips3": { "$path": { "optional": "local/WalrusClips3.luau" } },
+        "WalrusClips4": { "$path": { "optional": "local/WalrusClips4.luau" } },
+        "WalrusClips5": { "$path": { "optional": "local/WalrusClips5.luau" } },
+        "WalrusClips6": { "$path": { "optional": "local/WalrusClips6.luau" } },
+        "WalrusClips7": { "$path": { "optional": "local/WalrusClips7.luau" } },
+        "WalrusClips8": { "$path": { "optional": "local/WalrusClips8.luau" } },
+        "WalrusClips9": { "$path": { "optional": "local/WalrusClips9.luau" } }
+      }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",

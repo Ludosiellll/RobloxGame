@@ -13,6 +13,30 @@ local function tubAt(k: any): any
 	return Geo.railAt(Layout.rail, k.w.tub.s)
 end
 
+-- Высота пола под ногами: ступени и галерея держат того, кто уже поднялся.
+local function ground(x: number, y: number, z: number): number
+	for _, s in Layout.gallery.stairs do
+		local h = Layout.gallery.top * (s.zBottom - z) / (s.zBottom - s.zTop)
+		if x >= s.x0 and x <= s.x1 and z >= s.zTop and z <= s.zBottom and y >= h - 3 then
+			return h
+		end
+	end
+	for _, g in Layout.gallery.strips do
+		if y >= Layout.gallery.bottom and x >= g.x0 and x <= g.x1 and z >= g.z0 and z <= g.z1 then
+			return Layout.gallery.top
+		end
+	end
+	return 0
+end
+
+-- По галерее идут вдоль перил, а не через них.
+local function along(at: any, goal: any): any
+	if at.y >= Layout.gallery.bottom and goal.y ~= nil and goal.y > Layout.gallery.bottom and math.abs(at.x) > 23 and at.z > -18 then
+		return { x = at.x, z = -20 }
+	end
+	return goal
+end
+
 -- Куда идти в тихой части: первый носит чай и ныряет, остальные носят вещи.
 local function quietGoal(k: any, s: any, id: number, p: any): any
 	local at = k.at[id]
@@ -30,7 +54,7 @@ local function quietGoal(k: any, s: any, id: number, p: any): any
 	end
 	local best, bestD = nil, math.huge
 	for name, it in s.items do
-		if it.state == "shelf" and name ~= "heart" then
+		if it.state == "shelf" and name ~= "heart" and it.y < 10 then
 			local d = Geo.distance(at.x, at.z, it.x, it.z)
 			if d < bestD then
 				best, bestD = it, d
@@ -53,7 +77,7 @@ local function drive(k: any, n: number)
 			local p, at = s.players[tostring(id)], k.at[id]
 			local offer = Offer.best(s, id, at.x, at.y, at.z, k.now, near)
 			if offer and offer.action ~= "gong" and offer.action ~= "stand" and k.now >= (wait[id] or 0) then
-				assert(k:press(id, offer.action, offer.arg) or offer.action == "give" or offer.action == "swing", `refused {offer.action}`)
+				assert(k:press(id, offer.action, offer.arg), `refused {offer.action}`)
 				wait[id] = k.now + (if offer.action == "struggle" then 0.15 else 0.35)
 			end
 			local goal: any
@@ -68,7 +92,8 @@ local function drive(k: any, n: number)
 			local depth = if inHold then 0 else math.max(0, Water.at(s.water, k.now, at.x, at.z))
 			local speed = Move.speed(s, id, depth, k.now)
 			if goal and p.state ~= "moving" then
-				local dx, dz = goal.x - at.x, goal.z - at.z
+				local to = if inHold then goal else along(at, goal)
+				local dx, dz = to.x - at.x, to.z - at.z
 				local d = math.sqrt(dx * dx + dz * dz)
 				if d > 1 then
 					local go = math.min(d, speed * dt)
@@ -76,11 +101,8 @@ local function drive(k: any, n: number)
 					at.z += dz / d * go
 				end
 				if not inHold then
-					at.y = if goal.key == "guide.wheel" and d < 25 then 17 else depth - math.min(depth, 3.2)
+					at.y = math.max(ground(at.x, at.y, at.z), depth - math.min(depth, 3.2))
 				end
-			end
-			if p.turning then
-				at.y = 17
 			end
 		end
 	end

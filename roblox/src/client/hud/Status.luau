@@ -7,6 +7,7 @@ local Ink = require("./Ink")
 local Place = require("./Place")
 local Shape = require("./Shape")
 local Stage = require("./Stage")
+local Tag = require("./Tag")
 local Store = require("../Store")
 
 type Ctx = Store.Ctx
@@ -16,6 +17,8 @@ type Flying = { face: Frame, edge: Frame, x: number, y: number, vx: number, vy: 
 local Status = {}
 
 local EDGE = 10
+local HINT = 30 -- размер букв подсказки
+local NOTICE = 2.5
 local FLY = 1.3
 
 local root: Frame? = nil
@@ -32,7 +35,9 @@ local lastSum = 0
 local bounceAt = 0
 local gong: { holder: Frame, votes: { Frame }, empty: { Frame } }? = nil
 local gongFor = 0
-local hint: { holder: Frame, text: string }? = nil
+local hint: Tag.Tag? = nil
+local notice: { key: string, left: number, last: number }? = nil -- ответ на нажатие: показать, как только место свободно
+local noticeAt = 0
 local rope: { holder: Frame, strands: { Strand }, x: number, y: number, have: number }? = nil
 local kickAt = 0
 local width, height = 0, 0
@@ -112,27 +117,6 @@ local function buildTub()
 	lastSum = -1
 end
 
-local function buildHint(text: string)
-	local h = 46 * unit
-	local font = math.round(33 * unit)
-	-- ширина по числу букв: настоящий размер надписи Roblox узнаёт, только когда скачает шрифт
-	local w = (utf8.len(text) or 10) * font * 0.36 + 84 * unit
-	local holder = Ink.holder(root :: Frame, "Hint", (width - w) / 2, 6, w, h, 3)
-	Ink.paint(holder, {
-		{
-			d = `M22 5 C{w * 0.3} 3 {w * 0.7} 7 {w - 8} 4 C{w - 4} {h * 0.3} {w - 6} {h * 0.7} {w - 9} {h - 5} C{w * 0.7} {h - 3} {w * 0.3} {h - 7} 22 {h - 4} L5 {h * 0.62} L6 {h * 0.36} Z`,
-			fill = "cream",
-			shade = "creamDark",
-			cut = { 0, h * 0.16 },
-			ink = 4,
-		},
-		{ round = { 21, h / 2, 4.6 }, fill = "leather", ink = 2.4 },
-	}, 1)
-	Ink.hatch(holder, w - 32 * unit, h - 9, 3, 12 * unit, 28)
-	Ink.text(holder, 26 * unit, 0, w - 52 * unit, h - 2, font, Ink.color.ink, 30).Text = text
-	hint = { holder = holder, text = text }
-end
-
 -- Канат из четырёх прядей. Порванная прядь расходится, концы торчат в стороны.
 local STRANDS = 4
 local function buildRope(stage: Stage.Stage)
@@ -181,16 +165,18 @@ local function buildGong(need: number)
 		gong.holder:Destroy()
 	end
 	gongFor = need
-	local s = 62 * unit
-	local step = 34 * unit
-	local w = s + 10 + need * step
-	local holder = Ink.holder(root :: Frame, "Gong", (width - w) / 2, 58 * unit, w, s, 3)
+	-- в верхнем ряду сразу за пуговицами: посередине он закрывал и моржа, и пасть
+	local s = 44 * unit
+	local step = 24 * unit
+	local w = s + 6 + need * step
+	local plank = if cloth then cloth.Position.X.Offset + cloth.Size.X.Offset else EDGE
+	local holder = Ink.holder(root :: Frame, "Gong", plank + 8, 8, w, s, 3)
 	Ink.draw(holder, Art.action.gong, 0, 0, s / 100, 1)
 	local votes, empty = {}, {}
 	for i = 1, need do
-		local x = s + 10 + (i - 1) * step
-		table.insert(empty, Ink.draw(holder, Art.mallet, x, s * 0.24, 40 * unit / 100, 2, { rope = "dim", ropeDark = "dimDark", plank = "dimDark" }))
-		table.insert(votes, Ink.draw(holder, Art.mallet, x, s * 0.24, 40 * unit / 100, 3))
+		local x = s + 6 + (i - 1) * step
+		table.insert(empty, Ink.draw(holder, Art.mallet, x, s * 0.24, 28 * unit / 100, 2, { rope = "dim", ropeDark = "dimDark", plank = "dimDark" }))
+		table.insert(votes, Ink.draw(holder, Art.mallet, x, s * 0.24, 28 * unit / 100, 3))
 	end
 	gong = { holder = holder, votes = votes, empty = empty }
 end
@@ -199,11 +185,12 @@ function Status.build(stage: Stage.Stage)
 	if root then
 		root:Destroy()
 	end
-	flying, gong, cloth, hint = {}, nil, nil, nil
+	flying, gong, cloth = {}, nil, nil
 	gongFor, clothFor = 0, 0
 	unit = stage.screen.unit
 	width, height = stage.screen.w, stage.screen.h
 	root = Ink.holder(stage.hud, "Status", 0, 0, width, height, 1)
+	hint = Tag.new(root :: Frame, "Hint", "hint", 3)
 	buildClock()
 	buildTub()
 	buildRope(stage)
@@ -245,13 +232,34 @@ function Status.start(ctx: Ctx)
 	end)
 end
 
-function Status.hint(text: string?)
-	if hint and hint.text ~= text then
-		hint.holder:Destroy()
-		hint = nil
+-- Почему нажатие ничего не дало. Пока говорит морж, ответ ждёт, но не дольше четырёх секунд.
+function Status.notice(key: string, now: number)
+	if not notice or notice.key ~= key then
+		notice, noticeAt = { key = key, left = NOTICE, last = now + 4 }, now
 	end
-	if text and not hint then
-		buildHint(text)
+end
+
+-- Одна строка вверху. quiet — место занято репликой моржа.
+function Status.hint(stage: Stage.Stage, text: string?, quiet: boolean, now: number)
+	local tag, n = hint, notice
+	if not tag then
+		return
+	end
+	if n then
+		if quiet then
+			noticeAt = now
+		else
+			n.left -= now - noticeAt
+			noticeAt = now
+			text = stage.say(n.key)
+		end
+		if n.left <= 0 or (quiet and now > n.last) then
+			notice = nil
+		end
+	end
+	tag.holder.Visible = text ~= nil and not quiet
+	if text and not quiet and Tag.set(tag, { text }, HINT * unit) then
+		Tag.place(tag, (width - tag.w) / 2, 6)
 	end
 end
 

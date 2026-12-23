@@ -1,9 +1,10 @@
 --!strict
--- Свет и цвет по частям захода: тёплые лампы в тихой, сине-фиолетовая тьма с печью в громкой, сон в трюме.
--- Здесь же чёрный экран на время переноса своего персонажа.
+-- Свет и цвет по частям захода: тёплые лампы в тихой, сине-фиолетовая ночь с печью в громкой, сон в трюме.
+-- Здесь же чёрный экран на время переноса своего персонажа. Имена ламп, огня и стёкол — docs/HOUSE_IMPORT.md.
 
 local Lighting = game:GetService("Lighting")
 
+local Import = require("@game/ReplicatedStorage/Shared/Import")
 local Look = require("@game/ReplicatedStorage/Shared/Look")
 local Ease = require("./Ease")
 local Shapes = require("./Shapes")
@@ -14,6 +15,7 @@ type Tone = {
 	ambient: Color3,
 	outdoor: Color3,
 	brightness: number,
+	exposure: number,
 	clock: number,
 	fog: Color3,
 	fogStart: number,
@@ -22,7 +24,7 @@ type Tone = {
 	contrast: number,
 	saturation: number,
 }
-type Lamp = { glass: BasePart, light: PointLight, dies: number, on: number }
+type Lamp = { glass: { BasePart }, light: PointLight, dies: number, on: number }
 
 local Mood = {}
 
@@ -30,68 +32,77 @@ local C = Look.color
 local rgb = Color3.fromRGB
 local L = Look.lighting
 
+-- Рисунок света лежит в текстурах, поэтому тень держит общий свет Ambient: доска в тени видна на телефоне днём.
+-- OutdoorAmbient всюду равен Ambient: крыша тень не бросает, и движок считает дом улицей. Темнее Ambient он не бывает.
 local TONES: { [string]: Tone } = {
 	quiet = {
 		ambient = L.Ambient,
 		outdoor = L.OutdoorAmbient,
 		brightness = L.Brightness,
+		exposure = L.ExposureCompensation,
 		clock = L.ClockTime,
 		fog = L.FogColor,
 		fogStart = L.FogStart,
 		fogEnd = L.FogEnd,
-		tint = rgb(255, 247, 234),
-		contrast = 0.04,
-		saturation = 0.06,
+		tint = rgb(255, 248, 236),
+		contrast = 0.05,
+		saturation = 0.08,
 	},
 	loud = {
-		ambient = rgb(84, 86, 132),
-		outdoor = rgb(78, 88, 134),
-		brightness = 0.8,
+		ambient = rgb(140, 144, 192),
+		outdoor = rgb(140, 144, 192),
+		brightness = 0.9,
+		exposure = 0.1,
 		clock = 19.6,
-		fog = rgb(44, 48, 86),
-		fogStart = 60,
-		fogEnd = 420,
-		tint = rgb(218, 222, 255),
-		contrast = 0.1,
-		saturation = 0.08,
+		fog = rgb(62, 70, 116),
+		fogStart = 70,
+		fogEnd = 440,
+		tint = rgb(226, 230, 255),
+		contrast = 0.12,
+		saturation = 0.1,
 	},
 	finale = {
-		ambient = rgb(102, 108, 150),
-		outdoor = rgb(104, 114, 156),
-		brightness = 1.1,
+		ambient = rgb(148, 154, 198),
+		outdoor = rgb(148, 154, 198),
+		brightness = 1.2,
+		exposure = 0.1,
 		clock = 19.6,
-		fog = rgb(74, 88, 128),
+		fog = rgb(84, 100, 142),
 		fogStart = 120,
 		fogEnd = 760,
-		tint = rgb(226, 232, 255),
-		contrast = 0.08,
-		saturation = 0.08,
+		tint = rgb(230, 235, 255),
+		contrast = 0.1,
+		saturation = 0.1,
 	},
+	-- сон о затонувшем корабле: сверху бирюзовый свет, вдали светлая вода, а не чёрный коридор
 	hold = {
-		ambient = rgb(118, 106, 158),
-		outdoor = rgb(118, 106, 158),
-		brightness = 0.7,
+		ambient = rgb(158, 156, 204),
+		outdoor = rgb(158, 156, 204),
+		brightness = 1.1,
+		exposure = 0.1,
 		clock = L.ClockTime,
-		fog = rgb(66, 48, 104),
-		fogStart = 40,
-		fogEnd = 170,
-		tint = rgb(236, 226, 255),
-		contrast = 0.06,
-		saturation = 0.2,
+		fog = rgb(74, 118, 146),
+		fogStart = 26,
+		fogEnd = 190,
+		tint = rgb(232, 240, 255),
+		contrast = 0.08,
+		saturation = 0.24,
 	},
 	result = {
-		ambient = rgb(156, 140, 138),
-		outdoor = rgb(156, 140, 138),
-		brightness = 1.5,
+		ambient = rgb(184, 168, 162),
+		outdoor = rgb(184, 168, 162),
+		brightness = 1.4,
+		exposure = 0.05,
 		clock = 16.6,
 		fog = rgb(214, 170, 136),
 		fogStart = 200,
 		fogEnd = 900,
-		tint = rgb(255, 240, 220),
+		tint = rgb(255, 242, 224),
 		contrast = 0.05,
 		saturation = 0.1,
 	},
 }
+Mood.tones = TONES
 local SPEED: { [string]: number } = { quiet = 1.2, loud = 1.6, finale = 1.4, hold = 6, result = 1.6 }
 
 -- Лампы: где висят и откуда спускается верёвка. Ниже 13 ничего нет: морж не задевает головой.
@@ -116,6 +127,7 @@ local fires: { BasePart } = {}
 local fireLight: PointLight? = nil
 local ports: { BasePart } = {}
 local portsLit = -1
+local LAMP = 1.3 -- яркость лампы
 local cover: Frame
 local fade: { since: number, to: Vector3, open: number? }? = nil
 
@@ -148,6 +160,7 @@ local function stepTone(ctx: Ctx, dt: number)
 	Lighting.Ambient = tone.ambient
 	Lighting.OutdoorAmbient = tone.outdoor
 	Lighting.Brightness = tone.brightness
+	Lighting.ExposureCompensation = tone.exposure
 	if math.abs(Lighting.ClockTime - tone.clock) > 0.01 then
 		Lighting.ClockTime = tone.clock
 	end
@@ -159,26 +172,50 @@ local function stepTone(ctx: Ctx, dt: number)
 	grade.Saturation = tone.saturation
 end
 
+-- Лампа из дома: стекло красим сами, поэтому рисунок с него снимаем.
+local function given(i: number): { BasePart }?
+	local found = Import.given(`lamp-{i}`)
+	if not found then
+		return nil
+	end
+	local glass = Import.parts(found)
+	for _, part in glass do
+		Shapes.bare(part, true)
+		part.Color = C.ember
+	end
+	return glass
+end
+
+local function hang(i: number, holder: Instance): { BasePart }
+	local p = LAMPS[i]
+	local x, y, z, top = p[1], p[2], p[3], p[4]
+	local group = Shapes.group("Lamp", {
+		Shapes.named(Shapes.glow(Shapes.ball(1.5, 0, 0, 0, C.ember)), "glass"),
+		Shapes.rod(2, 0.35, 0, 0.95, 0, C.gold),
+		Shapes.rod(1.2, 0.5, 0, 1.3, 0, C.leather),
+		Shapes.rod(1.7, 0.3, 0, -0.85, 0, C.gold),
+		Shapes.box(0.18, 1.9, 0.18, 0.85, 0, 0, C.leather),
+		Shapes.box(0.18, 1.9, 0.18, -0.85, 0, 0, C.leather),
+		Shapes.rod(0.2, top - y - 1.4, 0, (top - y - 1.4) / 2 + 1.4, 0, C.ropeDark),
+	}, holder)
+	Shapes.place(group, CFrame.new(x, y, z))
+	return { Shapes.find(group, "glass") :: BasePart }
+end
+
 local function makeLamps(ctx: Ctx)
 	local holder = Instance.new("Model")
 	holder.Name = "Lamps"
 	holder.Parent = ctx.view
 	Shapes.outline(holder, C.ink)
-	for i, p in LAMPS do
-		local x, y, z, top = p[1], p[2], p[3], p[4]
-		local group = Shapes.group("Lamp", {
-			Shapes.named(Shapes.glow(Shapes.ball(1.5, 0, 0, 0, C.ember)), "glass"),
-			Shapes.rod(2, 0.35, 0, 0.95, 0, C.gold),
-			Shapes.rod(1.2, 0.5, 0, 1.3, 0, C.leather),
-			Shapes.rod(1.7, 0.3, 0, -0.85, 0, C.gold),
-			Shapes.box(0.18, 1.9, 0.18, 0.85, 0, 0, C.leather),
-			Shapes.box(0.18, 1.9, 0.18, -0.85, 0, 0, C.leather),
-			Shapes.rod(0.2, top - y - 1.4, 0, (top - y - 1.4) / 2 + 1.4, 0, C.ropeDark),
-		}, holder)
-		Shapes.place(group, CFrame.new(x, y, z))
-		local glass = Shapes.find(group, "glass") :: BasePart
-		-- гаснут по одной от двери вглубь дома
-		lamps[i] = { glass = glass, light = Shapes.light(glass, rgb(255, 190, 110), 1.2, if top > 30 then 34 else 26), dies = 0.5 + i * 0.32, on = 1 }
+	local own = not Import.any("lamp-")
+	for i = 1, #LAMPS do
+		local glass = given(i) or (if own then hang(i, holder) else nil)
+		if glass then
+			local wide = glass[1].Position.Y > 17 -- в зале потолок выше, свет достаёт дальше
+			local n = #lamps
+			-- гаснут по одной от двери вглубь дома
+			table.insert(lamps, { glass = glass, light = Shapes.light(glass[1], rgb(255, 190, 110), LAMP, if wide then 36 else 28), dies = 0.5 + n * 0.32, on = 1 })
+		end
 	end
 end
 
@@ -195,29 +232,37 @@ local function stepLamps(ctx: Ctx, now: number, dt: number)
 		end
 		local value = if dark then want else math.min(1, lamp.on + dt)
 		if value ~= lamp.on or value == 1 then
+			local changed = value ~= lamp.on
 			lamp.on = value
 			local flicker = 1 + 0.06 * math.sin(now * 7 + i * 2)
-			lamp.light.Brightness = 1.2 * value * flicker
-			lamp.glass.Color = mix(C.shade, C.ember, value)
+			lamp.light.Brightness = LAMP * value * flicker
+			if changed then
+				for _, part in lamp.glass do
+					part.Color = mix(C.shade, C.ember, value)
+				end
+			end
 		end
 	end
 end
 
--- Огонь в печи и стёкла иллюминаторов принадлежат дому: находим их один раз.
+local function light(list: { BasePart }, start: string)
+	Import.each(start, function(_, found)
+		for _, part in Import.parts(found) do
+			Shapes.bare(part, true)
+			table.insert(list, part)
+		end
+	end)
+end
+
+-- Огонь в печах, стёкла иллюминаторов и светящиеся мелочи принадлежат дому: находим их один раз.
 local function findHouse()
-	for _, name in { "World", "WalrusHouse" } do
-		local root = workspace:FindFirstChild(name)
-		if not root then
-			continue
-		end
-		for _, d in root:GetDescendants() do
-			if d:IsA("BasePart") and d.Material == Enum.Material.Neon then
-				table.insert(if d.Name == "fire" then fires else ports, d)
-			end
-		end
-	end
-	if fires[1] then
-		fireLight = Shapes.light(fires[1], C.ember, 1, 26)
+	light(fires, "stove-fire")
+	local stove = fires[1]
+	light(fires, "galley-stove-fire")
+	light(ports, "porthole-")
+	light({}, "neon-")
+	if stove then
+		fireLight = Shapes.light(stove, C.ember, 1, 26)
 	end
 end
 
@@ -231,13 +276,13 @@ local function stepHouse(ctx: Ctx, now: number)
 	if fireLight then
 		fireLight.Brightness = (if dark then 2.6 else 0.9) * (0.8 + 0.3 * lick)
 	end
-	local lit = math.round(math.clamp(1 - (tone.brightness - 0.8) / (L.Brightness - 0.8), 0, 1) * 10)
+	-- ночью и в трюме стёкла светятся, днём за ними просто вода
+	local night = if toneOf(ctx) == "hold" then 1 else math.clamp((tone.clock - L.ClockTime) / 6, 0, 1)
+	local lit = math.round(night * 10)
 	if lit ~= portsLit then
 		portsLit = lit
 		for _, p in ports do
-			if p.Color ~= C.ember then
-				p.Color = mix(C.teal, C.glow, 0.25 + 0.075 * lit)
-			end
+			p.Color = mix(C.teal, C.glow, 0.25 + 0.075 * lit)
 		end
 	end
 end

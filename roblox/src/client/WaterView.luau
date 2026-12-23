@@ -1,6 +1,7 @@
 --!strict
 -- Вода — плоские рисованные полотна на высоте из core/Water: одно на комнату, полоса по слипу, море, трюм.
 -- Живой её делает пена: штрихи, каймы у стен и мебели, круги от тел. Кайма меняется рывками, как в рисованном кадре.
+-- Поверхность качается целиком, как вода в тазу, по ней идут длинные валы. Вода вокруг моржа — в Surge.
 
 local Geo = require("@game/ReplicatedStorage/Shared/core/Geo")
 local Hold = require("@game/ReplicatedStorage/Shared/core/Hold")
@@ -8,12 +9,13 @@ local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
 local Water = require("@game/ReplicatedStorage/Shared/core/Water")
 local Batch = require("./Batch")
 local Burst = require("./Burst")
-local HostView = require("./HostView")
 local Shapes = require("./Shapes")
 local Store = require("./Store")
 
 type Ctx = Store.Ctx
-type Sheet = { part: BasePart, x: number, z: number, drop: number } -- drop: насколько ниже поверхности
+-- drop: насколько ниже поверхности; from и to: при какой воде видно
+type Sheet = { part: BasePart, x: number, z: number, drop: number, from: number, to: number }
+type Swell = { part: BasePart, x: number, z: number, along: number, speed: number }
 type Streak = { part: BasePart, x: number, z: number, phase: number, room: number }
 type Stretch = { part: BasePart, from: number, to: number, start: { x: number, z: number }, finish: { x: number, z: number } }
 type Ripple = { part: BasePart, at: Vector3, age: number, size: number, live: boolean }
@@ -34,9 +36,13 @@ local GATE_S = Layout.door.z - Layout.rail[1][2]
 local LENGTH = Geo.railLength(Layout.rail)
 local PIECE = 8
 local HOLD_LEVEL = -2.2
+local TILT = 0.0045 -- наклон всей поверхности: у стен зала это треть стада
+local SWELLS = 9
+local PALE = Color3.fromRGB(70, 148, 150)
 
 local sheets: { Sheet } = {}
 local collars: { Sheet } = {}
+local swells: { Swell } = {}
 local streaks: { Streak } = {}
 local stream: { Stretch } = {}
 local floats: { BasePart } = {}
@@ -52,8 +58,8 @@ local crossed: { [string]: boolean } = {}
 local hostDown = false
 local random = Random.new(7)
 
-local function sheet(sx: number, sy: number, sz: number, color: Color3, alpha: number, parent: Instance): BasePart
-	return Shapes.part({ kind = "box", size = Vector3.new(sx, sy, sz), at = PARKED, color = color, alpha = alpha }, parent)
+local function sheet(sx: number, sy: number, sz: number, color: Color3, alpha: number, parent: Instance, name: string?): BasePart
+	return Shapes.part({ kind = "box", size = Vector3.new(sx, sy, sz), at = PARKED, color = color, alpha = alpha, name = name }, parent)
 end
 
 local function streak(parent: Instance, long: number): BasePart
@@ -63,12 +69,7 @@ end
 local function buildHouse(folder: Instance)
 	for i, r in Layout.rooms do
 		local x, z, sx, sz = (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, r.x1 - r.x0, r.z1 - r.z0
-		table.insert(sheets, { part = sheet(sx, THICK, sz, SEA, 0.22, folder), x = x, z = z, drop = THICK / 2 })
-		-- кайма вдоль стен
-		for _, s in { -1, 1 } do
-			table.insert(collars, { part = sheet(sx, 0.16, 1.1, FOAM, 0.15, folder), x = x, z = z + s * (sz / 2 - 0.9), drop = 0.03 })
-			table.insert(collars, { part = sheet(1.1, 0.16, sz, FOAM, 0.15, folder), x = x + s * (sx / 2 - 0.9), z = z, drop = 0.03 })
-		end
+		table.insert(sheets, { part = sheet(sx, THICK, sz, SEA, 0.22, folder), x = x, z = z, drop = THICK / 2, from = 0, to = 100 })
 		local share = math.max(2, math.round(STREAKS * sx * sz / 6400))
 		for _ = 1, share do
 			table.insert(streaks, {
@@ -80,11 +81,34 @@ local function buildHouse(folder: Instance)
 			})
 		end
 	end
+	-- Кайма стоит на стене ребром: по ней издалека видно, докуда дошла вода. В проёмах стены нет — нет и каймы.
+	for _, w in Layout.walls do
+		local thin = w.sx < w.sz
+		for _, side in { -1, 1 } do
+			local x = w.x + (if thin then side * (w.sx / 2 + 0.2) else 0)
+			local z = w.z + (if thin then 0 else side * (w.sz / 2 + 0.2))
+			if Layout.roomAt(x + (if thin then side else 0), z + (if thin then 0 else side)) then
+				local line = sheet(if thin then 0.7 else w.sx, 0.6, if thin then w.sz else 0.7, FOAM, 0.05, folder, "line")
+				table.insert(collars, { part = line, x = x, z = z, drop = 0, from = w.y0, to = w.y1 })
+			end
+		end
+	end
 	for _, f in Layout.furniture do
 		if f.y0 < 1 then
-			local collar = sheet(f.sx + 1.6, 0.16, f.sz + 1.6, FOAM, 0.1, folder)
-			table.insert(collars, { part = collar, x = f.x, z = f.z, drop = 0.05 })
+			local collar = sheet(f.sx + 1.6, 0.16, f.sz + 1.6, FOAM, 0.1, folder, "collar")
+			table.insert(collars, { part = collar, x = f.x, z = f.z, drop = 0.05, from = f.y0, to = f.y1 + 0.2 })
 		end
+	end
+	local hall = Layout.rooms[1]
+	for i = 1, SWELLS do
+		local long = random:NextNumber(14, 22)
+		swells[i] = {
+			part = Shapes.part(Shapes.fade(Shapes.egg(long, 0.7, 3.4, 0, -300, 0, PALE), 0.35), folder),
+			x = random:NextNumber(hall.x0 + 12, hall.x1 - 12),
+			z = hall.z0,
+			along = i / SWELLS,
+			speed = random:NextNumber(0.05, 0.075),
+		}
 	end
 end
 
@@ -176,27 +200,49 @@ local function parkHouse()
 	for _, s in streaks do
 		Batch.move(s.part, PARKED)
 	end
+	for _, s in swells do
+		Batch.move(s.part, PARKED)
+	end
 end
 
 local function stepHouse(level: number, now: number, drawn: boolean)
-	local swell = math.min(0.18, level * 0.1) * math.sin(now * 1.5)
+	local calm = math.min(1, level) -- мелкая вода не качается, иначе из-под неё вылез бы пол
+	local swell = 0.18 * calm * math.sin(now * 1.5)
+	local ax, az = TILT * calm * math.sin(now * 0.9), TILT * calm * math.sin(now * 0.7 + 2)
+	local tilt = CFrame.Angles(math.atan(-az), 0, math.atan(ax))
+	local function top(x: number, z: number): number
+		return level + swell + ax * x + az * z
+	end
 	for _, s in sheets do
-		Batch.move(s.part, CFrame.new(s.x, level + swell - s.drop, s.z))
+		Batch.move(s.part, CFrame.new(s.x, top(s.x, s.z) - s.drop, s.z) * tilt)
+	end
+	-- длинные валы идут через зал от ворот вглубь
+	local hall = Layout.rooms[1]
+	for i, s in swells do
+		local k = (s.along + now * s.speed) % 1
+		local z = hall.z1 - 3 - (hall.z1 - hall.z0 - 6) * k
+		-- у стен вал ложится, поэтому не появляется и не пропадает рывком
+		local y = top(s.x, z) - 0.2 - 0.6 * (1 - math.sin(math.pi * k)) - (1 - calm)
+		Batch.move(s.part, CFrame.new(s.x, y, z) * CFrame.Angles(0, 0.12 * math.sin(i * 2), 0))
 	end
 	if not drawn then
 		return
 	end
 	-- кайма и штрихи: восемь рисованных кадров в секунду
 	for i, s in collars do
-		local jag = 0.22 * math.sin(tick * 2.1 + i * 1.7)
-		Batch.move(s.part, CFrame.new(s.x + jag, level + swell - s.drop, s.z - jag) * CFrame.Angles(0, 0.012 * math.sin(tick * 1.3 + i), 0))
+		if level < s.from + 0.1 or level > s.to then
+			Batch.move(s.part, PARKED)
+			continue
+		end
+		local jag = 0.1 * math.sin(tick * 2.1 + i * 1.7)
+		Batch.move(s.part, CFrame.new(s.x, top(s.x, s.z) - s.drop + jag, s.z) * tilt)
 	end
 	for _, s in streaks do
 		local r = Layout.rooms[s.room]
 		local wide = r.x1 - r.x0 - 6
 		local x = r.x0 + 3 + (s.x - r.x0 - 3 + now * 1.3) % wide
 		local z = s.z + 0.7 * math.sin(now * 0.9 + s.phase)
-		Batch.move(s.part, CFrame.new(x, level + swell + 0.04, z) * CFrame.Angles(0, 0.35 * math.sin(now * 0.5 + s.phase), 0))
+		Batch.move(s.part, CFrame.new(x, top(x, z) + 0.04, z) * CFrame.Angles(0, 0.35 * math.sin(now * 0.5 + s.phase), 0))
 	end
 end
 
@@ -289,8 +335,6 @@ local function stepBodies(ctx: Ctx, now: number)
 		local deep = level > Water.floorAt(pose.x, pose.z, 0) + 0.4
 		if deep and wake and pose.speed > 2 then
 			ripple(Vector3.new(pose.x, level + 0.05, pose.z), 11)
-			local ahead = HostView.mouth().Position
-			Burst.spray("foam", 1, Vector3.new(ahead.X, level + 0.3, ahead.Z), Vector3.new(0, 7, 0), 7, level - 0.6)
 		end
 		if deep and not hostDown then
 			store:emit({ k = "splash", x = pose.x, y = level, z = pose.z, power = 1 })

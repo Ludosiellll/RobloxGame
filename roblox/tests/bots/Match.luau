@@ -1,6 +1,7 @@
 --!strict
 -- Один заход ботов через открытые функции Run: step, press, snapshot, drain, pose, stats. Внутрь Run не смотрит.
 local Config = require("../../src/shared/core/Config")
+local Layout = require("../../src/shared/core/Layout")
 local Rng = require("../../src/shared/core/Rng")
 local Run = require("../../src/shared/core/Run")
 local Types = require("../../src/shared/core/Types")
@@ -19,6 +20,8 @@ export type Person = {
 	knocks: number,
 	ropes: number,
 	put: number,
+	served: number, -- исполненных просьб
+	pepper: number,
 	wait: { [string]: number }, -- причина и секунды
 }
 export type Report = {
@@ -29,6 +32,9 @@ export type Report = {
 	leave: number?, -- секунда громкой части, на которой ванна прошла ворота
 	buttons: number, -- потеряно
 	items: number,
+	extras: number, -- из них мелочь для компании
+	stars: { boolean }, -- за побег, за Сердце, за вещи
+	asked: number, -- просьб хозяина
 	heart: number, -- 0 нет, 1 без звезды, 2 со звездой
 	pearls: number,
 	attacks: number,
@@ -39,6 +45,11 @@ export type Report = {
 }
 
 local Match = {}
+
+local extra: { [string]: boolean } = {}
+for _, it in Layout.extras do
+	extra[it.id] = true
+end
 
 local DT = Config.tick
 local LIMIT = 700
@@ -54,7 +65,7 @@ function Match.play(team: { string }, level: number, seed: number, watch: ((now:
 		local kind = Kinds[name]
 		table.insert(players, { id = i, name = `p{i}`, newcomer = kind.newcomer })
 		bots[i] = Bot.new(i, kind, Rng.range(rng, 0.06, 0.25), seed * 31 + i * 1009)
-		people[i] = { kind = name, coins = 0, alarms = 0, polite = 0, caught = 0, dives = 0, swallowed = 0, knocks = 0, ropes = 0, put = 0, wait = {} }
+		people[i] = { kind = name, coins = 0, alarms = 0, polite = 0, caught = 0, dives = 0, swallowed = 0, knocks = 0, ropes = 0, put = 0, served = 0, pepper = 0, wait = {} }
 		trails[i] = {}
 	end
 	local opened = 1.7e9
@@ -67,6 +78,9 @@ function Match.play(team: { string }, level: number, seed: number, watch: ((now:
 		reason = "",
 		buttons = 0,
 		items = 0,
+		extras = 0,
+		stars = { false, false, false },
+		asked = 0,
 		heart = 0,
 		pearls = 0,
 		attacks = 0,
@@ -108,6 +122,8 @@ function Match.play(team: { string }, level: number, seed: number, watch: ((now:
 			loudFrom = now
 			report.reason = e.reason
 			report.quiet = now - quietFrom
+		elseif e.k == "favour" then
+			report.asked += 1
 		elseif e.k == "attack" then
 			report.attacks += 1
 		end
@@ -216,8 +232,10 @@ function Match.play(team: { string }, level: number, seed: number, watch: ((now:
 			report.heart = if r.stars[2] then 2 else 1
 		else
 			report.items += 1
+			report.extras += if extra[id] then 1 else 0
 		end
 	end
+	report.stars = table.clone(r.stars)
 	for _, got in s.pearls do
 		report.pearls += if got then 1 else 0
 	end
@@ -225,6 +243,7 @@ function Match.play(team: { string }, level: number, seed: number, watch: ((now:
 		local st = run:stats(i) :: Types.Stats
 		p.coins, p.alarms, p.polite, p.caught = st.coins, st.alarms, st.polite, st.caught
 		p.dives, p.swallowed, p.put = st.dives, st.swallowed, st.put
+		p.served, p.pepper = st.served, st.pepper
 	end
 	return report
 end

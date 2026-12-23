@@ -13,7 +13,7 @@ local function caughtInWedge(o: any): any
 	k:tick()
 	assert(k:take(1, "spoon"), "no spoon")
 	k:pin(-14, 5, -PI / 2)
-	k.w.host.teach = nil
+	k.w.players[1].teachAt = nil
 	k:put(1, 5, 0, 5)
 	return k
 end
@@ -65,28 +65,67 @@ return function(t: any)
 		end
 		t.near(k:count("look"), #seen, 1)
 	end)
-	t.test("four things at the start, two more after each chore, large ones last", function()
-		local k = RunKit.new({ n = 4, seed = 3 })
+	t.test("bare shelves for ten seconds: the next cupboard opens by itself, even while he drinks", function()
+		local k = RunKit.new({ n = 4 })
 		k:phase("quiet")
-		local function open(): number
-			local n = 0
-			for id, it in k.w.items do
-				if id ~= "heart" and it.state ~= "locked" then
-					n += 1
+		local function bare()
+			for _, it in k.w.order do
+				if it.id ~= "heart" and it.state == "shelf" then
+					it.state = "tub"
 				end
 			end
-			return n
 		end
-		t.eq(open(), 4)
-		for i = 1, 4 do
-			k:till("opening", 60, function()
-				return k:count("open") >= i
-			end)
-			t.eq(open(), 4 + 2 * i)
-			t.eq(k.w.stage, i)
+		k.w.host.act, k.w.host.start, k.w.host.finish = "sip", k.now, k.now + 60
+		k:step(Config.quiet.restock + 1)
+		t.eq(k.w.stage, 0, "there is still something to take")
+		bare()
+		k:step(Config.quiet.restock - 0.5)
+		t.eq(k:count("open"), 0)
+		k:step(0.7)
+		t.eq({ k:count("open"), k.w.stage }, { 1, 1 })
+		bare()
+		k:step(Config.quiet.restock + 0.2)
+		t.eq(k.w.stage, 2)
+		k.w.items.watch.state = "floor"
+		bare()
+		k:step(Config.quiet.restock * 2)
+		t.eq(k.w.stage, 2, "a thing on the floor is something to take")
+	end)
+	t.test("each finished chore opens the next stage, large things last; a bigger crew finds more", function()
+		for n = 1, 4 do
+			local k = RunKit.new({ n = n, seed = 3 })
+			k:phase("quiet")
+			local function want(stage: number): { string }
+				local out = {}
+				for _, it in Layout.loot :: { any } do
+					if it.open <= stage and (it.from or 1) <= n then
+						table.insert(out, it.id)
+					end
+				end
+				table.sort(out)
+				return out
+			end
+			local function open(): { string }
+				local out = {}
+				for id, it in k.w.items do
+					if id ~= "heart" and it.state ~= "locked" then
+						table.insert(out, id)
+					end
+				end
+				table.sort(out)
+				return out
+			end
+			t.eq(open(), want(0))
+			for i = 1, 4 do
+				k:till("opening", 60, function()
+					return k:count("open") >= i
+				end)
+				t.eq(open(), want(i))
+				t.eq(k.w.stage, i)
+			end
+			t.truthy(table.find(k:last("open").items, "safe") and table.find(k:last("open").items, "figurehead"))
+			t.eq(k.w.phase, "quiet")
 		end
-		t.eq(k:last("open").items, { "figurehead", "safe" })
-		t.eq(k.w.phase, "quiet")
 	end)
 	t.test("a locked thing cannot be taken", function()
 		local k = RunKit.new({})
@@ -100,9 +139,12 @@ return function(t: any)
 		k.w.items.spoon.state = "shelf"
 		k:step(4)
 		t.eq(k:count("alarm"), 0)
-		k.w.players[1].holds = "tea"
-		k:step(4)
-		t.eq(k:count("alarm"), 0)
+		for _, held in { "tea", "pepper", "favour" } do
+			k.w.players[1].holds, k.w.players[1].tookAt = held, k.now
+			k.w.players[1].holds = if held == "pepper" then "tea" else held
+			k:step(4)
+			t.eq(k:count("alarm"), 0, held)
+		end
 	end)
 	t.test("half a second in the wedge with loot raises the alarm", function()
 		local k = caughtInWedge({})
@@ -356,7 +398,6 @@ return function(t: any)
 		local k = RunKit.new({})
 		k:phase("quiet")
 		k:take(1, "spoon")
-		k.w.host.teach = nil
 		k:put(1, 14, 0, 17)
 		t.eq(k:press(1, "put"), false)
 		k:put(1, 9.5, 0, 17)

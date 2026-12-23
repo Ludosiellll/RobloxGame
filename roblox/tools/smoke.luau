@@ -184,6 +184,24 @@ scene("bad store", { { ping = 60, quiet = "gong" } }, function(e: any, p: any, c
 	check(#e.clients == 0, "players are still here")
 end, { published = true, storeFails = true })
 
+-- Движок иногда не очищает Humanoid.SeatPart, когда человек встал. Игра должна верить шву, а не ему.
+scene("stale seat", { { ping = 60, quiet = "gong" }, { ping = 200, quiet = "loot", loot = 1, touch = true } }, function(e: any, p: any, check: any)
+	finish(e, p, check, true, 200)
+	again(e, p, check)
+	e:run(3)
+	for _, x in p do
+		local root, hum = x.client:character()
+		check(root and hum and hum.proxy.SeatPart ~= nil, `{x.client.name}: the scene did not keep SeatPart stale`)
+		if not (root and hum) then
+			continue
+		end
+		check(math.abs(hum.proxy.WalkSpeed - 16) < 2.5, `{x.client.name} walks at {hum.proxy.WalkSpeed} in the new run`)
+		local twin = e.server.workspace.proxy:FindFirstChild(x.client.name)
+		local owner = twin and twin.HumanoidRootPart:GetNetworkOwner()
+		check(owner ~= nil and owner.Name == x.client.name, `{x.client.name}'s body belongs to {owner and owner.Name or "the server"}`)
+	end
+end, { staleSeatPart = true })
+
 local RUNS = 20
 scene("twenty runs", { { ping = 60, quiet = "gong" } }, function(e: any, p: any, check: any)
 	local rows: { any } = {}

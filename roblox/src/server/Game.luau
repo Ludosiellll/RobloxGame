@@ -150,7 +150,7 @@ local function begin(pressed: { [number]: boolean }, again: boolean)
 	for id, player in present do
 		local profile = Data.get(player)
 		if profile and #players < Config.maxPlayers then
-			table.insert(players, { id = id, name = player.DisplayName, newcomer = profile.newcomer })
+			table.insert(players, { id = id, name = player.DisplayName, newcomer = profile.newcomer, unlocked = profile.level })
 			table.insert(ids, id)
 			inRun[id] = true
 			unlocked = math.max(unlocked, profile.level)
@@ -399,7 +399,12 @@ local function enter(player: Player)
 		local profile = Data.get(player)
 		inRun[id] = true
 		Metrics.joined(id)
-		run:join(clock(), { id = id, name = player.DisplayName, newcomer = profile ~= nil and profile.newcomer })
+		run:join(clock(), {
+			id = id,
+			name = player.DisplayName,
+			newcomer = profile ~= nil and profile.newcomer,
+			unlocked = if profile then profile.level else 1,
+		})
 	end
 end
 

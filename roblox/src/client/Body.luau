@@ -9,6 +9,7 @@ local Hold = require("@game/ReplicatedStorage/Shared/core/Hold")
 local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
 local Move = require("@game/ReplicatedStorage/Shared/core/Move")
 local Water = require("@game/ReplicatedStorage/Shared/core/Water")
+local Seats = require("@game/ReplicatedStorage/Shared/Seats")
 local Motion = require("./Motion")
 local Store = require("./Store")
 
@@ -232,7 +233,7 @@ function Body.physics(ctx: Ctx, dt: number)
 	end
 
 	local tub = ctx.store.snapshot.tub
-	if me.state == "tub" or h.Sit or h.SeatPart then
+	if me.state == "tub" or Seats.sits(h) then
 		seated(r)
 		-- на слипе из ванны не выпрыгивают
 		setJump(h, tub ~= nil and tub.state ~= "sailing")

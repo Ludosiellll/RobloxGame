@@ -1,5 +1,6 @@
 --!strict
 -- Клин взгляда на полу: ровно та область, которую проверяет сервер (Geo.fan по тем же преградам).
+-- Нарисован как всё в доме: контур тушью точно по границе, внутри едва заметная заливка, у дальнего края редкие штрихи.
 
 local Config = require("@game/ReplicatedStorage/Shared/core/Config")
 local Geo = require("@game/ReplicatedStorage/Shared/core/Geo")
@@ -17,16 +18,23 @@ local C = Look.color
 local RAYS = 27
 local EVERY = 1 / 30
 local FLOOR = 0.07
-local EDGE = 0.4
+local EDGE = 0.32
 local BEND = 0.2 -- точки ближе этого к прямой лишние
-local CALM = Color3.fromRGB(255, 214, 120)
-local ANGRY = Color3.fromRGB(255, 72, 48)
-local FILL, LINE = 0.7, 0.08 -- прозрачность в полную силу
+local HATCH = 2 -- штрих у каждого второго луча
+local STROKES = { 1.5, 2.6, 1.5, 0.9 } -- их длины по очереди
+local SLANT = math.rad(14) -- штрих чуть косит, как от руки
+local CALM = Color3.fromRGB(255, 226, 160)
+local ANGRY = Color3.fromRGB(226, 74, 52)
+local BLOOD = Color3.fromRGB(96, 20, 18) -- тушь, когда заметил
+-- прозрачность в полную силу: спокойно и когда заметил
+local FILL = { 0.84, 0.74 }
+local LINE = 0.12
 local PARKED = CFrame.new(0, -240, 0)
 
 local wedges: { WedgePart } = {}
 local edges: { Part } = {}
-local usedWedges, usedEdges = 0, 0
+local strokes: { Part } = {}
+local usedWedges, usedEdges, usedStrokes = 0, 0, 0
 local shown = 0
 local anger = 0
 local drawnShown, drawnAnger = -1, -1
@@ -39,8 +47,8 @@ local function prepare(part: BasePart, parent: Instance)
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = CALM
+	part.Material = Enum.Material.SmoothPlastic -- не Neon: светиться на полу должны вещи, а не разметка
+	part.Color = C.ink
 	part.Transparency = 1
 	part.CFrame = PARKED
 	part.Parent = parent
@@ -58,6 +66,12 @@ function GazeView.start(ctx: Ctx)
 		local e = Instance.new("Part")
 		prepare(e, folder)
 		edges[i] = e
+	end
+	for i = 1, RAYS // HATCH + 1 do
+		local h = Instance.new("Part")
+		h.Name = "Hatch"
+		prepare(h, folder)
+		strokes[i] = h
 	end
 	folder.Parent = ctx.view
 end
@@ -99,6 +113,18 @@ local function edge(a: Vector3, b: Vector3)
 	put(edges[usedEdges], Vector3.new(EDGE, 0.06, length + EDGE * 0.6), CFrame.lookAt((a + b) / 2, b) + Vector3.yAxis * 0.03)
 end
 
+-- Короткий штрих от дальнего края внутрь клина.
+local function hatch(x: number, z: number, toX: number, toZ: number)
+	if usedStrokes >= #strokes then
+		return
+	end
+	usedStrokes += 1
+	local length = STROKES[(usedStrokes - 1) % #STROKES + 1]
+	local from = Vector3.new(x, FLOOR + 0.03, z)
+	local inward = CFrame.lookAt(from, Vector3.new(toX, from.Y, toZ)) * CFrame.Angles(0, SLANT, 0)
+	put(strokes[usedStrokes], Vector3.new(0.16, 0.05, length), inward * CFrame.new(0, 0, -length / 2))
+end
+
 local function straight(points: { Vector3 }, i: number, j: number): boolean
 	local a, b = points[i], points[j]
 	local dir = b - a
@@ -118,11 +144,15 @@ end
 local function draw(x: number, z: number, yaw: number, range: number)
 	local apex = Vector3.new(x, FLOOR, z)
 	local points: { Vector3 } = {}
-	for _, ray in Geo.fan({ x = x, z = z, yaw = yaw }, range, Config.gaze.angle, RAYS, Layout.occluders) do
+	local beforeWedges, beforeEdges, beforeStrokes = usedWedges, usedEdges, usedStrokes
+	usedWedges, usedEdges, usedStrokes = 0, 0, 0
+	for i, ray in Geo.fan({ x = x, z = z, yaw = yaw }, range, Config.gaze.angle, RAYS, Layout.occluders) do
 		table.insert(points, Vector3.new(ray.x, FLOOR, ray.z))
+		-- у стены и мебели край и так виден, штрихи только там, где взгляд просто кончается
+		if i % HATCH == 0 and ray.d > range - 0.05 then
+			hatch(ray.x, ray.z, x, z)
+		end
 	end
-	local beforeWedges, beforeEdges = usedWedges, usedEdges
-	usedWedges, usedEdges = 0, 0
 	edge(apex, points[1])
 	local i = 1
 	while i < #points do
@@ -141,6 +171,9 @@ local function draw(x: number, z: number, yaw: number, range: number)
 	for k = usedEdges + 1, beforeEdges do
 		Batch.move(edges[k], PARKED)
 	end
+	for k = usedStrokes + 1, beforeStrokes do
+		Batch.move(strokes[k], PARKED)
+	end
 end
 
 local function paint()
@@ -148,14 +181,17 @@ local function paint()
 		return
 	end
 	drawnShown, drawnAnger = shown, anger
-	local color = CALM:Lerp(ANGRY, anger)
+	local color, fill = CALM:Lerp(ANGRY, anger), FILL[1] + (FILL[2] - FILL[1]) * anger
 	for _, w in wedges do
-		w.Transparency = 1 - (1 - FILL) * shown
+		w.Transparency = 1 - (1 - fill) * shown
 		w.Color = color
 	end
-	for _, e in edges do
-		e.Transparency = 1 - (1 - LINE) * shown
-		e.Color = color:Lerp(C.rope, 0.35)
+	local ink = C.ink:Lerp(BLOOD, anger)
+	for _, list in { edges, strokes } do
+		for _, e in list do
+			e.Transparency = 1 - (1 - LINE) * shown
+			e.Color = ink
+		end
 	end
 end
 

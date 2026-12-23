@@ -1,5 +1,6 @@
 --!strict
 local Config = require("../src/shared/core/Config")
+local Layout = require("../src/shared/core/Layout")
 local Score = require("../src/shared/core/Score")
 
 local function finish(o: any): any
@@ -39,8 +40,20 @@ return function(t: any)
 		t.eq(finish({ items = { "safe" }, aboard = 0, level = 5 }).coins, 240)
 	end)
 	t.test("stars: escape, own Heart, enough things for the crew", function()
-		t.eq(finish({ items = EIGHT, count = 1 }).stars, { true, false, true })
-		t.eq(finish({ items = EIGHT, count = 2 }).stars, { true, false, false })
+		-- сами числа подбирают по прогону ботов, проверка держится за правило
+		for n = 1, Config.maxPlayers do
+			local house = {}
+			for _, it in Layout.loot :: { any } do
+				if (it.from or 1) <= n then
+					table.insert(house, it.id)
+				end
+			end
+			local need = Config.score.starItems[n]
+			t.truthy(need <= #house, `{n} players: {need} of {#house}`)
+			t.truthy(n == 1 or need > Config.score.starItems[n - 1], "a bigger crew carries more")
+			t.eq(finish({ items = table.move(house, 1, need, 1, {}), count = n }).stars, { true, false, true })
+			t.eq(finish({ items = table.move(house, 1, need - 1, 1, {}), count = n }).stars, { true, false, false })
+		end
 		t.eq(finish({ items = { "heart" }, heartFull = true }).stars, { true, true, false })
 		t.eq(finish({ items = { "heart" }, heartFull = false }).stars, { true, false, false })
 		t.eq(finish({ win = false, items = EIGHT, heartFull = true }).stars, { false, false, false })

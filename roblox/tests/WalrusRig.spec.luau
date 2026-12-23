@@ -184,6 +184,75 @@ local TIMING = [[
 	ok(rig:play("нет такого", { start = 0 }) == false, "несуществующий клип")
 ]]
 
+local LAYERS = [[
+	local model, bones = build("random")
+	local plain, plainBones = build("random", nil, CFrame.new(40, 0, 0))
+	local rig, other = Rig.new(model, clips, { height = 13 }) :: Rig.Rig, Rig.new(plain, clips, { height = 13 }) :: Rig.Rig
+	rig.air, other.air = 0, 0
+	local now = 50
+	local function frames(n: number, each: (() -> ())?)
+		for _ = 1, n do
+			now += 1 / 60
+			if each then each() end
+			rig:step(now, 1 / 60)
+			other:step(now, 1 / 60)
+		end
+	end
+	-- цикл с меняющейся скоростью идёт без скачков
+	rig:play("walk", { start = now, loop = true, rate = 1 })
+	local at = now
+	frames(30)
+	local _, a = rig:playing(now)
+	near(a, now - at, 0.02, "обычная скорость")
+	local span = clips.clips.walk.seconds
+	for _ = 1, 40 do
+		local _, before = rig:playing(now)
+		rig:play("walk", { start = at, loop = true, rate = 1.8 })
+		frames(1)
+		local _, after = rig:playing(now)
+		near((after - before) % span, 1.8 / 60, 1e-3, "шаг быстрого цикла")
+	end
+	rig:stop(0.1)
+	frames(30)
+	-- верх тела занят, ноги идут
+	local moved = 0
+	rig:locomotion(4.5); other:locomotion(4.5)
+	frames(60, function() rig:play("chore", { start = at, upper = true }) end)
+	for i = 1, 30 do
+		frames(1, function() rig:play("chore", { start = at, upper = true }) end)
+		for _, name in { "Hips", "Thigh.L", "Foot.R" } do
+			local gap = rig.frame:PointToObjectSpace(world(bones[name]).Position) - other.frame:PointToObjectSpace(world(plainBones[name]).Position)
+			near(gap.Magnitude, 0, 0.02, "нога " .. name)
+		end
+		moved = math.max(moved, (rig.frame:PointToObjectSpace(world(bones.Head).Position) - other.frame:PointToObjectSpace(world(plainBones.Head).Position)).Magnitude)
+	end
+	ok(moved > 0.5, "верх тела не занят")
+	-- целиком и сверху разом: сверху побеждает верх, прочее — у целого
+	rig:play("hit", { start = now, stay = true })
+	frames(150, function() rig:play("chore", { start = at, upper = true }) end)
+	ok(#rig.layers == 1 and #rig.over == 1, "слои потерялись")
+	rig:stop(0.1)
+	frames(20)
+	ok(#rig.layers == 0 and #rig.over == 0, "после stop остались слои")
+	rig:locomotion(0)
+	-- доиграл: сам не начинается заново, а со stay держит последнюю позу
+	local start, most = now, 0
+	frames(300, function()
+		rig:play("hit", { start = start })
+		most = math.max(most, #rig.layers)
+	end)
+	ok(most == 1 and #rig.layers == 0, `клип после конца: {#rig.layers}, было {most}`)
+	start = now
+	frames(300, function() rig:play("hit", { start = start, stay = true }) end)
+	local name, time = rig:playing(now)
+	ok(name == "hit" and time == 2, "поза не держится")
+	-- свой график
+	start = now
+	frames(60, function() rig:play("hit", { start = start, path = { { start, 0 }, { start + 0.5, 1.5 }, { start + 3, 1.75 } } }) end)
+	local _, slow = rig:playing(now)
+	near(slow, 1.5 + 0.25 * (now - start - 0.5) / 2.5, 0.01, "свой график")
+]]
+
 local LOOK = [[
 	local model, bones = build("turned")
 	local rig = Rig.new(model, clips, { height = 13 }) :: Rig.Rig
@@ -272,6 +341,7 @@ local BLENDER = [[
 		for name, list in reference do
 			-- клип с повторяемой серединой без finish крутил бы её вечно
 			local raw = clips.clips[name]
+			rig:step(0, 0)
 			rig:play(name, { start = 0, fade = 0.01, loop = true, finish = if raw.part then raw.seconds else nil })
 			for _, m in list do
 				rig:step(m.t, 0.1)
@@ -296,11 +366,20 @@ return function(t: any)
 	t.test("rig: hit lands on server time, fades have no jumps", function()
 		check(t, run(fake, 'local HIT, LIMIT = "hit", 1.2\n' .. TIMING))
 	end)
+	t.test("rig: loops keep pace, hands work over the legs, a finished clip is not started again", function()
+		check(t, run(fake, LAYERS))
+	end)
 	t.test("rig: head follows a point, jaw, glow", function()
 		check(t, run(fake, LOOK))
 	end)
 	t.test("rig: tells what is missing instead of breaking", function()
-		local text = table.concat(check(t, run(fake, MISSING)), "\n")
+		local lines = check(t, run(fake, MISSING))
+		local text = table.concat(lines, "\n")
+		local refused = 0
+		for _, line in lines do
+			refused += if line:find("заглушку", 1, true) then 1 else 0
+		end
+		t.eq(refused, 4, "одна строка на каждый отказ")
 		for _, want in { "Neck", "Keep Zero Influence Bones", "Thigh.L", "нет ни одной MeshPart", "не читается", "другая модель" } do
 			t.truthy(text:find(want, 1, true) ~= nil, "в журнале нет: " .. want)
 		end

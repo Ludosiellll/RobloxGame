@@ -133,13 +133,21 @@ function Project.build(world: any, project: any, base: string)
 		for key, child in node do
 			if key:sub(1, 1) ~= "$" then
 				local class = child["$className"]
+				-- необязательный файл: { optional = "…" }, нет его — нет и узла
+				local path = child["$path"]
+				if type(path) == "table" then
+					path = path.optional
+					if not (isFile(base .. path) or fs.isDir(base .. path)) then
+						continue
+					end
+				end
 				local existing = Instances.find(d, key, false)
 				if existing then
 					fill(child, existing)
 				elseif Instances.describe(class or "Folder") and class and Instances.describe(class).service then
 					fill(child, world:service(class))
-				elseif child["$path"] then
-					fromPath(world, base .. child["$path"], key, d)
+				elseif path then
+					fromPath(world, base .. path, key, d)
 				else
 					local made = Instances.make(world, class or "Folder")
 					made.name = key

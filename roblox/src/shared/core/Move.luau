@@ -10,8 +10,8 @@ local C = Config.carry
 local WADE = 1 -- с этой глубины вода мешает идти
 local SWIM = 3.5 -- с этой он плывёт
 
-local sizes: { [string]: string } = { heart = "heart", tea = "small" }
-for _, it in Layout.items do
+local sizes: { [string]: string } = { heart = "heart", tea = "small", favour = "small", pepper = "small" }
+for _, it in Layout.loot do
 	sizes[it.id] = it.size
 end
 
@@ -25,7 +25,8 @@ local function speeds(s: Types.Snapshot, p: Types.PlayerView): (number, number)
 		if p.helper ~= nil then
 			return C.largeTogether, C.swimLargeTogether
 		end
-		return if s.run.count == 1 then C.largeSolo else C.largeAloneInTeam, C.swimLargeAlone
+		-- остался один играющий — катит, как одиночка
+		return if s.run.count == 1 or s.run.active <= 1 then C.largeSolo else C.largeAloneInTeam, C.swimLargeAlone
 	elseif size == "heart" then
 		return C.heart, C.swimEmpty
 	end

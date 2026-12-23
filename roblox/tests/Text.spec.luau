@@ -38,8 +38,47 @@ return function(t: any)
 		t.eq(Text.get(nil, "btn.take"), "Take")
 		t.eq(Text.get("en", "no.such.key"), "no.such.key")
 	end)
+	t.test("the walrus is always polite: no shouting and no familiar forms", function()
+		local familiar = { "ты", "тебя", "тебе", "твой", "твоя", "твоё", "твои", "вор", "воры" }
+		for _, key in Text.keys() do
+			if string.sub(key, 1, 4) ~= "say." then
+				continue
+			end
+			for _, lang in Text.languages do
+				local line = Text.get(lang, key)
+				t.truthy(not string.find(line, "!", 1, true), `{key}: "{line}"`)
+				for word in string.gmatch(line, "[^%s%.,%?]+") do
+					t.truthy(not table.find(familiar, word), `{key}: "{line}"`)
+				end
+			end
+		end
+	end)
+	t.test("frequent lines come in two or three variants, any of them can be asked by number", function()
+		for _, key in { "alarm", "polite", "caught", "miss", "thanks" } do
+			t.eq(Text.variants(`say.{key}`), 3, key)
+		end
+		for _, key in { "door", "again", "found", "shelf", "search", "yawn", "hiccup", "swallow", "free", "stun", "grabmiss", "favour.salt", "favour.key", "favour.cloth", "favour.pillow" } do
+			t.eq(Text.variants(`say.{key}`), 2, key)
+		end
+		t.eq(Text.variants("say.tea"), 1)
+		t.eq(Text.variants("say.nothing"), 0)
+		t.truthy(Text.get("ru", "say.alarm.2") ~= Text.get("ru", "say.alarm.1"))
+		t.eq(Text.get("ru", "say.alarm"), Text.get("ru", "say.alarm.1"), "no number: the first one")
+		t.eq(Text.get("ru", "say.tea.1"), Text.get("ru", "say.tea"), "a single line answers to its number")
+		t.eq(Text.get("ru", "say.nothing.2"), "say.nothing.2")
+	end)
+	t.test("everything the walrus asks for has a line, an arrow and a name", function()
+		for _, f in Layout.favours do
+			for _, key in { `say.favour.{f.id}`, `guide.favour.{f.id}`, `item.{f.id}` } do
+				t.truthy(Text.variants(key) > 0, key)
+			end
+		end
+		for _, key in { "btn.fetch", "btn.serve", "btn.pot", "guide.stairs", "guide.serve", "guide.pot", "guide.pepper", "say.sew", "say.late", "item.pepper" } do
+			t.eq(Text.variants(key), 1, key)
+		end
+	end)
 	t.test("every thing and level has a name", function()
-		for _, it in Layout.items do
+		for _, it in Layout.loot do
 			t.truthy(Text.get("ru", `item.{it.id}`) ~= `item.{it.id}`, it.id)
 		end
 		for i in Config.levels do

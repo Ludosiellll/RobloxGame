@@ -2,6 +2,7 @@
 local Geo = require("../src/shared/core/Geo")
 local Layout = require("../src/shared/core/Layout")
 local Config = require("../src/shared/core/Config")
+local Reach = require("../src/shared/core/Reach")
 
 local HOST_H = Config.host.height
 local HOST_R = Config.host.radius
@@ -49,6 +50,67 @@ local function segmentClear(a: any, b: any, r: number, list: { any }): string?
 	return nil
 end
 
+local RADIUS = { small = 0.8, medium = 1.3, large = 2.4 }
+
+-- По чему ходит человек: клетки в стад, куда он дойдёт от двери, и галерея, куда ведут лестницы.
+local function walkable(): (x: number, z: number, y: number, r: number) -> boolean
+	local list = {}
+	for _, from in { Layout.walls, Layout.furniture } do
+		for _, b in from do
+			if b.y0 < 5 then
+				table.insert(list, b)
+			end
+		end
+	end
+	for _, s in Layout.gallery.stairs do
+		-- сбоку на лестницу не войти, под высокой частью пройти можно
+		table.insert(list, { id = s.id, x = (s.x0 + s.x1) / 2, z = 15.5, sx = s.x1 - s.x0, sz = 15, y0 = 0, y1 = 14 })
+	end
+	local seen = {}
+	local function key(x: number, z: number): number
+		return (x + 100) * 1000 + (z + 100)
+	end
+	local queue = { { 0, 30 } }
+	seen[key(0, 30)] = true
+	while #queue > 0 do
+		local c = table.remove(queue) :: { number }
+		for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+			local x, z = c[1] + d[1], c[2] + d[2]
+			if x > -58 and x < 58 and z > -50 and z < 40 and not seen[key(x, z)] then
+				local free = true
+				for _, b in list do
+					if Geo.boxDistance(x, z, b) < Config.player.radius then
+						free = false
+						break
+					end
+				end
+				if free then
+					seen[key(x, z)] = true
+					table.insert(queue, { x, z })
+				end
+			end
+		end
+	end
+	return function(x: number, z: number, y: number, r: number): boolean
+		if y >= Layout.gallery.top then
+			for _, s in Layout.gallery.strips do
+				if x >= s.x0 + 1 and x <= s.x1 - 1 and z >= s.z0 + 1 and z <= s.z1 - 1 then
+					return true
+				end
+			end
+			return false
+		end
+		for dx = -r, r do
+			for dz = -r, r do
+				if dx * dx + dz * dz <= r * r and seen[key(math.round(x) + dx, math.round(z) + dz)] then
+					return true
+				end
+			end
+		end
+		return false
+	end
+end
+
 return function(t: any)
 	t.test("the walrus fits along every path edge", function()
 		local list = solids()
@@ -88,88 +150,130 @@ return function(t: any)
 		end
 	end)
 	t.test("items lie in their rooms, on the floor or on a top", function()
-		local radius = { small = 0.8, medium = 1.3, large = 2.4 }
 		local n = { small = 0, medium = 0, large = 0 }
 		for _, it in Layout.items do
 			n[it.size] += 1
 			t.eq(Layout.roomAt(it.x, it.z), it.room, it.id)
 			for _, b in Layout.walls do
-				t.truthy(Geo.boxDistance(it.x, it.z, b) >= radius[it.size], `{it.id} in wall {b.id}`)
+				t.truthy(Geo.boxDistance(it.x, it.z, b) >= RADIUS[it.size], `{it.id} in wall {b.id}`)
 			end
 			for _, b in Layout.furniture do
 				local d = Geo.boxDistance(it.x, it.z, b)
-				t.truthy(d >= radius[it.size] or it.y == b.y1 or b.y0 > it.y + 4, `{it.id} inside {b.id}`)
+				t.truthy(d >= RADIUS[it.size] or it.y == b.y1 or b.y0 > it.y + 4, `{it.id} inside {b.id}`)
 			end
 		end
 		t.eq(n, { small = 5, medium = 4, large = 3 })
+	end)
+	t.test("extra things: free places in rooms and corridors, two of them on the gallery", function()
+		t.eq(#Layout.extras, 10)
+		t.eq(#Layout.loot, #Layout.items + #Layout.extras)
+		local ids, high = {}, 0
+		for _, it in Layout.loot do
+			t.truthy(not ids[it.id], `{it.id} twice`)
+			ids[it.id] = true
+		end
+		for _, it in Layout.extras do
+			t.eq(Layout.roomAt(it.x, it.z), it.room, it.id)
+			t.truthy(it.size ~= "large", it.id)
+			high += if it.y == Layout.gallery.top then 1 else 0
+			t.truthy(it.y == 0 or it.y == Layout.gallery.top, `{it.id} hangs in the air`)
+			for _, b in Layout.walls do
+				t.truthy(Geo.boxDistance(it.x, it.z, b) >= RADIUS[it.size], `{it.id} in wall {b.id}`)
+			end
+			for _, b in Layout.furniture do
+				t.truthy(Geo.boxDistance(it.x, it.z, b) >= RADIUS[it.size] or b.y0 > it.y + 4 or b.y1 < it.y, `{it.id} inside {b.id}`)
+			end
+			for _, s in Layout.gallery.stairs do
+				t.truthy(it.y > 0 or it.x < s.x0 - 1 or it.x > s.x1 + 1 or it.z < s.zTop, `{it.id} under {s.id}`)
+			end
+		end
+		t.eq(high, 2)
+	end)
+	t.test("every thing keeps three studs from all the others, also from what the host asks for", function()
+		local all: { any } = {}
+		for _, list in { Layout.loot, Layout.favours } :: { any } do
+			for _, it in list do
+				table.insert(all, it)
+			end
+		end
+		for _, id in { "kettle", "pepper", "wheel", "gong" } do
+			local s = (Layout.spots :: any)[id]
+			table.insert(all, { id = id, x = s.x, y = s.y or 0, z = s.z })
+		end
+		for i, a in all do
+			for j = i + 1, #all do
+				local b = all[j]
+				local d = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2)
+				t.truthy(d >= 3, `{a.id} is {d} from {b.id}`)
+			end
+		end
+	end)
+	t.test("the bigger the crew, the more things, and every stage gives it something", function()
+		local total = { 0, 0, 0, 0 }
+		for n = 1, Config.maxPlayers do
+			local open: { number } = {}
+			for _, it in Layout.items do
+				open[it.open + 1] = (open[it.open + 1] or 0) + 1
+			end
+			for _, it in Layout.extras do
+				if it.from <= n then
+					open[it.open + 1] = (open[it.open + 1] or 0) + 1
+				end
+			end
+			for stage = 1, 5 do
+				t.truthy((open[stage] or 0) >= math.min(3, n), `{n} players, stage {stage - 1}: {open[stage]}`)
+			end
+			for _, count in open do
+				total[n] += count
+			end
+		end
+		t.eq(total[1], #Layout.items + 1, "alone only the compass is added")
+		t.eq(total[4], #Layout.loot)
+		for n = 2, 4 do
+			t.truthy(total[n] >= total[n - 1] + 3, `{n}: {total[n]}`)
+		end
+	end)
+	t.test("the host asks for things from another room, all four within reach", function()
+		local reach = walkable()
+		local asked = {}
+		t.eq(#Layout.favours, 4)
+		for _, f in Layout.favours do
+			asked[f.chore] = true
+			local chore = byId(Layout.chores, f.chore)
+			t.eq(Layout.roomAt(f.x, f.z), f.room, f.id)
+			t.truthy(f.room ~= chore.room, `{f.id} lies next to him`)
+			local on = false
+			for _, b in Layout.furniture do
+				on = on or (Geo.boxDistance(f.x, f.z, b) == 0 and b.y1 == f.y)
+			end
+			t.truthy(on, `{f.id} does not lie on anything`)
+			t.truthy(reach(f.x, f.z, 0, Config.quiet.pickupRange - 1), `{f.id} is out of reach`)
+			t.truthy(Reach.favour(f.x, 0, f.z, f.x, f.y, f.z, 0), `{f.id} is too high`)
+			-- туда и обратно шагом с вещью успевают с запасом
+			local away = 1.5 * Geo.distance(chore.x, chore.z, f.x, f.z)
+			t.truthy(away / Config.carry.empty + away / Config.carry.small < Config.favour.time, `{f.id}: {away} studs`)
+		end
+		t.eq(asked, { soup = true, clock = true, telescope = true, bed = true })
 	end)
 	t.test("cupboards open in the order of the rules", function()
 		local open = {}
 		for _, it in Layout.items do
 			open[it.open + 1] = (open[it.open + 1] or 0) + 1
 		end
-		t.eq(open, { Config.quiet.openAtStart, 2, 2, 2, 2 })
+		t.eq(open, { 4, 2, 2, 2, 2 })
 	end)
 	t.test("a player walks from the door to every item, the wheel and all landing spots", function()
-		local list = {}
-		for _, b in Layout.walls do
-			if b.y0 < 5 then
-				table.insert(list, b)
-			end
-		end
-		for _, b in Layout.furniture do
-			if b.y0 < 5 then
-				table.insert(list, b)
-			end
+		local reach = walkable()
+		for _, it in Layout.loot do
+			t.truthy(reach(it.x, it.z, it.y, 5), it.id)
+			t.truthy(Reach.item(it.x, if it.y >= Layout.gallery.top then it.y else 0, it.z, it.x, it.y, it.z, 0), `{it.id} is too high`)
 		end
 		for _, s in Layout.gallery.stairs do
-			-- сбоку на лестницу не войти, под высокой частью пройти можно
-			table.insert(list, { id = s.id, x = (s.x0 + s.x1) / 2, z = 15.5, sx = s.x1 - s.x0, sz = 15, y0 = 0, y1 = 14 })
-		end
-		local seen = {}
-		local function key(x: number, z: number): number
-			return (x + 100) * 1000 + (z + 100)
-		end
-		local queue = { { 0, 30 } }
-		seen[key(0, 30)] = true
-		while #queue > 0 do
-			local c = table.remove(queue) :: { number }
-			for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
-				local x, z = c[1] + d[1], c[2] + d[2]
-				if x > -58 and x < 58 and z > -50 and z < 40 and not seen[key(x, z)] then
-					local free = true
-					for _, b in list do
-						if Geo.boxDistance(x, z, b) < Config.player.radius then
-							free = false
-							break
-						end
-					end
-					if free then
-						seen[key(x, z)] = true
-						table.insert(queue, { x, z })
-					end
-				end
-			end
-		end
-		local function near(x: number, z: number, r: number): boolean
-			for dx = -r, r do
-				for dz = -r, r do
-					if seen[key(math.round(x) + dx, math.round(z) + dz)] then
-						return true
-					end
-				end
-			end
-			return false
-		end
-		for _, it in Layout.items do
-			t.truthy(near(it.x, it.z, 5), it.id)
-		end
-		for _, s in Layout.gallery.stairs do
-			t.truthy(near((s.x0 + s.x1) / 2, 23, 3), s.id)
+			t.truthy(reach((s.x0 + s.x1) / 2, 23, 0, 3), s.id)
 		end
 		for room, spots in Layout.landing do
 			for i, p in spots do
-				t.truthy(near(p[1], p[2], 0), `{room} landing {i}`)
+				t.truthy(reach(p[1], p[2], 0, 0), `{room} landing {i}`)
 				t.eq(Layout.roomAt(p[1], p[2]), room, `{room} landing {i}`)
 			end
 		end

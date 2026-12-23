@@ -12,6 +12,7 @@ local Geo = require("@game/ReplicatedStorage/Shared/core/Geo")
 local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
 local Types = require("@game/ReplicatedStorage/Shared/core/Types")
 local Water = require("@game/ReplicatedStorage/Shared/core/Water")
+local Seats = require("@game/ReplicatedStorage/Shared/Seats")
 
 local Characters = require("./Characters")
 
@@ -235,7 +236,7 @@ function TubBody.seat(wanted: { [number]: Player }, now: number, jumped: (Player
 	for player in nextTry do
 		if not sitting[player] then
 			local who = Characters.body(player)
-			if not who or who.humanoid.SeatPart == nil then
+			if not who or not Seats.sits(who.humanoid) then
 				Characters.own(player, true)
 				settled[player] = nil
 				lastTry[player] = nil

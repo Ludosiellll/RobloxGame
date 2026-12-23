@@ -29,6 +29,7 @@ export type Plan = {
 	loot: number?, -- сколько вещей снести в тихой части
 	item: string?, -- какую большую вещь несёт lead; help берётся за неё вторым
 	again: boolean?,
+	favour: boolean?, -- исполняет просьбы хозяина
 	wheel: boolean?, -- крутит колесо; остальные ждут у ванны
 	level: number?,
 }
@@ -441,6 +442,15 @@ function Pilot.quiet(self: any, s: any, me: any, now: number): string?
 		-- и берётся, и потом идёт следом за первым
 		self:goto(lead.x, lead.z, false, 4)
 		return "help"
+	end
+	if me.holds == "favour" and host then
+		self:goto(host.x, host.z, false, Config.favour.range - 2.5)
+		return "serve"
+	end
+	local f = s.favour
+	if plan.favour and f and f.state == "wait" and me.holds == nil then
+		self:goto(f.x, f.z, false, 3)
+		return "fetch"
 	end
 	if me.holds and me.holds ~= "tea" then
 		if kind == "lead" and not me.helper then

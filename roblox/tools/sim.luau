@@ -8,15 +8,20 @@ local task = require("@lune/task") :: any
 local Match = require("../tests/bots/Match")
 local Stats = require("../tests/bots/Stats")
 
-type Setup = { name: string, level: number, team: { string }, full: boolean }
+type Setup = { name: string, level: number, team: { string }, full: boolean, times: number }
 type Summary = Stats.Summary
 
 local WORKERS = 4
-local QUICK, FULL = 40, 30 -- заходов на состав: в полном прогоне составов втрое больше, он укладывается в минуту
+local QUICK, FULL = 40, 30 -- заходов на состав; у составов, по которым судят о балансе, в три раза больше
 
 local setups: { Setup } = {}
 local function setup(level: number, team: string, full: boolean)
-	table.insert(setups, { name = `{level} {team}`, level = level, team = string.split(team, "+"), full = full })
+	local who = string.split(team, "+")
+	local main = level == 1 and (who[1] == "newcomer" or who[1] == "careful")
+	for _, kind in who do
+		main = main and kind == who[1]
+	end
+	table.insert(setups, { name = `{level} {team}`, level = level, team = who, full = full, times = if main then 3 else 1 })
 end
 
 setup(1, "newcomer", false)
@@ -61,7 +66,7 @@ if worker then
 		if s.full and not full then
 			continue
 		end
-		for i = 1, runs do
+		for i = 1, runs * s.times do
 			n += 1
 			if n % WORKERS == worker then
 				table.insert(out, { id = id, report = Match.play(s.team, s.level, i * 37 + s.level * 100003) })
@@ -120,7 +125,7 @@ print(`{total} заходов за {math.floor(os.clock() - started)} с`)
 
 ------------------------------------------------------------------------- цели
 
--- Границы шире целей из описания: на 30–40 заходах доля побегов сама гуляет на 8 сотых.
+-- Цели из описания; границы шире на 8 сотых: столько гуляет доля побегов на 90–120 заходах.
 local failed = 0
 local function check(ok: boolean, text: string)
 	if not ok then
@@ -142,20 +147,26 @@ for name, s in found do
 		within(`{name}: первый выезд, с`, s.leave.min, 24, 90)
 	end
 end
+local NEW = { { 0.5, 0.65 }, { 0.5, 0.65 }, { 0.6, 0.9 }, { 0.75, 0.9 } } -- побеги новичков по числу игроков
+local IDLE = { 15, 20, 30, 30 } -- секунд без дела у новичка, середина
 for _, n in { 1, 2, 4 } do
 	local new, old = found[`1 {crew("newcomer", n)}`], found[`1 {crew("careful", n)}`]
-	within(`новички ×{n}: побеги`, new.escapes, 0.35, if n > 2 then 1 else 0.75)
-	within(`опытные ×{n}: побеги`, old.escapes, 0.7, 1)
+	within(`новички ×{n}: побеги`, new.escapes, NEW[n][1] - 0.08, NEW[n][2] + 0.08)
+	within(`опытные ×{n}: побеги`, old.escapes, 0.8 - 0.05, 0.95 + 0.05)
 	check(old.escapes >= new.escapes - 0.05, `опытные ×{n} сбегают реже новичков`)
 	for _, s in { new, old } do
-		within(`×{n}: заход, с`, s.time.mid, 160, 270)
+		within(`×{n}: заход, с`, s.time.mid, 165, 200)
 		within(`×{n}: выезд, с`, s.leave.mid, 30, 52)
 	end
+	within(`новички ×{n}: ждёт без дела, с`, new.wait.mid, 0, IDLE[n])
+	-- канат пугает, но глотает не каждый заход
+	within(`новички ×{n}: заходы, где кого-то проглотили`, new.eaten, 0.1, 0.6)
+	within(`опытные ×{n}: звезда за вещи в удачных заходах`, old.star, 0.3, 0.7)
+	check(old.served > 0.2, `опытные ×{n} не отвечают на просьбы хозяина`)
 	local top = found[`5 {crew("careful", n)}`]
 	within(`уровень 5, опытные ×{n}: побеги`, top.escapes, 0.28, 1)
 end
 within("один: ждёт без дела, с", found["1 careful"].wait.mid, 0, 15)
-within("новичок: ждёт без дела, с", found["1 newcomer"].wait.mid, 0, 15)
 
 local careful = found["1 careful"].perMinute
 check(careful > found["1 skipper"].perMinute, "внутрь ходить невыгодно")

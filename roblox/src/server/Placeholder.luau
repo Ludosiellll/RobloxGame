@@ -1,6 +1,7 @@
 --!strict
 -- Серый вариант дома: простые тела в цветах моржа поверх невидимых стен из Build.
--- Нужен, пока нет Workspace.WalrusHouse. Только картинка: ни столкновений, ни лучей, ни касаний.
+-- Рисует то, чего нет в файле дома: сам дом, берег, трюм или одни подвижные детали. Имена — из docs/HOUSE_IMPORT.md.
+-- Только картинка: ни столкновений, ни лучей, ни касаний.
 
 local Build = require("@game/ReplicatedStorage/Shared/Build")
 local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
@@ -82,6 +83,17 @@ local function section(name: string)
 	folder.Name = name
 	folder.Parent = root
 	current = folder
+end
+
+-- Всё, что нарисует fn, лежит в одной модели: её ищут по имени и двигают целиком.
+local function named(name: string, fn: () -> ())
+	local model = Instance.new("Model")
+	model.Name = name
+	local outer = current
+	model.Parent = outer
+	current = model
+	fn()
+	current = outer
 end
 
 ----------------------------------------------------------------- Корпус корабля
@@ -171,11 +183,14 @@ local function frame(x: number, z: number, axis: string, width: number, height: 
 	put(0, height, width + 2.8, 1.1)
 end
 
+local portholes = 0
+
 local function porthole(x: number, y: number, z: number, axis: string, radius: number)
 	local dir = if axis == "x" then Vector3.zAxis else Vector3.xAxis -- поперёк стены
 	local at = v(x, y, z)
 	tube(at - dir * 0.8, at + dir * 0.8, radius * 2 + 1, C.ochre)
-	glowing(tube(at - dir * 0.9, at + dir * 0.9, radius * 2, C.teal))
+	portholes += 1
+	glowing(tube(at - dir * 0.9, at + dir * 0.9, radius * 2, C.teal)).Name = `porthole-{portholes}`
 	beam(at - dir * 0.95, at + dir * 0.95, 0.3, radius * 2, C.ochreDark)
 end
 
@@ -231,7 +246,9 @@ local function gallery()
 		local x, width, run = (s.x0 + s.x1) / 2, s.x1 - s.x0, s.zBottom - s.zTop
 		for side = -1, 1, 2 do
 			local edge = x + side * (width / 2 - 0.25)
-			beam(v(edge, -0.4, s.zBottom - 0.6), v(edge, g.top - 0.7, s.zTop), 0.5, 1.6, C.leather, true)
+			local rail = beam(v(edge, -0.4, s.zBottom - 0.6), v(edge, g.top - 0.7, s.zTop), 0.5, 1.6, C.leather, true)
+			-- перила — со стороны зала, у стены просто брус
+			rail.Name = if side == (if x > 0 then -1 else 1) then `{s.id}-rail` else "beam"
 		end
 		local steps = 17
 		for i = 1, steps do
@@ -296,6 +313,59 @@ local function top(f: Furniture, thick: number, color: Color3)
 	crate(f.x, f.y1 - thick, f.z, f.sx, thick, f.sz, color, true)
 end
 
+-- Подвижные детали: рисуются и вместе с серым домом, и поверх дома из файла, если в нём их нет.
+local moving: { [string]: () -> () } = {}
+
+local function piece(id: string): Furniture
+	for _, f in Layout.furniture do
+		if f.id == id then
+			return f
+		end
+	end
+	error(`нет мебели {id}`)
+end
+
+moving["clock-bob"] = function()
+	local f = piece("clock")
+	named("clock-bob", function()
+		local bob = v(f.x, 3.2, f.z + f.sz / 2 - 0.1)
+		beam(bob, bob + v(0, 3, 0), 0.2, 0.1, C.gold)
+		tube(bob - v(0, 0, 0.1), bob + v(0, 0, 0.15), 1.3, C.gold)
+	end)
+end
+moving["gong-disc"] = function()
+	local f = piece("gong")
+	named("gong-disc", function()
+		local middle = v(f.x, 5, f.z)
+		tube(middle - v(0, 0, 0.2), middle + v(0, 0, 0.2), 5.6, C.gold, true)
+		tube(middle - v(0, 0, 0.35), middle + v(0, 0, 0.35), 2, C.ochreDark)
+		for side = -1, 1, 2 do
+			beam(v(f.x + side * 1.5, 7.3, f.z), v(f.x + side * 1.5, f.y1 - 0.6, f.z), 0.2, 0.2, C.rope)
+		end
+	end)
+end
+moving["hold-bell"] = function()
+	local h = Layout.hold
+	local bell = v(h.origin.x + h.bell.x, h.origin.y, h.origin.z + h.bell.s)
+	named("hold-bell", function()
+		tube(bell + v(0, 7.6, 0), bell + v(0, 8.6, 0), 0.6, C.rope)
+		tube(bell + v(0, 5.8, 0), bell + v(0, 7.7, 0), 1.9, C.gold, true)
+		tube(bell + v(0, 5.2, 0), bell + v(0, 5.8, 0), 2.7, C.gold, true)
+		ball(bell + v(0, 5.1, 0), 0.8, C.ochreDark)
+	end)
+end
+moving["hold-chest-lid"] = function()
+	local h = Layout.hold
+	local chest = v(h.origin.x + h.chest.x, h.origin.y, h.origin.z + h.chest.s)
+	named("hold-chest-lid", function()
+		tube(chest + v(-2.45, 1.7, 0), chest + v(2.45, 1.7, 0), 2.6, C.leather, true)
+		for i = -1, 1 do
+			tube(chest + v(i * 1.8 - 0.25, 1.7, 0), chest + v(i * 1.8 + 0.25, 1.7, 0), 2.75, C.ochre)
+		end
+		crate(chest.X, chest.Y + 1.1, chest.Z - 1.4, 1, 1, 0.3, C.gold)
+	end)
+end
+
 local draw: { [string]: (Furniture) -> () } = {}
 
 draw["table"] = function(f: Furniture)
@@ -343,7 +413,7 @@ draw.stove = function(f: Furniture)
 	legs(f, 0, 1, 1.2, 0.9, C.ink)
 	local front = f.x + f.sx / 2 - 0.2
 	crate(front, 2.4, f.z, 0.5, 4.6, 4.6, C.slate)
-	glowing(crate(front + 0.1, 3, f.z, 0.5, 3.4, 3.4, C.ember)).Name = "fire"
+	glowing(crate(front + 0.1, 3, f.z, 0.5, 3.4, 3.4, C.ember)).Name = "stove-fire"
 	for i = -1, 1 do
 		crate(front + 0.2, 2.8, f.z + i * 1.1, 0.5, 3.8, 0.3, C.ink)
 	end
@@ -362,9 +432,7 @@ draw.clock = function(f: Furniture)
 	tube(face - v(0, 0, 0.3), face + v(0, 0, 0.2), 3, C.rope)
 	beam(face + v(0, 0, 0.25), face + v(0, 1.2, 0.25), 0.2, 0.1, C.ink)
 	beam(face + v(0, 0, 0.25), face + v(0.8, 0.3, 0.25), 0.2, 0.1, C.ink)
-	local bob = v(f.x, 3.2, f.z + f.sz / 2 - 0.1)
-	beam(bob, bob + v(0, 3, 0), 0.2, 0.1, C.gold)
-	tube(bob - v(0, 0, 0.1), bob + v(0, 0, 0.15), 1.3, C.gold)
+	moving["clock-bob"]()
 end
 draw.gong = function(f: Furniture)
 	for side = -1, 1, 2 do
@@ -373,20 +441,18 @@ draw.gong = function(f: Furniture)
 		crate(x, 0, f.z, 0.8, 0.7, f.sz, C.leather, true)
 	end
 	crate(f.x, f.y1 - 0.8, f.z, f.sx, 0.8, 0.9, C.ochreDark, true)
-	local middle = v(f.x, 5, f.z)
-	tube(middle - v(0, 0, 0.2), middle + v(0, 0, 0.2), 5.6, C.gold, true)
-	tube(middle - v(0, 0, 0.35), middle + v(0, 0, 0.35), 2, C.ochreDark)
-	for side = -1, 1, 2 do
-		beam(v(f.x + side * 1.5, 7.3, f.z), v(f.x + side * 1.5, f.y1 - 0.6, f.z), 0.2, 0.2, C.rope)
-	end
+	moving["gong-disc"]()
 end
 draw["galley-stove"] = function(f: Furniture)
 	crate(f.x, 0, f.z, f.sx, f.y1 - 0.5, f.sz, C.slateDark, true)
 	top(f, 0.5, C.slate)
+	named("galley-stove-fire", function()
+		for i = -1, 1 do
+			glowing(crate(f.x + i * 3.4, 1.6, f.z + f.sz / 2, 1.8, 1.6, 0.2, C.ember))
+		end
+	end)
 	for i = -1, 1 do
-		local x = f.x + i * 3.4
-		glowing(crate(x, 1.6, f.z + f.sz / 2, 1.8, 1.6, 0.2, C.ember))
-		crate(x, 3.8, f.z + f.sz / 2, 2.4, 0.4, 0.3, C.gold)
+		crate(f.x + i * 3.4, 3.8, f.z + f.sz / 2, 2.4, 0.4, 0.3, C.gold)
 	end
 	local pot = v(f.x, f.y1, f.z)
 	tube(pot, pot + v(0, 2, 0), 2.7, C.ochre, true)
@@ -479,11 +545,20 @@ local function shore()
 	local points = Build.slip()
 	local a, b = points[1], points[#points]
 	beam(v(0, -2.6, a.Z), v(0, b.Y - 2.6, b.Z), 300, 2, C.sand)
+	-- на повороте доска заходит за угол ровно настолько, чтобы закрыть щель снаружи: дальше торчал бы её край
+	local function over(i: number): number
+		local a, b, c = points[i - 1], points[i], points[i + 1]
+		if not a or not c then
+			return 0.4
+		end
+		local turn = math.abs(math.atan2(b.X - a.X, b.Z - a.Z) - math.atan2(c.X - b.X, c.Z - b.Z))
+		return math.tan(turn / 2) * Layout.slipWidth / 2 + 0.05
+	end
 	for i = 2, #points do
 		local p, q = points[i - 1], points[i]
 		local dir = (q - p).Unit
 		local across = v(-dir.Z, 0, dir.X).Unit
-		beam(p - dir * 0.4 - v(0, 0.6, 0), q + dir * 1.8 - v(0, 0.6, 0), Layout.slipWidth, 1, C.plankDark)
+		beam(p - dir * over(i - 1) - v(0, 0.6, 0), q + dir * over(i) - v(0, 0.6, 0), Layout.slipWidth, 1, C.plankDark)
 		for side = -1, 1, 2 do
 			beam(p + across * side * 3 + v(0, -0.02, 0), q + across * side * 3 + v(0, -0.02, 0), 0.9, 0.5, C.ochre)
 			-- слева у ворот борта нет: там полка с трофеями
@@ -564,30 +639,36 @@ local function hold()
 		crate(bell.X + side * 2.2, bell.Y, bell.Z, 0.8, 9, 0.8, C.leather, true)
 	end
 	crate(bell.X, bell.Y + 8.6, bell.Z, 6, 0.8, 1, C.ochreDark, true)
-	tube(bell + v(0, 7.6, 0), bell + v(0, 8.6, 0), 0.6, C.rope)
-	tube(bell + v(0, 5.8, 0), bell + v(0, 7.7, 0), 1.9, C.gold, true)
-	tube(bell + v(0, 5.2, 0), bell + v(0, 5.8, 0), 2.7, C.gold, true)
-	ball(bell + v(0, 5.1, 0), 0.8, C.ochreDark)
+	moving["hold-bell"]()
 
 	local chest = at(h.chest.x, 0, h.chest.s)
 	crate(chest.X, chest.Y, chest.Z, 4.8, 1.9, 2.8, C.plankDark, true)
-	tube(chest + v(-2.45, 1.7, 0), chest + v(2.45, 1.7, 0), 2.6, C.leather, true)
-	for i = -1, 1 do
-		tube(chest + v(i * 1.8 - 0.25, 1.7, 0), chest + v(i * 1.8 + 0.25, 1.7, 0), 2.75, C.ochre)
-	end
-	crate(chest.X, chest.Y + 1.1, chest.Z - 1.4, 1, 1, 0.3, C.gold)
+	moving["hold-chest-lid"]()
 end
 
-function Placeholder.start(world: Folder)
+function Placeholder.start(world: Folder, needs: Build.Needs)
 	root = Instance.new("Folder")
 	root.Name = "Placeholder"
-	hull(Build.pieces())
-	ribs()
-	openings()
-	gallery()
-	furniture()
-	shore()
-	hold()
+	if needs.house then
+		hull(Build.pieces())
+		ribs()
+		openings()
+		gallery()
+		furniture()
+	end
+	if needs.shore then
+		shore()
+	end
+	if needs.hold then
+		hold()
+	end
+	section("Loose")
+	for name, fn in moving do
+		local withHold = name:sub(1, 5) == "hold-"
+		if needs.missing[name] and not (if withHold then needs.hold else needs.house) then
+			fn()
+		end
+	end
 	root.Parent = world
 end
 

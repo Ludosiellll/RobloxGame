@@ -4,6 +4,7 @@
 
 local Build = require("@game/ReplicatedStorage/Shared/Build")
 local Config = require("@game/ReplicatedStorage/Shared/core/Config")
+local Seats = require("@game/ReplicatedStorage/Shared/Seats")
 
 export type Body = { character: Model, humanoid: Humanoid, root: BasePart }
 export type Input = { x: number, y: number, z: number, ping: number }
@@ -160,7 +161,7 @@ end
 -- Кто двигает персонажа: его игрок (обычно) или сервер (пока идёт перенос).
 function Characters.own(player: Player, byPlayer: boolean)
 	local body = Characters.body(player)
-	if body and body.humanoid.SeatPart == nil and body.root:CanSetNetworkOwnership() then
+	if body and not Seats.sits(body.humanoid) and body.root:CanSetNetworkOwnership() then
 		body.root:SetNetworkOwner(if byPlayer then player else nil)
 	end
 end

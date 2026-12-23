@@ -263,10 +263,17 @@ local function points(d: any): { any }
 	d.points = d.points or {}
 	return d.points
 end
-PM.SetControlPoints = function(d: any, list: any)
-	if #list > 250 then
-		error(`Path2D: {#list} control points, the limit is 250`, 0)
+-- По справке: больше 100 точек — ошибка, больше 50 — предупреждение в журнале.
+local MAX_POINTS, MANY_POINTS = 100, 50
+local function count(d: any, n: number)
+	if n > MAX_POINTS then
+		error(`Path2D: {n} control points, the limit is {MAX_POINTS}`, 0)
+	elseif n > MANY_POINTS then
+		d.world.engine:note("path-points", `{Instances.fullName(d)}: {n} control points, more than {MANY_POINTS} is slow`)
 	end
+end
+PM.SetControlPoints = function(d: any, list: any)
+	count(d, #list)
 	for i, p in list do
 		if Data.typeof(p) ~= "Path2DControlPoint" then
 			error(`Path2D:SetControlPoints: item {i} is {Data.typeof(p)}, Path2DControlPoint expected`, 0)
@@ -288,13 +295,14 @@ PM.UpdateControlPoint = function(d: any, i: any, p: any)
 	points(d)[i] = p
 end
 PM.InsertControlPoint = function(d: any, i: any, p: any)
+	count(d, #points(d) + 1)
 	table.insert(points(d), i, p)
 end
 PM.RemoveControlPoint = function(d: any, i: any)
 	table.remove(points(d), i)
 end
 PM.GetMaxControlPoints = function()
-	return 250
+	return MAX_POINTS
 end
 
 ---------------------------------------------------------------------------- Camera

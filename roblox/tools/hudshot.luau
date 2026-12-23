@@ -81,7 +81,7 @@ local defaults: { [string]: any } = {
 	AnchorPoint = roblox.Vector2.zero, Position = roblox.UDim2.new(), Size = roblox.UDim2.new(), DisplayOrder = 0,
 	BackgroundColor3 = roblox.Color3.new(0.6, 0.6, 0.6), TextColor3 = roblox.Color3.new(), ImageTransparency = 0,
 	TextXAlignment = roblox.Enum.TextXAlignment.Center, TextYAlignment = roblox.Enum.TextYAlignment.Center,
-	ScreenInsets = roblox.Enum.ScreenInsets.CoreUISafeInsets, TextWrapped = false,
+	ScreenInsets = roblox.Enum.ScreenInsets.CoreUISafeInsets, TextWrapped = false, LineHeight = 1,
 }
 local methods: { [string]: any } = {}
 local raw = setmetatable({}, { __mode = "k" }) :: any
@@ -327,7 +327,7 @@ end
 local function escape(s: string): string
 	return (s:gsub("&", "&amp;"):gsub("<", "&lt;"))
 end
-local LINE = { Caveat = 1.26 } -- высота строки шрифта: TextSize в Roblox — это она
+local LINE = 1.395 -- высота строки M PLUS Rounded 1c: TextSize в Roblox — это она
 local function html(node: any, parts: { string })
 	local r = raw[node]
 	if r.class == "UICorner" or r.class == "UIStroke" or (r.class ~= "ScreenGui" and not node.Visible) then
@@ -367,7 +367,7 @@ local function html(node: any, parts: { string })
 		if isA(r.class, "TextLabel") or isA(r.class, "TextButton") then
 			local across = ({ Left = "flex-start", Right = "flex-end", Center = "center" })[node.TextXAlignment.Name]
 			local down = ({ Top = "flex-start", Bottom = "flex-end", Center = "center" })[node.TextYAlignment.Name]
-			style ..= `display:flex;justify-content:{across};align-items:{down};color:{css(node.TextColor3)};white-space:{if node.TextWrapped then "normal" else "nowrap"};font-size:{(node.TextSize or 14) / LINE.Caveat}px;`
+			style ..= `display:flex;justify-content:{across};align-items:{down};color:{css(node.TextColor3)};text-align:center;white-space:{if node.TextWrapped then "normal" else "pre"};font-size:{(node.TextSize or 14) / LINE}px;line-height:{(node.TextSize or 14) * node.LineHeight}px;`
 			text = `<span>{escape(node.Text)}</span>`
 		end
 	end
@@ -388,7 +388,7 @@ end
 local HEAD = [[<!DOCTYPE html><meta charset="utf-8"><style>
 @font-face{font-family:hand;src:url(font.ttf)}
 html,body{height:100%}
-body{margin:0;overflow:hidden;font-family:hand;font-weight:700;line-height:1;background:#7d7b93 url(back.png) center/cover}
+body{margin:0;overflow:hidden;font-family:hand;font-weight:400;line-height:1;background:#7d7b93 url(back.png) center/cover}
 div{position:absolute;box-sizing:border-box}
 svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
 polyline{fill:none;stroke-linejoin:bevel;stroke-linecap:butt}
@@ -461,23 +461,23 @@ table.insert(scenes, {
 		Ink.block(gui, Ink.color.shade, 0, 450, 1440, 450, 0)
 		local n = 0
 		local function put(picture, scale, name)
-			local x, y = 14 + (n % 13) * 110, 14 + n // 13 * 112
+			local x, y = 12 + (n % 14) * 101, 12 + n // 14 * 126
 			Ink.draw(gui, picture, x, y, scale, 1)
-			Ink.draw(gui, picture, x + 76, y + 66, 0.32, 2)
+			Ink.draw(gui, picture, x + 70, y + 84, 0.3, 2)
 			n += 1
 		end
-		for _, set in { Art.action, Art.item } do
+		for _, set in { Art.item, Art.favour, Art.action } do
 			local names = {}
 			for name in set do
 				table.insert(names, name)
 			end
 			table.sort(names)
 			for _, name in names do
-				put(set[name], 0.84, name)
+				put(set[name], 0.8, name)
 			end
 		end
-		for _, picture in { Art.button, Art.threads, Art.star, Art.coin, Art.clock, Art.alarm, Art.port, Art.portShut, Art.mallet, Art.rays, Art.eye[1], Art.eye[2], Art.eye[3], Art.eye[4], Art.eye[5] } do
-			put(picture, 0.84, "")
+		for _, picture in { Art.button, Art.threads, Art.star, Art.coin, Art.clock, Art.alarm, Art.port, Art.portShut, Art.mallet, Art.pile, Art.tray, Art.rays, Art.eye[1], Art.eye[2], Art.eye[3], Art.eye[4], Art.eye[5] } do
+			put(picture, 0.8, "")
 		end
 		save("sheet", false)
 	end,
@@ -501,6 +501,8 @@ type Scene = {
 	events: { any }?,
 	profile: any?,
 	wait: number?, -- сколько прошло до снимка
+	host: any?, -- верх головы моржа; без него он за спиной и далеко
+	before: ((load: (path: string) -> any, now: number) -> ())?, -- подмена частей перед первым кадром
 }
 
 local function person(o: any): any
@@ -559,6 +561,12 @@ local function shoot(scene: Scene)
 			player = player,
 			press = function() end,
 		}
+		local top = scene.host or roblox.Vector3.new(0, 14, 90)
+		loaded[Client .. "HostView"] = {
+			top = function()
+				return top
+			end,
+		}
 		local Hud = load(Client .. "Hud")
 		Hud.start(ctx)
 		if scene.profile then
@@ -566,12 +574,13 @@ local function shoot(scene: Scene)
 		end
 		local now = clock
 		local snapshot: { [string]: any } = {
-			run = { id = 1, phase = "quiet", start = now - 40, finish = now + 60, level = 1, next = 1, count = 4, buttons = 3, buttonsMax = 3, bonus = false, stage = 0 },
-			host = { act = "walk", start = now, gaze = true, range = 36, belly = false },
+			run = { id = 1, phase = "quiet", start = now - 40, finish = now + 60, level = 1, next = 1, cap = 1, count = 4, active = 4, buttons = 3, buttonsMax = 3, bonus = false, stage = 0 },
+			host = { act = "walk", start = now, gaze = true, range = 36, belly = false, free = false, thirsty = false },
 			players = { ["1"] = person({}) },
 			items = { heart = { state = "chest", x = 0, y = 0, z = 0 } },
 			pearls = { false, false, false },
-			tea = { state = "brewing" },
+			tea = { state = "brewing", divers = 0 },
+			pepper = { state = "table" },
 			wheel = { progress = 0, turning = {} },
 			water = { scale = 1 },
 			tub = { state = "parked", s = 0, v = 0, seats = {}, sum = 0 },
@@ -588,16 +597,31 @@ local function shoot(scene: Scene)
 		store.offer = scene.offer
 		local before = os.clock()
 		store:apply(snapshot)
+		store:addPose(now, top.X, 0, top.Z, 0, 0)
+		store:advance(0)
+		if scene.before then
+			scene.before(load, now)
+		end
 		Hud.step(ctx, 1 / 60)
 		local first = os.clock() - before
 		for _, event in scene.events or {} do
 			store:emit(event)
 		end
-		clock += scene.wait or 0.2
-		before = os.clock()
-		Hud.step(ctx, 1 / 60)
-		local later = os.clock() - before
-		print(string.format("  первый кадр %.0f мс, обычный %.2f мс, создано %d", first * 1000, later * 1000, instances))
+		-- карточка итога рисуется по куску за кадр: дать ей доделаться, пока время стоит
+		for _ = 1, 90 do
+			Hud.step(ctx, 1 / 60)
+		end
+		local frames = math.max(2, math.round((scene.wait or 0.2) * 60))
+		local sum, worst = 0, 0
+		for _ = 1, frames do
+			clock += (scene.wait or 0.2) / frames
+			before = os.clock()
+			Hud.step(ctx, 1 / 60)
+			local took = os.clock() - before
+			sum += took
+			worst = math.max(worst, took)
+		end
+		print(string.format("  первый кадр %.0f мс, обычный %.2f мс, самый долгий %.1f мс, создано %d", first * 1000, sum / frames * 1000, worst * 1000, instances))
 		save(scene.name, d.touch)
 	end
 end
@@ -690,6 +714,126 @@ local list: { Scene } = {
 		end,
 	},
 	{
+		name = "speech",
+		host = roblox.Vector3.new(4, 9, -26),
+		wait = 1,
+		set = function(now)
+			return {
+				tub = { state = "parked", s = 0, v = 0, seats = {}, sum = 85 },
+				host = { act = "chore", chore = "soup", start = now, finish = now + 9, gaze = true, range = 36, belly = false, free = true, thirsty = false },
+				favour = { id = "salt", chore = "soup", state = "wait", x = -9, y = 4, z = -13, start = now - 3, finish = now + 20 },
+				players = { ["1"] = person({}), ["2"] = person({}) },
+			}
+		end,
+		events = { { k = "favour", favour = "salt", chore = "soup" } },
+	},
+	{
+		name = "aside",
+		host = roblox.Vector3.new(-26, 13, 4),
+		offer = { action = "polite", key = "btn.polite", urgent = true },
+		wait = 0.5,
+		set = function(now)
+			return {
+				tub = { state = "parked", s = 0, v = 0, seats = {}, sum = 60 },
+				players = { ["1"] = person({ holds = "watch", seen = 1, alarm = { start = now - 0.2, finish = now + 1.4, trust = true } }) },
+			}
+		end,
+		events = { { k = "alarm", id = 1 } },
+	},
+	{
+		name = "favour",
+		host = roblox.Vector3.new(7, 9, -26),
+		offer = { action = "fetch", key = "btn.fetch", urgent = false },
+		wait = 1,
+		set = function(now)
+			return {
+				tub = { state = "parked", s = 0, v = 0, seats = {}, sum = 110 },
+				favour = { id = "key", chore = "clock", state = "wait", x = -6, y = 3, z = -12, start = now - 16, finish = now + 9 },
+				players = { ["1"] = person({}), ["3"] = person({ holds = "pepper" }) },
+			}
+		end,
+	},
+	{
+		name = "serve",
+		host = roblox.Vector3.new(4, 13, -19),
+		offer = { action = "serve", key = "btn.serve", urgent = false },
+		step = { x = 4, y = 15, z = -19, key = "guide.serve" },
+		wait = 0.4,
+		set = function(now)
+			return {
+				tub = { state = "parked", s = 0, v = 0, seats = {}, sum = 110 },
+				favour = { id = "pillow", chore = "bed", state = "held", by = 1, x = -6, y = 3, z = -12, start = now - 16, finish = now + 9 },
+				players = { ["1"] = person({ holds = "favour" }), ["2"] = person({}) },
+			}
+		end,
+	},
+	{
+		name = "refuse",
+		host = roblox.Vector3.new(30, 13, -60),
+		wait = 0.4,
+		before = function(use, now)
+			use(Client .. "Input").refusal = function()
+				return { key = "hint.handsFull", action = "take" }
+			end
+			use(Client .. "hud/Status").notice("hint.handsFull", now)
+		end,
+		set = function()
+			return {
+				tub = { state = "parked", s = 0, v = 0, seats = {}, sum = 60 },
+				players = { ["1"] = person({ holds = "globe" }), ["2"] = person({ holds = "tea" }) },
+			}
+		end,
+	},
+	{
+		name = "inside",
+		wait = 3,
+		set = function(now)
+			return {
+				tub = { state = "parked", s = 0, v = 0, seats = {}, sum = 60 },
+				host = { act = "inhale", start = now, finish = now + 4, gaze = true, range = 36, belly = false, free = false, thirsty = false },
+				players = { ["1"] = person({ state = "hold", holds = "heart", holdFinish = now + 20 }) },
+			}
+		end,
+		events = { { k = "inhale", id = 1, finish = 1004 } },
+	},
+	{
+		name = "rage",
+		host = roblox.Vector3.new(1, 14, -15),
+		wait = 0.8,
+		set = function(now)
+			return {
+				run = { phase = "loud", start = now, finish = now + 54, buttons = 0 },
+				tub = { state = "parked", s = 0, v = 0, seats = {}, sum = 185 },
+				host = { act = "rage", start = now, gaze = false, range = 36, belly = false, free = false, thirsty = false },
+				players = { ["1"] = person({}), ["2"] = person({}) },
+			}
+		end,
+		events = { { k = "loud", reason = "buttons" } },
+	},
+	{
+		name = "opened",
+		wait = 5,
+		host = roblox.Vector3.new(-3, 9, -30),
+		profile = { coins = 380, level = 2, shelf = { spoon = 3, watch = 1, teatin = 1, sextant = 1 } },
+		set = function(now)
+			return {
+				run = { phase = "result", start = now, level = 1, next = 2, cap = 2, count = 2 },
+				pearls = { true, true, false },
+				result = {
+					win = true,
+					sum = load(Core .. "Score").sum({ "spoon", "watch", "teatin", "helmet", "duck", "boot", "whistle", "compass", "herring", "jam", "globe", "mug", "heart" }, true, 2),
+					items = { "spoon", "watch", "teatin", "helmet", "duck", "boot", "whistle", "compass", "herring", "jam", "globe", "mug", "heart" },
+					stars = { true, true, true },
+					coins = { ["1"] = 402 },
+					again = {},
+					finish = now + 30,
+					opened = 2,
+				},
+				players = { ["1"] = person({}), ["2"] = person({}) },
+			}
+		end,
+	},
+	{
 		name = "result",
 		wait = 4,
 		profile = {
@@ -699,12 +843,12 @@ local list: { Scene } = {
 		},
 		set = function(now)
 			return {
-				run = { phase = "result", start = now, level = 2, next = 2 },
+				run = { phase = "result", start = now, level = 2, next = 2, cap = 3 },
 				pearls = { true, true, false },
 				metrics = { ["1"] = { dives = 1, polite = 2, gong = 0 } },
 				result = {
 					win = true,
-					sum = 340,
+					sum = load(Core .. "Score").sum({ "spoon", "watch", "teatin", "helmet", "bell", "whistle", "bottleship", "heart" }, true, 2),
 					items = { "spoon", "watch", "teatin", "helmet", "bell", "whistle", "bottleship", "heart" },
 					stars = { true, true, false },
 					coins = { ["1"] = 402 },

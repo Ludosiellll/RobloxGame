@@ -5,6 +5,7 @@
 
 local Workspace = game:GetService("Workspace")
 
+local Seats = require("@game/ReplicatedStorage/Shared/Seats")
 local Characters = require("./Characters")
 
 local Transfer = {}
@@ -26,17 +27,14 @@ end
 
 -- Кресло приварено к ванне: пока шов цел, вместе с человеком уехала бы и ванна.
 local function unseat(humanoid: Humanoid)
-	local seat = humanoid.SeatPart
-	if not seat then
+	local weld = Seats.weld(humanoid)
+	if not weld then
 		return
 	end
-	local weld = seat:FindFirstChild("SeatWeld")
-	if weld then
-		weld:Destroy()
-	end
+	weld:Destroy()
 	humanoid.Sit = false
 	local deadline = os.clock() + UNSEAT
-	while humanoid.SeatPart and os.clock() < deadline do
+	while Seats.sits(humanoid) and os.clock() < deadline do
 		task.wait()
 	end
 end

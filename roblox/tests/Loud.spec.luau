@@ -3,6 +3,7 @@ local Config = require("../src/shared/core/Config")
 local Geo = require("../src/shared/core/Geo")
 local Hold = require("../src/shared/core/Hold")
 local Layout = require("../src/shared/core/Layout")
+local Nav = require("../src/shared/core/Nav")
 local Tub = require("../src/shared/core/Tub")
 local Water = require("../src/shared/core/Water")
 local RunKit = require("./RunKit")
@@ -49,9 +50,9 @@ return function(t: any)
 			return k:count("wheelFree") == 1
 		end)
 		t.near(k.now - k.w.start, Config.loud.wheelFreeAt, 0.1)
-		local half = Config.loud.wheelTime.one / 2
+		local half = Config.loud.wheelTime[2] * Config.loud.wheelLone / 2
 		k:step(half)
-		t.near(k.w.wheel.progress, 0.5, 0.02)
+		t.near(k.w.wheel.progress, 0.5, 0.02, "one press is enough")
 		t.eq(k:press(1, "wheel", false), true)
 		k:step(3)
 		t.near(k.w.wheel.progress, 0.5, 0.02)
@@ -62,8 +63,8 @@ return function(t: any)
 		t.eq(k:view(1).turning, nil)
 	end)
 	t.test("wheel speeds: one in a crew, two and more, alone", function()
-		local time = Config.loud.wheelTime
-		for _, case in { { 2, 1, time.one }, { 2, 2, time.many }, { 4, 3, time.many }, { 1, 1, time.solo } } do
+		local time, lone = Config.loud.wheelTime, Config.loud.wheelLone
+		for _, case in { { 2, 1, time[2] * lone }, { 2, 2, time[2] }, { 4, 1, time[4] * lone }, { 4, 3, time[4] }, { 1, 1, time[1] } } do
 			local k = loud({ n = case[1] })
 			for id = 1, case[2] do
 				wheel(k, id)
@@ -82,6 +83,43 @@ return function(t: any)
 		k:put(1, 12, 17, -20)
 		t.eq(k:view(1).turning, nil)
 	end)
+	t.test("he keeps turning by himself until he steps away, is knocked, roped or seated", function()
+		local step, settle = Config.loud.wheelStep, Config.loud.wheelSettle
+		local k = loud({ n = 2 })
+		k:put(1, WHEEL.x + 4, WHEEL.y, WHEEL.z)
+		k:press(1, "wheel", true)
+		k:put(1, WHEEL.x, WHEEL.y, WHEEL.z)
+		k:step(settle + 0.1)
+		t.eq(k:view(1).turning, true, "pressed on the run")
+		k:put(1, WHEEL.x + step - 0.1, WHEEL.y, WHEEL.z)
+		t.eq(k:view(1).turning, true)
+		k:put(1, WHEEL.x + step + 0.1, WHEEL.y, WHEEL.z)
+		t.eq(k:view(1).turning, nil)
+		for _, how in { "knock", "rope", "sit", "reset" } do
+			k = loud({ n = 2 })
+			k.w.water.start = nil
+			wheel(k, 1)
+			k:step(1)
+			t.eq(k:view(1).turning, true)
+			if how == "knock" then
+				k.w.players[1].safe = nil
+				hit(k, "ram", 0, -6, 0)
+				k.at[1].y = 0
+				k:step(2)
+				t.eq(k:count("knock"), 1)
+			elseif how == "rope" then
+				hit(k, "rope", 0, 5, 0)
+				k:step(1.6)
+				t.truthy(k:view(1).rope)
+			elseif how == "sit" then
+				k:put(1, 8, 0, 17)
+				k:press(1, "sit")
+			else
+				k.run:fell(k.now, 1)
+			end
+			t.eq(k:view(1).turning, nil, how)
+		end
+	end)
 	t.test("alone the water is slower; the open gate lets it down to six", function()
 		local k = loud({})
 		t.eq(k.w.water.scale, 1.25)
@@ -91,7 +129,7 @@ return function(t: any)
 		k:step(49)
 		wheel(k, 1)
 		wheel(k, 2)
-		k:step(Config.loud.wheelTime.many + 1)
+		k:step(Config.loud.wheelTime[2] + 1)
 		t.truthy(k.w.wheel.openAt)
 		k:step(5)
 		t.near(Water.level(k.w.water, k.now), 6, 1e-6)
@@ -306,11 +344,48 @@ return function(t: any)
 		k:put(3, -14, 6, 2)
 		local a = hit(k, "ram", -14, 12, 0)
 		a.len = 20
+		k.w.host.crash = true
 		k:step(2.6)
 		t.eq({ k:count("knock", { id = 1 }), k:count("knock", { id = 2 }), k:count("knock", { id = 3 }) }, { 1, 0, 0 })
 		t.eq(k.w.host.act, "stun")
 		k:step(1.7)
 		t.truthy(k.w.host.act ~= "stun")
+	end)
+	t.test("after a blow: a miss is said aloud, a hit is not, a wall and a torn rope stun for their own reasons", function()
+		for kind, d in { slam = 40, rope = 8, ram = 12 } do
+			local k = loud({ n = 2 })
+			k.w.water.start = nil
+			k:put(1, -14 + d, 0, 5)
+			k:put(2, 20, 0, 14)
+			local a = hit(k, kind, -14, 14, 0)
+			a.len = if kind == "ram" then Config.attack.ram.length else a.len
+			k.w.host.crash = nil
+			k:till("miss", 5, function()
+				return k.w.host.act == "miss"
+			end)
+			t.near(k.w.host.finish - k.now, Config.attack.recover, 0.06, kind)
+		end
+		local k = loud({ n = 2 })
+		k.w.water.start = nil
+		k:put(1, -14, 0, 5)
+		hit(k, "slam", -14, 5, 0)
+		k:till("over", 5, function()
+			return k.w.host.attack == nil
+		end)
+		t.eq(k.w.host.act, "idle", "he hit someone")
+		k = loud({ n = 2 })
+		k.w.water.start = nil
+		local a = hit(k, "ram", -14, 12, 0)
+		a.len = 20
+		k.w.host.crash = true
+		k:till("stun", 5, function()
+			return k.w.host.act == "stun"
+		end)
+		t.eq(k.run:snapshot().host.why, "wall")
+		k:till("over", 5, function()
+			return k.w.host.act ~= "stun"
+		end)
+		t.eq(k.run:snapshot().host.why, nil)
 	end)
 
 	local function roped(o: any): any
@@ -332,6 +407,7 @@ return function(t: any)
 		end
 		t.eq(k:view(1).rope, nil)
 		t.eq(k:count("free", { id = 1 }), 1)
+		t.eq({ k.run:snapshot().host.act, k.run:snapshot().host.why }, { "stun", "rope" })
 		t.eq(k:press(1, "struggle"), false)
 		k:step(3)
 		t.eq(k:view(1).state, "house")
@@ -377,7 +453,12 @@ return function(t: any)
 		k:take(1, "helmet")
 		k:put(1, -14, 0, -4)
 		hit(k, "rope", -14, 14, 0)
-		k:step(4)
+		k:till("swallowed", 4, function()
+			return k:view(1).state ~= "house"
+		end)
+		t.eq(k.w.host.act, "gulp")
+		t.near(k.w.host.finish - k.now, Config.attack.gulp, 0.06)
+		k:step(0.8)
 		local p = k:view(1)
 		t.eq(p.state, "hold")
 		t.eq(p.voluntary, false)
@@ -427,6 +508,7 @@ return function(t: any)
 		k.w.items.bell.state = "tub"
 		k.w.bonus = false
 		k:phase("result", 85)
+		t.eq(k.w.host.act, "farewell")
 		t.near(k.now - k.w.start, 0, 0.1)
 		local r = k.run:snapshot().result
 		t.eq({ r.win, r.sum, r.coins["1"], r.coins["2"] }, { false, 120, 40, 40 } :: any)
@@ -448,6 +530,7 @@ return function(t: any)
 		t.eq(k.w.phase, "finale")
 		k:phase("result", 20)
 		t.eq(k.w.result.win, true)
+		t.eq(k.w.host.act, "grabmiss")
 	end)
 	t.test("a win: the crew ashore is paid too, ten per cent for each aboard", function()
 		local k = loud({ n = 3 })
@@ -469,30 +552,40 @@ return function(t: any)
 		t.eq(k:press(1, "again"), false)
 		t.eq(k.run:snapshot().result.again, { "1" })
 	end)
-	t.test("three stars open the next level", function()
-		local k = loud({ unlocked = 1 })
-		local n = 0
+	local function threeStars(k: any)
 		for _, it in k.w.order do
-			if it.id ~= "heart" and n < 12 then
-				it.state = "tub"
-				n += 1
-			end
+			it.state = "tub"
 		end
-		k.w.items.heart.state = "tub"
 		k.w.heartFull = true
 		k:put(1, 8, 0, 17)
 		k:press(1, "sit")
 		open(k)
 		k:phase("result", 30)
 		t.eq(k.w.result.stars, { true, true, true })
+	end
+	t.test("three stars open the next level and choose it at once", function()
+		local k = loud({ n = 2, each = { 1, 1 } })
+		threeStars(k)
+		t.eq({ k.run:snapshot().result.opened, k.run:snapshot().run.next }, { 2, 2 })
 		t.eq(k:press(1, "level", 3), false)
-		t.eq(k:press(1, "level", 2), true)
-		t.eq(k.run:snapshot().run.next, 2)
+		t.eq(k:press(1, "level", 1), true, "the old one may still be chosen")
+		t.eq(k.run:snapshot().run.next, 1)
+	end)
+	t.test("a level is opened for those who took part and had not got it yet", function()
+		local k = loud({ n = 2, each = { 3, 4 }, level = 3 })
+		threeStars(k)
+		t.eq({ k.run:snapshot().result.opened, k.run:snapshot().run.next }, { 4, 4 })
+		k = loud({ n = 2, each = { 4, 4 }, level = 3 })
+		threeStars(k)
+		t.eq({ k.run:snapshot().result.opened, k.run:snapshot().run.next }, { nil, 3 } :: any)
+		k = loud({ n = 1, each = { 5 }, level = 5 })
+		threeStars(k)
+		t.eq({ k.run:snapshot().result.opened, k.run:snapshot().run.next }, { nil, 5 } :: any)
 	end)
 
 	t.test("he attacks with pauses, longer for one, and mixes attacks", function()
 		local gap = Config.attack.gap[1]
-		for _, case in { { 1, 1, gap * Config.attack.soloGapScale }, { 2, 1, gap }, { 2, 5, (Config.levels[5] :: any).gap[1] } } do
+		for _, case in { { 1, 1, gap * Config.attack.gapScale[1] }, { 2, 1, gap }, { 2, 5, (Config.levels[5] :: any).gap[1] } } do
 			local kinds: any = { slam = 0, rope = 0, ram = 0 }
 			for seed = 1, 5 do
 				local k = RunKit.new({ n = case[1], level = case[2], seed = seed })
@@ -525,6 +618,94 @@ return function(t: any)
 			for kind, n in kinds do
 				t.truthy(n >= 3, `{kind} came {n} times`)
 			end
+		end
+	end)
+	-- Живой прогон: четверо по разным местам, все держатся и вырываются.
+	local function storm(seed: number, level: number, places: { { number } }, each: (k: any) -> ())
+		local k = RunKit.new({ n = #places, level = level, seed = seed })
+		k:loud()
+		k.onStep = function()
+			for id, p in places do
+				if k.w.players[id].rope then
+					k:press(id, "struggle")
+				end
+				k.at[id] = { x = p[1], y = p[2], z = p[3], ping = 0 }
+			end
+		end
+		for _ = 1, 52 * 20 do
+			k:tick()
+			each(k)
+		end
+	end
+	local PLACES = {
+		{ { 0, 17, -20 }, { 2, 17, -20 } },
+		{ { 0, 17, -20 }, { 29, 6, 15 }, { -29, 0, 23 }, { 10, 0, 17 } },
+		{ { 30, 0, -8 }, { -30, 0, -8 }, { 0, 0, -22 } },
+		{ { 42, 0, -10 }, { 0, 0, -36 } },
+	}
+	t.test("he never bars a doorway or a staircase and never stands longer than eight seconds", function()
+		for i, places in PLACES do
+			for seed = 1, 4 do
+				local x, z, from, longest = 0, 0, 0, 0
+				local since, barred = 0, 0
+				storm(seed, if seed == 4 then 5 else 1, places, function(k)
+					local h = k.w.host
+					if Geo.distance(h.x, h.z, x, z) > 1 then
+						x, z, from, since = h.x, h.z, k.now, k.now
+					end
+					if h.act ~= "rage" then
+						longest = math.max(longest, k.now - from)
+						-- мимо проёма он проплывает и может в нём повернуть, но не стоит
+						since = if Nav.bars(h.x, h.z) then since else k.now
+						barred = math.max(barred, k.now - since)
+					end
+				end)
+				t.truthy(longest <= 8, `places {i}, seed {seed}: stood {longest} s`)
+				t.truthy(barred <= 1, `places {i}, seed {seed}: barred the way for {barred} s`)
+			end
+		end
+	end)
+	t.test("two blows from one place at most, then he swims at least ten studs away", function()
+		local seen = 0
+		for _, places in PLACES do
+			for seed = 1, 4 do
+				local x, z, hits, seq = 0, 0, 0, -1
+				storm(seed, if seed == 4 then 5 else 1, places, function(k)
+					local h = k.w.host
+					local a = h.attack
+					if a == nil or a.seq == seq then
+						return
+					end
+					seq = a.seq
+					if Geo.distance(h.from.x, h.from.z, x, z) < Config.attack.moveAway - 0.5 then
+						hits += 1
+					else
+						x, z, hits = h.from.x, h.from.z, 1
+					end
+					seen = math.max(seen, hits)
+				end)
+			end
+		end
+		t.eq(seen, Config.attack.sameSpot)
+	end)
+	t.test("a rope at least every fourth time: whoever does not tear it is swallowed", function()
+		for seed = 1, 12 do
+			local k = RunKit.new({ n = 2, seed = seed })
+			k:loud()
+			for id = 1, 2 do
+				k:put(id, 12 - id * 8, 0, 12)
+			end
+			local seq, dry = -1, 0
+			while k.w.phase == "loud" and k:count("move", { how = "swallow" }) == 0 do
+				k:tick()
+				local a = k.w.host.attack
+				if a and a.seq ~= seq then
+					seq = a.seq
+					dry = if a.kind == "rope" then 0 else dry + 1
+					t.truthy(dry <= Config.attack.dry, `seed {seed}: {dry} without a rope`)
+				end
+			end
+			t.eq(k:count("move", { how = "swallow" }), 1, `seed {seed}: nobody was swallowed`)
 		end
 	end)
 	t.test("who sits on the gallery idle for twelve seconds gets the rope", function()
@@ -569,6 +750,31 @@ return function(t: any)
 		k:step(10)
 		t.eq(k:count("attack"), n)
 		t.truthy(level)
+	end)
+	t.test("wherever the open gate finds him, he swims to the slip and never jumps there", function()
+		for seed = 1, 25 do
+			local k = RunKit.new({ n = 2, seed = seed })
+			k:loud()
+			k:put(1, 12, 5, 10)
+			k:put(2, -12, 5, 10)
+			k:step(20 + seed % 5)
+			local w, h = k.w, k.w.host
+			for _, p in w.list do
+				p.rope, p.state, p.safe, p.down = nil, "house", k.now + 1000, nil
+			end
+			w.wheel.openAt = k.now
+			for id = 1, 2 do
+				k:put(id, id * 2, 5, 14)
+				t.truthy(k:press(id, "sit"), "сел")
+			end
+			local x, z = h.x, h.z
+			k:till("за ванной", 30, function()
+				local d = Geo.distance(h.x, h.z, x, z)
+				t.truthy(d < 3, `seed {seed}: прыгнул на {d} от {x} {z}, занят {h.act}`)
+				x, z = h.x, h.z
+				return h.onRail and h.s > 5
+			end)
+		end
 	end)
 	t.test("on the slip he keeps 12 to 20 studs behind and strikes every three seconds", function()
 		for seed = 1, 6 do

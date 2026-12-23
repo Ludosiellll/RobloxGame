@@ -2,6 +2,7 @@
 -- Рисунки интерфейса. Поле 100 × 100, y вниз. Порядок: сначала то, что дальше.
 
 local Ink = require("./Ink")
+local Trinkets = require("./Trinkets")
 
 type Picture = Ink.Picture
 
@@ -77,8 +78,29 @@ local anchorKnot: Picture = {
 	{ d = "M55 49 C51 52 48 55 46 58", ink = 1.8 },
 }
 
+-- Штурвал с восемью спицами. turn — на какую долю угла между спицами повернулся.
+local function helm(turn: number): Picture
+	local out: Picture = {}
+	local function spokes(reach: number, bar: number, color: string?)
+		for i = 0, 3 do
+			local a = (i + turn) * math.pi / 4
+			local x, y = math.sin(a) * reach, math.cos(a) * reach
+			table.insert(out, { d = `M{50 - x} {50 - y} L{50 + x} {50 + y}`, bar = bar, color = color })
+		end
+	end
+	spokes(48, 12)
+	spokes(49, 6, "ochre")
+	table.insert(out, { d = "M50 15 C70 15 85 30 85 50 C85 70 70 85 50 85 C30 85 15 70 15 50 C15 30 30 15 50 15 Z M50 28 C38 28 28 38 28 50 C28 62 38 72 50 72 C62 72 72 62 72 50 C72 38 62 28 50 28 Z", fill = "plank", shade = "hull", cut = { 5, 5 }, ink = 4 })
+	table.insert(out, { round = { 50, 50, 11 }, fill = "gold", shade = "goldDark", cut = { 5, 4 }, ink = 3.6 })
+	return out
+end
+
 -- Действия большой кнопки: имена как в Offer.best.
 Art.action = {
+	wheel = helm(0),
+	wheel2 = helm(0.25),
+	wheel3 = helm(0.5),
+	wheel4 = helm(0.75),
 	take = glove,
 
 	put = join({
@@ -88,6 +110,11 @@ Art.action = {
 	sit = join({
 		{ d = "M28 56 C28 38 38 32 50 32 C62 32 72 38 72 56 Z", fill = "teal", shade = "tealDark", cut = { 9, 3 }, ink = 4 },
 		{ round = { 50, 20, 14 }, fill = "cream", shade = "creamDark", cut = { 7, 5 }, ink = 4 },
+	}, tub),
+
+	-- Из ванны вылезают: стрелка вверх.
+	stand = join({
+		{ d = "M42 46 L42 24 L28 24 L50 2 L72 24 L58 24 L58 46 Z", fill = "ochre", shade = "mustard", cut = { 9, 2 }, ink = 4 },
 	}, tub),
 
 	tea = {
@@ -197,19 +224,6 @@ Art.action = {
 		{ round = { 20, 34, 2.4 }, fill = "ink" },
 		{ round = { 88, 16, 3 }, fill = "ink" },
 		{ round = { 82, 32, 2.4 }, fill = "ink" },
-	},
-
-	wheel = {
-		{ d = "M50 2 L50 98", bar = 12 },
-		{ d = "M2 50 L98 50", bar = 12 },
-		{ d = "M16 16 L84 84", bar = 12 },
-		{ d = "M84 16 L16 84", bar = 12 },
-		{ d = "M50 1 L50 99", bar = 6, color = "ochre" },
-		{ d = "M1 50 L99 50", bar = 6, color = "ochre" },
-		{ d = "M15 15 L85 85", bar = 6, color = "ochre" },
-		{ d = "M85 15 L15 85", bar = 6, color = "ochre" },
-		{ d = "M50 15 C70 15 85 30 85 50 C85 70 70 85 50 85 C30 85 15 70 15 50 C15 30 30 15 50 15 Z M50 28 C38 28 28 38 28 50 C28 62 38 72 50 72 C62 72 72 62 72 50 C72 38 62 28 50 28 Z", fill = "plank", shade = "hull", cut = { 5, 5 }, ink = 4 },
-		{ round = { 50, 50, 11 }, fill = "gold", shade = "goldDark", cut = { 5, 4 }, ink = 3.6 },
 	},
 
 	row = {
@@ -372,6 +386,18 @@ Art.item = {
 	},
 	heart = heart,
 } :: { [string]: Picture }
+for id, picture in Trinkets.extra do
+	Art.item[id] = picture
+end
+Art.favour = Trinkets.favour
+Art.pile = Trinkets.pile
+Art.tray = Trinkets.tray
+Art.action.pot = Art.action.pepper
+
+-- Любая вещь, которую держат или просят, по имени.
+function Art.thing(id: string): Picture?
+	return Art.item[id] or Art.favour[id] or Art.action[id]
+end
 
 Art.tub = tub
 Art.heart = heart

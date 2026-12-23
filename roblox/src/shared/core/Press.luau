@@ -3,6 +3,7 @@
 -- Клиенту верить нельзя: arg бывает чем угодно.
 local Config = require("./Config")
 local Crew = require("./Crew")
+local Favour = require("./Favour")
 local Geo = require("./Geo")
 local Hold = require("./Hold")
 local Host = require("./Host")
@@ -70,7 +71,7 @@ end
 local function lesson(w: World, p: Player)
 	if p.newcomer and not p.taught and w.phase == "quiet" then
 		p.taught = true
-		w.host.teach = { id = p.id, at = w.now + Config.host.teachDelay }
+		p.teachAt = w.now + Config.host.teachDelay
 	end
 end
 
@@ -148,6 +149,7 @@ function actions.tea(w: World, p: Player): boolean
 		return false
 	end
 	p.holds = "tea"
+	p.tookAt = w.now
 	w.tea = { state = "held", by = p.id }
 	Crew.emit(w, "sign", { id = p.id, sign = "tea" })
 	return true
@@ -211,9 +213,9 @@ function Press.votes(w: World): number
 	return n
 end
 
--- Одному хватает своего удара, в команде — половина, но не меньше двух.
+-- Одному хватает своего удара, в команде — половина, но не меньше двух. Отошедшие не в счёт.
 function Press.votesNeeded(w: World): number
-	local n = Crew.active(w)
+	local n = Crew.engaged(w)
 	return if n <= 1 then 1 else math.max(2, math.ceil(n / 2))
 end
 
@@ -282,13 +284,48 @@ function actions.swing(w: World, p: Player): boolean
 	return true
 end
 
+-- Просимое хозяином: взять и подать. Нести можно у него на глазах, это не добыча.
+function actions.fetch(w: World, p: Player): boolean
+	local f = w.favour
+	if w.phase ~= "quiet" or f == nil or f.state ~= "wait" or p.holds ~= nil or not ashore(w, p) then
+		return false
+	end
+	if not Reach.favour(p.x, p.y, p.z, f.x, f.y, f.z, slack(p)) then
+		return false
+	end
+	Favour.fetch(w, p)
+	return true
+end
+
+function actions.serve(w: World, p: Player): boolean
+	if p.holds ~= "favour" or not ashore(w, p) then
+		return false
+	end
+	return Reach.host(p.x, p.z, w.host.x, w.host.z, Config.favour.range, slack(p)) and Host.serve(w, p)
+end
+
+-- Перечница одна и нужна, только пока Сердце внутри.
+function actions.pot(w: World, p: Player): boolean
+	if p.holds ~= nil or w.pepper.state ~= "table" or w.host.sneezeAt ~= nil or not Crew.heartInside(w) or not ashore(w, p) then
+		return false
+	end
+	if not Reach.pepper(p.x, p.y, p.z, slack(p)) then
+		return false
+	end
+	p.holds = "pepper"
+	p.tookAt = w.now
+	w.pepper = { state = "held", by = p.id }
+	return true
+end
+
 function actions.pepper(w: World, p: Player): boolean
-	if not ashore(w, p) or w.host.sneezeAt ~= nil or not Crew.heartInside(w) then
+	if p.holds ~= "pepper" or not ashore(w, p) or w.host.sneezeAt ~= nil or not Crew.heartInside(w) then
 		return false
 	end
 	if not Reach.host(p.x, p.z, w.host.x, w.host.z, Config.hold.pepperRange, slack(p)) then
 		return false
 	end
+	Crew.release(w, p)
 	p.stats.pepper += 1
 	Crew.emit(w, "pepper", { id = p.id, finish = w.now + Config.hold.sneezeWindup })
 	Host.inhale(w, p.id)
@@ -307,7 +344,9 @@ function actions.wheel(w: World, p: Player, arg: any): boolean
 	if not Reach.wheel(p.x, p.y, p.z, slack(p)) then
 		return false
 	end
+	-- дальше крутит сам: место запоминаем, когда добежит (Run.inHouse)
 	p.turning = true
+	p.wheelAt = { x = p.x, z = p.z, from = w.now }
 	return true
 end
 
@@ -404,8 +443,8 @@ function actions.again(w: World, p: Player): boolean
 end
 
 function actions.level(w: World, p: Player, arg: any): boolean
-	local n = whole(arg, math.min(w.unlocked, #Config.levels))
-	if n == nil or (w.phase ~= "door" and w.phase ~= "result") then
+	local n = whole(arg, math.min(Crew.cap(w), #Config.levels))
+	if n == nil or w.phase ~= "result" then
 		return false
 	end
 	w.next = n

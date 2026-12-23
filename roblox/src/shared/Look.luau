@@ -33,17 +33,17 @@ Look.color = {
 
 -- Рисунок света лежит в текстурах, поэтому освещение ровное: высокий общий свет и одно солнце с тенью.
 -- Крыша и стены тень не бросают (Build), так что солнце светит и внутрь дома.
+-- ShadowSoftness здесь нет нарочно: со стилем Soft движок её не читает.
 Look.lighting = {
-	Ambient = Color3.fromRGB(150, 143, 150),
-	OutdoorAmbient = Color3.fromRGB(150, 143, 150),
-	Brightness = 1.6,
+	Ambient = Color3.fromRGB(180, 172, 176),
+	OutdoorAmbient = Color3.fromRGB(180, 172, 176),
+	Brightness = 1.5,
 	ColorShift_Top = Color3.fromRGB(0, 0, 0),
 	ColorShift_Bottom = Color3.fromRGB(0, 0, 0),
 	EnvironmentDiffuseScale = 0,
 	EnvironmentSpecularScale = 0,
 	ExposureCompensation = 0,
 	GlobalShadows = true,
-	ShadowSoftness = 0.1,
 	GeographicLatitude = 20,
 	ClockTime = 13.5,
 	FogColor = Color3.fromRGB(150, 178, 184),

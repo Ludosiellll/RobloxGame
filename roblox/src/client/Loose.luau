@@ -1,44 +1,69 @@
 --!strict
--- Детали дома, которые качаются: гонг, колокол, крышка сундука. Ищем по месту, а не по имени,
--- поэтому работает и с серым домом, и с импортированным.
+-- Детали дома, которые качаются: гонг, колокол, крышка сундука, маятник. Ищем по имени из docs/HOUSE_IMPORT.md,
+-- а если имени нет — по месту: поэтому работает и с серым домом, и с домом из файла.
+
+local Import = require("@game/ReplicatedStorage/Shared/Import")
+local Store = require("./Store")
+
+type Ctx = Store.Ctx
+export type Swing = { parts: { { part: BasePart, home: CFrame } }, pivot: CFrame, last: number }
 
 local Loose = {}
 
-export type Swing = { parts: { { part: BasePart, home: CFrame } }, pivot: CFrame, last: number }
+local BOB = Vector3.new(12, 6, -21.9)
+local BEAT = 2 * math.pi / 2 -- туда и обратно за две секунды
 
-local function roots(): { Instance }
-	local out: { Instance } = {}
-	for _, name in { "World", "WalrusHouse" } do
-		local found = workspace:FindFirstChild(name)
-		if found then
-			table.insert(out, found)
-		end
-	end
-	return out
-end
+local bob: Swing? = nil
 
--- inside отбирает детали по середине. Невидимые стены не трогаем.
-function Loose.find(pivot: Vector3, inside: (at: Vector3, size: Vector3) -> boolean): Swing
+-- inside отбирает детали по середине, если по имени name ничего не нашлось. Невидимые стены не трогаем.
+function Loose.find(pivot: Vector3, inside: (at: Vector3, size: Vector3) -> boolean, name: string?): Swing
 	local swing: Swing = { parts = {}, pivot = CFrame.new(pivot), last = 0 }
-	for _, root in roots() do
+	local function take(part: BasePart)
+		table.insert(swing.parts, { part = part, home = part.CFrame })
+	end
+	local found = if name then Import.house(name) else nil
+	if found then
+		for _, part in Import.parts(found) do
+			take(part)
+		end
+		return swing
+	end
+	local roots: { Instance } = Import.files()
+	local world = workspace:FindFirstChild("World")
+	if world then
+		table.insert(roots, world)
+	end
+	for _, root in roots do
 		for _, d in root:GetDescendants() do
 			if d:IsA("BasePart") and d.Transparency < 0.95 and not d.CanCollide and inside(d.Position, d.Size) then
-				table.insert(swing.parts, { part = d, home = d.CFrame })
+				take(d)
 			end
 		end
 	end
 	return swing
 end
 
--- Поворот вокруг оси x, проходящей через pivot.
-function Loose.turn(swing: Swing, angle: number)
+-- Поворот вокруг оси x (или z), проходящей через pivot.
+function Loose.turn(swing: Swing, angle: number, axis: string?)
 	if math.abs(angle - swing.last) < 1e-4 then
 		return
 	end
 	swing.last = angle
-	local turned = swing.pivot * CFrame.Angles(angle, 0, 0) * swing.pivot:Inverse()
+	local turned = swing.pivot * (if axis == "z" then CFrame.Angles(0, 0, angle) else CFrame.Angles(angle, 0, 0)) * swing.pivot:Inverse()
 	for _, p in swing.parts do
 		p.part.CFrame = turned * p.home
+	end
+end
+
+function Loose.start(_ctx: Ctx)
+	bob = Loose.find(BOB, function()
+		return false
+	end, "clock-bob")
+end
+
+function Loose.step(ctx: Ctx, _dt: number)
+	if bob then
+		Loose.turn(bob, 0.16 * math.sin(ctx.store.now() * BEAT), "z")
 	end
 end
 

@@ -50,6 +50,7 @@ WalrusMaw.GRIPS = {
 	accordionR = { bone = "Hand.R", at = Vector3.new(-0.38, 0, 0), turn = Vector3.new(-90, 0, 0) },
 	accordionL = { bone = "Hand.L", at = Vector3.new(0.38, 0, 0), turn = Vector3.new(-90, 0, 0) },
 	blanket = { bone = "Hand.L", at = Vector3.new(0.3, -0.45, 0), turn = Vector3.new(-90, 0, 0) },
+	key = { bone = "Hand.R", at = Vector3.new(-0.3, -0.25, 0), turn = Vector3.new(-90, 0, 0) },
 	item = { bone = "Hand.R", at = Vector3.new(-0.72, -0.35, 0), turn = Vector3.new(-90, 0, 0) },
 } :: { [string]: { bone: string, at: Vector3, turn: Vector3 } }
 
@@ -58,11 +59,13 @@ WalrusMaw.HELD = {
 	sip = { { "cup", 0, 3 } },
 	tea = { { "teapot", 0.8, 5.95 } },
 	soup = { { "ladle", 0.7, 5.75 } },
+	clock = { { "key", 0.6, 3.05 } },
 	accordion = { { "accordionL", 0, 6.8 }, { "accordionR", 0, 6.8 } },
 	bed = { { "blanket", 0.8, 4 } },
 	take = { { "item", 0.95, 2 } },
 	carryback = { { "item", 0, 2 } },
 	putback = { { "item", 0, 0.8 } },
+	thanks = { { "item", 0.5, 2.1 } },
 } :: { [string]: { { any } } }
 
 local max, clamp = math.max, math.clamp

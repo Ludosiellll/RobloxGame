@@ -1,6 +1,8 @@
 --!strict
 -- Ворота, штурвал на галерее и цепь между ними. В громкой части ворота падают, штурвал поднимает их обратно.
+-- Детали с именами из docs/HOUSE_IMPORT.md берём из файла дома, остальное рисуем.
 
+local Import = require("@game/ReplicatedStorage/Shared/Import")
 local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
 local Look = require("@game/ReplicatedStorage/Shared/Look")
 local Burst = require("./Burst")
@@ -24,12 +26,14 @@ local HUB = CFrame.new(WHEEL.x, WHEEL.y + 3.9, WHEEL.z)
 local CEIL = 32.5
 local PULLEY = DOOR.z - 1.6
 local STEP = 1.9 -- шаг звеньев
+local LAMP_EVERY = 9 -- одна яркая бусина на столько звеньев
 local SHAKE, FALL, LIFT = 0.3, 0.42, 1.2
 
 local rows: { Shapes.Group } = {}
 local wheel: Shapes.Group
 local bars: Shapes.Group
 local links: { BasePart } = {}
+local beads = false -- цепь стоит в файле, от нас только огни поверх неё
 local path: { Vector3 } = {
 	Vector3.new(WHEEL.x, HUB.Y + 2.4, WHEEL.z),
 	Vector3.new(WHEEL.x, CEIL, WHEEL.z),
@@ -93,27 +97,27 @@ local function along(d: number): CFrame
 	return CFrame.identity
 end
 
-function Gate.start(ctx: Ctx)
-	local holder = Instance.new("Model")
-	holder.Name = "Gate"
-	holder.Parent = ctx.view
-	Shapes.outline(holder, C.ink)
-	for i = 1, ROWS do
-		rows[i] = Shapes.group(`Row{i}`, drawRow(i), holder)
-	end
-	local stand: { Spec } = { box(4.4, 0.4, 2.2, 0, 0.2, 0, C.leather) }
-	for _, s in { -1, 1 } do
-		table.insert(stand, box(0.7, 4.2, 0.7, 0, 2.1, s * 0.95, C.ochreDark))
-	end
-	Shapes.place(Shapes.group("WheelStand", stand, holder), CFrame.new(WHEEL.x, WHEEL.y, WHEEL.z))
-	wheel = Shapes.group("Wheel", drawWheel(), holder)
-	bars = Shapes.group("WheelLock", {
-		box(7, 0.5, 0.4, 0, 0, 1, C.slateDark, 0, 0, 34),
-		box(7, 0.5, 0.4, 0, 0, 1.1, C.slateDark, 0, 0, -34),
-		box(1.4, 1.4, 0.6, 0, 0, 1.3, C.gold),
-	}, holder)
-	Shapes.place(bars, HUB)
+-- Имя есть в файле — берём деталь из него, base — место, вокруг которого она потом движется.
+local function part(ctx: Ctx, name: string, base: CFrame, holder: Instance, group: string, specs: { Spec }): Shapes.Group
+	local found = Import.given(name)
+	return if found then Shapes.adopt(name, found, base, ctx.view) else Shapes.group(group, specs, holder)
+end
 
+local function makeRows(ctx: Ctx, holder: Instance)
+	local whole = true
+	for i = 1, ROWS do
+		whole = whole and Import.given(`gate-{i}`) ~= nil
+	end
+	for i = 1, ROWS do
+		local found = if whole then Import.given(`gate-{i}`) else nil
+		rows[i] = if found
+			then Shapes.adopt(`gate-{i}`, found, CFrame.new(DOOR.x, (i - 0.5) * ROW, DOOR.z - 0.1), ctx.view)
+			else Shapes.group(`Row{i}`, drawRow(i), holder)
+	end
+end
+
+local function makeChain(ctx: Ctx)
+	beads = Import.given("chain") ~= nil
 	local chain = Instance.new("Folder")
 	chain.Name = "Chain"
 	local length = 0
@@ -121,9 +125,36 @@ function Gate.start(ctx: Ctx)
 		length += (path[i] - path[i - 1]).Magnitude
 	end
 	for i = 1, math.floor(length / STEP) do
-		table.insert(links, Shapes.part(box(if i % 2 == 0 then 0.75 else 0.25, if i % 2 == 0 then 0.25 else 0.75, 1.7, 0, 0, 0, C.slateDark), chain))
+		local wide = i % 2 == 0
+		local spec = if beads
+			then Shapes.fade(Shapes.glow(ball(0.95, 0, 0, 0, C.gold)), 1)
+			else box(if wide then 0.75 else 0.25, if wide then 0.25 else 0.75, 1.7, 0, 0, 0, C.slateDark)
+		table.insert(links, Shapes.part(spec, chain))
 	end
 	chain.Parent = ctx.view
+end
+
+function Gate.start(ctx: Ctx)
+	local holder = Instance.new("Model")
+	holder.Name = "Gate"
+	holder.Parent = ctx.view
+	Shapes.outline(holder, C.ink)
+	makeRows(ctx, holder)
+	if not Import.given("wheel-stand") then
+		local stand: { Spec } = { box(4.4, 0.4, 2.2, 0, 0.2, 0, C.leather) }
+		for _, s in { -1, 1 } do
+			table.insert(stand, box(0.7, 4.2, 0.7, 0, 2.1, s * 0.95, C.ochreDark))
+		end
+		Shapes.place(Shapes.group("WheelStand", stand, holder), CFrame.new(WHEEL.x, WHEEL.y, WHEEL.z))
+	end
+	wheel = part(ctx, "wheel", HUB, holder, "Wheel", drawWheel())
+	bars = part(ctx, "wheel-lock", HUB, holder, "WheelLock", {
+		box(7, 0.5, 0.4, 0, 0, 1, C.slateDark, 0, 0, 34),
+		box(7, 0.5, 0.4, 0, 0, 1.1, C.slateDark, 0, 0, -34),
+		box(1.4, 1.4, 0.6, 0, 0, 1.3, C.gold),
+	})
+	Shapes.place(bars, HUB)
+	makeChain(ctx)
 
 	ctx.store:onPress(function(action, arg)
 		if action == "wheel" and arg ~= false then
@@ -217,23 +248,31 @@ local function stepWheel(ctx: Ctx, now: number)
 	local angle = progress * math.pi * 6 + 0.25 * Ease.ring(now - kick, 18, 5)
 	Shapes.place(wheel, HUB * CFrame.Angles(0, 0, -angle))
 
-	-- огни бегут по цепи от ворот к штурвалу: откуда и куда смотреть
-	local glow = loud and not locked and snapshot.wheel.openAt == nil
+	-- огни бегут по цепи от ворот к штурвалу: откуда и куда смотреть. Загораются сразу, чтобы успеть добежать до колеса
+	local glow = loud and snapshot.wheel.openAt == nil
 	if glow ~= lit then
 		lit = glow
 		drawnPulse = -1
 		for _, link in links do
-			link.Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
-			link.Color = C.slateDark
+			if beads then
+				link.Transparency = 1
+			else
+				link.Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				link.Color = C.slateDark
+			end
 		end
 	end
 	if lit then
-		local pulse = math.floor(now * 14) % 9
+		local pulse = math.floor(now * 14) % LAMP_EVERY
 		if pulse ~= drawnPulse then
 			drawnPulse = pulse
 			for i, link in links do
-				local d = (i + pulse) % 9
-				link.Color = if d == 0 then C.gold elseif d == 1 then C.ember else C.ochreDark
+				local d = (i + pulse) % LAMP_EVERY
+				if beads then
+					link.Transparency = if d == 0 then 0 elseif d == 1 then 0.5 else 1
+				else
+					link.Color = if d == 0 then C.gold elseif d == 1 then C.ember else C.ochreDark
+				end
 			end
 		end
 	end

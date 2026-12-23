@@ -1,12 +1,16 @@
 --!strict
 -- Ванна поверх невидимого тела Workspace.Tub.Body. В тихой части — на колёсах и под одеялом,
 -- в громкой колёса поджаты, одеяло становится парусом, у занятых мест работают вёсла.
+-- Детали tub, tub-wheels, tub-blanket, tub-sail из ReplicatedStorage.Models заменяют рисунок (docs/HOUSE_IMPORT.md).
+
+local Workspace = game:GetService("Workspace")
 
 local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
 local Look = require("@game/ReplicatedStorage/Shared/Look")
 local Burst = require("./Burst")
 local Ease = require("./Ease")
 local Hot = require("./Hot")
+local Lens = require("./Lens")
 local Shapes = require("./Shapes")
 local Store = require("./Store")
 
@@ -23,6 +27,7 @@ local PATCH = Color3.fromRGB(233, 183, 63)
 
 local DECK = -0.7 -- верх дна внутри, от середины тела ванны
 local HALF_X, HALF_Z = 3.55, 5.55
+local CHEST = 8 -- высота груди моржа
 
 local hull: Shapes.Group
 local wheels: Shapes.Group
@@ -53,10 +58,37 @@ local SLOTS: { [string]: CFrame } = {
 	whistle = CFrame.new(-2.9, DECK + 0.1, 0) * CFrame.Angles(0, 1.4, 0),
 	teatin = CFrame.new(2.8, DECK, 0) * CFrame.Angles(0, -1.6, 0),
 	heart = CFrame.new(0.7, DECK + 0.6, -1.5),
+	-- мелочь — вдоль бортов, на скамьях и на носу, чтобы её было видно поверх крупного
+	compass = CFrame.new(-2.7, DECK, 1.5),
+	duck = CFrame.new(0, 1.1, 5.5),
+	mug = CFrame.new(2.7, DECK, 1.6),
+	candle = CFrame.new(-2.7, DECK, -1.9),
+	jam = CFrame.new(2.7, DECK, -1.9),
+	herring = CFrame.new(0, DECK, -2.4) * CFrame.Angles(0, math.pi / 2, 0),
+	boot = CFrame.new(1.7, DECK, 3.4),
+	lantern = CFrame.new(-1.7, DECK, 3.6),
+	portrait = CFrame.new(-1.6, DECK, -0.2) * CFrame.Angles(0, math.pi / 2, 0),
+	globe = CFrame.new(1.6, DECK, -0.2),
 }
+local ANY = CFrame.new(0, DECK + 0.4, 1)
 
 function TubView.slot(id: string): CFrame
-	return cf * SLOTS[id]
+	return cf * (SLOTS[id] or ANY)
+end
+
+-- Деталь из файла: at — где её низ относительно середины тела ванны, pivot — вокруг чего потом двигаем.
+local function make(name: string, size: number, long: boolean, at: Vector3, pivot: Vector3, holder: Instance, view: Instance, own: () -> Shapes.Group): Shapes.Group
+	local source = Shapes.source(name)
+	local group = if source then Shapes.fromModel(source, name, size, view, long) else nil
+	if not group then
+		return own()
+	end
+	local shift = CFrame.new(at - pivot)
+	for i, o in group.offsets do
+		group.offsets[i] = shift * o
+	end
+	group.last = nil
+	return group
 end
 
 function TubView.cframe(): CFrame
@@ -156,10 +188,19 @@ function TubView.start(ctx: Ctx)
 	holder.Name = "TubView"
 	holder.Parent = ctx.view
 	Shapes.outline(holder, C.ink)
-	hull = Shapes.group("Hull", drawHull(), holder)
-	wheels = Shapes.group("Wheels", drawWheels(), holder)
-	blanket = Shapes.group("Blanket", drawBlanket(), holder, Vector3.new(0, 1.7, -3))
-	sail = Shapes.group("Sail", drawSail(), holder)
+	local fold, mast = Vector3.new(0, 1.7, -3), Vector3.new(0, DECK, -2.5)
+	hull = make("tub", 12.6, true, Vector3.new(0, -2.1, 0), Vector3.zero, holder, ctx.view, function()
+		return Shapes.group("Hull", drawHull(), holder)
+	end)
+	wheels = make("tub-wheels", 2.2, false, Vector3.new(0, -2, 0), Vector3.zero, holder, ctx.view, function()
+		return Shapes.group("Wheels", drawWheels(), holder)
+	end)
+	blanket = make("tub-blanket", 3.7, false, Vector3.new(0, -0.9, -3.3), fold, holder, ctx.view, function()
+		return Shapes.group("Blanket", drawBlanket(), holder, fold)
+	end)
+	sail = make("tub-sail", 11.5, false, mast, mast, holder, ctx.view, function()
+		return Shapes.group("Sail", drawSail(), holder)
+	end)
 	for i = 1, 4 do
 		-- уключина на борту: лопасть уходит в сторону от ванны
 		local side = if i % 2 == 1 then -1 else 1
@@ -208,6 +249,27 @@ local function stepOars(ctx: Ctx, now: number, dt: number)
 	end
 end
 
+-- Ванна и парус просвечивают, когда за ними не видно дома или погони.
+local function stepClear(ctx: Ctx)
+	local camera = Workspace.CurrentCamera
+	local root = ctx.store:root(ctx.store.id)
+	local me = ctx.store:me()
+	if not camera or not root then
+		return
+	end
+	local eye = cf:PointToObjectSpace(camera.CFrame.Position)
+	local head = cf:PointToObjectSpace(root.Position + Vector3.yAxis * 1.5)
+	local aboard = me ~= nil and me.state == "tub"
+	local x, z = HALF_X + 0.7, HALF_Z + 0.7
+	local inside = not aboard and Lens.hits(head.X, head.Y, head.Z, eye.X, eye.Y, eye.Z, -x, -3, -z, x, 2.6, z)
+	Shapes.clear(hull, if inside then 0.75 else 0)
+	Shapes.clear(blanket, if inside then 0.75 else 0)
+	local pose = ctx.store.pose()
+	local host = cf:PointToObjectSpace(Vector3.new(pose.x, pose.y + CHEST, pose.z))
+	local covers = pose.known and ctx.store.snapshot.tub.state == "sailing" and Lens.hits(eye.X, eye.Y, eye.Z, host.X, host.Y, host.Z, -5.2, DECK + 2, -4.4, 5.2, DECK + 11.5, -2)
+	Shapes.clear(sail, if inside then 0.75 elseif covers then 0.65 else 0)
+end
+
 function TubView.step(ctx: Ctx, dt: number)
 	local model = workspace:FindFirstChild("Tub")
 	local body = model and model:FindFirstChild("Body")
@@ -247,6 +309,7 @@ function TubView.step(ctx: Ctx, dt: number)
 		Shapes.place(sail, cf * CFrame.new(0, DECK, -2.5) * CFrame.Angles(math.rad(-2 * math.sin(now * 1.7)), 0, 0))
 	end
 	stepOars(ctx, now, dt)
+	stepClear(ctx)
 
 	-- бурун у носа на ходу
 	if tub.v > 3 and now >= waveAt then

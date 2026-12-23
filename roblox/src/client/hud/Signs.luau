@@ -1,14 +1,16 @@
 --!strict
--- Знаки в мире: глаз над собой, «!» над замеченным, чашка, пасть и Сердце над друзьями, стрелка к цели.
+-- Знаки в мире: глаз над собой, «!» над замеченным, чашка, пасть и Сердце над друзьями, стрелка к цели,
+-- знак над вещью, которую просит хозяин, и над тем, кто её несёт.
 
 local Workspace = game:GetService("Workspace")
 
 local Config = require("@game/ReplicatedStorage/Shared/core/Config")
-local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
 local Art = require("./Art")
+local Badge = require("./Badge")
 local Ink = require("./Ink")
 local Place = require("./Place")
 local Stage = require("./Stage")
+local HostView = require("../HostView")
 local Store = require("../Store")
 
 type Ctx = Store.Ctx
@@ -18,7 +20,8 @@ local Signs = {}
 
 local SIGN_TIME = 4
 local ABOVE = 3.4 -- знак висит настолько выше середины тела
-local PRIZE_Y = 11 -- высота пасти сидящего моржа
+local BELLY = 3.5 -- живот ниже пасти
+local THING = 2.4 -- знак над просимой вещью
 local TURNS = 16 -- положений стрелки по кругу
 
 local PICTURE: { [string]: Ink.Picture } = {
@@ -30,6 +33,10 @@ local PICTURE: { [string]: Ink.Picture } = {
 	rope = Art.action.struggle,
 	look = Art.action.take,
 }
+PICTURE.pepper = Art.action.pepper
+for id, picture in Art.favour do
+	PICTURE[id] = picture
+end
 for i, picture in Art.eye do
 	PICTURE[`eye{i}`] = picture
 end
@@ -42,6 +49,7 @@ local heads: { [string]: Head } = {}
 local said: { [string]: { sign: string, at: number } } = {}
 local arrow: { holder: Frame, box: number, turn: number, drawn: { [number]: Frame } }? = nil
 local prize: Frame? = nil
+local wanted: Badge.Badge? = nil -- над самой вещью, пока за ней не пришли
 local own: Vector2? = nil -- где сейчас свой знак
 
 function Signs.build(stage: Stage.Stage)
@@ -53,9 +61,8 @@ function Signs.build(stage: Stage.Stage)
 	root = Ink.holder(stage.world, "Signs", 0, 0, view.X, view.Y, 1)
 	size = math.round(52 * stage.screen.unit)
 	local box = math.round(84 * stage.screen.unit)
-	under = view.Y - stage.screen.h + 58 * stage.screen.unit
-	local _, button = Place.action(stage.screen)
-	above = view.Y - stage.screen.h + button - 56 * stage.screen.unit
+	under, above = Place.bands(stage.screen, view.Y)
+	wanted = Badge.new(root :: Frame, "Wanted", math.round(58 * stage.screen.unit), 3)
 	local holder = Ink.holder(root :: Frame, "Arrow", 0, 0, box, box, 20)
 	arrow = { holder = holder, box = box, turn = -1, drawn = {} }
 	holder.Visible = false
@@ -85,7 +92,11 @@ local function pick(ctx: Ctx, id: string, p: Store.PlayerState, now: number): st
 	if s and now - s.at < SIGN_TIME and PICTURE[s.sign] then
 		return s.sign
 	end
-	return if p.holds == "tea" then "tea" else nil
+	local favour = ctx.store.snapshot.favour
+	if p.holds == "favour" and favour then
+		return favour.id
+	end
+	return if p.holds == "tea" or p.holds == "pepper" then p.holds else nil
 end
 
 local function show(head: Head, sign: string?)
@@ -147,28 +158,20 @@ local function stepArrow(target: Vector3?, now: number)
 		return
 	end
 	local view = camera.ViewportSize
-	local p, ahead = camera:WorldToViewportPoint(target)
-	local side, half = a.box * 0.9, a.box / 2
+	local p = camera:WorldToViewportPoint(target)
+	local from = camera.CFrame:PointToObjectSpace(target)
+	local x, y, angle = Place.arrow(p.X, p.Y, p.Z > 0, from.X, from.Y, view.X, view.Y, under, above, a.box)
 	local bob = if Stage.calm() then 0 else math.sin(now * 5) * 5
-	local x, y, turn = p.X, p.Y - a.box * 0.55 + bob, 0
-	if not ahead or p.X < side or p.X > view.X - side or p.Y < under + a.box * 1.05 or p.Y > view.Y - 30 then
-		-- за краем экрана: стрелка стоит у края и показывает, куда повернуться
-		local from = camera.CFrame:PointToObjectSpace(target)
-		local dx, dy = from.X, if ahead then -from.Y else math.abs(from.Y) + math.abs(from.X) * 0.3
-		local len = math.max(1e-3, math.sqrt(dx * dx + dy * dy))
-		dx, dy = dx / len, dy / len
-		local cx, cy = view.X / 2, (under + above) / 2
-		local wide, tall = cx - side, math.max(0, (above - under) / 2 - half)
-		x = cx + math.clamp(dx * wide * 1.3, -wide, wide) + dx * bob
-		y = cy + math.clamp(dy * wide * 1.3, -tall, tall) + dy * bob
-		turn = math.round(math.atan2(dx, dy) / (math.pi * 2) * TURNS) % TURNS
-	end
+	x += math.sin(angle) * bob
+	y += math.cos(angle) * bob
+	local half = a.box / 2
+	local turn = math.round(angle / (math.pi * 2) * TURNS) % TURNS
 	turnArrow(a, turn)
 	a.holder.Position = UDim2.fromOffset(math.round(x - half), math.round(y - half))
 end
 
--- Пасть открыта: в ней видно Сердце и его цену.
-local function stepPrize(ctx: Ctx, camera: Camera)
+-- Пасть открыта: рядом цена Сердца. Слева: справа и сверху висят его слова. true — она на экране.
+local function stepPrize(ctx: Ctx, camera: Camera): boolean
 	local s = ctx.store.snapshot
 	local r = root :: Frame
 	local open = s.host.act == "yawn" and s.items.heart.state == "chest"
@@ -182,11 +185,33 @@ local function stepPrize(ctx: Ctx, camera: Camera)
 		prize = holder
 	end
 	if prize then
-		local mouth = Layout.spots.chairMouth
-		local at, ahead = camera:WorldToViewportPoint(Vector3.new(mouth.x, PRIZE_Y, mouth.z))
-		prize.Visible = open and ahead
-		prize.Position = UDim2.fromOffset(math.round(at.X - size), math.round(at.Y - size / 2))
+		local at, onScreen = camera:WorldToViewportPoint(HostView.mouth().Position)
+		-- вблизи пасть больше: цена отходит от неё дальше
+		local aside = size * 0.6 + 2.4 * camera.ViewportSize.Y / math.max(6, at.Z)
+		prize.Visible = open and onScreen
+		prize.Position = UDim2.fromOffset(math.round(at.X - aside - prize.Size.X.Offset), math.round(math.max(under, at.Y - size / 2)))
+		return prize.Visible
 	end
+	return false
+end
+
+-- Вещь ждёт на своём месте. Если к ней уже ведёт стрелка, знака не нужно.
+local function stepWanted(ctx: Ctx, camera: Camera, target: Vector3?, now: number)
+	local badge, f, me = wanted, ctx.store.snapshot.favour, ctx.store:me()
+	if not badge then
+		return
+	end
+	local shown = false
+	if f and f.state == "wait" and me and me.state == "house" and ctx.store.snapshot.host.act ~= "yawn" then
+		local at = Vector3.new(f.x, f.y + THING, f.z)
+		if not target or (target - at).Magnitude > 6 then
+			local p, ahead = camera:WorldToViewportPoint(at)
+			shown = ahead
+			local sway = if Stage.calm() then 0 else math.sin(now * 4) * 4
+			Badge.place(badge, p.X - badge.size / 2, math.max(under, p.Y - badge.size) + sway)
+		end
+	end
+	Badge.show(badge, if shown and f then f.id else nil, if f then (f.finish - now) / math.max(1, f.finish - f.start) else nil)
 end
 
 function Signs.step(ctx: Ctx, target: Vector3?)
@@ -207,6 +232,9 @@ function Signs.step(ctx: Ctx, target: Vector3?)
 			said[id] = nil
 		end
 	end
+	local me = players[ctx.store.id]
+	local inside = me ~= nil and me.state == "hold"
+	local swallowed = 0
 	for id, p in players do
 		local sign = pick(ctx, id, p, now)
 		if sign and not heads[id] then
@@ -216,7 +244,13 @@ function Signs.step(ctx: Ctx, target: Vector3?)
 		if head then
 			local body = if sign then ctx.store:root(id) else nil
 			local at, ahead = Vector3.zero, false
-			if body then
+			local far = (p.state == "hold") ~= inside
+			if body and far and not inside then
+				-- трюм стоит далеко за домом, но для тех, кто в зале, друг сидит в морже
+				at, ahead = camera:WorldToViewportPoint(HostView.mouth().Position - Vector3.yAxis * BELLY)
+				at += Vector3.xAxis * swallowed * size
+				swallowed += 1
+			elseif body and not far then
 				at, ahead = camera:WorldToViewportPoint(body.Position + Vector3.yAxis * ABOVE)
 			end
 			head.holder.Visible = ahead
@@ -239,8 +273,10 @@ function Signs.step(ctx: Ctx, target: Vector3?)
 			end
 		end
 	end
-	stepArrow(target, now)
-	stepPrize(ctx, camera)
+	-- на открытую пасть уже показывает цена, стрелка её только закроет
+	local there = stepPrize(ctx, camera) and target ~= nil and (target - HostView.mouth().Position).Magnitude < 8
+	stepArrow(if there then nil else target, now)
+	stepWanted(ctx, camera, target, now)
 end
 
 return Signs

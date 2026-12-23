@@ -23,13 +23,13 @@ local PARKED = CFrame.new(0, -220, 0)
 local FOAM = Color3.fromRGB(226, 240, 232)
 
 local KINDS: { [string]: Kind } = {
-	drop = { count = 46, spec = Shapes.egg(0.5, 0.8, 0.5, 0, 0, 0, C.glow), gravity = 70, life = 1.6, fade = false, drag = 0.4, bounce = 0 },
-	foam = { count = 26, spec = Shapes.egg(1.3, 1, 1.3, 0, 0, 0, FOAM), gravity = 46, life = 1.1, fade = true, drag = 1.6, bounce = 0 },
+	drop = { count = 90, spec = Shapes.egg(0.5, 0.8, 0.5, 0, 0, 0, C.glow), gravity = 70, life = 1.6, fade = false, drag = 0.4, bounce = 0 },
+	foam = { count = 52, spec = Shapes.egg(1.3, 1, 1.3, 0, 0, 0, FOAM), gravity = 46, life = 1.1, fade = true, drag = 1.6, bounce = 0 },
 	steam = { count = 16, spec = Shapes.egg(0.8, 0.8, 0.8, 0, 0, 0, C.rope), gravity = -5, life = 1.3, fade = true, drag = 1.4, bounce = 0 },
 	dust = { count = 20, spec = Shapes.egg(1.3, 0.9, 1.3, 0, 0, 0, C.sand), gravity = -2, life = 0.7, fade = true, drag = 4, bounce = 0 },
 	spark = { count = 26, spec = Shapes.glow(Shapes.ball(0.3, 0, 0, 0, C.gold)), gravity = 30, life = 0.8, fade = false, drag = 1, bounce = 0.4 },
 	pepper = { count = 24, spec = Shapes.box(0.2, 0.2, 0.2, 0, 0, 0, C.ink), gravity = 9, life = 1.6, fade = false, drag = 2.4, bounce = 0 },
-	splinter = { count = 14, spec = Shapes.box(0.25, 0.2, 1.3, 0, 0, 0, C.plank), gravity = 80, life = 1.4, fade = false, drag = 0.4, bounce = 0.3 },
+	splinter = { count = 20, spec = Shapes.box(0.25, 0.2, 1.3, 0, 0, 0, C.plank), gravity = 80, life = 1.4, fade = false, drag = 0.4, bounce = 0.3 },
 	button = { count = 3, spec = Shapes.rod(0.9, 0.3, 0, 0, 0, C.gold), gravity = 60, life = 2.6, fade = false, drag = 0.2, bounce = 0.55 },
 }
 

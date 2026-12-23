@@ -1,6 +1,9 @@
 --!strict
 -- Где сейчас каждая вещь: на месте, в руках, на полу, на воде, в ванне, у моржа. Переезды — короткие прыжки по дуге.
 -- На своё нажатие вещь отвечает в том же кадре: догадка живёт полсекунды, потом решает снимок.
+-- Здесь же то, что просит подать хозяин: у него своё состояние, snapshot.favour.
+
+local Workspace = game:GetService("Workspace")
 
 local Hold = require("@game/ReplicatedStorage/Shared/core/Hold")
 local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
@@ -11,11 +14,13 @@ local Ease = require("./Ease")
 local HostView = require("./HostView")
 local Hot = require("./Hot")
 local Items = require("./Items")
+local Lens = require("./Lens")
 local Shapes = require("./Shapes")
 local Store = require("./Store")
 local TubView = require("./TubView")
 
 type Ctx = Store.Ctx
+type State = { state: string, by: number?, x: number, y: number, z: number }
 type Guess = { state: string, by: number?, x: number, y: number, z: number, untilAt: number }
 type View = {
 	id: string,
@@ -38,15 +43,25 @@ local ItemView = {}
 
 local FOLD = { small = 0.72, medium = 0.62, large = 0.5, heart = 0.75 } -- в ванне вещи мельче, иначе не влезут
 local GUESS = 0.5
+local FAR = 16 -- дальше вещь не летит через полдома, а пропадает и появляется на месте
+local HANDED = 2.1 -- поданное ещё видно у хозяина в лапе: потом он прячет его за пазуху
+local AWAY = 15 -- потом он с ним занят, и вскоре вещь снова на своём месте
 local views: { View } = {}
 local byId: { [string]: View } = {}
 local pearls: { { group: Shapes.Group, gem: BasePart?, home: CFrame, gone: number? } } = {}
 local smileUntil = 0
+local favours: { [string]: boolean } = {}
+local handed: { [string]: number } = {} -- когда подали
 
 local function flat(cf: CFrame): CFrame
 	local look = cf.LookVector
 	local dir = Vector3.new(look.X, 0, look.Z)
 	return if dir.Magnitude > 0.01 then CFrame.lookAt(cf.Position, cf.Position + dir) else CFrame.new(cf.Position)
+end
+
+-- Небольшая вещь перед грудью. tall — её высота, sway — покачивание на ходу.
+function ItemView.inHands(root: BasePart, tall: number, sway: number): CFrame
+	return flat(root.CFrame) * CFrame.new(0, 0.95 - tall / 2 + sway, -1.9)
 end
 
 -- Вещь в руках. Начало вещи — её низ.
@@ -85,10 +100,10 @@ local function held(ctx: Ctx, view: View, by: number?, dt: number): CFrame?
 	if view.size == "medium" then
 		return base * CFrame.new(0, 0.7 - tall / 2 + sway, -2.1)
 	end
-	return base * CFrame.new(0, 0.95 - tall / 2 + sway, -1.9)
+	return ItemView.inHands(root, tall, sway)
 end
 
-local function floating(water: any, view: View, state: Guess, finish: number?, now: number): CFrame
+local function floating(water: any, view: View, state: State, finish: number?, now: number): CFrame
 	local surface = Water.at(water, now, state.x, state.z)
 	local w = now * 1.6 + view.spin
 	local y = state.y
@@ -109,7 +124,7 @@ end
 local HAND = CFrame.new(0, -1.6, -0.6)
 
 -- Точка, к которой привязана вещь в этом состоянии. nil — её не видно.
-local function anchor(ctx: Ctx, view: View, state: Guess, finish: number?, now: number, dt: number): CFrame?
+local function anchor(ctx: Ctx, view: View, state: State, finish: number?, now: number, dt: number): CFrame?
 	local s = state.state
 	if s == "held" then
 		return held(ctx, view, state.by, dt)
@@ -120,8 +135,9 @@ local function anchor(ctx: Ctx, view: View, state: Guess, finish: number?, now: 
 			return nil
 		end
 		if view.id == "accordion" and ctx.store.snapshot.host.act == "chore" then
+			local hands = HostView.hands()
 			local squeeze = 0.12 * math.sin(now * 3)
-			return HostView.hands() * CFrame.new(0, -1.2, -0.5) * CFrame.Angles(0, 0, squeeze)
+			return hands and hands * CFrame.new(0, -1.2, -0.5) * CFrame.Angles(0, 0, squeeze)
 		end
 		return HostView.hand() * HAND
 	elseif s == "float" then
@@ -146,25 +162,46 @@ local function keyOf(state: string, by: number?): string
 	return `{state}:{by or 0}`
 end
 
-local function stepItem(ctx: Ctx, view: View, item: Store.ItemState, now: number, dt: number)
+-- Вещь из просьбы: лежит на своём месте, едет в руках, подана или у хозяина в деле.
+local function asked(ctx: Ctx, view: View, now: number): State
+	local f = ctx.store.snapshot.favour
+	local state, by = "shelf", nil
+	if f and f.id == view.id then
+		if f.state == "held" then
+			state, by = "held", f.by
+		end
+	else
+		local since = now - (handed[view.id] or -100)
+		if since < AWAY then
+			state = if since < HANDED then "host" else "away"
+		end
+	end
+	return { state = state, by = by, x = 0, y = 0, z = 0 }
+end
+
+local function stepItem(ctx: Ctx, view: View, item: State, finish: number?, now: number, dt: number)
 	local guess = view.guess
 	if guess and (now > guess.untilAt or keyOf(item.state, item.by) == keyOf(guess.state, guess.by)) then
 		view.guess = nil
 		guess = nil
 	end
-	local state: Guess = guess or { state = item.state, by = item.by, x = item.x, y = item.y, z = item.z, untilAt = 0 }
+	local state: State = guess or item
 	local key = keyOf(state.state, state.by)
 	if key ~= view.key then
 		local first = view.key == ""
 		local hidden = not view.group.shown
 		view.key = key
-		if first or hidden or state.state == "locked" or state.state == "chest" then
+		local far = state.state == "shelf" and (view.home.Position - view.cf.Position).Magnitude > FAR
+		if first or hidden or far or state.state == "locked" or state.state == "chest" then
 			view.since = -1
+			if far and not first and not hidden then
+				Burst.spray("steam", 5, view.cf.Position + Vector3.yAxis, Vector3.new(0, 3, 0), 3)
+			end
 		else
 			hop(view, now, if state.state == "held" then 0.24 else 0.36, if state.state == "host" then 1 else 2.2)
 		end
 	end
-	local target = anchor(ctx, view, state, item.finish, now, dt)
+	local target = anchor(ctx, view, state, finish, now, dt)
 	Shapes.show(view.group, target ~= nil)
 	if not target then
 		return
@@ -212,6 +249,19 @@ local function onPress(ctx: Ctx, action: string, arg: any)
 			if item and item.state ~= "held" then
 				guess(view, now, "held", mine, 0, 0, 0)
 			end
+		end
+	elseif action == "fetch" then
+		local f = ctx.store.snapshot.favour
+		local view = if f then byId[f.id] else nil
+		if view then
+			view.pull = now
+			guess(view, now, "held", mine, 0, 0, 0)
+		end
+	elseif action == "serve" then
+		local f = ctx.store.snapshot.favour
+		local view = if f then byId[f.id] else nil
+		if view then
+			guess(view, now, "host", nil, 0, 0, 0)
 		end
 	elseif action == "help" then
 		local view = byId[tostring(arg)]
@@ -295,8 +345,12 @@ function ItemView.start(ctx: Ctx)
 		table.insert(views, view)
 		byId[id] = view
 	end
-	for _, item in Layout.items do
+	for _, item in Layout.loot do
 		add(item.id, item.size, CFrame.new(item.x, item.y, item.z) * CFrame.Angles(0, Items.facing[item.id] or 0, 0))
+	end
+	for _, f in Layout.favours do
+		add(f.id, "small", CFrame.new(f.x, f.y, f.z) * CFrame.Angles(0, Items.facing[f.id] or 0, 0))
+		favours[f.id] = true
 	end
 	local chest = Hold.chest
 	add("heart", "heart", CFrame.new(chest.x, chest.y + 1.9, chest.z))
@@ -315,6 +369,9 @@ function ItemView.start(ctx: Ctx)
 	ctx.store:onPress(function(action, arg)
 		onPress(ctx, action, arg)
 	end)
+	ctx.store:onEvent("served", function(e)
+		handed[e.favour] = ctx.store.now()
+	end)
 	ctx.store:onEvent("lost", function(e)
 		local view = byId[e.item]
 		if view then
@@ -323,18 +380,45 @@ function ItemView.start(ctx: Ctx)
 	end)
 end
 
+-- Своя вещь в руках не заслоняет дом, когда камеру прижало к стене.
+local function stepClear(ctx: Ctx)
+	local camera = Workspace.CurrentCamera
+	local me = ctx.store:me()
+	local mine = if me and me.holds then (if me.holds == "favour" and ctx.store.snapshot.favour then ctx.store.snapshot.favour.id else me.holds) else nil
+	for _, view in views do
+		local close = if camera and view.id == mine then Lens.near((camera.CFrame.Position - view.cf.Position).Magnitude) else 0
+		Shapes.clear(view.group, close)
+	end
+end
+
 function ItemView.step(ctx: Ctx, dt: number)
 	local snapshot = ctx.store.snapshot
 	local now = ctx.store.now()
 	local offer = ctx.store.offer
-	local wanted = if offer and (offer.action == "take" or offer.action == "help") then offer.arg elseif offer and offer.action == "heart" then "heart" else nil
+	local wanted: any = nil
+	if offer then
+		if offer.action == "take" or offer.action == "help" then
+			wanted = offer.arg
+		elseif offer.action == "heart" then
+			wanted = "heart"
+		elseif offer.action == "fetch" and snapshot.favour then
+			wanted = snapshot.favour.id
+		end
+	end
 	for _, view in views do
 		local item = snapshot.items[view.id]
-		if item then
-			stepItem(ctx, view, item, now, dt)
+		if favours[view.id] then
+			stepItem(ctx, view, asked(ctx, view, now), nil, now, dt)
+		elseif item then
+			stepItem(ctx, view, item, item.finish, now, dt)
+		elseif view.key ~= "" then
+			-- компания поменялась: этой мелочи в новом заходе нет
+			view.key = ""
+			Shapes.show(view.group, false)
 		end
 		Hot.set(view.group, view.id == wanted)
 	end
+	stepClear(ctx)
 	stepPearls(ctx, now)
 end
 

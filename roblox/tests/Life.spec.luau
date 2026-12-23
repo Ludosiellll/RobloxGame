@@ -6,7 +6,7 @@ local Layout = require("../src/shared/core/Layout")
 local Run = require("../src/shared/core/Run")
 local RunKit = require("./RunKit")
 
-local ACTIONS = { "take", "drop", "put", "tea", "give", "dive", "gong", "polite", "heart", "pearl", "bell", "swing", "pepper", "wheel", "sit", "stand", "row", "struggle", "cut", "help", "ping", "again", "level" }
+local ACTIONS = { "take", "drop", "put", "tea", "give", "dive", "gong", "polite", "heart", "pearl", "bell", "swing", "pot", "pepper", "fetch", "serve", "wheel", "sit", "stand", "row", "struggle", "cut", "help", "ping", "again", "level" }
 
 local function guest(id: number): any
 	return { id = id, name = `p{id}`, newcomer = false }
@@ -30,18 +30,24 @@ local function consistent(t: any, k: any, where: string)
 	end
 	t.eq(heart, 1)
 	for id, p in s.players do
-		if p.holds and p.holds ~= "tea" then
+		if p.holds == "tea" or p.holds == "pepper" or p.holds == "favour" then
+			local it = (s :: any)[p.holds]
+			t.truthy(it and it.state == "held" and it.by == tonumber(id), `{where}: {id} holds {p.holds}`)
+		elseif p.holds then
 			local it = s.items[p.holds]
 			t.eq(it.state, "held", `{where}: {id} holds {p.holds}`)
 			t.truthy(it.by == tonumber(id) or p.helper == it.by, `{where}: {id} holds a thing of another`)
-		elseif p.holds == "tea" then
-			t.eq(s.tea.by, tonumber(id), where)
 		end
 		if p.helper then
 			local q = s.players[tostring(p.helper)]
 			t.truthy(q and q.helper == tonumber(id), `{where}: pair is broken`)
 		end
 		t.eq(p.state == "tub", s.tub.seats[id] ~= nil, `{where}: seat of {id}`)
+	end
+	for _, name in { "tea", "pepper", "favour" } do
+		local it = (s :: any)[name]
+		local p = if it and it.state == "held" then s.players[tostring(it.by)] else nil
+		t.truthy(it == nil or it.state ~= "held" or (p and p.holds == name), `{where}: {name} is held by nobody`)
 	end
 	t.truthy(s.run.buttons >= 0 and s.run.buttons <= s.run.buttonsMax, where)
 	t.truthy(s.wheel.progress >= 0 and s.wheel.progress <= 1, where)
@@ -233,9 +239,12 @@ return function(t: any)
 						local spot = rnd(10)
 						if k.w.players[id].state == "hold" then
 							p.x, p.y, p.z = 400 + rnd(14) - 7, if rnd(8) == 1 then -5 else 0, rnd(97)
-						elseif spot <= 5 then
-							local it = Layout.items[rnd(12)]
+						elseif spot <= 4 then
+							local it = Layout.loot[rnd(#Layout.loot)]
 							p.x, p.y, p.z = it.x, it.y, it.z
+						elseif spot == 5 then
+							local f = Layout.favours[rnd(4)]
+							p.x, p.y, p.z = f.x, 0, f.z
 						elseif spot == 6 then
 							p.x, p.y, p.z = 0, 17, -20
 						elseif spot == 7 then
@@ -281,14 +290,6 @@ return function(t: any)
 		k:put(1, Hold.chest.x, 0, Hold.chest.z)
 		t.eq(k:press(1, "heart"), false, "the hold is only for those inside")
 		t.eq(k:press(1, "level", 5), false)
-	end)
-	t.test("the level is chosen at the door and counts from the quiet part", function()
-		local k = RunKit.new({ unlocked = 4 })
-		t.eq(k:press(1, "level", 5), false)
-		t.eq(k:press(1, "level", 4), true)
-		k:phase("quiet")
-		t.eq(k.run:snapshot().run.buttonsMax, 2)
-		t.eq(k:press(1, "level", 1), false)
 	end)
 	t.test("more guests than seats do not break the slots", function()
 		local k = RunKit.new({ n = 4 })

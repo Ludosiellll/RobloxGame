@@ -328,6 +328,11 @@ META.__index = function(self: any, key: any): any
 	return error(`{tostring(key)} is not a valid member of {desc.name} "{fullName(d)}"`, 2)
 end
 
+local VALUES: { [string]: boolean } = {}
+for _, name in { "BoolValue", "BrickColorValue", "CFrameValue", "Color3Value", "IntValue", "NumberValue", "ObjectValue", "RayValue", "StringValue", "Vector3Value" } do
+	VALUES[name] = true
+end
+
 -- Свойство изменилось: сообщить слушателям и сети.
 local function changed(d: any, name: string)
 	if next(d.signals) == nil then
@@ -339,7 +344,14 @@ local function changed(d: any, name: string)
 	end
 	local all = d.signals.Changed
 	if all then
-		fire(all, name)
+		-- у IntValue и прочих ValueBase приходит новое значение, а не имя свойства
+		if VALUES[d.desc.name] then
+			if name == "Value" then
+				fire(all, d.props.Value)
+			end
+		else
+			fire(all, name)
+		end
 	end
 end
 Instances.changed = changed

@@ -18,6 +18,7 @@ export type Kind = {
 	wary: boolean, -- обходит свет и ждёт, пока морж отвернётся
 	polite: boolean, -- нажимает ли «Вежливо» вообще
 	dive: "first" | "late" | "never",
+	help: number, -- доля просьб хозяина, ради которых бросает своё дело; от безделья помогает всегда
 	gongAfter: number?, -- ударит в гонг, когда столько вещей в ванне
 	greed: { number }, -- до какой секунды громкой части ещё тащит плавающее при открытых воротах
 }
@@ -40,6 +41,7 @@ Kinds.newcomer = {
 	wary = false,
 	polite = true,
 	dive = "first",
+	help = 0.35,
 	greed = { 0, 0 },
 }
 
@@ -59,6 +61,7 @@ Kinds.careful = {
 	wary = true,
 	polite = true,
 	dive = "late",
+	help = 0.5,
 	greed = { 35, 56 },
 }
 

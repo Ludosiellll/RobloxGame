@@ -33,7 +33,7 @@ SoundService StarterGui StarterPack StarterPlayer Stats Teams TeleportService Te
 UserInputService UserService VRService Workspace DataModel
 ]]
 local EXTRA_ENUMS = [[ActionPriority? RunContext EasingStyle EasingDirection PlaybackState RaycastFilterType PartType FontWeight FontStyle
-CoreGuiType RenderPriority ContextActionPriority ContextActionResult HumanoidStateType RollOffMode DateTime? SignalBehavior
+CoreGuiType RenderPriority ContextActionPriority ContextActionResult HumanoidStateType RollOffMode AssetFetchStatus DateTime? SignalBehavior
 GameAvatarType AvatarSettingsScaleMode AvatarSettingsBuildMode ContentSourceType NormalId RotationOrder
 PreferredInput UserInputType UserInputState KeyCode ParticleOrientation TextXAlignment TextYAlignment AutomaticSize]]
 

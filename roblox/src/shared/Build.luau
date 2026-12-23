@@ -1,14 +1,17 @@
 --!strict
 -- Тела столкновений дома, слипа и трюма по Layout. Всегда невидимые: картинку поверх них даёт
--- либо импортированный Workspace.WalrusHouse, либо серый вариант (server/Placeholder).
+-- либо файл Workspace.WalrusHouse (docs/HOUSE_IMPORT.md), либо серый вариант (server/Placeholder).
 -- Workspace.World.CamWall — то, за что не должна уходить камера; World.Solid — мебель, лестницы, перила.
 
 local PhysicsService = game:GetService("PhysicsService")
 local Workspace = game:GetService("Workspace")
 
+local Import = require("./Import")
 local Layout = require("./core/Layout")
 
 export type Piece = { id: string, camera: boolean, cframe: CFrame, size: Vector3, wedge: boolean? }
+-- Что рисовать самим: house и hold — целиком, shore — берег со слипом, missing — подвижные детали, которых в файле нет.
+export type Needs = { house: boolean, shore: boolean, hold: boolean, missing: { [string]: boolean } }
 
 local Build = {}
 
@@ -276,40 +279,65 @@ function Build.mismatch(piece: Piece, cf: CFrame, size: Vector3): { string }
 	return out
 end
 
--- Импортированный дом — только картинка.
-local function adopt(model: Instance, pieces: { Piece })
-	local byId: { [string]: Piece } = {}
+-- Подвижное и светящееся: без этого игра рисует своё.
+local MOVING = { "gong-disc", "clock-bob", "hold-bell", "hold-chest-lid", "stove-fire", "galley-stove-fire" }
+local OWN = { "gate-1", "gate-2", "gate-3", "gate-4", "gate-5", "wheel", "wheel-stand", "wheel-lock", "chain", "lamp-1" }
+
+-- Ставит файл на план и сверяет с ним. Сам файл — только картинка.
+local function adopt(root: Instance, pieces: { Piece })
+	Import.still(root)
+	local goals: { [string]: Import.Goal } = {}
 	for _, p in pieces do
-		byId[p.id] = p
+		local low, high = bounds(p.cframe, p.size)
+		goals[p.id] = { at = (low + high) / 2, size = high - low }
+	end
+	local quarter, scale, shift = Import.fit(root, goals)
+	if not quarter then
+		print(`[Дом] {root.Name}: опорных деталей мало или они не по плану, стоит как есть`)
+	elseif quarter ~= 0 or scale ~= 1 or shift.Magnitude > 0.3 then
+		Import.move(root, quarter, scale, shift)
+		print(string.format("[Дом] %s: повёрнут на %d°, масштаб %.3f, сдвиг %.1f; %.1f; %.1f", root.Name, quarter * 90, scale, shift.X, shift.Y, shift.Z))
 	end
 	local compared, wrong = 0, 0
-	for _, d in model:GetDescendants() do
-		local cf: CFrame?, size: Vector3? = nil, nil
-		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = false
-			d.CanQuery = false
-			d.CanTouch = false
-			d.CastShadow = false
-			cf, size = d.CFrame, d.Size
-		elseif d:IsA("Model") and byId[d.Name] then
-			cf, size = d:GetBoundingBox()
-		end
-		local piece = byId[d.Name]
-		if piece and cf and size then
+	for _, p in pieces do
+		local found = Import.within(root, p.id)
+		if found then
 			compared += 1
-			local diff = Build.mismatch(piece, cf, size)
+			local low, high = Import.bounds(found)
+			local diff = Build.mismatch(p, CFrame.new((low + high) / 2), high - low)
 			if #diff > 0 then
 				wrong += 1
-				print(`[Дом] {d.Name} не совпадает с планом: {table.concat(diff, ", ")}`)
+				print(`[Дом] {p.id} не совпадает с планом: {table.concat(diff, ", ")}`)
 			end
 		end
 	end
-	print(`[Дом] WalrusHouse: сверено с планом {compared}, расходятся {wrong}`)
+	print(`[Дом] {root.Name}: сверено с планом {compared}, расходятся {wrong}`)
 end
 
--- Строит мир. Второй ответ — нужны ли заглушки (импортированного дома нет).
-function Build.start(): (Folder, boolean)
+local function needs(): Needs
+	local bare = Workspace:FindFirstChild("WalrusHouse") == nil
+	local missing: { [string]: boolean }, given: { string }, drawn: { string } = {}, {}, {}
+	for _, list in { MOVING, OWN } do
+		for _, name in list do
+			local there = Import.given(name) ~= nil
+			missing[name] = not there
+			table.insert(if there then given else drawn, name)
+		end
+	end
+	for _, item in Layout.loot do
+		if Import.given(`locker-{item.id}-left`) and Import.given(`locker-{item.id}-right`) then
+			table.insert(given, `locker-{item.id}`)
+		end
+	end
+	if #Import.files() > 0 then
+		print(`[Дом] взято из файла: {table.concat(given, ", ")}`)
+		print(`[Дом] нарисовано игрой: {table.concat(drawn, ", ")}`)
+	end
+	return { house = bare, shore = not Import.any("slip-"), hold = not Import.any("hold-"), missing = missing }
+end
+
+-- Строит мир. Второй ответ — чего нет в файлах и что рисовать серым.
+function Build.start(): (Folder, Needs)
 	registerGroups()
 	local pieces = Build.pieces()
 	local world = Instance.new("Folder")
@@ -337,11 +365,10 @@ function Build.start(): (Folder, boolean)
 	spawnAt.Parent = world
 
 	world.Parent = Workspace
-	local imported = Workspace:FindFirstChild("WalrusHouse")
-	if imported then
-		adopt(imported, pieces)
+	for _, root in Import.files() do
+		adopt(root, pieces)
 	end
-	return world, imported == nil
+	return world, needs()
 end
 
 return Build

@@ -3,6 +3,7 @@
 -- Столкновений, лучей и касаний у этих частей нет: правила считает Layout.
 
 local Batch = require("./Batch")
+local Import = require("@game/ReplicatedStorage/Shared/Import")
 
 export type Kind = "box" | "egg" | "ball" | "rod" | "wedge"
 export type Spec = { kind: Kind, size: Vector3, at: CFrame, color: Color3, glow: boolean?, alpha: number?, name: string? }
@@ -15,6 +16,7 @@ export type Group = {
 	shown: boolean,
 	home: Instance,
 	last: CFrame?,
+	cleared: number, -- насколько просвечивает
 }
 
 local Shapes = {}
@@ -116,7 +118,7 @@ end
 function Shapes.group(name: string, specs: { Spec }, parent: Instance, pivot: Vector3?): Group
 	local model = Instance.new("Model")
 	model.Name = name
-	local group: Group = { model = model, parts = {}, offsets = {}, sizes = {}, scale = 1, shown = true, home = parent, last = nil }
+	local group: Group = { model = model, parts = {}, offsets = {}, sizes = {}, scale = 1, shown = true, home = parent, last = nil, cleared = 0 }
 	local back = CFrame.new(-(pivot or Vector3.zero))
 	for _, spec in specs do
 		table.insert(group.parts, Shapes.part(spec, model))
@@ -127,38 +129,42 @@ function Shapes.group(name: string, specs: { Spec }, parent: Instance, pivot: Ve
 	return group
 end
 
--- Готовая модель вместо заглушки: подгоняется по наибольшему размеру, низ по центру становится началом.
-function Shapes.fromModel(source: Instance, name: string, size: number, parent: Instance): Group?
+-- Модель из ReplicatedStorage.Models: лежать может в любой глубине.
+function Shapes.source(name: string): Instance?
+	return Import.model(name)
+end
+
+-- Группа из деталей, которые уже стоят в доме: base — откуда считать их сдвиги.
+function Shapes.adopt(name: string, found: Instance, base: CFrame, parent: Instance): Group
+	local model = Instance.new("Model")
+	model.Name = name
+	local group: Group = { model = model, parts = {}, offsets = {}, sizes = {}, scale = 1, shown = true, home = parent, last = nil, cleared = 0 }
+	for _, part: BasePart in Import.parts(found) do
+		table.insert(group.parts, part)
+		table.insert(group.offsets, (base:ToObjectSpace(part.CFrame)))
+		table.insert(group.sizes, part.Size)
+	end
+	found.Parent = model
+	model.Parent = parent
+	return group
+end
+
+-- Готовая модель вместо рисунка: подгоняется по высоте (или по длине вдоль z), низ по центру становится началом.
+function Shapes.fromModel(source: Instance, name: string, size: number, parent: Instance, long: boolean?): Group?
 	local model = Instance.new("Model")
 	model.Name = name
 	local copy = source:Clone()
 	copy.Parent = model
-	local parts: { BasePart } = {}
-	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			mute(d)
-			table.insert(parts, d)
-			local cf, half = d.CFrame, d.Size / 2
-			local e = Vector3.new(
-				math.abs(cf.XVector.X) * half.X + math.abs(cf.YVector.X) * half.Y + math.abs(cf.ZVector.X) * half.Z,
-				math.abs(cf.XVector.Y) * half.X + math.abs(cf.YVector.Y) * half.Y + math.abs(cf.ZVector.Y) * half.Z,
-				math.abs(cf.XVector.Z) * half.X + math.abs(cf.YVector.Z) * half.Y + math.abs(cf.ZVector.Z) * half.Z
-			)
-			lo = lo:Min(cf.Position - e)
-			hi = hi:Max(cf.Position + e)
-		elseif d:IsA("LuaSourceContainer") then
-			d:Destroy()
-		end
-	end
+	Import.still(model)
+	local parts = Import.parts(model)
 	if #parts == 0 then
 		model:Destroy()
 		return nil
 	end
-	local span = hi - lo
-	local fit = size / math.max(span.X, span.Y, span.Z, 0.01)
+	local lo, hi = Import.bounds(model)
+	local fit = size / math.max(if long then hi.Z - lo.Z else hi.Y - lo.Y, 0.01)
 	local base = CFrame.new((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2)
-	local group: Group = { model = model, parts = parts, offsets = {}, sizes = {}, scale = 0, shown = true, home = parent, last = nil }
+	local group: Group = { model = model, parts = parts, offsets = {}, sizes = {}, scale = 0, shown = true, home = parent, last = nil, cleared = 0 }
 	for _, p in parts do
 		local rel = base:ToObjectSpace(p.CFrame)
 		table.insert(group.offsets, CFrame.new(rel.Position * fit) * rel.Rotation)
@@ -167,6 +173,19 @@ function Shapes.fromModel(source: Instance, name: string, size: number, parent: 
 	Shapes.scale(group, 1)
 	model.Parent = parent
 	return group
+end
+
+-- Снять рисунок и красить самим: цвет детали текстуру не перекрашивает.
+function Shapes.bare(part: BasePart, glow: boolean)
+	if part:IsA("MeshPart") then
+		part.TextureID = ""
+	end
+	for _, d in part:GetChildren() do
+		if d:IsA("SurfaceAppearance") then
+			d:Destroy()
+		end
+	end
+	part.Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
 end
 
 function Shapes.place(group: Group, cf: CFrame)
@@ -191,6 +210,18 @@ function Shapes.scale(group: Group, k: number)
 	group.last = nil
 	for i, part in group.parts do
 		part.Size = group.sizes[i] * k
+	end
+end
+
+-- Просвечивает на amount, пока закрывает важное: только на этом экране.
+function Shapes.clear(group: Group, amount: number)
+	local k = math.round(amount * 20) / 20
+	if group.cleared == k then
+		return
+	end
+	group.cleared = k
+	for _, part in group.parts do
+		part.LocalTransparencyModifier = k
 	end
 end
 

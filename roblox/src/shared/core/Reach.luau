@@ -18,6 +18,15 @@ function Reach.item(x: number, y: number, z: number, ix: number, iy: number, iz:
 	return Reach.near(x, y, z, ix, iy, iz, Config.quiet.pickupRange + slack, 6)
 end
 
+-- Просимое лежит и на столе, и на бочках: рукой достают выше, чем до добычи.
+function Reach.favour(x: number, y: number, z: number, fx: number, fy: number, fz: number, slack: number): boolean
+	return Reach.near(x, y, z, fx, fy, fz, Config.quiet.pickupRange + slack, 9)
+end
+
+function Reach.pepper(x: number, y: number, z: number, slack: number): boolean
+	return Reach.near(x, y, z, S.pepper.x, S.pepper.y, S.pepper.z, Config.tea.giveRange + slack, 9)
+end
+
 function Reach.kettle(x: number, y: number, z: number, slack: number): boolean
 	return Reach.near(x, y, z, S.kettle.x, S.kettle.y, S.kettle.z, Config.tea.giveRange + slack, 9)
 end

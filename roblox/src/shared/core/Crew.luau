@@ -37,8 +37,14 @@ function Crew.newPlayer(info: Types.PlayerInfo, slot: number): Player
 		goodY = 0,
 		goodZ = p[2],
 		state = "house",
+		activeAt = 0,
+		stillX = p[1],
+		stillZ = p[2],
 		newcomer = info.newcomer,
+		unlocked = info.unlocked or 1,
 		taught = false,
+		tookAt = 0,
+		paid = 0,
 		leads = false,
 		bluffs = 0,
 		seen = 0,
@@ -58,14 +64,22 @@ function Crew.newPlayer(info: Types.PlayerInfo, slot: number): Player
 			pepper = 0,
 			wheel = 0,
 			rows = 0,
+			served = 0,
 			coins = 0,
 		},
 	} :: Player
 end
 
-function Crew.newItems(): ({ [string]: Item }, { Item })
+-- Вещи дома для count человек: лишней мелочи в маленькой команде нет.
+function Crew.newItems(count: number): ({ [string]: Item }, { Item })
 	local byId: { [string]: Item }, order: { Item } = {}, {}
-	for _, it in Layout.items do
+	local list: { Layout.Item | Layout.Extra } = table.clone(Layout.items) :: any
+	for _, it in Layout.extras do
+		if it.from <= count then
+			table.insert(list, it)
+		end
+	end
+	for _, it in list do
 		local item: Item = {
 			id = it.id,
 			size = it.size,
@@ -108,6 +122,35 @@ function Crew.active(w: World): number
 		end
 	end
 	return n
+end
+
+-- Замер и не жмёт. В ванне и у штурвала стоят на месте по делу.
+local function frozen(w: World, p: Player): boolean
+	return w.now - p.activeAt >= Config.idle.time and not p.turning and p.state ~= "tub"
+end
+
+-- Кто играет прямо сейчас. По ним считаем гонг, штурвал, ожидание ванны и тяжёлую ношу: отошедший не держит остальных.
+function Crew.engaged(w: World): number
+	local n = 0
+	for _, p in w.list do
+		if p.state ~= "wait" and not frozen(w, p) then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Самый высокий уровень, открытый хотя бы у половины присутствующих.
+function Crew.cap(w: World): number
+	local list = {}
+	for _, p in w.list do
+		table.insert(list, p.unlocked)
+	end
+	if #list == 0 then
+		return w.level
+	end
+	table.sort(list)
+	return list[#list - math.ceil(#list / 2) + 1]
 end
 
 function Crew.someoneInside(w: World): boolean
@@ -190,6 +233,16 @@ function Crew.release(w: World, p: Player, silent: boolean?)
 	if id == "tea" then
 		w.tea = { state = "ready" }
 		return
+	elseif id == "pepper" then
+		w.pepper = { state = "table" }
+		return
+	elseif id == "favour" then
+		local f = w.favour
+		if f then
+			f.state = "wait"
+			f.by = nil
+		end
+		return
 	end
 	local item = w.items[id]
 	if id == "heart" and Hold.inside(p.goodX) then
@@ -233,11 +286,15 @@ function Crew.putInTub(w: World, p: Player)
 	if item == nil then
 		return
 	end
+	-- положить может и помощник: руки освобождаются у обоих
+	local lead = if item.by ~= nil then w.players[item.by] else nil
 	unpair(w, p)
+	for _, q in { p, lead or p } do
+		q.holds = nil
+		q.leads = false
+	end
 	local t = Geo.railAt(Layout.rail, w.tub.s)
 	Crew.place(w, item, "tub", t.x, 0, t.z)
-	p.holds = nil
-	p.leads = false
 	p.stats.put += 1
 	Crew.emit(w, "put", { id = p.id, item = item.id, x = p.x, z = p.z })
 end
@@ -250,6 +307,7 @@ function Crew.calm(p: Player)
 	p.rope = nil
 	p.cut = nil
 	p.turning = false
+	p.wheelAt = nil
 	p.campFrom = nil
 	p.swingUntil = nil
 	p.down = nil
@@ -316,7 +374,7 @@ function Crew.enterHold(w: World, p: Player, how: string, at: Hold.Place, second
 	p.bellAt = nil
 end
 
--- Команда теряет пуговицу. false — промах прощён: новичок или уже платил меньше 30 секунд назад.
+-- Команда теряет пуговицу. false — промах прощён: новичок, платил только что или уже стоил команде всё, что может один.
 function Crew.charge(w: World, p: Player): boolean
 	if p.newcomer then
 		p.newcomer = false
@@ -325,7 +383,11 @@ function Crew.charge(w: World, p: Player): boolean
 	if p.lastButton ~= nil and w.now - p.lastButton < Config.gaze.oneButtonPerPlayer then
 		return false
 	end
+	if p.paid >= Config.gaze.buttonsPerPlayer[w.count] then
+		return false
+	end
 	p.lastButton = w.now
+	p.paid += 1
 	w.buttons = math.max(0, w.buttons - 1)
 	if w.buttons == 0 then
 		w.loudReason = w.loudReason or "buttons"

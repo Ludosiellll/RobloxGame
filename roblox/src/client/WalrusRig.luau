@@ -19,8 +19,27 @@ export type PlayOptions = {
 	finish: number?, -- когда действие кончается
 	fade: number?, -- 0,15–0,3 с
 	loop: boolean?,
+	rate: number?, -- скорость цикла: можно менять каждый кадр, ход не прыгает
+	gait: boolean?, -- цикл в ногу с шагом
+	stay: boolean?, -- доиграл — держит последнюю позу, а не уходит сам
+	upper: boolean?, -- только выше пояса, ноги идут как шли
+	path: { { number } }?, -- свой график: { время сервера, секунда клипа }
 }
-type Layer = { name: string, clip: ClipMath.Clip, plan: ClipMath.Plan, start: number, hit: number?, finish: number?, weight: number, rate: number, out: number, leaving: boolean }
+type Layer = {
+	name: string,
+	clip: ClipMath.Clip,
+	plan: ClipMath.Plan,
+	start: number,
+	hit: number?,
+	finish: number?,
+	weight: number,
+	rate: number,
+	out: number,
+	leaving: boolean,
+	pace: number?,
+	at: number, -- секунда клипа, если у цикла своя скорость
+	gait: boolean,
+}
 type Joint = { bone: Bone, index: number, x: number, y: number, z: number, w: number }
 type Hook = { bone: number, x: number, y: number, z: number, attachment: Attachment? }
 
@@ -46,6 +65,7 @@ end
 local function say(text: string)
 	warn("[Морж] " .. text)
 end
+local STUB = ". Пока показываю заглушку"
 
 -- Где кость стоит в покое. По CFrame всей цепочки, а не WorldCFrame: так ответ не зависит от уже записанных Transform.
 local function restOf(bone: Bone): CFrame
@@ -65,7 +85,7 @@ end
 function WalrusRig.new(model: Model, clips: any, options: { height: number? }?): Rig?
 	local loaded, set = pcall(ClipMath.load, clips)
 	if not loaded then
-		say(`модуль WalrusClips не читается: {set}. Собери его заново: tools/walrus/export.py`)
+		say(`модуль WalrusClips не читается: {set}. Собери его заново: tools/walrus/export.py{STUB}`)
 		return nil
 	end
 	local byName: { [string]: number } = {}
@@ -91,7 +111,7 @@ function WalrusRig.new(model: Model, clips: any, options: { height: number? }?):
 		end
 	end
 	if #parts == 0 then
-		say("в модели нет ни одной MeshPart")
+		say(`в Models.Walrus нет ни одной MeshPart. Импортируй burun.glb заново, без Merge Meshes{STUB}`)
 		return nil
 	end
 	local missing: { string } = {}
@@ -100,14 +120,10 @@ function WalrusRig.new(model: Model, clips: any, options: { height: number? }?):
 			table.insert(missing, name)
 		end
 	end
-	if #missing > 0 then
-		local fatal = false
-		for _, name in CORE do
-			fatal = fatal or first[set.index[name] or 0] == nil
-		end
-		say(`костей {set.count - #missing} из {set.count}, нет: {table.concat(missing, ", ", 1, min(#missing, 12))}. При импорте: Rig Type — Custom, Keep Zero Influence Bones — включить`)
-		if fatal then
-			say("без этих костей двигать нечего, остаётся заглушка")
+	local bones = `костей {set.count - #missing} из {set.count}, нет: {table.concat(missing, ", ", 1, min(#missing, 12))}. При импорте: Rig Type — Custom, Keep Zero Influence Bones — включить`
+	for _, name in CORE do
+		if not first[set.index[name] or 0] then
+			say(bones .. STUB)
 			return nil
 		end
 	end
@@ -132,10 +148,14 @@ function WalrusRig.new(model: Model, clips: any, options: { height: number? }?):
 	end
 	local fit = ClipMath.fit(file, seen)
 	if fit.error > 0.02 * set.height then
-		say(string.format("кости стоят не так, как в файле: расхождение %.2f стада. Похоже, это другая модель или клипы собраны по старой: запусти tools/walrus/export.py на новом GLB", fit.error))
-		if fit.error > 0.12 * set.height then
+		local alien = fit.error > 0.12 * set.height
+		say(string.format("кости стоят не так, как в файле: расхождение %.2f стада. Похоже, это другая модель или клипы собраны по старой: запусти tools/walrus/export.py на новом GLB", fit.error) .. (if alien then STUB else ""))
+		if alien then
 			return nil
 		end
+	end
+	if #missing > 0 then
+		say(bones)
 	end
 
 	local turn = CFrame.new(0, 0, 0, fit.q[1], fit.q[2], fit.q[3], fit.q[4])
@@ -177,6 +197,9 @@ function WalrusRig.new(model: Model, clips: any, options: { height: number? }?):
 		other = ClipMath.pose(set.count),
 		world = ClipMath.pose(set.count),
 		layers = {} :: { Layer },
+		over = {} :: { Layer }, -- только верх тела, поверх layers
+		above = {} :: { boolean }, -- какие кости выше пояса
+		now = -math.huge,
 		gait = { still = 1, run = 0, rate = 0 } :: ClipMath.Gait,
 		speed = 0,
 		pace = 0,
@@ -202,6 +225,10 @@ function WalrusRig.new(model: Model, clips: any, options: { height: number? }?):
 	}, WalrusRig)
 	for _, name in { "Chest", "Neck", "Head", "Jaw", "Throat", "Belly", "Moustache.L", "Moustache.R" } do
 		self.cached[name] = set.index[name] or 0
+	end
+	local waist = set.index.Spine
+	for i = 1, set.count do
+		self.above[i] = i == waist or self.above[set.parents[i]] == true
 	end
 	for _, name in { "idle", "walk", "run" } do
 		if not set.clips[name] then
@@ -261,7 +288,25 @@ function WalrusRig.has(self: Rig, name: string): boolean
 	return self.set.clips[name] ~= nil
 end
 
+local function planOf(clip: ClipMath.Clip, o: PlayOptions): ClipMath.Plan
+	local plan: ClipMath.Plan
+	if o.path then
+		local real, at = {}, {}
+		for i, knot in o.path do
+			real[i], at[i] = knot[1], knot[2]
+		end
+		plan = { real = real, clip = at, ends = o.finish or real[#real] } :: ClipMath.Plan
+	else
+		plan = ClipMath.plan(clip, o)
+	end
+	if o.stay then
+		plan.ends = math.huge
+	end
+	return plan
+end
+
 -- Начать клип. Повтор с теми же числами ничего не меняет, уточнённый hit или finish переносит удар без рывка.
+-- Доигравший клип от повтора заново не начинается.
 function WalrusRig.play(self: Rig, name: string, o: PlayOptions): boolean
 	local clip = self.set.clips[name]
 	if not clip then
@@ -272,18 +317,27 @@ function WalrusRig.play(self: Rig, name: string, o: PlayOptions): boolean
 		return false
 	end
 	local fade = max(o.fade or FADE, 0.01)
-	local last = self.layers[#self.layers]
-	if last and not last.leaving and last.name == name and last.start == o.start then
+	local list = if o.upper then self.over else self.layers
+	local last = list[#list]
+	if last and last.name == name and last.start == o.start then
+		last.pace = o.rate
 		if last.hit ~= o.hit or last.finish ~= o.finish then
 			last.hit, last.finish = o.hit, o.finish
-			last.plan = ClipMath.plan(clip, o)
+			last.plan = planOf(clip, o)
+		end
+		if last.leaving and self.now < last.plan.ends - 1 / last.out then
+			last.leaving = false -- отпустили и тут же взяли снова
 		end
 		return true
 	end
-	table.insert(self.layers, {
+	local plan = planOf(clip, o)
+	if self.now >= plan.ends then
+		return true
+	end
+	table.insert(list, {
 		name = name,
 		clip = clip,
-		plan = ClipMath.plan(clip, o),
+		plan = plan,
 		start = o.start,
 		hit = o.hit,
 		finish = o.finish,
@@ -291,13 +345,15 @@ function WalrusRig.play(self: Rig, name: string, o: PlayOptions): boolean
 		rate = 1 / fade,
 		out = 1 / fade,
 		leaving = false,
+		pace = o.rate,
+		at = 0,
+		gait = o.gait == true,
 	})
 	return true
 end
 
--- Вернуться к ходьбе и покою.
-function WalrusRig.stop(self: Rig, fade: number?)
-	for _, layer in self.layers do
+local function release(list: { Layer }, fade: number?)
+	for _, layer in list do
 		if not layer.leaving then
 			layer.leaving = true
 			layer.out = 1 / max(fade or FADE, 0.01)
@@ -305,11 +361,40 @@ function WalrusRig.stop(self: Rig, fade: number?)
 	end
 end
 
+-- Вернуться к ходьбе и покою.
+function WalrusRig.stop(self: Rig, fade: number?)
+	release(self.layers, fade)
+	release(self.over, fade)
+end
+
+-- Отпустить что-то одно: всё тело или только руки поверх шага.
+function WalrusRig.rest(self: Rig, upper: boolean, fade: number?)
+	release(if upper then self.over else self.layers, fade)
+end
+
+local function timeOf(self: Rig, l: Layer, now: number): number
+	if l.gait then
+		return self.phase * l.clip.seconds
+	elseif l.pace then
+		return l.at
+	end
+	return ClipMath.time(l.plan, now)
+end
+
 -- Что играет сверху и на какой секунде клипа: для звука и брызг.
 function WalrusRig.playing(self: Rig, now: number): (string?, number)
 	local last = self.layers[#self.layers]
 	if last and not last.leaving then
-		return last.name, ClipMath.time(last.plan, now)
+		return last.name, timeOf(self, last, now)
+	end
+	return nil, 0
+end
+
+-- То же про руки поверх шага.
+function WalrusRig.handling(self: Rig, now: number): (string?, number)
+	local last = self.over[#self.over]
+	if last and not last.leaving then
+		return last.name, timeOf(self, last, now)
 	end
 	return nil, 0
 end
@@ -338,9 +423,6 @@ end
 -- Живот светится изнутри: Сердце у него.
 function WalrusRig.glow(self: Rig, amount: number)
 	self.glowNow = amount
-	if amount <= 0 and not self.light then
-		return
-	end
 	local light = self.light
 	if not light then
 		local fresh = Instance.new("PointLight")
@@ -439,8 +521,7 @@ local function ground(self: Rig, dt: number)
 end
 
 -- Действия поверх шага. Каждый следующий слой закрывает прежние, закрытые целиком снимаются.
-local function actions(self: Rig, now: number, dt: number)
-	local layers = self.layers
+local function actions(self: Rig, layers: { Layer }, upper: boolean, now: number, dt: number)
 	local i, covered = 1, 0
 	while i <= #layers do
 		local l = layers[i]
@@ -448,6 +529,7 @@ local function actions(self: Rig, now: number, dt: number)
 			l.leaving = true
 		end
 		l.weight = math.clamp(l.weight + (if l.leaving then -l.out else l.rate) * dt, 0, 1)
+		l.at = (l.at + (l.pace or 0) * dt) % l.clip.seconds
 		if l.leaving and l.weight <= 0 then
 			table.remove(layers, i)
 		else
@@ -460,10 +542,21 @@ local function actions(self: Rig, now: number, dt: number)
 	for _ = 1, covered - 1 do
 		table.remove(layers, 1)
 	end
+	local pose, other = self.pose, self.other
 	for _, l in layers do
-		ClipMath.sample(self.set, l.clip, ClipMath.time(l.plan, now), self.other)
+		ClipMath.sample(self.set, l.clip, timeOf(self, l, now), other)
+		if upper then
+			-- ноги остаются свои
+			for bone, mine in self.above do
+				if not mine then
+					local o, p = bone * 4 - 3, bone * 3 - 2
+					table.move(pose.q, o, o + 3, o, other.q)
+					table.move(pose.t, p, p + 2, p, other.t)
+				end
+			end
+		end
 		local w = smooth(0, 1, l.weight)
-		ClipMath.mix(self.pose, self.other, w)
+		ClipMath.mix(pose, other, w)
 		self.quiet *= 1 - w
 	end
 end
@@ -566,10 +659,12 @@ end
 -- Раз в кадр. now — часы сервера, на них же start, hit и finish.
 function WalrusRig.step(self: Rig, now: number, dt: number)
 	self.clock += dt
+	self.now = now
 	self:rescale()
 	self:follow()
 	ground(self, dt)
-	actions(self, now, dt)
+	actions(self, self.layers, false, now, dt)
+	actions(self, self.over, true, now, dt)
 	living(self, dt)
 	gaze(self, dt)
 	write(self)
@@ -604,6 +699,9 @@ type State = {
 	other: ClipMath.Pose,
 	world: ClipMath.Pose,
 	layers: { Layer },
+	over: { Layer },
+	above: { boolean },
+	now: number,
 	gait: ClipMath.Gait,
 	speed: number,
 	pace: number,

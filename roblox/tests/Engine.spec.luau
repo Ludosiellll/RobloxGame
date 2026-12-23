@@ -367,6 +367,37 @@ return function(t: any)
 		t.eq(said(open)[2], "true 1")
 	end)
 
+	t.test("engine: Changed of a value object brings the new value", function()
+		local e = world([[
+			local v = Instance.new("IntValue")
+			v.Changed:Connect(function(got) print(got) end)
+			v.Value = 7
+			v.Name = "другое"
+		]])
+		e:run(0.2)
+		clean(e)
+		t.eq(table.concat(said(e), "|"), "7")
+	end)
+
+	t.test("engine: an optional file in the project is skipped when it is not there", function()
+		local project: any = E.Project.read()
+		project.tree.ReplicatedStorage.Clips = {
+			["$className"] = "Folder",
+			Here = { ["$path"] = { optional = "src/client/Here.luau" } },
+			Gone = { ["$path"] = { optional = "src/client/Gone.luau" } },
+		}
+		local e = E.new({ project = project, files = {
+			["src/server/Main.server.luau"] = 'local c = game.ReplicatedStorage.Clips print(c:FindFirstChild("Here") ~= nil, c:FindFirstChild("Gone") ~= nil)',
+			["src/client/Main.client.luau"] = "",
+			["src/client/Here.luau"] = "return 1",
+			["src/shared/X.luau"] = "return 1",
+		} })
+		e:start()
+		e:run(0.2)
+		clean(e)
+		t.eq(table.concat(said(e), "|"), "true false")
+	end)
+
 	t.test("engine: a player who leaves takes the character along", function()
 		local e = world([[ Players.PlayerRemoving:Connect(function(p: any) print("bye", p.Name) end) ]])
 		local a = e:join({ name = "Anna" })
@@ -379,5 +410,78 @@ return function(t: any)
 		t.eq(said(e)[1], "bye Anna")
 		t.truthy(b.world.workspace.proxy:FindFirstChild("Anna") == nil, "Anna is still there")
 		t.eq(#b.world.services.Players.children, 1)
+	end)
+
+	-- Настоящая BaseCamera не помнит угол: каждый кадр читает его из camera.CFrame.
+	t.test("engine: the default camera goes on from whatever rotation a script left in camera.CFrame", function()
+		local e = world("", [[
+			local RunService = game:GetService("RunService")
+			local left = 30
+			RunService:BindToRenderStep("Shot", Enum.RenderPriority.Camera.Value + 1, function()
+				left -= 1
+				local camera = workspace.CurrentCamera
+				if left > 0 then
+					camera.CFrame = CFrame.new(camera.CFrame.Position) * CFrame.Angles(0, 1.2, 0) * CFrame.Angles(0.3, 0, 0)
+				elseif left == -20 then
+					local look = camera.CFrame.LookVector
+					print(math.round(math.asin(look.Y) * 100), math.round(math.atan2(-look.X, -look.Z) * 100))
+				end
+			end)
+		]])
+		e:join({})
+		e:run(3)
+		clean(e)
+		t.eq(said(e, "client1")[1], "30 120")
+	end)
+
+	t.test("engine: Path2D refuses more than 100 points and warns above 50", function()
+		local source = [[
+			local gui = Instance.new("ScreenGui")
+			gui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+			local path = Instance.new("Path2D")
+			path.Parent = gui
+			local points = table.create(COUNT, Path2DControlPoint.new(UDim2.fromScale(0, 0)))
+			path:SetControlPoints(points)
+			print(path:GetMaxControlPoints())
+		]]
+		local function run(count: number): any
+			local e = world("", (source:gsub("COUNT", tostring(count))))
+			e:join({})
+			e:run(2)
+			return e
+		end
+		local fine = run(50)
+		clean(fine)
+		t.eq(said(fine, "client1")[1], "100")
+		t.eq(fine.notes["path-points"], nil)
+		local many = run(51)
+		clean(many)
+		t.truthy(many.notes["path-points"] ~= nil, "no note above 50")
+		local over = run(101)
+		t.truthy(over.errors[1] ~= nil and over.errors[1].message:find("100", 1, true) ~= nil, "101 points were accepted")
+	end)
+
+	-- Ошибка движка с форума: Humanoid.SeatPart остаётся после того, как человек встал. Occupant верен.
+	t.test("engine: staleSeatPart keeps SeatPart after leaving, the weld and Occupant tell the truth", function()
+		local e = world([[
+			local s = Instance.new("Seat"); s.Anchored = true; s.Size = Vector3.new(4, 1, 4); s.CFrame = CFrame.new(20, 3, 0); s.Parent = workspace
+			task.wait(3)
+			local hum = Players:GetPlayers()[1].Character.Humanoid
+			print(hum.SeatPart)
+			s:Sit(hum)
+			task.wait(1)
+			s:FindFirstChild("SeatWeld"):Destroy()
+			task.wait(1)
+			print(hum.SeatPart == s, s.Occupant, s:FindFirstChild("SeatWeld"), hum.Sit)
+		]], [[
+			task.wait(6)
+			local hum = game.Players.LocalPlayer.Character.Humanoid
+			print(hum.SeatPart ~= nil, hum.Sit)
+		]], { staleSeatPart = true })
+		e:join({})
+		e:run(8)
+		clean(e)
+		t.eq(table.concat(said(e, "server"), "|"), "nil|true nil nil false")
+		t.eq(said(e, "client1")[1], "true false")
 	end)
 end

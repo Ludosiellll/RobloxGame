@@ -1,6 +1,9 @@
 --!strict
 -- Трюм внутри моржа: бочки, на которых стоят, якоря, канат через разрыв, крышка сундука, колокол.
+-- Всё, обо что можно споткнуться, обведено светлым: в полумраке читается край, а не цвет.
 -- Всё, что качается, считается по часам сервера, поэтому у всех одинаково.
+
+local Workspace = game:GetService("Workspace")
 
 local Hold = require("@game/ReplicatedStorage/Shared/core/Hold")
 local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
@@ -29,6 +32,8 @@ local BELL = Vector3.new(Hold.bell.x, O.y + 8.6, Hold.bell.z)
 local CHEST = Vector3.new(Hold.chest.x, O.y + 1.8, Hold.chest.z + 1.3)
 local ROPE = Vector3.new(O.x + H.gapRope.x, O.y + H.height - 0.5, O.z + (H.gapRope.from + H.gapRope.to) / 2)
 
+local RIM = Color3.fromRGB(190, 240, 230)
+
 local solids: { Part } = {}
 local barrels: { Shapes.Group } = {}
 local anchors: { Shapes.Group } = {}
@@ -49,6 +54,7 @@ local function drawBarrel(): { Spec }
 		rod(3.75, 0.3, 0, -0.35, 0, C.gold),
 		rod(4.1, 0.3, 0, -1.5, 0, C.gold),
 		rod(3.1, 0.12, 0, 0, 0, C.ochreDark),
+		Shapes.glow(rod(3.6, 0.08, 0, -0.03, 0, C.glow)), -- светлый край площадки, на которую прыгают
 	}
 	Shapes.ring(out, 10, 2.5, 0.5, -2.1, Color3.fromRGB(224, 240, 234))
 	return out
@@ -81,11 +87,28 @@ local function drawRope(): { Spec }
 	}
 end
 
+-- Светлая кромка у каждого разрыва.
+local function drawEdges(): { Spec }
+	local out: { Spec } = {}
+	for _, p in H.platforms do
+		for k = 1, 2 do
+			local edge = p[k]
+			-- у первой и последней площадки с одной стороны стена
+			if edge > 0.5 and edge < H.length - 0.5 then
+				local inner = if k == 1 then 0.2 else -0.2
+				table.insert(out, Shapes.named(Shapes.glow(box(H.width - 0.4, 0.14, 0.4, O.x, O.y + 0.05, O.z + edge + inner, C.glow)), "edge"))
+			end
+		end
+	end
+	return out
+end
+
 function HoldView.start(ctx: Ctx)
 	local holder = Instance.new("Model")
 	holder.Name = "HoldView"
 	holder.Parent = ctx.view
-	Shapes.outline(holder, C.ink)
+	Shapes.outline(holder, RIM)
+	Shapes.group("Edges", drawEdges(), holder)
 	for i in H.barrels do
 		local solid = Instance.new("Part")
 		solid.Name = `Barrel{i}`
@@ -128,10 +151,10 @@ function HoldView.start(ctx: Ctx)
 	end)
 	bell = Loose.find(BELL, function(at)
 		return math.abs(at.X - BELL.X) < 1.5 and math.abs(at.Z - BELL.Z) < 1.5 and at.Y > BELL.Y - 5 and at.Y < BELL.Y - 0.2
-	end)
+	end, "hold-bell")
 	lid = Loose.find(CHEST, function(at, size)
 		return math.abs(at.X - CHEST.X) < 2.6 and math.abs(at.Z - Hold.chest.z) < 1.8 and at.Y > O.y + 1.4 and at.Y < O.y + 3 and size.Magnitude < 9
-	end)
+	end, "hold-chest-lid")
 end
 
 -- Бочки двигаем до физики: иначе человек на них отстаёт на кадр. Скорость нужна, чтобы его везло вместе с бочкой.
@@ -162,6 +185,12 @@ local function stepRope(ctx: Ctx, now: number)
 		end
 	end
 	Shapes.place(rope, CFrame.new(ROPE) * CFrame.Angles(angle, 0, 0))
+	-- за провалом канат висит как раз между камерой и спиной игрока
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	local riding = r ~= nil and r.id == ctx.store.id
+	local away = Vector3.new(eye.X - ROPE.X, 0, eye.Z - ROPE.Z).Magnitude
+	Shapes.clear(rope, if riding or not Hold.inside(eye.X) then 0 else math.clamp((12 - away) / 4, 0, 0.85))
 end
 
 local function stepLid(ctx: Ctx, now: number)

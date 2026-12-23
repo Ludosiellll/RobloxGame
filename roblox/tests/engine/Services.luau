@@ -980,10 +980,15 @@ for method, sign in { GetInstanceAddedSignal = "+", GetInstanceRemovedSignal = "
 end
 
 local CpM = Instances.class("ContentProvider")
-CpM.PreloadAsync = function(d: any, _list: any, fn: any)
+-- Как в движке: ответ на каждую ссылку отдельно, сам вызов не падает. С soundsFail чужие звуки не приходят.
+CpM.PreloadAsync = function(d: any, list: any, fn: any)
 	wait(d.world, 0.3)
-	if fn then
-		Scheduler.spawn(d.world, fn, "rbxassetid://0", Enum.AssetFetchStatus.Success)
+	for _, x in list do
+		local id = if type(x) == "string" then x else prop(x._, "SoundId") or ""
+		if fn and id ~= "" then
+			local failed = d.world.engine.options.soundsFail and id:find("rbxassetid://", 1, true) == 1
+			Scheduler.spawn(d.world, fn, id, if failed then Enum.AssetFetchStatus.Failure else Enum.AssetFetchStatus.Success)
+		end
 	end
 end
 local _, CpG = Instances.class("ContentProvider")

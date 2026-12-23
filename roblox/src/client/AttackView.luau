@@ -28,7 +28,7 @@ local PARKED = CFrame.new(0, -260, 0)
 local ARC = 28 -- частей в кольце
 local PIECE = 5
 local PIECES = math.ceil(A.ram.length / PIECE)
-local LIFT = 0.14
+local LIFT, AFLOAT = 0.14, 0.55 -- над полом и над водой: поверхность качается, рисунок не должен в ней тонуть
 local AFTER = 0.3 -- вспышка после удара
 
 local disc: BasePart
@@ -77,7 +77,8 @@ end
 -- На чём лежит рисунок: на воде, если она выше пола.
 local function surface(ctx: Ctx, x: number, z: number): number
 	local water = Water.at(ctx.store.snapshot.water, ctx.store.now(), x, z)
-	return math.max(water, Water.floorAt(x, z, 0)) + LIFT
+	local floor = Water.floorAt(x, z, 0)
+	return if water > floor then water + AFLOAT else floor + LIFT
 end
 
 local function hide()
@@ -318,11 +319,13 @@ function AttackView.start(ctx: Ctx)
 	ctx.store:onEvent("boom", function(e)
 		local y = surface(ctx, e.x, e.z)
 		local at = Vector3.new(e.x, y, e.z)
-		local wet = y - LIFT > Water.floorAt(e.x, e.z, 0) + 0.3
+		local wet = y - AFLOAT > Water.floorAt(e.x, e.z, 0) + 0.3
 		local power = near(ctx, e.x, e.z, 90)
 		if e.kind == "slam" then
-			Burst.spray(if wet then "foam" else "dust", 20, at, Vector3.new(0, if wet then 24 else 7, 0), 20, y - 1)
-			Burst.spray("drop", 22, at, Vector3.new(0, 34, 0), 22, y - 1)
+			-- на воде столб и пену поднимает Surge
+			if not wet then
+				Burst.spray("dust", 20, at, Vector3.new(0, 7, 0), 20, y - 1)
+			end
 			ctx.store:emit({ k = "shake", power = power, time = 0.8 })
 		elseif e.kind == "ram" then
 			Burst.spray(if wet then "foam" else "dust", 10, at, Vector3.new(0, 10, 0), 14, y - 1)

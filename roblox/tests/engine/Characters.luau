@@ -106,6 +106,7 @@ local function seatWeldEnter(w: any)
 	end
 	actor.seat = seat
 	actor.seatWeld = w
+	actor.lastSeat = seat
 	seat.props.Occupant = actor.hum
 	actor.hum.props.Sit = true
 	actor.hum.props.Jump = false
@@ -599,8 +600,13 @@ end
 HG.RootPart = function(d: any)
 	return if d.actor then d.actor.root else d.parent and Instances.find(d.parent, "HumanoidRootPart", false)
 end
+-- staleSeatPart — ошибка движка (devforum.roblox.com/t/3657125): SeatPart остаётся и после того, как человек встал.
 HG.SeatPart = function(d: any)
-	return if d.actor then d.actor.seat else nil
+	local actor = d.actor
+	if not actor then
+		return nil
+	end
+	return actor.seat or (if d.world.engine.options.staleSeatPart then actor.lastSeat else nil)
 end
 HG.MoveDirection = function(d: any)
 	return if d.actor then d.actor.move else ZERO

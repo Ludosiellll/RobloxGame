@@ -1,5 +1,6 @@
 --!strict
--- Одно главное действие для большой кнопки. Условия те же, что проверит сервер, только без запаса.
+-- Одно главное действие для большой кнопки. Условия те же, что проверит сервер, только без запаса:
+-- кнопка обещает лишь то, что случится.
 local Config = require("./Config")
 local Geo = require("./Geo")
 local Hold = require("./Hold")
@@ -18,7 +19,7 @@ type PlayerView = Types.PlayerView
 local Offer = {}
 
 local large: { [string]: boolean } = {}
-for _, it in Layout.items do
+for _, it in Layout.loot do
 	large[it.id] = it.size == "large"
 end
 
@@ -62,7 +63,7 @@ local function inHold(s: Snapshot, p: PlayerView, x: number, y: number, z: numbe
 			return offer("pearl", "btn.pearl", i)
 		end
 	end
-	if Hold.swing(x, y, z) then
+	if (p.swing == nil or now >= p.swing) and Hold.swing(x, y, z) then
 		return offer("swing", "btn.swing")
 	end
 	return nil
@@ -132,17 +133,24 @@ function Offer.best(s: Snapshot, id: number, x: number, y: number, z: number, no
 	if rope then
 		return rope
 	end
-	if quiet and h.act == "yawn" and p.holds == nil and Reach.mouth(x, y, z, 0) then
+	if quiet and h.act == "yawn" and p.holds == nil and s.tea.divers < Config.tea.seats and Reach.mouth(x, y, z, 0) then
 		return offer("dive", "btn.dive", nil, true)
 	end
 	local host = around.host
+	local glows = h.belly and h.act ~= "inhale" and h.act ~= "sneeze"
 	if host then
-		if quiet and p.holds == "tea" and Reach.host(x, z, host.x, host.z, Config.tea.giveRange, 0) then
+		if h.thirsty and p.holds == "tea" and Reach.host(x, z, host.x, host.z, Config.tea.giveRange, 0) then
 			return offer("give", "btn.give")
 		end
-		if h.belly and h.act ~= "inhale" and h.act ~= "sneeze" and Reach.host(x, z, host.x, host.z, Config.hold.pepperRange, 0) then
+		if h.free and p.holds == "favour" and Reach.host(x, z, host.x, host.z, Config.favour.range, 0) then
+			return offer("serve", "btn.serve")
+		end
+		if glows and p.holds == "pepper" and Reach.host(x, z, host.x, host.z, Config.hold.pepperRange, 0) then
 			return offer("pepper", "btn.pepper", nil, true)
 		end
+	end
+	if glows and p.holds == nil and s.pepper.state == "table" and Reach.pepper(x, y, z, 0) then
+		return offer("pot", "btn.pot", nil, true)
 	end
 	-- пока ворота закрыты, у ванны нужнее складывать добычу, чем сидеть
 	if s.wheel.openAt ~= nil and s.tub.state ~= "arrived" and Reach.tub(x, z, s.tub.s, Config.tub.boardRange, 0) then
@@ -152,7 +160,7 @@ function Offer.best(s: Snapshot, id: number, x: number, y: number, z: number, no
 		return if p.turning then nil else offer("wheel", "btn.wheel", true)
 	end
 	if p.holds ~= nil then
-		if p.holds ~= "tea" and Reach.tub(x, z, s.tub.s, Config.quiet.depositRange, 0) then
+		if s.items[p.holds] ~= nil and Reach.tub(x, z, s.tub.s, Config.quiet.depositRange, 0) then
 			return offer("put", "btn.put")
 		end
 		return nil
@@ -164,7 +172,14 @@ function Offer.best(s: Snapshot, id: number, x: number, y: number, z: number, no
 	if item then
 		return item
 	end
-	if quiet and Reach.gong(x, y, z, 0) then
+	-- просимое — только когда брать больше нечего
+	local f = s.favour
+	if quiet and f and f.state == "wait" and Reach.favour(x, y, z, f.x, f.y, f.z, 0) then
+		return offer("fetch", "btn.fetch")
+	end
+	local g = s.run.gong
+	local struck = g ~= nil and table.find(g.by, id) ~= nil
+	if quiet and not struck and now - s.run.start >= Config.gong.minTime and Reach.gong(x, y, z, 0) then
 		return offer("gong", "btn.gong")
 	end
 	return nil

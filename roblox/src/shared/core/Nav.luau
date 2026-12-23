@@ -111,24 +111,28 @@ local function exact(x: number, z: number): boolean
 	return Layout.roomAt(x, z) ~= nil
 end
 
--- Ближайшее место, где он помещается. В той же комнате, а если задано room — в ней.
-function Nav.nearest(x: number, z: number, room: string?): Point?
-	local want = room or Layout.roomAt(x, z)
-	if exact(x, z) and Nav.free(x, z) and (want == nil or Layout.roomAt(x, z) == want) then
-		return { x = x, z = z }
-	end
+local function freeCell(x: number, z: number, room: string?): Point?
 	local best, bx, bz = math.huge, 0, 0
 	for gz = Z0, Z1 do
 		for gx = X0, X1 do
 			if grid[(gz - Z0) * W + gx - X0 + 1] then
 				local d = (gx - x) ^ 2 + (gz - z) ^ 2
-				if d < best and (want == nil or Layout.roomAt(gx, gz) == want) then
+				if d < best and (room == nil or Layout.roomAt(gx, gz) == room) then
 					best, bx, bz = d, gx, gz
 				end
 			end
 		end
 	end
 	return if best < math.huge then { x = bx, z = bz } else nil
+end
+
+-- Ближайшее место, где он помещается. В той же комнате, а если задано room — в ней.
+function Nav.nearest(x: number, z: number, room: string?): Point?
+	local want = room or Layout.roomAt(x, z)
+	if exact(x, z) and Nav.free(x, z) and (want == nil or Layout.roomAt(x, z) == want) then
+		return { x = x, z = z }
+	end
+	return freeCell(x, z, want)
 end
 
 local nodes = Layout.nav
@@ -209,6 +213,16 @@ function Nav.path(fx: number, fz: number, tx: number, tz: number, hallOnly: bool
 	local raw = route(fx, fz, goal.x, goal.z, room)
 	local out: { Point } = {}
 	local x, z, i = fx, fz, 1
+	if #raw == 0 then
+		-- таран и прыжок заносят его в щель, откуда не видно ни одной точки пути: сперва выбирается на свободное место
+		local open = freeCell(fx, fz, room or Layout.roomAt(fx, fz))
+		if open == nil then
+			return {}
+		end
+		raw = route(open.x, open.z, goal.x, goal.z, room)
+		x, z = open.x, open.z
+		table.insert(out, open)
+	end
 	while i <= #raw do
 		local far = i
 		for j = #raw, i + 1, -1 do
@@ -222,6 +236,41 @@ function Nav.path(fx: number, fz: number, tx: number, tz: number, hallOnly: bool
 	end
 	return out
 end
+
+local BAR = Config.host.radius + 3 -- ближе к проёму мимо него уже не протиснуться
+local FEET = 8
+
+-- Стоя здесь, он загородит проём или подножие лестницы.
+function Nav.bars(x: number, z: number): boolean
+	for _, d in Layout.doors do
+		local across, along = math.abs(x - d.x), math.abs(z - d.z)
+		if d.axis == "x" then
+			across, along = along, across
+		end
+		if across < BAR and along < Layout.doorWidth / 2 + R then
+			return true
+		end
+	end
+	for _, s in Layout.gallery.stairs do
+		local edge = if s.x0 < 0 then s.x1 else s.x0 -- на ступени заходят со стороны зала
+		if Geo.distance(x, z, edge, s.zBottom - 3) < FEET then
+			return true
+		end
+	end
+	return false
+end
+
+-- Где он может остановиться, никому не мешая: по комнатам. Коридоры узкие, в них он не стоит.
+local stands: { [string]: { Point } } = { hall = {}, galley = {}, study = {}, bedroom = {} }
+for x = X0, X1, 3 do
+	for z = Z0, Z1, 3 do
+		local list = stands[Layout.roomAt(x, z) or ""]
+		if list and Nav.free(x, z) and not Nav.bars(x, z) then
+			table.insert(list, { x = x, z = z })
+		end
+	end
+end
+Nav.stands = stands
 
 -- Сколько он пролетит по прямой до первой преграды, не больше max. (dx, dz) — единичный вектор.
 function Nav.reach(x: number, z: number, dx: number, dz: number, max: number): number

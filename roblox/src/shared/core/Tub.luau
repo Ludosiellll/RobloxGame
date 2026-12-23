@@ -70,7 +70,7 @@ function Tub.step(w: World, dt: number)
 			t.state = "waiting"
 			t.sailAt = w.now + C.waitForOthers
 		end
-		if n >= math.min(C.seats, Crew.active(w)) or w.now >= (t.sailAt or 0) then
+		if n >= math.min(C.seats, Crew.engaged(w)) or w.now >= (t.sailAt or 0) then
 			t.state = "sailing"
 			t.sailAt = nil
 		end

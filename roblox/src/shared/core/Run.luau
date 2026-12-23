@@ -3,6 +3,7 @@
 -- и рассылает snapshot и drain. Своих часов нет: время приходит аргументом.
 local Config = require("./Config")
 local Crew = require("./Crew")
+local Favour = require("./Favour")
 local Geo = require("./Geo")
 local Hold = require("./Hold")
 local Host = require("./Host")
@@ -27,7 +28,7 @@ export type Options = {
 	players: { PlayerInfo },
 	again: boolean,
 	test: boolean?,
-	unlocked: number?, -- до какого уровня можно выбрать следующий, по умолчанию level
+	unlocked: number?, -- уровень дома у тех, о ком не сказано отдельно, по умолчанию level
 }
 
 type World = Types.World
@@ -61,13 +62,15 @@ end
 
 local function add(w: World, info: PlayerInfo): Player
 	local p = Crew.newPlayer(info, freeSlot(w))
+	p.activeAt = w.now
 	table.insert(w.list, p)
 	w.players[p.id] = p
 	return p
 end
 
 function Run.new(o: Options): Run
-	local items, order = Crew.newItems()
+	local count = math.clamp(#o.players, 1, Config.maxPlayers)
+	local items, order = Crew.newItems(count)
 	local level = math.clamp(math.floor(o.level), 1, #Config.levels)
 	local buttons = Score.rule(level, "buttons", Config.quiet.buttons)
 	local w: World = {
@@ -77,14 +80,13 @@ function Run.new(o: Options): Run
 		rng = Rng.new(o.seed),
 		level = level,
 		next = level,
-		unlocked = math.max(level, o.unlocked or level),
 		test = o.test == true,
 		opened = o.now,
 		phase = "door",
 		start = o.now,
 		finish = o.now + (if o.again then Config.door.again else Config.door.first),
-		count = math.clamp(#o.players, 1, Config.maxPlayers),
-		starCount = math.clamp(#o.players, 1, Config.maxPlayers),
+		count = count,
+		starCount = count,
 		buttons = buttons,
 		buttonsMax = buttons,
 		bonus = false,
@@ -97,6 +99,8 @@ function Run.new(o: Options): Run
 		pearls = table.create(#Hold.pearls, false),
 		tea = { state = "brewing", at = o.now + Config.tea.first },
 		divers = 0,
+		pepper = { state = "table" },
+		favourAt = 0,
 		wheel = { progress = 0 },
 		water = { scale = 1 },
 		tub = { state = "parked", s = 0, v = 0 },
@@ -104,7 +108,9 @@ function Run.new(o: Options): Run
 		events = {},
 	}
 	for _, info in o.players do
-		Crew.respawn(w, add(w, info), "join")
+		local p = add(w, info)
+		p.unlocked = info.unlocked or math.max(level, o.unlocked or level)
+		Crew.respawn(w, p, "join")
 	end
 	return setmetatable({ w = w }, Run)
 end
@@ -179,8 +185,14 @@ local function inHouse(w: World, p: Player)
 			Crew.detach(w, p)
 		end
 	end
-	if p.turning and not Reach.wheel(p.x, p.y, p.z, 2) then
-		p.turning = false
+	local at = p.wheelAt
+	if p.turning and at then
+		if w.now - at.from <= Config.loud.wheelSettle + p.ping then
+			at.x, at.z = p.x, p.z -- нажал на бегу
+		end
+		if not Reach.wheel(p.x, p.y, p.z, 2) or Geo.distance(p.x, p.z, at.x, at.z) > Config.loud.wheelStep then
+			p.turning = false
+		end
 	end
 	if p.y >= Layout.gallery.bottom and not p.turning then
 		p.campFrom = p.campFrom or w.now
@@ -208,8 +220,28 @@ local function misplaced(w: World, p: Player): boolean
 	return true
 end
 
+-- Кто сдвинулся на шаг, тот играет. Перенос и толчок тоже считаем: лишние секунды никому не вредят.
+local function stir(w: World, p: Player)
+	if w.phase == "door" or p.state == "moving" or Geo.distance(p.x, p.z, p.stillX, p.stillZ) > Config.idle.step then
+		p.activeAt = w.now
+		p.stillX, p.stillZ = p.x, p.z
+	end
+end
+
+-- Чашку и перечницу не уносят насовсем: через 20 секунд они сами на столе. Перец без Сердца внутри не нужен сразу.
+local function giveBack(w: World, p: Player)
+	if p.holds ~= "tea" and p.holds ~= "pepper" then
+		return
+	end
+	if w.now - p.tookAt >= Config.carry.returnTime or (p.holds == "pepper" and not Crew.heartInside(w)) then
+		Crew.release(w, p)
+	end
+end
+
 local function stepPlayer(w: World, p: Player, input: Input?)
 	read(p, input)
+	stir(w, p)
+	giveBack(w, p)
 	if p.smile ~= nil and w.now >= p.smile then
 		p.smile = nil
 	end
@@ -254,6 +286,8 @@ local function startQuiet(w: World)
 	w.level = w.next
 	w.count = math.clamp(Crew.active(w), 1, Config.maxPlayers)
 	w.starCount = w.count
+	-- у двери могли войти и выйти: мелочь раскладываем по числу тех, кто вошёл в дом
+	w.items, w.order = Crew.newItems(w.count)
 	w.start = w.now
 	w.finish = w.now + Config.quiet.limit[w.count]
 	w.buttonsMax = Score.rule(w.level, "buttons", Config.quiet.buttons)
@@ -268,6 +302,7 @@ local function startLoud(w: World, reason: string)
 	w.finish = w.now + Config.loud.time
 	w.bonus = reason == "gong"
 	w.gong = nil
+	Favour.close(w)
 	w.water = { start = w.now, scale = if w.count == 1 then Config.loud.soloWaterScale else 1 }
 	w.wheel.freeAt = w.now + Config.loud.wheelFreeAt
 	Crew.emit(w, "loud", { reason = reason })
@@ -285,8 +320,8 @@ local function startLoud(w: World, reason: string)
 		p.alarm = nil
 		p.smile = nil
 		p.seen = 0
-		if p.holds == "tea" then
-			p.holds = nil
+		if p.holds == "tea" or p.holds == "pepper" then
+			Crew.release(w, p)
 		end
 		if p.holdFinish ~= nil then
 			p.holdFinish = math.min(p.holdFinish, w.now + Config.hold.limitWhenLoud)
@@ -323,16 +358,23 @@ local function finish(w: World, win: boolean)
 		level = w.level,
 	})
 	local coins = {}
+	local opened: number? = nil
 	for _, p in w.list do
 		if p.state ~= "wait" then
 			p.stats.coins = score.coins
 			coins[tostring(p.id)] = score.coins
+			local n = Score.unlocked(p.unlocked, w.level, score.stars)
+			if n > p.unlocked then
+				p.unlocked = n
+				opened = n
+			end
 		end
 	end
+	-- открытый уровень выбирается сам: иначе «Ещё раз» молча повторит старый
+	w.next = math.min(opened or w.next, Crew.cap(w))
 	w.phase = "result"
 	w.start = w.now
 	w.finish = nil
-	w.unlocked = Score.unlocked(w.unlocked, w.level, score.stars)
 	w.result = {
 		win = win,
 		sum = score.sum,
@@ -341,6 +383,7 @@ local function finish(w: World, win: boolean)
 		coins = coins,
 		again = {},
 		finish = w.now + (if w.test then Config.result.waitInTest else Config.result.time),
+		opened = opened,
 	}
 	Crew.emit(w, "result")
 	for _, p in w.list do
@@ -359,7 +402,7 @@ local function finish(w: World, win: boolean)
 	end
 	w.host.attack = nil
 	w.host.sneezeAt = nil
-	Host.setAct(w, "wave")
+	Host.setAct(w, if win then "grabmiss" else "farewell")
 end
 
 local function stepWheel(w: World, before: number, dt: number)
@@ -382,8 +425,11 @@ local function stepWheel(w: World, before: number, dt: number)
 	if n == 0 then
 		return
 	end
+	-- остался один (второй ушёл или замер) — крутит быстро, как одиночка
 	local t = Config.loud.wheelTime
-	wheel.progress = math.min(1, wheel.progress + dt / (if w.count == 1 then t.solo elseif n == 1 then t.one else t.many))
+	local alone = w.count == 1 or Crew.engaged(w) <= 1
+	local seconds = if alone then t[1] elseif n == 1 then t[w.count] * Config.loud.wheelLone else t[w.count]
+	wheel.progress = math.min(1, wheel.progress + dt / seconds)
 	if wheel.progress >= 1 - 1e-6 then
 		wheel.progress = 1
 		wheel.openAt = w.now
@@ -465,6 +511,7 @@ function Run.press(self: Run, now: number, id: number, action: string, arg: any?
 	if finite(now - w.stepped) and now > w.now and now - w.stepped < 1 then
 		w.now = now
 	end
+	p.activeAt = w.now
 	return Press.act(w, p, action, arg)
 end
 
@@ -484,6 +531,9 @@ function Run.join(self: Run, now: number, info: PlayerInfo)
 		p.move = nil
 		p.state = "wait"
 	end
+	if w.phase == "result" then
+		w.next = math.min(w.next, Crew.cap(w))
+	end
 end
 
 function Run.leave(self: Run, now: number, id: number)
@@ -498,6 +548,9 @@ function Run.leave(self: Run, now: number, id: number)
 	if w.gong then
 		w.gong.votes[id] = nil
 	end
+	if w.phase == "result" then
+		w.next = math.min(w.next, Crew.cap(w))
+	end
 end
 
 function Run.fell(self: Run, now: number, id: number)
@@ -509,6 +562,9 @@ function Run.fell(self: Run, now: number, id: number)
 	if p.state == "hold" then
 		hiccupOut(w, p)
 		return
+	end
+	if w.phase == "quiet" and p.alarm ~= nil then
+		Host.flee(w, p)
 	end
 	if p.move ~= nil and p.move.after == "hold" then
 		-- упал по дороге внутрь: повторяем перенос
@@ -549,6 +605,7 @@ local function playerView(p: Player): Types.PlayerView
 		rope = if r then { finish = r.finish, need = r.need, have = r.have } else nil,
 		turning = if p.turning then true else nil,
 		cutting = if p.cut then true else nil,
+		swing = p.swingUntil,
 		newcomer = p.newcomer,
 	}
 end
@@ -585,7 +642,16 @@ function Run.snapshot(self: Run): Snapshot
 	for _, got in w.pearls do
 		sum += if got then Config.hold.pearlValue else 0
 	end
-	local g, r = w.gong, w.result
+	local g, r, f = w.gong, w.result, w.favour
+	local voted: { number } = {}
+	if g then
+		for id in g.votes do
+			table.insert(voted, id)
+		end
+		table.sort(voted)
+	end
+	local tea: any = table.clone(w.tea)
+	tea.divers = w.divers
 	return {
 		run = {
 			id = w.seed,
@@ -594,10 +660,12 @@ function Run.snapshot(self: Run): Snapshot
 			finish = w.finish,
 			level = w.level,
 			next = w.next,
+			cap = Crew.cap(w),
 			count = w.count,
+			active = Crew.engaged(w),
 			buttons = w.buttons,
 			buttonsMax = w.buttonsMax,
-			gong = if g then { have = Press.votes(w), need = Press.votesNeeded(w), finish = g.from + Config.gong.voteWindow } else nil,
+			gong = if g then { have = Press.votes(w), need = Press.votesNeeded(w), finish = g.from + Config.gong.voteWindow, by = voted } else nil,
 			bonus = w.bonus,
 			stage = w.stage,
 		},
@@ -610,12 +678,18 @@ function Run.snapshot(self: Run): Snapshot
 			range = Host.range(w),
 			belly = Crew.heartInside(w),
 			target = h.target,
+			side = h.lookSide,
 			attack = if h.attack then table.clone(h.attack) else nil,
+			why = h.why,
+			free = Host.free(w),
+			thirsty = Host.thirsty(w),
 		},
 		players = players,
 		items = items,
 		pearls = table.clone(w.pearls),
-		tea = table.clone(w.tea),
+		tea = tea,
+		pepper = table.clone(w.pepper),
+		favour = if f then table.clone(f) else nil,
 		wheel = { freeAt = w.wheel.freeAt, progress = round(w.wheel.progress, 100), turning = turning, openAt = w.wheel.openAt },
 		water = table.clone(w.water),
 		tub = { state = w.tub.state, s = round(w.tub.s, 100), v = round(w.tub.v, 100), seats = seats, sum = sum },
@@ -628,6 +702,7 @@ function Run.snapshot(self: Run): Snapshot
 				coins = r.coins,
 				again = table.clone(r.again),
 				finish = r.finish,
+				opened = r.opened,
 			}
 			else nil,
 	}

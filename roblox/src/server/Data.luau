@@ -5,6 +5,7 @@
 local DataStoreService = game:GetService("DataStoreService")
 
 local Config = require("@game/ReplicatedStorage/Shared/core/Config")
+local Layout = require("@game/ReplicatedStorage/Shared/core/Layout")
 local Score = require("@game/ReplicatedStorage/Shared/core/Score")
 
 -- stars: номер уровня строкой → три звезды, взятые хоть раз. level — самый высокий открытый.
@@ -23,6 +24,12 @@ local Data = {}
 local STORE = "RobTheMonster_v1"
 local TRIES = 3
 local CLOSE_WAIT = 25
+
+-- На полке место только трофеям: мелочь для компании приносит монеты, но в сохранение не попадает.
+local TROPHY: { [string]: boolean } = { heart = true }
+for _, item in Layout.items do
+	TROPHY[item.id] = true
+end
 
 local store: DataStore? = nil
 local slots: { [Player]: Slot } = {}
@@ -57,7 +64,7 @@ function Data.sanitize(raw: any): Profile
 	out.newcomer = raw.newcomer ~= false
 	if type(raw.shelf) == "table" then
 		for id, n in raw.shelf do
-			if type(id) == "string" and Score.price(id) > 0 and count(n) > 0 then
+			if TROPHY[id] and count(n) > 0 then
 				out.shelf[id] = count(n)
 			end
 		end
@@ -201,7 +208,13 @@ function Data.finish(player: Player, level: number, win: boolean, items: { strin
 	p.runs += 1
 	p.newcomer = false
 	if win then
-		p.shelf = Score.addShelf(p.shelf, items)
+		local trophies: { string } = {}
+		for _, id in items do
+			if TROPHY[id] then
+				table.insert(trophies, id)
+			end
+		end
+		p.shelf = Score.addShelf(p.shelf, trophies)
 	end
 	p.level = Score.unlocked(p.level, level, stars)
 	local old = p.stars[tostring(level)] or { false, false, false }

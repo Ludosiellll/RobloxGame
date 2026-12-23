@@ -5,6 +5,9 @@
 
 export type Box = { id: string, x: number, z: number, sx: number, sz: number, y0: number, y1: number }
 export type Item = { id: string, size: "small" | "medium" | "large", room: string, x: number, z: number, y: number, open: number }
+-- from — с какого числа игроков вещь лежит в доме
+export type Extra = { id: string, size: "small" | "medium" | "large", room: string, x: number, z: number, y: number, open: number, from: number }
+export type Favour = { id: string, chore: string, room: string, x: number, y: number, z: number }
 export type Chore = { id: string, room: string, x: number, z: number, yaw: number, time: number, gaze: boolean }
 export type Node = { id: string, x: number, z: number, to: { string } }
 
@@ -165,6 +168,40 @@ local items: { Item } = {
 	{ id = "safe", size = "large", room = "galley", x = 48, z = -8, y = 0, open = 4 },
 }
 Layout.items = items
+
+-- Мелочь для компании: на полку трофеев не идёт. Компас и портрет — на галерее, дорогу к колесу узнают до воды.
+local extras: { Extra } = {
+	{ id = "compass", size = "small", room = "hall", x = -6.5, z = -21, y = 17, open = 0, from = 1 },
+	{ id = "candle", size = "small", room = "corridorWest", x = -43, z = -39.5, y = 0, open = 1, from = 2 },
+	{ id = "mug", size = "small", room = "study", x = -53, z = 4.5, y = 0, open = 2, from = 2 },
+	{ id = "globe", size = "medium", room = "study", x = -35.5, z = 5, y = 0, open = 4, from = 2 },
+	{ id = "duck", size = "small", room = "hall", x = -20, z = 21, y = 0, open = 0, from = 3 },
+	{ id = "herring", size = "small", room = "hall", x = -16, z = -12.5, y = 0, open = 3, from = 3 },
+	{ id = "portrait", size = "medium", room = "hall", x = -29.5, z = -9, y = 17, open = 2, from = 3 },
+	{ id = "jam", size = "small", room = "galley", x = 43.5, z = 5.5, y = 0, open = 1, from = 4 },
+	{ id = "boot", size = "small", room = "bedroom", x = 16.5, z = -28, y = 0, open = 3, from = 4 },
+	{ id = "lantern", size = "medium", room = "corridorEast", x = 30, z = -39.5, y = 0, open = 1, from = 4 },
+}
+Layout.extras = extras
+
+-- Всё, что можно унести, кроме Сердца: и трофеи, и мелочь.
+local loot: { Item | Extra } = {}
+for _, it in items do
+	table.insert(loot, it)
+end
+for _, it in extras do
+	table.insert(loot, it)
+end
+Layout.loot = loot
+
+-- Что хозяин просит подать за делом. Лежит в другой комнате: за этим надо сходить.
+local favours: { Favour } = {
+	{ id = "salt", chore = "soup", room = "hall", x = -5, y = 4, z = -11.5 },
+	{ id = "key", chore = "clock", room = "study", x = -47.5, y = 6.4, z = 2.5 },
+	{ id = "cloth", chore = "telescope", room = "galley", x = 36, y = 7, z = 4.5 },
+	{ id = "pillow", chore = "bed", room = "hall", x = 20.5, y = 4, z = -10.5 },
+}
+Layout.favours = favours
 
 local chores: { Chore } = {
 	{ id = "tea", room = "hall", x = 0, z = 5, yaw = 0, time = 7, gaze = true },

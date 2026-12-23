@@ -39,10 +39,16 @@ color.dim = Color3.fromRGB(110, 98, 94) -- пустое место, погасш
 color.dimDark = Color3.fromRGB(84, 73, 74)
 Ink.color = color
 
--- Рукописный шрифт с кириллицей из каталога Roblox. Не загрузился — встроенный, тоже с кириллицей.
-local HAND = "rbxassetid://12187369802"
-local SPARE = "rbxasset://fonts/families/Merriweather.json"
-local face = Font.new(HAND, Enum.FontWeight.Bold)
+-- M PLUS Rounded 1c ExtraBold: надпись жирным фломастером, русские буквы печатные — «т» не похожа на «m».
+-- Проверено 23.12.2026: asset 12188570269, тип FontFamily, автор Roblox, есть начертание Extra Bold
+-- (economy.roblox.com/v2/assets/12188570269/details; ID — из объявления devforum «Fonts in Creator Marketplace + 81 New Fonts»).
+-- Кириллица: в описании asset версия шрифта 1.059.20150529, в файле этой же версии из Google Fonts есть все 66 русских букв.
+-- Рукописных печатных с кириллицей в каталоге нет: Caveat пишет «т» как «m», Amatic SC — только заглавные,
+-- Comic Neue, Fuzzy Bubbles, Patrick Hand и Kalam — без кириллицы.
+local HAND = "rbxassetid://12188570269"
+-- Запасной лежит в самом клиенте (content/fonts/SourceSansPro-Bold.ttf, все 66 букв) и почти той же ширины.
+local SPARE = "rbxasset://fonts/families/SourceSansPro.json"
+local face = Font.new(HAND, Enum.FontWeight.ExtraBold)
 local labels: { TextLabel } = {}
 
 function Ink.loadFont()
@@ -130,8 +136,14 @@ local function lines(mark: Mark, scale: number): { Shape.Contour }
 	return out
 end
 
--- Нарисовать картинку в рамку. paint меняет цвета по имени: одна и та же вещь бывает бронзовой и золотой.
-function Ink.paint(holder: Frame, picture: Picture, scale: number, paint: { [string]: string }?)
+-- Откуда брать части рисунка: новые или уже заведённые.
+type Maker = {
+	block: (tint: Color3, x: number, y: number, w: number, h: number, z: number) -> (),
+	disc: (tint: Color3, cx: number, cy: number, r: number, z: number) -> (),
+	path: (tint: Color3, width: number, z: number, line: Line) -> (),
+}
+
+local function render(make: Maker, picture: Picture, scale: number, paint: { [string]: string }?)
 	local z = 0
 	local function tint(name: string): Color3
 		return assert(color[if paint then paint[name] or name else name], name)
@@ -153,12 +165,12 @@ function Ink.paint(holder: Frame, picture: Picture, scale: number, paint: { [str
 			z += 1
 			local r = mark.round
 			if r and (r[4] or r[3]) == r[3] then
-				Ink.disc(holder, tint(mark.fill), r[1] * scale, r[2] * scale, r[3] * scale, z)
+				make.disc(tint(mark.fill), r[1] * scale, r[2] * scale, r[3] * scale, z)
 			else
 				for _, s in Shape.strips(top, bottom, row, function(y)
 					return Shape.spans(bodies, y)
 				end) do
-					Ink.block(holder, tint(mark.fill), s.x, s.y, s.w, s.h, z)
+					make.block(tint(mark.fill), s.x, s.y, s.w, s.h, z)
 				end
 			end
 			if mark.shade then
@@ -172,14 +184,14 @@ function Ink.paint(holder: Frame, picture: Picture, scale: number, paint: { [str
 				for _, s in Shape.strips(top, bottom, row, function(y)
 					return Shape.minus(Shape.spans(bodies, y), Shape.spans(edge, y))
 				end) do
-					Ink.block(holder, tint(mark.shade), s.x, s.y, s.w, s.h, z)
+					make.block(tint(mark.shade), s.x, s.y, s.w, s.h, z)
 				end
 				-- граница тени без контура, ступеньки полосок закрываем линией того же цвета
 				if scale > 0.4 then
 					z += 1
 					for _, line in edge do
 						for _, run in Shape.inside(Shape.resample(line, true, 2), bodies) do
-							Ink.path(holder, tint(mark.shade), row + 0.5, z, Shape.thin(run))
+							make.path(tint(mark.shade), row + 0.5, z, Shape.thin(run))
 						end
 					end
 				end
@@ -188,18 +200,129 @@ function Ink.paint(holder: Frame, picture: Picture, scale: number, paint: { [str
 		if mark.bar then
 			z += 1
 			for _, c in contours do
-				Ink.path(holder, tint(mark.color or "ink"), mark.bar * scale, z, Shape.thin(Shape.resample(c.points, c.closed, 4)))
+				make.path(tint(mark.color or "ink"), mark.bar * scale, z, Shape.thin(Shape.resample(c.points, c.closed, 4)))
 			end
 		end
 		if mark.ink then
 			z += 1
 			for _, c in contours do
 				for _, stroke in Shape.ink(c.points, c.closed, pen(mark.ink, scale), index * 1.7) do
-					Ink.path(holder, tint(mark.color or "ink"), stroke.width, z, stroke.points)
+					make.path(tint(mark.color or "ink"), stroke.width, z, stroke.points)
 				end
 			end
 		end
 	end
+end
+
+-- Нарисовать картинку в рамку. paint меняет цвета по имени: одна и та же вещь бывает бронзовой и золотой.
+function Ink.paint(holder: Frame, picture: Picture, scale: number, paint: { [string]: string }?)
+	render({
+		block = function(tint, x, y, w, h, z)
+			Ink.block(holder, tint, x, y, w, h, z)
+		end,
+		disc = function(tint, cx, cy, r, z)
+			Ink.disc(holder, tint, cx, cy, r, z)
+		end,
+		path = function(tint, width, z, line)
+			Ink.path(holder, tint, width, z, line)
+		end,
+	}, picture, scale, paint)
+end
+
+-- Лист, который перерисовывают на тех же частях: бирки под текст, рамка снимка. Новые заводятся, только когда не хватает.
+export type Sheet = { holder: Frame, blocks: { Frame }, discs: { Frame }, paths: { Path2D } }
+
+function Ink.sheet(parent: Instance, name: string, z: number): Sheet
+	return { holder = Ink.holder(parent, name, 0, 0, 1, 1, z), blocks = {}, discs = {}, paths = {} }
+end
+
+-- Рисует теми частями, что уже есть; лишние прячет finish.
+local function reuse(sheet: Sheet): (Maker, () -> ())
+	local holder = sheet.holder
+	local blocks, discs, paths = 0, 0, 0
+	local maker: Maker = {
+		block = function(tint, x, y, bw, bh, z)
+			blocks += 1
+			local f = sheet.blocks[blocks]
+			if f then
+				f.BackgroundColor3, f.Position, f.Size, f.ZIndex, f.Visible = tint, UDim2.fromOffset(x, y), UDim2.fromOffset(bw, bh), z, true
+			else
+				sheet.blocks[blocks] = Ink.block(holder, tint, x, y, bw, bh, z)
+			end
+		end,
+		disc = function(tint, cx, cy, r, z)
+			discs += 1
+			local f = sheet.discs[discs]
+			if f then
+				f.BackgroundColor3, f.ZIndex, f.Visible = tint, z, true
+				f.Position, f.Size = UDim2.fromOffset(math.round(cx - r), math.round(cy - r)), UDim2.fromOffset(math.round(r * 2), math.round(r * 2))
+			else
+				sheet.discs[discs] = Ink.disc(holder, tint, cx, cy, r, z)
+			end
+		end,
+		path = function(tint, width, z, line)
+			paths += 1
+			local p = sheet.paths[paths]
+			if p then
+				p.Color3, p.Thickness, p.ZIndex, p.Visible = tint, width, z, true
+				Ink.setLine(p, line)
+			else
+				sheet.paths[paths] = Ink.path(holder, tint, width, z, line)
+			end
+		end,
+	}
+	return maker, function()
+		for i = blocks + 1, #sheet.blocks do
+			sheet.blocks[i].Visible = false
+		end
+		for i = discs + 1, #sheet.discs do
+			sheet.discs[i].Visible = false
+		end
+		for i = paths + 1, #sheet.paths do
+			sheet.paths[i].Visible = false
+		end
+	end
+end
+
+function Ink.redraw(sheet: Sheet, w: number, h: number, picture: Picture, scale: number)
+	sheet.holder.Size = UDim2.fromOffset(math.ceil(w), math.ceil(h))
+	local maker, finish = reuse(sheet)
+	render(maker, picture, scale)
+	finish()
+end
+
+-- Бумажка по готовому контуру из пары десятков точек. Обычный рисунок того же размера в десять раз дороже,
+-- а бирка с репликой меняется прямо во время игры. hole — дырочка: x, y, радиус.
+function Ink.slip(sheet: Sheet, w: number, h: number, line: Line, depth: number, width: number, hole: { number }?)
+	sheet.holder.Size = UDim2.fromOffset(math.ceil(w), math.ceil(h))
+	local maker, finish = reuse(sheet)
+	local _, top, _, bottom = Shape.bounds(line)
+	local body, lit = { line }, { Shape.transform(line, 1, 0, -depth) }
+	for _, s in Shape.strips(top, bottom, 2, function(y)
+		return Shape.spans(body, y)
+	end) do
+		maker.block(color.cream, s.x, s.y, s.w, s.h, 1)
+	end
+	-- тень тоньше полоски: на почти ровном крае ступеньки в две точки заметны
+	for _, s in Shape.strips(bottom - depth * 2, bottom, 1, function(y)
+		return Shape.minus(Shape.spans(body, y), Shape.spans(lit, y))
+	end) do
+		maker.block(color.creamDark, s.x, s.y, s.w, s.h, 2)
+	end
+	local thin = width * 0.62
+	local heavy = Shape.offset(line, true, function(nx, ny, _)
+		return width * 0.56 * math.max(0, nx * 0.55 + ny * 0.83)
+	end)
+	for _, edge in { line, heavy } do
+		local ring = table.clone(edge)
+		table.move(edge, 1, 4, #ring + 1, ring) -- конец заходит на начало, чтобы не было шва
+		maker.path(color.ink, thin, 3, ring)
+	end
+	if hole then
+		maker.disc(color.ink, hole[1], hole[2], hole[3] * 1.35, 4)
+		maker.disc(color.leather, hole[1], hole[2], hole[3], 5)
+	end
+	finish()
 end
 
 -- Картинка 100 × 100 с левым верхним углом в (x, y).

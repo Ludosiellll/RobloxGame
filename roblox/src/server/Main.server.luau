@@ -14,10 +14,7 @@ local Placeholder = require("./Placeholder")
 for name, value in Look.lighting do
 	(Lighting :: any)[name] = value
 end
-local world, bare = Build.start()
-if bare then
-	Placeholder.start(world)
-end
+Placeholder.start(Build.start())
 Net.start()
 Data.start()
 Game.start()

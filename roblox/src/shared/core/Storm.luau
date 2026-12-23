@@ -29,12 +29,13 @@ local WARN: { [string]: number } = { slam = A.slam.warn, rope = A.rope.warn, ram
 local GALLERY = Layout.gallery.bottom
 local FLOAT = 4 -- на столько его тело ниже поверхности
 local LEAVE_ROOMS = 6.5 -- выше этой воды он не заходит в боковые комнаты: в двери уже не пройти
+local STEP_BACK = 0.5 -- шагом такой длины ищем, где остановиться
 local MOUTH = { x = 0, z = 5 } -- отсюда он выходит на линию ванны
 local RAIL_START = MOUTH.z - Layout.rail[1][2]
 
 local function gap(w: World): number
 	local range = Score.rule(w.level, "gap", A.gap)
-	return Rng.range(w.rng, range[1], range[2]) * (if w.count == 1 then A.soloGapScale else 1)
+	return Rng.range(w.rng, range[1], range[2]) * A.gapScale[w.count]
 end
 
 local function rest(w: World, act: string, seconds: number, target: number?)
@@ -49,8 +50,14 @@ local function rest(w: World, act: string, seconds: number, target: number?)
 	end
 end
 
+-- Промах он признаёт вслух, попадание — нет.
+local function after(w: World)
+	rest(w, if w.host.landed then "idle" else "miss", A.recover)
+end
+
 function Storm.start(w: World)
 	local h = w.host
+	h.stillFrom = w.now
 	for _, id in h.carry do
 		local item = w.items[id]
 		Crew.place(w, item, "shelf", item.home.x, item.home.y, item.home.z)
@@ -58,11 +65,10 @@ function Storm.start(w: World)
 	h.carry = {}
 	h.drink = false
 	h.grab = nil
-	h.teach = nil
 	h.hiccupAt = nil
 	h.raged = false
 	Walk.stop(h)
-	if h.act ~= "inhale" and h.act ~= "sneeze" then
+	if h.act ~= "inhale" and h.act ~= "sneeze" and not Nav.bars(h.x, h.z) then
 		Storm.rage(w)
 	end
 end
@@ -113,7 +119,7 @@ end
 
 local function chooseKind(w: World, p: Player): "slam" | "rope" | "ram"
 	local h = w.host
-	if onGallery(p) then
+	if onGallery(p) or (h.dry >= A.dry and p.state ~= "tub") then
 		return "rope"
 	end
 	local r = Rng.next(w.rng)
@@ -121,7 +127,7 @@ local function chooseKind(w: World, p: Player): "slam" | "rope" | "ram"
 	if p.state == "tub" then
 		kind = if r < 0.6 then "slam" else "ram"
 	else
-		kind = if r < 0.4 then "slam" elseif r < 0.65 then "rope" else "ram"
+		kind = if r < A.share.slam then "slam" elseif r < A.share.slam + A.share.ram then "ram" else "rope"
 	end
 	-- три раза подряд одно и то же не бьёт
 	if kind == h.lastKind and h.repeats >= 2 then
@@ -137,6 +143,23 @@ local function wallBetween(ax: number, az: number, bx: number, bz: number): bool
 		end
 	end
 	return false
+end
+
+-- Докуда он прыгнет или пролетит по прямой, чтобы не остаться в проёме. В глубокой воде — не дальше зала:
+-- под притолоку он уже не проходит. Второе значение — остановит ли его стена.
+local function stretch(w: World, dx: number, dz: number, max: number): (number, boolean)
+	local h = w.host
+	local free = Nav.reach(h.x, h.z, dx, dz, max)
+	local go = free
+	local hall = Water.level(w.water, w.now) >= LEAVE_ROOMS and Layout.roomAt(h.x, h.z) == "hall"
+	while go > 0 do
+		local x, z = h.x + dx * go, h.z + dz * go
+		if not Nav.bars(x, z) and (not hall or Layout.roomAt(x, z) == "hall") then
+			break
+		end
+		go = math.max(0, go - STEP_BACK)
+	end
+	return go, go == free and free < max - 0.1
 end
 
 -- Достанет ли отсюда. Заодно длина чистого пути по прямой.
@@ -155,13 +178,13 @@ local function canHit(w: World, kind: string, p: Player): (boolean, number)
 		if d > 26 then
 			return false, 0
 		end
-		local free = Nav.reach(h.x, h.z, dx / d, dz / d, d)
+		local free = stretch(w, dx / d, dz / d, d)
 		return free >= d - math.max(slack, 7), free
 	end
 	if d > A.ram.length - 6 then
 		return false, 0
 	end
-	local free = Nav.reach(h.x, h.z, dx / d, dz / d, d)
+	local free = stretch(w, dx / d, dz / d, A.ram.length)
 	return free >= d - slack, free
 end
 
@@ -175,6 +198,8 @@ local function begin(w: World, kind: "slam" | "rope" | "ram", x: number, z: numb
 	h.seq += 1
 	h.done = {}
 	h.struck = false
+	h.landed = false
+	h.dry = if kind == "rope" then 0 else h.dry + 1
 	local a: Attack = {
 		kind = kind,
 		x = x,
@@ -192,8 +217,23 @@ local function begin(w: World, kind: "slam" | "rope" | "ram", x: number, z: numb
 	Crew.emit(w, "attack", { attack = table.clone(a) })
 end
 
+local function farFromSpot(h: Host): boolean
+	return h.spot.hits == 0 or Geo.distance(h.x, h.z, h.spot.x, h.spot.z) >= A.moveAway
+end
+
+-- С этого места ещё можно бить: не проём, не третий удар подряд отсюда и он не застоялся.
+local function settled(w: World): boolean
+	local h = w.host
+	return (h.spot.hits < h.spot.most or farFromSpot(h)) and w.now - h.stillFrom <= A.still and not Nav.bars(h.x, h.z)
+end
+
 local function launch(w: World, kind: "slam" | "rope" | "ram", p: Player, free: number)
 	local h = w.host
+	if farFromSpot(h) then
+		h.spot = { x = h.x, z = h.z, hits = 1, most = Rng.int(w.rng, A.sameSpot) }
+	else
+		h.spot.hits += 1
+	end
 	local dx, dz = p.x - h.x, p.z - h.z
 	local d = math.max(0.01, math.sqrt(dx * dx + dz * dz))
 	local yaw = if d > 0.5 then Geo.yawTo(dx, dz) else h.yaw
@@ -204,7 +244,9 @@ local function launch(w: World, kind: "slam" | "rope" | "ram", p: Player, free: 
 		begin(w, kind, h.x, h.z, yaw, A.rope.length, p.id)
 	else
 		local fx, fz = Geo.forward(yaw)
-		begin(w, kind, h.x, h.z, yaw, Nav.reach(h.x, h.z, fx, fz, A.ram.length), p.id)
+		local len, crash = stretch(w, fx, fz, A.ram.length)
+		h.crash = crash
+		begin(w, kind, h.x, h.z, yaw, len, p.id)
 	end
 end
 
@@ -217,6 +259,7 @@ local function knock(w: World, p: Player, dx: number, dz: number)
 	if d < 0.1 then
 		dx, dz, d = 0, 1, 1
 	end
+	w.host.landed = true
 	Crew.release(w, p)
 	p.turning = false
 	p.cut = nil
@@ -301,6 +344,7 @@ local function strike(w: World, a: Attack)
 	w.host.struck = true
 	Crew.emit(w, "boom", { kind = a.kind, x = a.x, z = a.z })
 	if a.kind ~= "rope" and hitsTub(w, a) then
+		w.host.landed = true
 		Tub.spill(w)
 	end
 end
@@ -334,7 +378,7 @@ local function reel(w: World, a: Attack)
 		end
 	end
 	if best == nil then
-		rest(w, "idle", A.recover)
+		after(w)
 		return
 	end
 	local p = best :: Player
@@ -376,10 +420,14 @@ local function runAttack(w: World, a: Attack, dt: number)
 	if a.kind == "rope" and w.now > a.hit + A.latencyMax then
 		reel(w, a)
 	elseif a.kind == "slam" and w.now >= a.hit + (A.slam.ringTo - A.slam.radius) / A.slam.ringSpeed + A.latencyMax then
-		rest(w, "idle", A.recover)
+		after(w)
 	elseif a.kind == "ram" and w.now >= a.hit + a.len / A.ram.speed + A.latencyMax then
-		local crashed = a.len < A.ram.length - 0.1
-		rest(w, if crashed then "stun" else "idle", if crashed then A.ram.stunned else A.recover)
+		if h.crash then
+			rest(w, "stun", A.ram.stunned)
+			h.why = "wall"
+		else
+			after(w)
+		end
 	end
 end
 
@@ -389,6 +437,7 @@ function Storm.free(w: World, p: Player, by: number?)
 	p.rope = nil
 	p.safe = w.now + A.knockdown
 	rest(w, "stun", 1)
+	w.host.why = "rope"
 	Crew.emit(w, "free", { id = p.id, by = by })
 end
 
@@ -397,7 +446,7 @@ local function swallow(w: World, p: Player)
 	Crew.release(w, p)
 	Crew.enterHold(w, p, "swallow", Hold.swallowed(p.slot), Config.hold.limit)
 	p.bellAt = w.now + Config.hold.bellLockSwallowed
-	rest(w, "idle", A.recover)
+	rest(w, "gulp", A.gulp)
 end
 
 local function ropes(w: World)
@@ -433,15 +482,51 @@ local function swimSpeed(w: World): number
 	return if Water.at(w.water, w.now, h.x, h.z) - floor >= C.swimDepth then C.swim else C.land
 end
 
-local function wander(w: World, x: number, z: number, deep: boolean)
-	local h = w.host
-	for _ = 1, 6 do
-		local n = Layout.nav[Rng.int(w.rng, #Layout.nav)]
-		local d = Geo.distance(n.x, n.z, x, z)
-		if Layout.roomAt(n.x, n.z) == "hall" and d < 34 and Geo.distance(n.x, n.z, h.x, h.z) > 6 then
-			Walk.go(h, n.x, n.z, deep)
-			return
+local function standsIn(room: string?): { Types.Point }
+	return if room ~= nil and Nav.stands[room] ~= nil then Nav.stands[room] else Nav.stands.hall
+end
+
+local function nearestStand(room: string?, x: number, z: number): Types.Point
+	local list = standsIn(room)
+	local best, bestD = list[1], math.huge
+	for _, s in list do
+		local d = Geo.distance(s.x, s.z, x, z)
+		if d < bestD then
+			best, bestD = s, d
 		end
+	end
+	return best
+end
+
+-- К цели. Если она в проёме или у лестницы — встаёт рядом, дорогу не загораживает.
+local function approach(w: World, prey: Player, deep: boolean)
+	local goal: Types.Point = prey
+	if Nav.bars(prey.x, prey.z) then
+		goal = nearestStand(if deep then "hall" else Layout.roomAt(prey.x, prey.z), prey.x, prey.z)
+	end
+	Walk.go(w.host, goal.x, goal.z, deep)
+end
+
+-- Переплывает туда, где можно остановиться и откуда видно цель: каждый раз в новое место.
+local function wander(w: World, prey: Player?, deep: boolean)
+	local h = w.host
+	local room = if prey and not deep and not onGallery(prey) then Layout.roomAt(prey.x, prey.z) else nil
+	local list = standsIn(room)
+	local best: Types.Point? = nil
+	local bestCost = math.huge
+	for _ = 1, 8 do
+		local s = list[Rng.int(w.rng, #list)]
+		local cost = math.max(0, A.moveAway + 1 - Geo.distance(s.x, s.z, h.spot.x, h.spot.z)) * 4
+		cost += math.max(0, A.moveAway - Geo.distance(s.x, s.z, h.x, h.z)) + math.max(0, Geo.distance(s.x, s.z, h.x, h.z) - 24)
+		if prey then
+			cost += math.max(0, Geo.distance(s.x, s.z, prey.x, prey.z) - 28)
+		end
+		if cost < bestCost then
+			best, bestCost = s, cost
+		end
+	end
+	if best then
+		Walk.go(h, best.x, best.z, deep)
 	end
 end
 
@@ -467,10 +552,10 @@ local function hunt(w: World, dt: number, level: number)
 	if prey then
 		local free: number
 		ready, free = canHit(w, h.kind, prey)
-		if w.now >= h.nextAttack then
+		if w.now >= h.nextAttack and settled(w) then
 			if not ready and w.now >= h.nextAttack + 2 then
 				-- долго не может подобраться: бьёт тем, что достаёт
-				for _, kind in { "slam", "ram", "rope" } do
+				for _, kind in if h.dry >= A.dry then { "rope", "slam", "ram" } else { "slam", "ram", "rope" } do
 					ready, free = canHit(w, kind, prey)
 					if ready and not (onGallery(prey) and kind ~= "rope") and not (prey.state == "tub" and kind == "rope") then
 						h.kind = kind :: any
@@ -485,16 +570,40 @@ local function hunt(w: World, dt: number, level: number)
 			end
 		end
 	end
-	if w.now >= h.pathAt or (h.path[h.at] == nil and (ready or prey == nil)) then
-		h.pathAt = w.now + (if ready or prey == nil then 3 else 0.6)
-		if prey and not ready then
-			Walk.go(h, prey.x, prey.z, deep)
+	-- к цели подбирается, пока не достаёт; достаёт, засиделся или бил отсюда дважды — плывёт на новое место
+	if w.now - h.stillFrom > A.still and w.now >= h.roam then
+		h.roam = w.now + 3
+		h.pathAt = 0
+	end
+	local closer = prey ~= nil and not ready and w.now >= h.roam and (h.spot.hits < h.spot.most or farFromSpot(h))
+	-- передумать посреди проёма нельзя: разворачивался бы в нём
+	if (w.now >= h.pathAt and (closer or not Nav.bars(h.x, h.z))) or (h.path[h.at] == nil and not closer) then
+		h.pathAt = w.now + (if closer then 0.6 else 3)
+		if prey and closer then
+			approach(w, prey, deep)
 		else
-			wander(w, if prey then prey.x else 0, if prey then prey.z else 0, deep)
+			wander(w, prey, deep)
 		end
 	end
+	-- пора бить, а место не то — спешит
+	local late = prey ~= nil and w.now >= h.nextAttack
 	local speed = swimSpeed(w)
-	Walk.follow(h, if ready or prey == nil then speed * 0.55 else speed, dt)
+	Walk.follow(h, if closer or late then speed else speed * 0.55, dt)
+end
+
+-- Громкая часть застала его в проёме: сначала освобождает дорогу, потом ворчит.
+local function clearWay(w: World, dt: number): boolean
+	local h = w.host
+	if h.seat > 0 or not Nav.bars(h.x, h.z) or w.now - w.start > 3 then
+		return false
+	end
+	if h.act ~= "swim" then
+		Host.setAct(w, "swim")
+		local stand = nearestStand(Layout.roomAt(h.x, h.z), h.x, h.z)
+		Walk.go(h, stand.x, stand.z)
+	end
+	Walk.follow(h, C.angryWalk, dt)
+	return true
 end
 
 -- ── Слип ────────────────────────────────────────────────
@@ -531,11 +640,12 @@ local function chase(w: World, dt: number)
 		if h.act ~= "swim" then
 			Host.setAct(w, "swim")
 		end
-		if #h.path == 0 or w.now >= h.pathAt then
+		-- путь мог остаться от охоты: дошёл по нему — ещё не значит, что он у ворот
+		local last = h.path[#h.path]
+		if last == nil or last.x ~= MOUTH.x or last.z ~= MOUTH.z then
 			Walk.go(h, MOUTH.x, MOUTH.z, false)
-			h.pathAt = w.now + 1
 		end
-		if Walk.follow(h, math.max(swimSpeed(w), C.swim) * 1.2, dt) then
+		if Walk.follow(h, math.max(swimSpeed(w), C.swim) * 1.2, dt) and Geo.distance(h.x, h.z, MOUTH.x, MOUTH.z) < 0.1 then
 			h.onRail = true
 			h.s = RAIL_START
 			h.nextAttack = w.now + 1
@@ -605,7 +715,13 @@ function Storm.step(w: World, dt: number)
 	if Host.stepSneeze(w, dt) then
 		return
 	end
+	if Geo.distance(h.x, h.z, h.stillX, h.stillZ) > 3 then
+		h.stillX, h.stillZ, h.stillFrom = h.x, h.z, w.now
+	end
 	if not h.raged then
+		if clearWay(w, dt) then
+			return
+		end
 		Storm.rage(w)
 	end
 	if h.seat > 0 then
