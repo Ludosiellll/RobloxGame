@@ -1,7 +1,8 @@
 // Тексты сообщений бота (разметка HTML для Telegram).
 
-import { cap, dayMonth, dayName, weekName } from '../core/dates'
+import { cap, dayMonth, dayName, minskNow, weekName } from '../core/dates'
 import type { DayView, Item } from '../core/day'
+import { noFile } from '../core/hints'
 import { calm } from '../core/text'
 
 export const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -22,17 +23,17 @@ const itemLine = (i: Item, withTime: boolean): string => {
   return s
 }
 
-export function statusLine(v: DayView): string {
+export function statusLine(v: DayView, today: string): string {
   if (v.off) return 'пар нет'
   if (v.notes.length && !v.changed) return 'Обычных пар нет'
-  if (v.subs === 'pending') return 'Замены на этот день ещё не выложены'
+  if (v.subs === 'pending') return noFile(v.date, today)
   if (v.subs === 'none') return 'Замен нет'
   return `Замены: ${pairsWord(v.changed)}`
 }
 
 /** Расписание группы на день. */
-export function dayText(v: DayView, hint = ''): string {
-  const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? ' · ' + weekName(v.week) : ''}`, `${esc(v.group)} · ${statusLine(v)}`]
+export function dayText(v: DayView, hint = '', today = minskNow().date): string {
+  const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? ' · ' + weekName(v.week) : ''}`, `${esc(v.group)} · ${statusLine(v, today)}`]
   if (hint) lines.push('', esc(hint))
   for (const n of v.notes) lines.push('', `<b>${esc(calm(n))}</b>`)
   if (v.off) lines.push('', `${v.off}, пар нет.`)

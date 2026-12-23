@@ -152,7 +152,7 @@ async function onUpdate(update: any): Promise<void> {
     const dates = Object.keys(state.subs).filter((d) => d >= today).sort()
     const lost = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today)
     for (const u of lost) await send(chat, `«${esc(u.title || 'Замены')}»: файл выложен, но прочитать его у меня не получилось. Откройте его сами:\n${esc(u.url)}`)
-    if (!dates.length && !lost.length) return void (await send(chat, `Новых замен на сайте нет. На ${onDay(study, today)} их ещё не выложили — напишу, когда появятся.`))
+    if (!dates.length && !lost.length) return void (await send(chat, `Новых замен на сайте нет. На ${onDay(study, today)} их ещё не выложили — напишу, когда появятся. Колледж даёт замены не каждый день: если их не будет, пары по расписанию.`))
     for (const d of dates) await answer(user, subsText(viewFor(state, user.grp, d)).replace(/^Выложили замены/, 'Замены'), d)
     return
   }

@@ -112,11 +112,19 @@ const all = [
     return (await text(p)).includes('«Практика»')
   },
   async function каникулы() {
-    const d = await phone(); const p = await d.open(q({ g: 'РС02-24', now: '2026-12-30T10:00' }))
+    const d = await phone(); const p = await d.open(q({ g: 'РС02-24', now: '2027-01-05T10:00' }))
     await p.click('[data-tab="subs"]')
     const s = await text(p)
     await p.click('[data-tab="day"]')
     return (await text(p)).includes('каникулы') && s.includes('31 декабря') === false && s.includes('завтра')
+  },
+  async function день_без_замен() {
+    const d = await phone(); let p = await d.open(q({ g: 'РС02-24', now: '2026-12-24T09:00' }))
+    const today = await text(p, '.status')
+    await p.click('[data-date="2026-12-26"]'); const later = await text(p, '.status')
+    await p.click('[data-date="2026-12-21"]'); const past = await text(p, '.status')
+    await p.click('[data-date="2026-12-24"]'); const all = await text(p)
+    return today === 'Замен на сегодня не выкладывали' && later === 'Замены ещё не выложены' && past === 'Замен не выкладывали' && !all.includes('каникулы')
   },
   async function все_группы() {
     const d = await phone(); const p = await d.open(q({ g: 'РС02-24', now }))
