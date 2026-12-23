@@ -15,16 +15,32 @@
       "$className": "StarterPlayer",
       "$properties": {
         "CameraMaxZoomDistance": 24,
-        "CharacterWalkSpeed": 16
+        "CharacterWalkSpeed": 16,
+        "CharacterUseJumpPower": false,
+        "CharacterJumpHeight": 7.2
       },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "Client": { "$path": "src/client" }
       }
     },
+    "Players": {
+      "$className": "Players",
+      "$properties": { "CharacterAutoLoads": false, "MaxPlayers": 4 }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "LightingStyle": "Soft",
+        "PrioritizeLightingQuality": true
+      }
+    },
     "Workspace": {
       "$className": "Workspace",
-      "$properties": { "StreamingEnabled": false }
+      "$properties": {
+        "StreamingEnabled": false,
+        "FallenPartsDestroyHeight": -500
+      }
     }
   }
 }

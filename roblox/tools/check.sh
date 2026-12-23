@@ -7,7 +7,11 @@ T="${ROBLOX_TOOLS:?укажи папку с lune, luau-lsp, rojo и globalTypes.
 fail=0
 
 echo "== типы"
-types=$("$T/bin/luau-lsp" analyze --definitions=@roblox="$T/globalTypes.d.luau" $(find src -name '*.luau') 2>&1 | grep -v INFO || true)
+# без карты проекта luau-lsp не понимает пути @game/…
+map=$(mktemp)
+trap 'rm -f "$map"' EXIT
+"$T/bin/rojo" sourcemap default.project.json --include-non-scripts -o "$map" >/dev/null
+types=$("$T/bin/luau-lsp" analyze --sourcemap="$map" --definitions=@roblox="$T/globalTypes.d.luau" $(find src -name '*.luau') 2>&1 | grep -v -e INFO -e didChangeWatchedFiles || true)
 if [ -n "$types" ]; then echo "$types"; fail=1; else echo "чисто"; fi
 
 echo "== тесты"

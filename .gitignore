@@ -6,3 +6,10 @@ dist/
 roblox/build
 # модель и движения моржа: репозиторий открытый, они лежат только у владельца
 roblox/local
+# движения и пасть моржа собираются этими файлами: они тоже только у владельца
+roblox/tools/walrus/acts_*.py
+roblox/tools/walrus/clips
+roblox/tools/walrus/arms.py
+roblox/tools/walrus/maw.py
+roblox/tools/walrus/props.py
+roblox/tools/walrus/example.py

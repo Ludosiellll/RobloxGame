@@ -85,6 +85,18 @@ local function under(b: Box, x: number, y: number, z: number): boolean
 	return y < b.y0 and math.abs(x - b.x) <= b.sx / 2 and math.abs(z - b.z) <= b.sz / 2
 end
 
+-- Закрывает ли что-нибудь человека в (x, z) от глаз в (ex, ez). Дальность и угол не важны.
+function Geo.hidden(ex: number, ez: number, x: number, feet: number, z: number, occluders: { Box }): boolean
+	for _, b in occluders do
+		if b.y1 >= feet + EYE then
+			if under(b, x, feet, z) or (blocks(b, feet) and Geo.segmentHits(ex, ez, x, z, b, 0)) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Видна ли точка (x, z) со ступнями на высоте feet из позы. angle — полный угол клина.
 function Geo.sees(pose: Pose, x: number, feet: number, z: number, range: number, angle: number, occluders: { Box }, forgive: number): boolean
 	local dx, dz = x - pose.x, z - pose.z
@@ -99,15 +111,7 @@ function Geo.sees(pose: Pose, x: number, feet: number, z: number, range: number,
 			return false
 		end
 	end
-	for _, b in occluders do
-		if under(b, x, feet, z) and b.y1 >= feet + EYE then
-			return false
-		end
-		if blocks(b, feet) and Geo.segmentHits(pose.x, pose.z, x, z, b, 0) then
-			return false
-		end
-	end
-	return true
+	return not Geo.hidden(pose.x, pose.z, x, feet, z, occluders)
 end
 
 -- Веер лучей для рисования клина: направление и длина каждого луча.

@@ -1,0 +1,21 @@
+--!strict
+local Codec = require("../src/shared/core/Codec")
+
+return function(t: any)
+	t.test("the pose survives the trip in 28 bytes", function()
+		local b = Codec.pack(1798019500.125, -12.5, 4, 33.25, -3.1, 101.5)
+		t.eq(buffer.len(b), 28)
+		local p: any = Codec.unpack(b)
+		t.near(p.t, 1798019500.125, 1e-6)
+		t.near(p.x, -12.5, 1e-4)
+		t.near(p.y, 4, 1e-4)
+		t.near(p.z, 33.25, 1e-4)
+		t.near(p.yaw, -3.1, 1e-4)
+		t.near(p.s, 101.5, 1e-4)
+	end)
+	t.test("anything else is refused", function()
+		t.eq(Codec.unpack(nil), nil)
+		t.eq(Codec.unpack("text"), nil)
+		t.eq(Codec.unpack(buffer.create(4)), nil)
+	end)
+end

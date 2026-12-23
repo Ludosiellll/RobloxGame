@@ -140,6 +140,15 @@ local furniture: { Box } = {
 }
 Layout.furniture = furniture
 
+-- Всё, что держит взгляд. Одинаково для проверки на сервере и для рисунка клина.
+local occluders: { Box } = {}
+for _, list in { walls, furniture } do
+	for _, b in list do
+		table.insert(occluders, b)
+	end
+end
+Layout.occluders = occluders
+
 -- Вещи. y — высота дна вещи на её месте. open — в какой очереди открывается (0 — сразу).
 local items: { Item } = {
 	{ id = "spoon", size = "small", room = "hall", x = -28, z = -20, y = 0, open = 0 },
@@ -247,6 +256,7 @@ Layout.hold = {
 	width = 16,
 	height = 20,
 	start = { { -3, 3 }, { 3, 3 }, { -3, 6 }, { 3, 6 } },
+	swallowed = { { 0, 57 }, { 3, 57 }, { 0, 60 }, { 3, 60 } }, -- сюда попадает проглоченный, рядом с колоколом
 	bell = { x = -5, s = 60 },
 	chest = { x = 0, s = 92 },
 	-- площадки {от, до}; между ними вода, упал — вернулся на прошлую
