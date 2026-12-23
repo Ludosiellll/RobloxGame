@@ -21,7 +21,7 @@ function parseRuDate(text, today) {
   const week = /верхн/.test(low) ? "upper" : /нижн/.test(low) ? "lower" : null;
   const num = /(\d{1,2})\.(\d{1,2})\.(20\d{2})/.exec(low);
   if (num && valid(Number(num[3]), Number(num[2]), Number(num[1]))) return { date: iso(Number(num[3]), Number(num[2]), Number(num[1])), week };
-  const m = new RegExp(`(\\d{1,2})(?:-?(?:\u0435|\u0433\u043E|\u043E\u0435))?\\s+(${MONTHS.join("|")})`).exec(low);
+  const m = new RegExp(`(\\d{1,2})(?:-?(?:\u0435|\u0433\u043E|\u043E\u0435))?\\s*(${MONTHS.join("|")})`).exec(low);
   if (!m) return { date: null, week };
   const month = MONTHS.indexOf(m[2]) + 1;
   const day = Number(m[1]);
@@ -32,6 +32,17 @@ function parseRuDate(text, today) {
     year = Number(best.slice(0, 4));
   }
   return { date: valid(year, month, day) ? iso(year, month, day) : null, week };
+}
+var dayAgrees = (text, date) => text.toLowerCase().includes(DAYS[weekday(date)].slice(0, -1));
+function pickDate(docTitle, siteTitle, today) {
+  const a = parseRuDate(docTitle, today).date;
+  const b = parseRuDate(siteTitle, today).date;
+  if (!a || !b || a === b) return a ?? b;
+  const score = (text, d) => {
+    const ahead = (utc(d).getTime() - utc(today).getTime()) / 864e5;
+    return (ahead >= 1 && ahead <= 7 ? 4 : ahead === 0 ? 2 : ahead > 7 ? 1 : 0) + (dayAgrees(text, d) ? 1 : 0);
+  };
+  return score(siteTitle, b) > score(docTitle, a) ? b : a;
 }
 function weekOf(date, anchor) {
   if (!anchor) return null;
@@ -65,17 +76,71 @@ var isNone = (s) => /^[-–—−‑\s/]*$/.test(s);
 var dropNoneParts = (s) => s.includes("/") && s.split("/").some(isNone) ? s.split("/").filter((p) => !isNone(p)).join("/") : s;
 var sentence = (s) => s.length > 8 && s === s.toUpperCase() && /[А-ЯЁ]{4}/.test(s) ? s.charAt(0) + s.slice(1).toLowerCase() : s;
 
+// src/core/bind.ts
+var courseOf = (s) => {
+  const m = /^(\d)\s*[-–—−]?\s*(?:й\s*)?курс$/i.exec(s.trim());
+  return m ? Number(m[1]) : null;
+};
+function bindGroups(doc, tt) {
+  const inCourse = (n) => tt.groups.filter((g) => tt.courses?.[g] === n);
+  const rows = [];
+  const unparsed = [...doc.unparsed];
+  for (const r of doc.rows) {
+    const course = courseOf(r.group);
+    if (course !== null) {
+      const groups = inCourse(course);
+      if (groups.length) {
+        for (const g of groups) rows.push({ ...r, group: g });
+        continue;
+      }
+    } else if (tt.groups.some((g) => groupMatches(r.group, g))) {
+      rows.push(r);
+      continue;
+    }
+    unparsed.push([r.group, r.pairRaw, r.room, r.subject, r.teacher].filter(Boolean).join(" \xB7 "));
+  }
+  const notes = doc.notes.map((n) => ({ ...n, groups: n.groups.flatMap((g) => {
+    const c = courseOf(g);
+    return c === null ? [g] : inCourse(c);
+  }) }));
+  return { ...doc, rows, notes, unparsed };
+}
+
+// src/core/holidays.ts
+var FIXED = {
+  "01-01": "\u041D\u043E\u0432\u044B\u0439 \u0433\u043E\u0434",
+  "01-02": "\u041D\u043E\u0432\u044B\u0439 \u0433\u043E\u0434",
+  "01-07": "\u0420\u043E\u0436\u0434\u0435\u0441\u0442\u0432\u043E (\u043F\u0440\u0430\u0432\u043E\u0441\u043B\u0430\u0432\u043D\u043E\u0435)",
+  "03-08": "\u0414\u0435\u043D\u044C \u0436\u0435\u043D\u0449\u0438\u043D",
+  "05-01": "\u041F\u0440\u0430\u0437\u0434\u043D\u0438\u043A \u0442\u0440\u0443\u0434\u0430",
+  "05-09": "\u0414\u0435\u043D\u044C \u041F\u043E\u0431\u0435\u0434\u044B",
+  "07-03": "\u0414\u0435\u043D\u044C \u041D\u0435\u0437\u0430\u0432\u0438\u0441\u0438\u043C\u043E\u0441\u0442\u0438",
+  "11-07": "\u0414\u0435\u043D\u044C \u041E\u043A\u0442\u044F\u0431\u0440\u044C\u0441\u043A\u043E\u0439 \u0440\u0435\u0432\u043E\u043B\u044E\u0446\u0438\u0438",
+  "12-25": "\u0420\u043E\u0436\u0434\u0435\u0441\u0442\u0432\u043E (\u043A\u0430\u0442\u043E\u043B\u0438\u0447\u0435\u0441\u043A\u043E\u0435)"
+};
+var MOVED = { "2027-05-10": "\u0412\u044B\u0445\u043E\u0434\u043D\u043E\u0439 (\u043F\u0435\u0440\u0435\u043D\u043E\u0441 \u043D\u0430 8 \u043C\u0430\u044F)" };
+function easter(year) {
+  const d = (19 * (year % 19) + 15) % 30;
+  const e = (2 * (year % 4) + 4 * (year % 7) - d + 34) % 7;
+  const n = d + e + 114;
+  return addDays(iso(year, Math.floor(n / 31), n % 31 + 1), 13);
+}
+function dayOff(date) {
+  const holiday = MOVED[date] ?? FIXED[date.slice(5)] ?? (date === addDays(easter(Number(date.slice(0, 4))), 9) ? "\u0420\u0430\u0434\u0443\u043D\u0438\u0446\u0430" : "");
+  return holiday || (weekday(date) === 0 ? "\u0412\u043E\u0441\u043A\u0440\u0435\u0441\u0435\u043D\u044C\u0435" : "");
+}
+
 // src/core/day.ts
 var KIND = { \u043B\u0440: "\u043B\u0430\u0431\u043E\u0440\u0430\u0442\u043E\u0440\u043D\u0430\u044F", \u043A\u043F: "\u043A\u0443\u0440\u0441\u043E\u0432\u043E\u0439 \u043F\u0440\u043E\u0435\u043A\u0442", \u043F\u0437: "\u043F\u0440\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0435 \u0437\u0430\u043D\u044F\u0442\u0438\u0435" };
 var join = (xs) => xs.join(", ");
 function dayView(tt, group, date, week, doc) {
   const wd = weekday(date);
   const idx = wd - 1;
-  const out = { group, date, week, pairs: [], notes: [], subs: doc ? "none" : "pending", changed: 0, warn: !!doc?.unparsed?.length };
+  const out = { group, date, week, pairs: [], notes: [], subs: doc ? "none" : "pending", changed: 0, warn: !!doc?.unparsed?.length, off: doc ? "" : dayOff(date) };
   const rows = doc ? doc.rows.filter((r) => groupMatches(r.group, group)) : [];
   if (doc) out.notes = doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group))).map((n) => n.text);
   if (rows.length || out.notes.length) out.subs = "yes";
-  if (idx < 0 || idx > 5) return out;
+  if (out.off || idx < 0 || idx > 5) return out;
   const base = out.notes.length ? [] : tt.days[group]?.[idx] ?? [];
   const bells = tt.bells[idx] ?? [];
   const numbers = [.../* @__PURE__ */ new Set([...base.map((p) => p.n), ...rows.map((r) => r.n)])].sort((a, b) => a - b);
@@ -86,19 +151,22 @@ function dayView(tt, group, date, week, doc) {
     const halves = start ? [[start, fromMin(toMin(start) + 45)], [fromMin(toMin(end) - 45), end]] : [["", ""], ["", ""]];
     const lessons = (base.find((p) => p.n === n)?.lessons ?? []).filter((l) => l.week === "both" || week === null || l.week === week);
     const plain = (l, s, e) => ({ subject: l.subject, teachers: join(l.teachers), rooms: join(l.rooms), start: s, end: e, mark: "", was: "", kind: "", week: week === null && l.week !== "both" ? l.week : "" });
-    const had = lessons;
-    const fromSub = (r, s, e) => ({
-      subject: r.subject || "\u041F\u0430\u0440\u044B \u043D\u0435\u0442",
-      teachers: r.teacher,
-      rooms: r.room,
-      start: s,
-      end: e,
-      // «кого заменяет» пусто, но по расписанию пара была — это всё равно замена
-      mark: !r.subject ? "cancelled" : r.oldSubject || had.length ? "sub" : "added",
-      was: [r.oldSubject, r.oldTeacher].filter(Boolean).join(", "),
-      kind: KIND[r.kind] ?? r.kind,
-      week: ""
-    });
+    const fromSub = (r, s, e) => {
+      const had = lessons.filter((l) => r.half === 0 || l.part === "full" || l.part === (r.half === 1 ? "first" : "second"));
+      const planned = [...new Set(had.map((l) => l.subject))].join(" \u0438 ");
+      return {
+        subject: r.subject || "\u041F\u0430\u0440\u044B \u043D\u0435\u0442",
+        teachers: r.teacher,
+        rooms: r.room,
+        start: s,
+        end: e,
+        // «кого заменяет» пусто, но по расписанию пара была — это всё равно замена
+        mark: !r.subject ? "cancelled" : r.oldSubject || had.length ? "sub" : "added",
+        was: [r.oldSubject || (r.subject ? "" : planned), r.oldTeacher].filter(Boolean).join(", "),
+        kind: KIND[r.kind] ?? r.kind,
+        week: ""
+      };
+    };
     const mine = rows.filter((r) => r.n === n);
     const whole = mine.filter((r) => r.half === 0);
     const items = [];
@@ -656,6 +724,29 @@ function textOf(node) {
   }
   return s;
 }
+function tableRows(tbl) {
+  const rows = [];
+  let above = /* @__PURE__ */ new Map();
+  for (const tr of tbl.children) {
+    if (tr.name !== "w:tr") continue;
+    const row = [];
+    const here = /* @__PURE__ */ new Map();
+    let col = 0;
+    for (const tc of tr.children) {
+      if (tc.name !== "w:tc") continue;
+      const pr = child(tc, "w:tcPr");
+      const span = Number(child(pr, "w:gridSpan")?.attrs["w:val"] ?? 1) || 1;
+      const merge = child(pr, "w:vMerge");
+      const text = merge && merge.attrs["w:val"] !== "restart" ? above.get(col) ?? "" : clean(textOf(tc)).replace(/\n/g, " ");
+      row.push(text);
+      here.set(col, text);
+      col += span;
+    }
+    rows.push(row);
+    above = here;
+  }
+  return rows;
+}
 var clean = (s) => s.replace(/[ \t ]+/g, " ").replace(/ ?\n ?/g, "\n").trim();
 function readDocx(bytes) {
   const files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
@@ -671,12 +762,7 @@ function readDocx(bytes) {
         const t = clean(textOf(c));
         if (t) out.paragraphs.push(t);
       } else if (c.name === "w:tbl") {
-        const rows = [];
-        for (const tr of c.children) {
-          if (tr.name !== "w:tr") continue;
-          rows.push(tr.children.filter((x2) => x2.name === "w:tc").map((tc) => clean(textOf(tc)).replace(/\n/g, " ")));
-        }
-        out.tables.push(rows);
+        out.tables.push(tableRows(c));
       } else if (c.name === "w:sdt" || c.name === "w:sdtContent") walk(c);
     }
   };
@@ -703,32 +789,49 @@ function parseSitePage(html, base) {
     const url = abs(href);
     if (seen.has(url)) return;
     seen.add(url);
-    const path = href.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const path = href.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\//g, "(?:/|\\\\u002F)");
     const at = new RegExp(`"${path}","(\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z)"`).exec(html);
     (docx ? out.subs : out.unreadable).push({ title, url, publishedAt: at ? at[1] : null });
   });
+  if (!heads.length) {
+    for (const m of html.matchAll(/href="([^"]*\/uploads\/schedule\/[^"]+\.docx)"/gi)) {
+      const url = abs(m[1]);
+      if (!seen.has(url)) out.subs.push({ title: "", url, publishedAt: null });
+      seen.add(url);
+    }
+  }
   return out;
 }
 
 // src/core/subs.ts
 var PAIR = /^(\d)\s*(?:\/\s*([12]))?\s*\(?([а-яё.]*)\)?$/i;
 var MANY = /^(\d)\s*(?:[-–—−,;]|и)\s*(\d)\s*\(?([а-яё.]*)\)?$/i;
-var SAME = /^[-–—−]\s*\/{1,2}\s*[-–—−]$/;
+var sameAsAbove = (s) => isNone(s) || /^[-–—−/\\"'«»”“„\s]+$/.test(s);
+var NO = /^нет(?:\s+пары?)?$/i;
+var COURSE = /^\d\s*[-–—−]?\s*(?:й\s*)?курс$/i;
 var GROUP = /^[а-яёa-z]{2,3}\s?\d{1,2}(?:[-–—−]\d{2})?[а-яё]?(?:\/\d)?$/i;
 function parseSubs(doc, siteTitle = "", today) {
   const title = doc.paragraphs.find((p) => /замен/i.test(p)) ?? siteTitle;
   const fromDoc = parseRuDate(title, today);
   const fromSite = parseRuDate(siteTitle, today);
-  const out = { title: squash(title), date: fromDoc.date ?? fromSite.date, week: fromDoc.week ?? fromSite.week, rows: [], notes: [], unparsed: [] };
+  const out = { title: squash(title), date: pickDate(title, siteTitle, today ?? minskNow().date), week: fromDoc.week ?? fromSite.week, rows: [], notes: [], unparsed: [] };
   let group = "";
-  const none = (x2) => isNone(x2) ? "" : dropNoneParts(x2);
+  const none = (x2) => isNone(x2) || NO.test(x2) ? "" : dropNoneParts(x2);
+  const plus = (a, b) => !b || a.split(" \u0438 ").includes(b) ? a : a ? `${a} \u0438 ${b}` : b;
+  const add = (r) => {
+    const p = out.rows[out.rows.length - 1];
+    if (p && p.group === r.group && p.n === r.n && p.half === r.half && p.subject === r.subject && p.teacher === r.teacher && p.room === r.room && p.kind === r.kind) {
+      p.oldSubject = plus(p.oldSubject, r.oldSubject);
+      p.oldTeacher = plus(p.oldTeacher, r.oldTeacher);
+    } else out.rows.push(r);
+  };
   for (const table of doc.tables) {
     for (const raw of table) {
       const cells = raw.map(squash);
       if (!cells.some((c) => c && !isNone(c))) continue;
       if (/^группа$/i.test(cells[0] ?? "") || cells.some((c) => /^(учебный предмет|ф\.?\s?и\.?\s?о\.?|кто заменяет|кого заменяет)$/i.test(c))) continue;
       const first = cells[0] ?? "";
-      const sameGroup = SAME.test(first) || first === "";
+      const sameGroup = sameAsAbove(first);
       const pairCell = (cells[1] ?? "").toLowerCase();
       const one = PAIR.exec(pairCell);
       const many = MANY.exec(pairCell);
@@ -736,11 +839,11 @@ function parseSubs(doc, siteTitle = "", today) {
         if (!sameGroup) group = first;
         if (!group) continue;
         const base = { group, pairRaw: cells[1], room: none(cells[2]), subject: none(cells[3]), teacher: none(cells[4]), oldSubject: none(cells[5]), oldTeacher: none(cells[6]) };
-        if (one) out.rows.push({ ...base, n: Number(one[1]), half: one[2] ? Number(one[2]) : 0, kind: one[3].replace(/\./g, "") });
+        if (one) add({ ...base, n: Number(one[1]), half: one[2] ? Number(one[2]) : 0, kind: one[3].replace(/\./g, "") });
         else if (many) {
           const [a, b] = [Number(many[1]), Number(many[2])];
           const list = /[-–—−]/.test(pairCell) && b > a ? Array.from({ length: b - a + 1 }, (_, k) => a + k) : [a, b];
-          for (const n of list) out.rows.push({ ...base, n, half: 0, kind: many[3].replace(/\./g, "") });
+          for (const n of list) add({ ...base, n, half: 0, kind: many[3].replace(/\./g, "") });
         }
         continue;
       }
@@ -748,7 +851,7 @@ function parseSubs(doc, siteTitle = "", today) {
       const everyone = /^(все группы|всем группам|для всех групп)$/i.test(first);
       const names = first.split(/[,;]|\sи\s/).map((g) => g.trim()).filter(Boolean);
       const groups = everyone ? ["*"] : sameGroup ? group ? [group] : [] : names;
-      const looksLikeNote = cells.length < 7 && text && groups.length && (everyone || sameGroup || names.every((g) => GROUP.test(g)));
+      const looksLikeNote = cells.length < 7 && text && groups.length && (everyone || sameGroup || names.every((g) => GROUP.test(g) || COURSE.test(g)));
       if (looksLikeNote) {
         if (!sameGroup && !everyone) group = names[names.length - 1];
         out.notes.push({ groups, text });
@@ -853,6 +956,19 @@ function parseTimetable(sheet) {
     const name = squash(m ? val(m.r1, m.c1) : val(headRow - 1, c));
     if (name) groups.push({ name, col: c });
   }
+  const heads = [];
+  for (let r = 1; r < headRow; r++) {
+    for (let c = 1; c <= sheet.cols; c++) {
+      const m = /^(\d)к[уy]р[сc]/i.exec(val(r, c).replace(/\s+/g, ""));
+      if (m) heads.push({ col: c, n: Number(m[1]) });
+    }
+  }
+  heads.sort((a, b) => a.col - b.col);
+  const courses = {};
+  for (const g of groups) {
+    const h = heads.filter((x2) => x2.col <= g.col + 3).pop();
+    if (h) courses[g.name] = h.n;
+  }
   const colors = { ...FALLBACK };
   for (const [k, cell] of sheet.cells) {
     const t = cell.v.toLowerCase();
@@ -900,7 +1016,7 @@ function parseTimetable(sheet) {
     }
     days[g.name] = week;
   }
-  return { title: squash(val(1, dayCol) || val(1, dayCol + 1) || ""), groups: groups.map((g) => g.name), days, bells };
+  return { title: squash(val(1, dayCol) || val(1, dayCol + 1) || ""), groups: groups.map((g) => g.name), days, bells, courses };
 }
 function readBlock(sheet, mergeAt, col, r1, r2, colors) {
   const cell = (r, c) => sheet.cells.get(key(r, c));
@@ -1000,7 +1116,8 @@ var itemLine = (i2, withTime) => {
   return s;
 };
 function statusLine(v) {
-  if (v.notes.length) return "\u041E\u0431\u044B\u0447\u043D\u044B\u0445 \u043F\u0430\u0440 \u043D\u0435\u0442";
+  if (v.off) return "\u043F\u0430\u0440 \u043D\u0435\u0442";
+  if (v.notes.length && !v.changed) return "\u041E\u0431\u044B\u0447\u043D\u044B\u0445 \u043F\u0430\u0440 \u043D\u0435\u0442";
   if (v.subs === "pending") return "\u0417\u0430\u043C\u0435\u043D\u044B \u043D\u0430 \u044D\u0442\u043E\u0442 \u0434\u0435\u043D\u044C \u0435\u0449\u0451 \u043D\u0435 \u0432\u044B\u043B\u043E\u0436\u0435\u043D\u044B";
   if (v.subs === "none") return "\u0417\u0430\u043C\u0435\u043D \u043D\u0435\u0442";
   return `\u0417\u0430\u043C\u0435\u043D\u044B: ${pairsWord(v.changed)}`;
@@ -1008,7 +1125,8 @@ function statusLine(v) {
 function dayText(v) {
   const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? " \xB7 " + weekName(v.week) : ""}`, `${esc(v.group)} \xB7 ${statusLine(v)}`];
   for (const n of v.notes) lines.push("", `<b>${esc(n)}</b>`);
-  if (!v.notes.length && !v.pairs.length) lines.push("", "\u041F\u0430\u0440 \u043D\u0435\u0442.");
+  if (v.off) lines.push("", `${v.off}, \u043F\u0430\u0440 \u043D\u0435\u0442.`);
+  else if (!v.notes.length && !v.pairs.length) lines.push("", "\u041F\u0430\u0440 \u043D\u0435\u0442.");
   for (const p of v.pairs) {
     const split = p.items.length > 1 && p.items.some((i2) => i2.start !== p.start || i2.end !== p.end);
     lines.push("", `${p.n} \u043F\u0430\u0440\u0430${p.start && !split ? ` \xB7 ${p.start}\u2013${p.end}` : ""}`);
@@ -1016,13 +1134,13 @@ function dayText(v) {
   }
   return lines.join("\n");
 }
-function subsText(v, changedAgain = false) {
-  const head = `${changedAgain ? "\u0417\u0430\u043C\u0435\u043D\u044B \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C" : "\u0412\u044B\u043B\u043E\u0436\u0438\u043B\u0438 \u0437\u0430\u043C\u0435\u043D\u044B"}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? " (" + weekName(v.week) + ")" : ""}`;
+function subsText(v, kind = "new") {
+  const head = `${kind === "fix" ? "\u0423\u0442\u043E\u0447\u043D\u0435\u043D\u0438\u0435, \u0440\u0430\u043D\u044C\u0448\u0435 \u0447\u0430\u0441\u0442\u044C \u0437\u0430\u043C\u0435\u043D \u0431\u044B\u043B\u0430 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u0430" : kind === "again" ? "\u0417\u0430\u043C\u0435\u043D\u044B \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C" : "\u0412\u044B\u043B\u043E\u0436\u0438\u043B\u0438 \u0437\u0430\u043C\u0435\u043D\u044B"}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? " (" + weekName(v.week) + ")" : ""}`;
   const warn = v.warn ? "\n\n\u0412 \u0444\u0430\u0439\u043B\u0435 \u0435\u0441\u0442\u044C \u0441\u0442\u0440\u043E\u043A\u0438, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0440\u0430\u0437\u043E\u0431\u0440\u0430\u0442\u044C, \u2014 \u0437\u0430\u0433\u043B\u044F\u043D\u0438\u0442\u0435 \u0432 \u0441\u0430\u043C \u0444\u0430\u0439\u043B." : "";
   if (v.subs !== "yes") return `${head}
 
 \u0414\u043B\u044F ${esc(v.group)} \u0437\u0430\u043C\u0435\u043D \u043D\u0435\u0442.${warn}`;
-  const lines = [head, "", v.notes.length ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> \u2014 ${pairsWord(v.changed)}`];
+  const lines = [head, "", !v.changed ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> \u2014 ${pairsWord(v.changed)}`];
   for (const n of v.notes) lines.push(esc(n));
   for (const p of v.pairs) {
     const marked = p.items.filter((i2) => i2.mark);
@@ -1035,17 +1153,25 @@ function subsText(v, changedAgain = false) {
 }
 
 // src/server/watch.ts
+var PARSER = 2;
 var emptyState = () => ({ timetable: null, subs: {}, anchor: null });
-var groupPart = (doc, group) => doc ? JSON.stringify([doc.rows.filter((r) => groupMatches(r.group, group)), doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group)))]) : "[[],[]]";
+var groupPart = (doc, group) => (
+  // значения перечислены по порядку: база данных меняет порядок полей, и сравнивать объекты целиком нельзя
+  doc ? JSON.stringify([
+    doc.rows.filter((r) => groupMatches(r.group, group)).map((r) => [r.n, r.half, r.kind, r.room, r.subject, r.teacher, r.oldSubject, r.oldTeacher]),
+    doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group))).map((n) => n.text)
+  ]) : "[[],[]]"
+);
 function applySubs(state, doc, meta, today) {
   if (!doc.date) return null;
   const old = state.subs[doc.date];
   if (old && old.url !== meta.url && old.publishedAt && meta.publishedAt && meta.publishedAt < old.publishedAt) return null;
   if (old && old.hash === meta.hash) {
-    state.subs[doc.date] = { ...old, url: meta.url, publishedAt: meta.publishedAt ?? old.publishedAt };
-    return null;
+    const stale = (old.v ?? 1) !== PARSER;
+    state.subs[doc.date] = { ...old, ...stale ? { doc, v: PARSER } : {}, url: meta.url, publishedAt: meta.publishedAt ?? old.publishedAt };
+    return stale && doc.date >= today ? { type: "subs", date: doc.date, again: true, prev: old.doc, fix: true } : null;
   }
-  state.subs[doc.date] = { doc, ...meta };
+  state.subs[doc.date] = { doc, ...meta, v: PARSER };
   if (doc.week && (!state.anchor || doc.date >= state.anchor.date)) state.anchor = { date: doc.date, week: doc.week };
   state.seen ??= {};
   return doc.date >= today ? { type: "subs", date: doc.date, again: !!old, prev: old?.doc ?? null } : null;
@@ -1189,15 +1315,15 @@ async function tick() {
     problems.push(`\u0441\u0430\u0439\u0442: ${String(e)}`);
   }
   if (page) {
-    if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10))) {
+    if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10) || state.timetable.v !== PARSER)) {
       try {
         const bytes = await download(page.timetableUrl);
         const hash = await sha(bytes);
-        if (!state.timetable || state.timetable.hash !== hash) {
+        if (!state.timetable || state.timetable.hash !== hash || state.timetable.v !== PARSER) {
           const data = parseTimetable(readXlsx(bytes));
           if (!data.groups.length) throw new Error("\u0432 \u0444\u0430\u0439\u043B\u0435 \u043D\u0435 \u043D\u0430\u0448\u043B\u043E\u0441\u044C \u043D\u0438 \u043E\u0434\u043D\u043E\u0439 \u0433\u0440\u0443\u043F\u043F\u044B");
-          if (state.timetable) events.push({ type: "timetable" });
-          state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now };
+          if (state.timetable && state.timetable.hash !== hash) events.push({ type: "timetable" });
+          state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now, v: PARSER };
         } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now };
       } catch (e) {
         problems.push(`\u0440\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435: ${String(e)}`);
@@ -1211,7 +1337,7 @@ async function tick() {
       if (!date || date >= today) events.push({ type: "unread", title: s.title, url: s.url });
     };
     for (const s of page.subs) {
-      const stamp = s.publishedAt ?? "";
+      const stamp = `${PARSER}|${s.publishedAt ?? ""}`;
       if (state.seen[s.url] === stamp) continue;
       let bytes;
       try {
@@ -1221,7 +1347,8 @@ async function tick() {
         continue;
       }
       try {
-        const doc = parseSubs(readDocx(bytes), s.title, today);
+        const parsed = parseSubs(readDocx(bytes), s.title, today);
+        const doc = state.timetable ? bindGroups(parsed, state.timetable.data) : parsed;
         if (!doc.date) throw new Error("\u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043D\u044F\u0442\u044C, \u043D\u0430 \u043A\u0430\u043A\u043E\u0439 \u0434\u0435\u043D\u044C \u0437\u0430\u043C\u0435\u043D\u044B");
         const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today);
         if (ev) events.push(ev);
@@ -1254,7 +1381,7 @@ ${esc(ev.url)}` });
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue;
           const v = viewFor(state, u.grp, ev.date);
           if (u.mode === "mine" && v.subs !== "yes" && !ev.again) continue;
-          state.outbox.push({ chat: u.chat_id, text: subsText(v, ev.again), date: ev.date, group: u.grp });
+          state.outbox.push({ chat: u.chat_id, text: subsText(v, ev.fix ? "fix" : ev.again ? "again" : "new"), date: ev.date, group: u.grp });
         }
       }
     }

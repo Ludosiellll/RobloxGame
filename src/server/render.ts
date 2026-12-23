@@ -22,7 +22,8 @@ const itemLine = (i: Item, withTime: boolean): string => {
 }
 
 export function statusLine(v: DayView): string {
-  if (v.notes.length) return 'Обычных пар нет'
+  if (v.off) return 'пар нет'
+  if (v.notes.length && !v.changed) return 'Обычных пар нет'
   if (v.subs === 'pending') return 'Замены на этот день ещё не выложены'
   if (v.subs === 'none') return 'Замен нет'
   return `Замены: ${pairsWord(v.changed)}`
@@ -32,7 +33,8 @@ export function statusLine(v: DayView): string {
 export function dayText(v: DayView): string {
   const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? ' · ' + weekName(v.week) : ''}`, `${esc(v.group)} · ${statusLine(v)}`]
   for (const n of v.notes) lines.push('', `<b>${esc(n)}</b>`)
-  if (!v.notes.length && !v.pairs.length) lines.push('', 'Пар нет.')
+  if (v.off) lines.push('', `${v.off}, пар нет.`)
+  else if (!v.notes.length && !v.pairs.length) lines.push('', 'Пар нет.')
   for (const p of v.pairs) {
     const split = p.items.length > 1 && p.items.some((i) => i.start !== p.start || i.end !== p.end)
     lines.push('', `${p.n} пара${p.start && !split ? ` · ${p.start}–${p.end}` : ''}`)
@@ -42,11 +44,11 @@ export function dayText(v: DayView): string {
 }
 
 /** Сообщение о выложенных заменах: только то, что касается группы. */
-export function subsText(v: DayView, changedAgain = false): string {
-  const head = `${changedAgain ? 'Замены изменились' : 'Выложили замены'}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? ' (' + weekName(v.week) + ')' : ''}`
+export function subsText(v: DayView, kind: 'new' | 'again' | 'fix' = 'new'): string {
+  const head = `${kind === 'fix' ? 'Уточнение, раньше часть замен была пропущена' : kind === 'again' ? 'Замены изменились' : 'Выложили замены'}: ${dayName(v.date)}, ${dayMonth(v.date)}${v.week ? ' (' + weekName(v.week) + ')' : ''}`
   const warn = v.warn ? '\n\nВ файле есть строки, которые не удалось разобрать, — загляните в сам файл.' : ''
   if (v.subs !== 'yes') return `${head}\n\nДля ${esc(v.group)} замен нет.${warn}`
-  const lines = [head, '', v.notes.length ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> — ${pairsWord(v.changed)}`]
+  const lines = [head, '', !v.changed ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> — ${pairsWord(v.changed)}`]
   for (const n of v.notes) lines.push(esc(n))
   for (const p of v.pairs) {
     const marked = p.items.filter((i) => i.mark)

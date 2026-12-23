@@ -31,9 +31,18 @@ export function parseSitePage(html: string, base: string): SitePage {
     if (seen.has(url)) return
     seen.add(url)
     // точное время публикации лежит во встроенных данных страницы рядом с адресом файла
-    const path = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    // (косые черты в них бывают записаны как \u002F)
+    const path = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\//g, '(?:/|\\\\u002F)')
     const at = new RegExp(`"${path}","(\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z)"`).exec(html)
     ;(docx ? out.subs : out.unreadable).push({ title, url, publishedAt: at ? at[1] : null })
   })
+  // заголовок записи изменил вид: файлы замен всё равно лежат по адресу /uploads/schedule/….docx, а дата есть и в самом файле
+  if (!heads.length) {
+    for (const m of html.matchAll(/href="([^"]*\/uploads\/schedule\/[^"]+\.docx)"/gi)) {
+      const url = abs(m[1])
+      if (!seen.has(url)) out.subs.push({ title: '', url, publishedAt: null })
+      seen.add(url)
+    }
+  }
   return out
 }

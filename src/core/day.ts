@@ -1,6 +1,7 @@
 // Расписание группы на конкретный день: обычное расписание с учётом недели и наложенные на него замены.
 
-import { addDays, fromMin, toMin, weekday, type Week } from './dates'
+import { fromMin, toMin, weekday, type Week } from './dates'
+import { dayOff } from './holidays'
 import type { SubRow, SubsDoc } from './subs'
 import { groupMatches } from './text'
 import type { Lesson, Timetable } from './timetable'
@@ -33,6 +34,8 @@ export interface DayView {
   changed: number
   /** в файле замен есть строки, которые не удалось разобрать: стоит открыть сам файл */
   warn: boolean
+  /** выходной или праздник («Воскресенье», «Новый год»); пусто — учебный день */
+  off: string
 }
 
 const KIND: Record<string, string> = { лр: 'лабораторная', кп: 'курсовой проект', пз: 'практическое занятие' }
@@ -41,11 +44,12 @@ const join = (xs: string[]): string => xs.join(', ')
 export function dayView(tt: Timetable, group: string, date: string, week: Week | null, doc: SubsDoc | null): DayView {
   const wd = weekday(date)
   const idx = wd - 1 // пн = 0
-  const out: DayView = { group, date, week, pairs: [], notes: [], subs: doc ? 'none' : 'pending', changed: 0, warn: !!doc?.unparsed?.length }
+  const out: DayView = { group, date, week, pairs: [], notes: [], subs: doc ? 'none' : 'pending', changed: 0, warn: !!doc?.unparsed?.length, off: doc ? '' : dayOff(date) }
   const rows = doc ? doc.rows.filter((r) => groupMatches(r.group, group)) : []
   if (doc) out.notes = doc.notes.filter((n) => n.groups.some((g) => groupMatches(g, group))).map((n) => n.text)
   if (rows.length || out.notes.length) out.subs = 'yes'
-  if (idx < 0 || idx > 5) return out
+  // в праздник пар нет; но если колледж выложил файл на этот день, значит, учатся
+  if (out.off || idx < 0 || idx > 5) return out
   // объявление (практика, выезд) отменяет обычные пары; строки замен для группы при этом остаются
   const base = out.notes.length ? [] : (tt.days[group]?.[idx] ?? [])
   const bells = tt.bells[idx] ?? []
@@ -57,19 +61,22 @@ export function dayView(tt: Timetable, group: string, date: string, week: Week |
     const halves: [string, string][] = start ? [[start, fromMin(toMin(start) + 45)], [fromMin(toMin(end) - 45), end]] : [['', ''], ['', '']]
     const lessons = (base.find((p) => p.n === n)?.lessons ?? []).filter((l) => l.week === 'both' || week === null || l.week === week)
     const plain = (l: Lesson, s: string, e: string): Item => ({ subject: l.subject, teachers: join(l.teachers), rooms: join(l.rooms), start: s, end: e, mark: '', was: '', kind: '', week: week === null && l.week !== 'both' ? l.week : '' })
-    const had = lessons
-    const fromSub = (r: SubRow, s: string, e: string): Item => ({
-      subject: r.subject || 'Пары нет',
-      teachers: r.teacher,
-      rooms: r.room,
-      start: s,
-      end: e,
-      // «кого заменяет» пусто, но по расписанию пара была — это всё равно замена
-      mark: !r.subject ? 'cancelled' : r.oldSubject || had.length ? 'sub' : 'added',
-      was: [r.oldSubject, r.oldTeacher].filter(Boolean).join(', '),
-      kind: KIND[r.kind] ?? r.kind,
-      week: '',
-    })
+    const fromSub = (r: SubRow, s: string, e: string): Item => {
+      const had = lessons.filter((l) => r.half === 0 || l.part === 'full' || l.part === (r.half === 1 ? 'first' : 'second'))
+      const planned = [...new Set(had.map((l) => l.subject))].join(' и ')
+      return {
+        subject: r.subject || 'Пары нет',
+        teachers: r.teacher,
+        rooms: r.room,
+        start: s,
+        end: e,
+        // «кого заменяет» пусто, но по расписанию пара была — это всё равно замена
+        mark: !r.subject ? 'cancelled' : r.oldSubject || had.length ? 'sub' : 'added',
+        was: [r.oldSubject || (r.subject ? '' : planned), r.oldTeacher].filter(Boolean).join(', '),
+        kind: KIND[r.kind] ?? r.kind,
+        week: '',
+      }
+    }
     const mine = rows.filter((r) => r.n === n)
     const whole = mine.filter((r) => r.half === 0)
     const items: Item[] = []
@@ -98,6 +105,3 @@ export function dayView(tt: Timetable, group: string, date: string, week: Week |
   out.changed = out.pairs.reduce((a, p) => a + (p.items.some((i) => i.mark) ? 1 : 0), 0)
   return out
 }
-
-/** Ближайший учебный день начиная с даты (воскресенье пропускается). */
-export const nextStudyDay = (date: string): string => (weekday(date) === 0 ? addDays(date, 1) : date)

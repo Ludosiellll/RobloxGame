@@ -34,7 +34,7 @@ export function parseRuDate(text: string, today?: string): { date: string | null
   // дата цифрами: 09.12.2026
   const num = /(\d{1,2})\.(\d{1,2})\.(20\d{2})/.exec(low)
   if (num && valid(Number(num[3]), Number(num[2]), Number(num[1]))) return { date: iso(Number(num[3]), Number(num[2]), Number(num[1])), week }
-  const m = new RegExp(`(\\d{1,2})(?:-?(?:е|го|ое))?\\s+(${MONTHS.join('|')})`).exec(low)
+  const m = new RegExp(`(\\d{1,2})(?:-?(?:е|го|ое))?\\s*(${MONTHS.join('|')})`).exec(low)
   if (!m) return { date: null, week }
   const month = MONTHS.indexOf(m[2]) + 1
   const day = Number(m[1])
@@ -46,6 +46,24 @@ export function parseRuDate(text: string, today?: string): { date: string | null
     year = Number(best.slice(0, 4))
   }
   return { date: valid(year, month, day) ? iso(year, month, day) : null, week }
+}
+
+/** Дата, которую подтверждает названный рядом день недели: «18 декабря (пятница)». */
+const dayAgrees = (text: string, date: string): boolean => text.toLowerCase().includes(DAYS[weekday(date)].slice(0, -1))
+/**
+ * На какой день замены, если заголовок файла и заголовок на сайте говорят разное.
+ * Колледж делает файл из вчерашнего и набирает заголовок на сайте руками, так что ошибка бывает и там и там.
+ * Замены выкладывают вперёд: верим дате, которая ещё впереди, недалеко и совпадает с названным днём недели.
+ */
+export function pickDate(docTitle: string, siteTitle: string, today: string): string | null {
+  const a = parseRuDate(docTitle, today).date
+  const b = parseRuDate(siteTitle, today).date
+  if (!a || !b || a === b) return a ?? b
+  const score = (text: string, d: string): number => {
+    const ahead = (utc(d).getTime() - utc(today).getTime()) / 86400000
+    return (ahead >= 1 && ahead <= 7 ? 4 : ahead === 0 ? 2 : ahead > 7 ? 1 : 0) + (dayAgrees(text, d) ? 1 : 0)
+  }
+  return score(siteTitle, b) > score(docTitle, a) ? b : a
 }
 
 /** Какая неделя у даты, если известно, какая была у опорной даты. Недели чередуются. */

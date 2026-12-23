@@ -24,6 +24,8 @@ export interface Timetable {
   days: Record<string, Pair[][]>
   /** звонки по дням (пн…сб) */
   bells: Bell[][]
+  /** курс каждой группы — по заголовку листа, под которым она стоит */
+  courses: Record<string, number>
 }
 
 const DAY_NAMES = ['ПОНЕДЕЛЬНИК', 'ВТОРНИК', 'СРЕДА', 'ЧЕТВЕРГ', 'ПЯТНИЦА', 'СУББОТА']
@@ -51,6 +53,22 @@ export function parseTimetable(sheet: Sheet): Timetable {
     const m = mergeAt.get(key(headRow - 1, c))
     const name = squash(m ? val(m.r1, m.c1) : val(headRow - 1, c))
     if (name) groups.push({ name, col: c })
+  }
+
+  // курс: заголовок «1 К У Р С (1 семестр)» над группами; группе принадлежит ближайший слева
+  const heads: { col: number; n: number }[] = []
+  for (let r = 1; r < headRow; r++) {
+    for (let c = 1; c <= sheet.cols; c++) {
+      const m = /^(\d)к[уy]р[сc]/i.exec(val(r, c).replace(/\s+/g, ''))
+      if (m) heads.push({ col: c, n: Number(m[1]) })
+    }
+  }
+  heads.sort((a, b) => a.col - b.col)
+  const courses: Record<string, number> = {}
+  for (const g of groups) {
+    // заголовок бывает на колонку правее начала первой группы
+    const h = heads.filter((x) => x.col <= g.col + 3).pop()
+    if (h) courses[g.name] = h.n
   }
 
   // цвета из подписи внизу листа
@@ -101,7 +119,7 @@ export function parseTimetable(sheet: Sheet): Timetable {
     }
     days[g.name] = week
   }
-  return { title: squash(val(1, dayCol) || val(1, dayCol + 1) || ''), groups: groups.map((g) => g.name), days, bells }
+  return { title: squash(val(1, dayCol) || val(1, dayCol + 1) || ''), groups: groups.map((g) => g.name), days, bells, courses }
 }
 
 function readBlock(sheet: Sheet, mergeAt: Map<string, Merge>, col: number, r1: number, r2: number, colors: typeof FALLBACK): Lesson[] {

@@ -5,6 +5,7 @@
 //   POST …/tick  — проверка сайта по расписанию (вызывает база данных)
 
 import { addDays, minskNow, parseRuDate, weekOf, weekday } from '../core/dates'
+import { bindGroups } from '../core/bind'
 import { dayView } from '../core/day'
 import { readDocx } from '../core/docx'
 import { parseSitePage, type SitePage, type SiteSub } from '../core/site'
@@ -13,7 +14,7 @@ import { parseTimetable } from '../core/timetable'
 import { readXlsx } from '../core/xlsx'
 import { checkInitData } from './initdata'
 import { dayText, esc, subsText } from './render'
-import { applySubs, emptyState, groupPart, prune, type Event, type State } from './watch'
+import { applySubs, emptyState, groupPart, PARSER, prune, type Event, type State } from './watch'
 
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: (req: Request) => Response | Promise<Response>): void }
 
@@ -166,15 +167,15 @@ async function tick(): Promise<Record<string, unknown>> {
   }
   if (page) {
     // основное расписание: перечитываем при смене адреса и раз в сутки; если файл не читается — остаётся прежнее
-    if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10))) {
+    if (page.timetableUrl && (!state.timetable || state.timetable.url !== page.timetableUrl || state.timetable.checkedAt.slice(0, 10) !== now.slice(0, 10) || state.timetable.v !== PARSER)) {
       try {
         const bytes = await download(page.timetableUrl)
         const hash = await sha(bytes)
-        if (!state.timetable || state.timetable.hash !== hash) {
+        if (!state.timetable || state.timetable.hash !== hash || state.timetable.v !== PARSER) {
           const data = parseTimetable(readXlsx(bytes))
           if (!data.groups.length) throw new Error('в файле не нашлось ни одной группы')
-          if (state.timetable) events.push({ type: 'timetable' })
-          state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now }
+          if (state.timetable && state.timetable.hash !== hash) events.push({ type: 'timetable' })
+          state.timetable = { url: page.timetableUrl, hash, data, checkedAt: now, v: PARSER }
         } else state.timetable = { ...state.timetable, url: page.timetableUrl, checkedAt: now }
       } catch (e) {
         problems.push(`расписание: ${String(e)}`)
@@ -189,7 +190,7 @@ async function tick(): Promise<Record<string, unknown>> {
       if (!date || date >= today) events.push({ type: 'unread', title: s.title, url: s.url })
     }
     for (const s of page.subs) {
-      const stamp = s.publishedAt ?? ''
+      const stamp = `${PARSER}|${s.publishedAt ?? ''}`
       if (state.seen[s.url] === stamp) continue
       let bytes: Uint8Array
       try {
@@ -199,7 +200,8 @@ async function tick(): Promise<Record<string, unknown>> {
         continue
       }
       try {
-        const doc = parseSubs(readDocx(bytes), s.title, today)
+        const parsed = parseSubs(readDocx(bytes), s.title, today)
+        const doc = state.timetable ? bindGroups(parsed, state.timetable.data) : parsed
         if (!doc.date) throw new Error('не удалось понять, на какой день замены')
         const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today)
         if (ev) events.push(ev)
@@ -235,7 +237,7 @@ async function tick(): Promise<Record<string, unknown>> {
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue
           const v = viewFor(state, u.grp, ev.date)
           if (u.mode === 'mine' && v.subs !== 'yes' && !ev.again) continue
-          state.outbox.push({ chat: u.chat_id, text: subsText(v, ev.again), date: ev.date, group: u.grp })
+          state.outbox.push({ chat: u.chat_id, text: subsText(v, ev.fix ? 'fix' : ev.again ? 'again' : 'new'), date: ev.date, group: u.grp })
         }
       }
     }

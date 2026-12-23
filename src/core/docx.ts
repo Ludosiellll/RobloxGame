@@ -1,7 +1,7 @@
 // Чтение файла Word (.docx): абзацы и таблицы как простой текст.
 
 import { unzipSync, strFromU8 } from 'fflate'
-import { parseXml, type XmlNode } from './xml'
+import { child, parseXml, type XmlNode } from './xml'
 
 export interface DocxText {
   /** абзацы вне таблиц */
@@ -21,6 +21,30 @@ function textOf(node: XmlNode): string {
   }
   return s
 }
+/** Строки таблицы. Ячейка, объединённая по вертикали, повторяется в каждой строке, которую она занимает. */
+function tableRows(tbl: XmlNode): string[][] {
+  const rows: string[][] = []
+  let above = new Map<number, string>()
+  for (const tr of tbl.children) {
+    if (tr.name !== 'w:tr') continue
+    const row: string[] = []
+    const here = new Map<number, string>()
+    let col = 0
+    for (const tc of tr.children) {
+      if (tc.name !== 'w:tc') continue
+      const pr = child(tc, 'w:tcPr')
+      const span = Number(child(pr, 'w:gridSpan')?.attrs['w:val'] ?? 1) || 1
+      const merge = child(pr, 'w:vMerge')
+      const text = merge && merge.attrs['w:val'] !== 'restart' ? (above.get(col) ?? '') : clean(textOf(tc)).replace(/\n/g, ' ')
+      row.push(text)
+      here.set(col, text)
+      col += span
+    }
+    rows.push(row)
+    above = here
+  }
+  return rows
+}
 const clean = (s: string): string => s.replace(/[ \t ]+/g, ' ').replace(/ ?\n ?/g, '\n').trim()
 
 export function readDocx(bytes: Uint8Array): DocxText {
@@ -37,12 +61,7 @@ export function readDocx(bytes: Uint8Array): DocxText {
         const t = clean(textOf(c))
         if (t) out.paragraphs.push(t)
       } else if (c.name === 'w:tbl') {
-        const rows: string[][] = []
-        for (const tr of c.children) {
-          if (tr.name !== 'w:tr') continue
-          rows.push(tr.children.filter((x) => x.name === 'w:tc').map((tc) => clean(textOf(tc)).replace(/\n/g, ' ')))
-        }
-        out.tables.push(rows)
+        out.tables.push(tableRows(c))
       } else if (c.name === 'w:sdt' || c.name === 'w:sdtContent') walk(c)
     }
   }
