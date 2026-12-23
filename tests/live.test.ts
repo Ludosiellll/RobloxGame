@@ -110,7 +110,7 @@ describe('объявления', () => {
     const d = bindGroups(doc([['ЛХ02-26/1', '2', '30', 'Математика', 'Осипчик А.В.', 'Физика', 'Тесленко Б.Б.'], ['ЛХ02-26/1', '- - СЕССИЯ']]), tt)
     const v = dayView(tt, 'ЛХ02-26/1', '2026-12-08', 'upper', d)
     expect(dayText(v)).toContain('Математика')
-    expect(dayText(v)).toContain('СЕССИЯ')
+    expect(dayText(v)).toContain('Сессия')
     expect(subsText(v)).toContain('1 пара')
   })
   it('неизвестная группа в файле не пропадает молча', () => {

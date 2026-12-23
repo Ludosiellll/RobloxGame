@@ -26,5 +26,11 @@ export const isNone = (s: string): boolean => /^[-–—−‑\s/]*$/.test(s)
 /** «---/КС» → «КС»: прочерки среди частей, разделённых косой чертой, убираются. */
 export const dropNoneParts = (s: string): string => (s.includes('/') && s.split('/').some(isNone) ? s.split('/').filter((p) => !isNone(p)).join('/') : s)
 
+/** «ПРЕДДИПЛОМНАЯ ПРАКТИКА» → «Преддипломная практика», «СЕССИЯ с 14 декабря» → «Сессия с 14 декабря». */
+export const calm = (s: string): string => {
+  const t = s.replace(/[А-ЯЁ]{5,}/g, (w) => w.toLowerCase())
+  return t === s ? s : t.charAt(0).toUpperCase() + t.slice(1)
+}
+
 /** НАДПИСЬ ЗАГЛАВНЫМИ из файла → обычное предложение. Короткие сокращения («ФК», «ОТ») не трогаются. */
 export const sentence = (s: string): string => (s.length > 8 && s === s.toUpperCase() && /[А-ЯЁ]{4}/.test(s) ? s.charAt(0) + s.slice(1).toLowerCase() : s)

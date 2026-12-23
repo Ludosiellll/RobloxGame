@@ -4,7 +4,10 @@
 import './styles.css'
 import { addDays, cap, dayMonth, dayName, dayShort, fromMin, minskNow, mondayOf, toMin, validIso, weekName, weekOf, weekday, type Week } from '../core/dates'
 import { dayView, type DayView, type Item, type ViewPair } from '../core/day'
+import { dayHint, onDay } from '../core/hints'
+import { nextStudyDay } from '../core/holidays'
 import type { SubsDoc } from '../core/subs'
+import { calm } from '../core/text'
 import type { Timetable } from '../core/timetable'
 import { pairsWord } from '../server/render'
 
@@ -23,12 +26,18 @@ type Tab = 'day' | 'week' | 'subs' | 'bells'
 interface State { data: Data | null; error: boolean; group: string | null; date: string; tab: Tab; all: boolean; picking: boolean; follow: boolean }
 
 const params = new URLSearchParams(location.search)
+/** Память устройства; если она запрещена или переполнена — хотя бы до закрытия приложения. */
+const memory = new Map<string, string>()
 const store = {
   get(k: string): string | null {
+    if (memory.has(k)) return memory.get(k)!
     try { return localStorage.getItem(k) } catch { return null }
   },
   set(k: string, v: string): void {
-    try { localStorage.setItem(k, v) } catch { /* без хранилища просто не запомним */ }
+    try {
+      localStorage.setItem(k, v)
+      memory.delete(k)
+    } catch { memory.set(k, v) }
   },
 }
 /** время можно подменить в адресе (?now=2026-12-08T10:20) — для проверок */
@@ -37,10 +46,10 @@ const clock = (): { date: string; minutes: number } => {
   if (fake && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(fake)) return { date: fake.slice(0, 10), minutes: toMin(fake.slice(11)) }
   return minskNow()
 }
-/** День, который показывается сам: сегодня, а в воскресенье — понедельник. */
+/** День, который показывается сам: сегодня, а в воскресенье — следующий учебный. */
 const currentDay = (): string => {
   const today = clock().date
-  return weekday(today) === 0 ? addDays(today, 1) : today
+  return weekday(today) === 0 ? nextStudyDay(today) : today
 }
 const asked = params.get('d')
 const startDate = (): string => (asked && validIso(asked) ? asked : currentDay())
@@ -55,8 +64,10 @@ const cached = ((): Data | null => {
     return usable(d) ? d : null
   } catch { return null }
 })()
-if (params.get('g')) store.set('sched.group', params.get('g')!)
-const state: State = { data: cached, error: false, group: params.get('g') ?? store.get('sched.group'), date: startDate(), tab: 'day', all: false, picking: false, follow: startDate() === currentDay() }
+// группа из адреса (так открывали прежние кнопки бота) нужна только тому, кто ещё не выбирал свою:
+// иначе старая кнопка возвращала бы группу, которую человек уже сменил
+if (params.get('g') && !store.get('sched.group')) store.set('sched.group', params.get('g')!)
+const state: State = { data: cached, error: false, group: store.get('sched.group') || params.get('g'), date: startDate(), tab: 'day', all: false, picking: false, follow: startDate() === currentDay() }
 
 const root = document.getElementById('app')!
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
@@ -71,7 +82,7 @@ function view(date: string): DayView | null {
   if (!d?.timetable || !state.group) return null
   return dayView(d.timetable, state.group, date, weekAt(date), d.subs[date]?.doc ?? null)
 }
-const statusText = (v: DayView): string => (v.subs === 'yes' ? (v.changed ? `Замены: ${pairsWord(v.changed)}` : 'Обычных пар нет') : v.subs === 'none' ? 'Замен нет' : unreadFor(v.date).length ? 'Замены выложены, но файл не читается' : v.date < clock().date ? 'День прошёл, замены не сохранены' : 'Замены ещё не выложены')
+const statusText = (v: DayView): string => (v.off ? 'Выходной' : v.subs === 'yes' ? (v.changed ? `Замены: ${pairsWord(v.changed)}` : 'Обычных пар нет') : v.subs === 'none' ? 'Замен нет' : unreadFor(v.date).length ? 'Замены выложены, но файл не читается' : v.date < clock().date ? 'День прошёл, замены не сохранены' : 'Замены ещё не выложены')
 
 function published(date: string): string {
   const s = state.data?.subs[date]
@@ -134,17 +145,18 @@ function stripHtml(): string {
   return `<div class="strip"><button class="nav" data-date="${addDays(mon, -7)}" aria-label="Прошлая неделя">‹</button>${cells.join('')}<button class="nav" data-date="${addDays(mon, 7)}" aria-label="Следующая неделя">›</button></div>`
 }
 
+const notesHtml = (v: DayView): string => v.notes.map((n) => `<div class="note-block">${esc(calm(n))}</div>`).join('')
+
 function dayHtml(): string {
   const v = view(state.date)
   if (!v) return ''
   const now = clock()
   const file = state.data?.subs[state.date] ?? unreadFor(state.date)[0]
   const status = `<div class="status ${v.subs === 'yes' ? 'is-yes' : v.subs === 'pending' ? 'is-wait' : ''}"><span>${statusText(v)}</span>${file ? `<a href="${esc(file.url)}" target="_blank" rel="noopener">Файл</a>` : ''}</div>`
-  const body = v.notes.length
-    ? v.notes.map((n) => `<div class="note-block">${esc(n)}</div>`).join('')
-    : v.pairs.length
-      ? v.pairs.map((p) => pairHtml(p, v.date < now.date || (v.date === now.date && !!p.end && toMin(p.end) <= now.minutes))).join('')
-      : `<div class="empty">${weekday(state.date) === 0 ? 'Воскресенье — пар нет.' : 'В этот день пар нет.'}</div>`
+  const hint = dayHint(state.data?.subs ?? {}, v.group, v.date, now.date)
+  const pairs = v.pairs.map((p) => pairHtml(p, v.date < now.date || (v.date === now.date && !!p.end && toMin(p.end) <= now.minutes))).join('')
+  // объявление (практика, сессия) и пары из файла замен бывают в один день: показываем и то и другое
+  const body = `${hint ? `<div class="hint">${esc(hint)}</div>` : ''}${notesHtml(v)}${pairs}` || `<div class="empty">${v.off ? `${esc(v.off)}, пар нет.` : 'В этот день пар нет.'}</div>`
   return `${heroHtml(v)}${stripHtml()}${status}<div class="list">${body}</div>${published(state.date)}`
 }
 
@@ -156,12 +168,11 @@ function weekHtml(): string {
   const days = [0, 1, 2, 3, 4, 5].map((k) => {
     const d = addDays(mon, k)
     const v = view(d)!
-    const rows = v.notes.length
-      ? `<div class="row"><span class="s">${v.notes.map(esc).join('; ')}</span></div>`
-      : v.pairs.length
-        ? v.pairs.map((p) => p.items.map((i) => `<div class="row${i.mark ? ' is-sub' : ''}"><span class="t">${i.start || p.n + ' п.'}</span><span class="s">${esc(i.subject)}${i.week ? `<small>${weekName(i.week)}</small>` : ''}</span><span class="r">${esc(i.rooms)}</span></div>`).join('')).join('')
-        : `<div class="row"><span class="s" style="color:var(--dim);font-weight:500">Пар нет</span></div>`
-    return `<h2 class="day"><span>${cap(dayName(d))}, ${dayMonth(d)}${d === today ? ' · сегодня' : ''}</span><small class="${v.subs === 'yes' ? 'is-yes' : ''}">${v.subs === 'pending' ? '' : statusText(v).toLowerCase()}</small></h2><button class="rows" data-date="${d}" data-open="day" aria-label="Открыть ${dayName(d)}">${rows}</button>`
+    const notes = v.notes.length ? `<div class="row"><span class="s">${v.notes.map((n) => esc(calm(n))).join('; ')}</span></div>` : ''
+    const rows = notes || v.pairs.length
+        ? notes + v.pairs.map((p) => p.items.map((i) => `<div class="row${i.mark && i.mark !== 'cancelled' ? ' is-sub' : ''}"><span class="t">${i.start || p.n + ' п.'}</span><span class="s">${esc(i.subject)}${i.week ? `<small>${weekName(i.week)}</small>` : i.mark === 'cancelled' && i.was ? `<small>было: ${esc(i.was)}</small>` : ''}</span><span class="r">${esc(i.rooms)}</span></div>`).join('')).join('')
+        : `<div class="row"><span class="s" style="color:var(--dim);font-weight:500">${v.off ? `${esc(v.off)}, пар нет` : 'Пар нет'}</span></div>`
+    return `<h2 class="day"><span>${cap(dayName(d))}, ${dayMonth(d)}${d === today ? ' · сегодня' : ''}</span><small class="${v.subs === 'yes' ? 'is-yes' : ''}">${v.off || v.subs === 'pending' ? '' : statusText(v).toLowerCase()}</small></h2><button class="rows" data-date="${d}" data-open="day" aria-label="Открыть ${dayName(d)}">${rows}</button>`
   })
   const w = weekAt(mon)
   return `<div class="strip"><button class="nav" data-date="${addDays(mon, -7)}" aria-label="Прошлая неделя">‹</button><button data-date="${mon}" style="flex-direction:row;gap:6px;font-size:15px;font-weight:600;color:var(--ink)">${dayMonth(mon)} – ${dayMonth(addDays(mon, 5))}${w ? ' · ' + weekName(w) : ''}</button><button class="nav" data-date="${addDays(mon, 7)}" aria-label="Следующая неделя">›</button></div>${days.join('')}`
@@ -175,24 +186,23 @@ function subsHtml(): string {
   // только сегодняшние и будущие: старые замены не показываются
   const dates = Object.keys(d.subs).filter((x) => x >= today).sort()
   const seg = `<div class="seg"><button data-all="0" class="${state.all ? '' : 'is-on'}">${esc(state.group ?? '')}</button><button data-all="1" class="${state.all ? 'is-on' : ''}">Все группы</button></div>`
-  const lost = (d.unread ?? []).filter((u) => !u.date || u.date >= today).map((u) => `<div class="empty" style="margin-top:12px;color:var(--ink)">${esc(u.title)}: файл выложен, но прочитать его не получилось. <a href="${esc(u.url)}" target="_blank" rel="noopener" style="font-weight:700">Открыть файл</a></div>`).join('')
+  const lost = (d.unread ?? []).filter((u) => !u.date || u.date >= today).map((u) => `<div class="empty" style="margin-top:12px;color:var(--ink)">${esc(u.title || 'Замены')}: файл выложен, но прочитать его не получилось. <a href="${esc(u.url)}" target="_blank" rel="noopener" style="font-weight:700">Открыть файл</a></div>`).join('')
   if (!dates.length) {
     if (lost) return lost
-    const next = weekday(addDays(today, 1)) === 0 ? addDays(today, 2) : addDays(today, 1)
-    return `<div class="empty" style="margin-top:16px">Новых замен на сайте нет. На ${next === addDays(today, 1) ? 'завтра' : 'понедельник'} (${dayMonth(next)}) их ещё не выложили.</div>`
+    return `<div class="empty" style="margin-top:16px">Новых замен на сайте нет. На ${onDay(nextStudyDay(addDays(today, 1)), today)} их ещё не выложили.</div>`
   }
   const blocks = dates.map((date) => {
     const head = `<h2 class="day"><span>${cap(dayName(date))}, ${dayMonth(date)}${date === today ? ' · сегодня' : ''}</span><small>${weekName(weekAt(date))}</small></h2>`
     if (!state.all) {
       const v = view(date)!
       const marked = v.pairs.filter((p) => p.items.some((i) => i.mark)).map((p) => ({ ...p, items: p.items.filter((i) => i.mark) }))
-      const body = v.notes.length ? v.notes.map((n) => `<div class="note-block">${esc(n)}</div>`).join('') : marked.length ? marked.map((p) => pairHtml(p, false)).join('') : `<div class="empty">Для ${esc(v.group)} замен нет.</div>`
+      const body = notesHtml(v) + marked.map((p) => pairHtml(p, false)).join('') || `<div class="empty">Для ${esc(v.group)} замен нет.</div>`
       return `${head}<div class="list" style="margin-top:0">${body}</div>${published(date)}`
     }
     const doc = d.subs[date].doc
     const names = [...new Set(doc.rows.map((r) => r.group))]
-    const groups = names.map((g) => `<div class="gname">${esc(g)}</div><div class="rows">${doc.rows.filter((r) => r.group === g).map((r) => `<div class="row"><span class="t">${esc(r.pairRaw)}</span><span class="s">${esc(r.subject || 'Пары нет')}<small>${[esc(r.teacher), r.oldSubject ? `вместо: ${esc(r.oldSubject)}` : 'пару поставили'].filter(Boolean).join(' · ')}</small></span><span class="r">${esc(r.room)}</span></div>`).join('')}</div>`)
-    const notes = doc.notes.map((n) => `<div class="gname">${esc(n.groups.join(', '))}</div><div class="rows"><div class="row"><span class="s">${esc(n.text)}</span></div></div>`)
+    const groups = names.map((g) => `<div class="gname">${esc(g)}</div><div class="rows">${doc.rows.filter((r) => r.group === g).map((r) => `<div class="row"><span class="t">${esc(r.pairRaw)}</span><span class="s">${esc(r.subject || 'Пары нет')}<small>${[esc(r.teacher), r.oldSubject ? `${r.subject ? 'вместо' : 'было'}: ${esc(r.oldSubject)}` : r.subject ? 'пару поставили' : ''].filter(Boolean).join(' · ')}</small></span><span class="r">${esc(r.room)}</span></div>`).join('')}</div>`)
+    const notes = doc.notes.map((n) => `<div class="gname">${esc(n.groups.includes('*') ? 'Все группы' : n.groups.join(', '))}</div><div class="rows"><div class="row"><span class="s">${esc(calm(n.text))}</span></div></div>`)
     const odd = doc.unparsed?.length ? `<div class="gname">Не удалось разобрать</div><div class="rows">${doc.unparsed.map((t) => `<div class="row"><span class="s" style="font-weight:500">${esc(t)}</span></div>`).join('')}</div>` : ''
     return `${head}${groups.join('')}${notes.join('')}${odd}${published(date)}`
   })
@@ -230,7 +240,7 @@ const TABS: [Tab, string][] = [['day', 'День'], ['week', 'Неделя'], ['
 
 function sheetHtml(): string {
   const groups = state.data?.timetable?.groups ?? []
-  return `<div class="sheet" data-close="1"><div role="dialog" aria-modal="true" aria-label="Выбор группы"><h2>Ваша группа</h2><p>${tgApp()?.initData ? 'Расписание, замены и уведомления бота будут для неё.' : 'Расписание и замены будут показаны для неё.'}</p><div class="groups">${groups.map((g) => `<button data-group="${esc(g)}" class="${g === state.group ? 'is-on' : ''}">${esc(g)}</button>`).join('')}</div></div></div>`
+  return `<div class="sheet" data-close="1"><div role="dialog" aria-modal="true" aria-label="Выбор группы"><h2>Ваша группа</h2><p>${identity() ? 'Расписание, замены и уведомления бота будут для неё.' : 'Расписание и замены будут показаны для неё.'}</p><div class="groups">${groups.map((g) => `<button data-group="${esc(g)}" class="${g === state.group ? 'is-on' : ''}">${esc(g)}</button>`).join('')}</div></div></div>`
 }
 
 function render(): void {
@@ -270,7 +280,8 @@ root.addEventListener('click', (e) => {
     state.group = ds.group
     state.picking = false
     store.set('sched.group', ds.group)
-    void syncGroup(ds.group)
+    store.set('sched.push', identity() ? ds.group : '')
+    void syncGroup()
   } else if (ds.pick) state.picking = true
   else if (ds.all) state.all = ds.all === '1'
   else if (ds.tab) {
@@ -293,14 +304,30 @@ document.addEventListener('keydown', (e) => {
   }
 })
 
+/** Запрос к серверу с двумя повторами: он изредка отвечает ошибкой, когда просыпается. */
+async function request(path: string, init: RequestInit): Promise<Response> {
+  for (let left = 2; ; left--) {
+    try {
+      const res = await fetch(API + path, { ...init, signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(12000) : undefined })
+      // отказ (403 и подобное) повторять бесполезно
+      if (res.ok || (res.status >= 400 && res.status < 500)) {
+        if (!res.ok) throw Object.assign(new Error(String(res.status)), { final: true })
+        return res
+      }
+      throw new Error(String(res.status))
+    } catch (e) {
+      if (left <= 0 || (e as { final?: boolean }).final) throw e
+      await new Promise((done) => setTimeout(done, 1200))
+    }
+  }
+}
+
 let loading = false
 async function load(): Promise<void> {
   if (loading) return
   loading = true
   try {
-    const res = await fetch(`${API}/data`, { cache: 'no-store' })
-    if (!res.ok) throw new Error(String(res.status))
-    const text = await res.text()
+    const text = await (await request('/data', { cache: 'no-store' })).text()
     const data: unknown = JSON.parse(text)
     if (!usable(data)) throw new Error('пусто')
     const changed = store.get('sched.data') !== text || state.error
@@ -320,25 +347,42 @@ async function load(): Promise<void> {
 type TgApp = { initData?: string; ready(): void; expand(): void; setHeaderColor?(c: string): void; setBackgroundColor?(c: string): void }
 const tgApp = (): TgApp | undefined => (window as unknown as { Telegram?: { WebApp?: TgApp } }).Telegram?.WebApp
 
-/** Группа общая для бота и приложения: открыли в Telegram — узнаём её у сервера, сменили — сообщаем ему. */
-async function syncGroup(pick?: string): Promise<void> {
+/**
+ * Чем подтвердить, кто открыл приложение: подписью Telegram или ключом из кнопки бота.
+ * Открытое кнопкой под полем ввода приложение Telegram не подписывает, поэтому бот кладёт в её адрес свой ключ.
+ */
+function identity(): { initData: string } | { key: string } | null {
   const initData = tgApp()?.initData
-  if (!initData) return
+  const key = params.get('u')
+  return initData ? { initData } : key ? { key } : null
+}
+/**
+ * Группа общая для бота и приложения. Выбрали здесь — сообщаем боту; не получилось — запоминаем и сообщим при следующем открытии.
+ * Иначе спрашиваем у бота: его группа главная.
+ */
+async function syncGroup(): Promise<void> {
+  const who = identity()
+  if (!who) return
+  const pick = store.get('sched.push')
   try {
-    const res = await fetch(`${API}/me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pick ? { initData, group: pick } : { initData }) })
-    if (!res.ok) return
+    const res = await request('/me', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pick ? { ...who, group: pick } : who) })
     const me = (await res.json()) as { group: string | null }
-    if (pick) return
-    // главная — группа, выбранная в боте (если её не задали прямо в адресе); если в боте её ещё нет, сообщаем свою
-    if (me.group && me.group !== state.group && !params.get('g')) {
+    if (pick) {
+      // пока ждали ответа, могли выбрать другую
+      if (store.get('sched.push') === pick) store.set('sched.push', '')
+      else void syncGroup()
+    } else if (me.group && me.group !== state.group) {
       state.group = me.group
       store.set('sched.group', me.group)
       safeRender()
-    } else if (!me.group && state.group) void syncGroup(state.group)
+    } else if (!me.group && state.group) {
+      store.set('sched.push', state.group)
+      void syncGroup()
+    }
   } catch { /* без связи группа останется той, что запомнена на устройстве */ }
 }
 /** Скрипт Telegram грузится отдельно: дожидаемся его недолго. */
-function whenTelegram(run: () => void, tries = 20): void {
+function whenTelegram(run: () => void, tries = 100): void {
   if (tgApp()) run()
   else if (tries > 0) setTimeout(() => whenTelegram(run, tries - 1), 150)
 }
@@ -352,6 +396,8 @@ whenTelegram(() => {
   } catch { /* старые версии Telegram не знают части этих функций */ }
   void syncGroup()
 })
+// ключ из кнопки бота годится и без скрипта Telegram
+if (params.get('u')) void syncGroup()
 /** Перерисовка, которая не оставит пустой экран: если данные оказались негодными, они сбрасываются и запрашиваются заново. */
 function safeRender(): void {
   try {
@@ -372,4 +418,4 @@ void load()
 // «сейчас идёт» обновляется раз в полминуты; данные — раз в две минуты и при возвращении в приложение
 setInterval(() => { if (!document.hidden && !state.picking && state.group) { tickDay(); safeRender() } }, 30000)
 setInterval(() => { if (!document.hidden) void load() }, 120000)
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickDay(); void load(); safeRender() } })
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tickDay(); void load(); void syncGroup(); safeRender() } })

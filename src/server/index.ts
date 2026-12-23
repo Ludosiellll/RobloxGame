@@ -4,17 +4,19 @@
 //   POST …/tg    — сообщения от Telegram
 //   POST …/tick  — проверка сайта по расписанию (вызывает база данных)
 
-import { addDays, minskNow, parseRuDate, weekOf, weekday } from '../core/dates'
+import { addDays, minskNow, parseRuDate, weekOf } from '../core/dates'
 import { bindGroups } from '../core/bind'
 import { dayView } from '../core/day'
 import { readDocx } from '../core/docx'
+import { dayHint, onDay } from '../core/hints'
+import { dayOff, nextStudyDay } from '../core/holidays'
 import { parseSitePage, type SitePage, type SiteSub } from '../core/site'
 import { parseSubs } from '../core/subs'
 import { parseTimetable } from '../core/timetable'
 import { readXlsx } from '../core/xlsx'
-import { checkInitData } from './initdata'
+import { chatKey, checkChatKey, checkInitData } from './initdata'
 import { dayText, esc, subsText } from './render'
-import { applySubs, emptyState, groupPart, PARSER, prune, type Event, type State } from './watch'
+import { applySubs, emptyState, groupPart, PARSER, prune, type Event, type Letter, type State } from './watch'
 
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: (req: Request) => Response | Promise<Response>): void }
 
@@ -23,20 +25,28 @@ const env = (name: string): string => Deno.env.get(name) ?? ''
 const DB = env('SUPABASE_URL') + '/rest/v1'
 const dbHeaders = (): Record<string, string> => ({ apikey: env('SUPABASE_SERVICE_ROLE_KEY'), authorization: `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`, 'content-type': 'application/json' })
 
-interface User { chat_id: number; grp: string | null; mode: 'all' | 'mine' | 'off'; blocked?: boolean }
+interface User { chat_id: number; grp: string | null; mode: 'all' | 'mine' | 'off'; blocked?: boolean; kb?: number }
+/** Версия кнопок под полем ввода: увеличивается, когда они меняются, и бот присылает их заново. */
+const KB = 9
 
 async function db(path: string, init: RequestInit = {}): Promise<unknown> {
-  const res = await fetch(DB + path, { ...init, headers: { ...dbHeaders(), ...(init.headers as Record<string, string> | undefined) } })
+  const res = await fetch(DB + path, { signal: AbortSignal.timeout(15000), ...init, headers: { ...dbHeaders(), ...(init.headers as Record<string, string> | undefined) } })
   if (!res.ok) throw new Error(`база данных: ${res.status} ${await res.text()}`)
   const text = await res.text()
   return text ? JSON.parse(text) : null
 }
-async function loadState(): Promise<State> {
-  const rows = (await db('/sched_kv?key=eq.state&select=value')) as { value: State }[]
-  return rows[0]?.value ?? emptyState()
+async function loadKv(): Promise<{ state: State; outbox: Letter[] }> {
+  const rows = (await db('/sched_kv?key=in.(state,outbox)&select=key,value')) as { key: string; value: unknown }[]
+  const get = (k: string): unknown => rows.find((r) => r.key === k)?.value
+  const state = (get('state') as State | undefined) ?? emptyState()
+  const outbox = [...(state.outbox ?? []), ...((get('outbox') as Letter[] | undefined) ?? [])]
+  delete state.outbox
+  return { state, outbox }
 }
-const saveState = (state: State): Promise<unknown> => db('/sched_kv', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key: 'state', value: state, updated_at: new Date().toISOString() }) })
-const getUser = async (chat: number): Promise<User | null> => ((await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked`)) as User[])[0] ?? null
+const loadState = async (): Promise<State> => (await loadKv()).state
+/** Все записи сохраняются одним запросом: либо все, либо ни одной. */
+const saveKv = (values: Record<string, unknown>): Promise<unknown> => db('/sched_kv', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(Object.entries(values).map(([key, value]) => ({ key, value, updated_at: new Date().toISOString() }))) })
+const getUser = async (chat: number): Promise<User | null> => ((await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked,kb`)) as User[])[0] ?? null
 const putUser = (u: Partial<User> & { chat_id: number }): Promise<unknown> => db('/sched_users', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(u) })
 
 // ---------- Telegram ----------
@@ -44,21 +54,21 @@ const putUser = (u: Partial<User> & { chat_id: number }): Promise<unknown> => db
 async function tg(method: string, body: unknown): Promise<{ ok: boolean; error_code?: number; description?: string }> {
   const token = env('TELEGRAM_BOT_TOKEN')
   if (!token) return { ok: false, description: 'нет токена бота' }
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { signal: AbortSignal.timeout(15000), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   return (await res.json()) as { ok: boolean; error_code?: number; description?: string }
 }
-const appUrl = (group: string | null, date?: string): string => {
+const appUrl = (params: Record<string, string>): string => {
   const u = new URL(env('APP_URL'))
-  if (group) u.searchParams.set('g', group)
-  if (date) u.searchParams.set('d', date)
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v)
   return u.toString()
 }
-const keyboard = (group: string | null) => ({
-  keyboard: [[{ text: 'Сегодня' }, { text: 'Завтра' }], [{ text: 'Замены' }, { text: 'Настройки' }], ...(env('APP_URL') ? [[{ text: 'Открыть расписание', web_app: { url: appUrl(group) } }]] : [])],
+/** Кнопки под полем ввода. Группы в адресе нет: приложение спрашивает её у сервера по ключу, поэтому кнопка не устаревает. */
+const keyboard = async (chat: number) => ({
+  keyboard: [[{ text: 'Сегодня' }, { text: 'Завтра' }], [{ text: 'Замены' }, { text: 'Настройки' }], ...(env('APP_URL') ? [[{ text: 'Открыть расписание', web_app: { url: appUrl({ u: await chatKey(chat, env('WEBHOOK_SECRET')) }) } }]] : [])],
   resize_keyboard: true,
   is_persistent: true,
 })
-const openButton = (group: string, date: string) => (env('APP_URL') ? { inline_keyboard: [[{ text: 'Открыть расписание', web_app: { url: appUrl(group, date) } }]] } : undefined)
+const openButton = (date: string) => (env('APP_URL') ? { inline_keyboard: [[{ text: 'Открыть расписание', web_app: { url: appUrl({ d: date }) } }]] } : undefined)
 const send = (chat: number, text: string, markup?: unknown) => tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(markup ? { reply_markup: markup } : {}) })
 
 function groupPicker(state: State) {
@@ -72,6 +82,14 @@ const settings = (u: User) => ({
   inline_keyboard: [...(Object.keys(MODES) as User['mode'][]).map((m) => [{ text: (u.mode === m ? '● ' : '') + MODES[m], callback_data: `m:${m}` }]), [{ text: 'Сменить группу', callback_data: 'pick' }]],
 })
 
+/** Ответ с расписанием. Тому, у кого ещё старые кнопки, вместе с ответом приходят новые. */
+async function answer(u: User, text: string, date: string): Promise<void> {
+  const old = (u.kb ?? 0) !== KB
+  const r = await send(u.chat_id, text, old ? await keyboard(u.chat_id) : openButton(date))
+  if (old && r.ok) await putUser({ chat_id: u.chat_id, kb: KB })
+  u.kb = KB
+}
+
 function viewFor(state: State, group: string, date: string) {
   const tt = state.timetable!.data
   // неделя берётся из файла замен на этот день, если он есть: опечатка в другом файле её не испортит
@@ -80,6 +98,7 @@ function viewFor(state: State, group: string, date: string) {
 
 async function onUpdate(update: any): Promise<void> {
   const state = await loadState()
+  const dayMessage = (group: string, date: string): string => dayText(viewFor(state, group, date), dayHint(state.subs, group, date, minskNow().date))
   const cb = update.callback_query
   if (cb) {
     const chat: number = cb.message?.chat?.id
@@ -88,9 +107,9 @@ async function onUpdate(update: any): Promise<void> {
     if (data.startsWith('g:')) {
       const group = data.slice(2)
       if (!state.timetable?.data.groups.includes(group)) return void (await tg('answerCallbackQuery', { callback_query_id: cb.id, text: 'Такой группы нет в расписании' }))
-      await putUser({ chat_id: chat, grp: group, blocked: false })
+      await putUser({ chat_id: chat, grp: group, blocked: false, kb: KB })
       await tg('answerCallbackQuery', { callback_query_id: cb.id })
-      await send(chat, `Группа <b>${esc(group)}</b>. Когда колледж выложит замены, я напишу, есть ли они у вашей группы. Расписание — кнопками ниже.`, keyboard(group))
+      await send(chat, `Группа <b>${esc(group)}</b>. Когда колледж выложит замены, я напишу, есть ли они у вашей группы. Расписание — кнопками ниже.`, await keyboard(chat))
     } else if (data.startsWith('m:')) {
       const mode = data.slice(2) as User['mode']
       if (!(mode in MODES)) return
@@ -112,48 +131,53 @@ async function onUpdate(update: any): Promise<void> {
   let user = await getUser(chat)
   if (!user) {
     await putUser({ chat_id: chat, mode: 'all' })
-    user = { chat_id: chat, grp: null, mode: 'all' }
+    user = { chat_id: chat, grp: null, mode: 'all', kb: 0 }
   }
   // человек снова пишет боту — значит, бот не заблокирован
   if (user.blocked) await putUser({ chat_id: chat, blocked: false })
   if (user.grp && !state.timetable.data.groups.includes(user.grp)) return void (await send(chat, `Группы ${esc(user.grp)} больше нет в расписании колледжа. Выберите группу заново:`, groupPicker(state)))
   if (text.startsWith('/start') || !user.grp) return void (await send(chat, 'Здесь расписание колледжа с уже учтёнными заменами. Выберите свою группу:', groupPicker(state)))
   const today = minskNow().date
-  if (text === 'сегодня' || text === '/today') return void (await send(chat, dayText(viewFor(state, user.grp, today)), openButton(user.grp, today)))
+  if (text === 'сегодня' || text === '/today') return answer(user, dayMessage(user.grp, today), today)
+  const tomorrow = addDays(today, 1)
+  // выходной, но колледж выложил файл на этот день — значит, учатся
+  const study = state.subs[tomorrow] ? tomorrow : nextStudyDay(tomorrow)
   if (text === 'завтра' || text === '/tomorrow') {
-    let d = addDays(today, 1)
-    const sunday = weekday(d) === 0
-    if (sunday) d = addDays(d, 1)
-    return void (await send(chat, (sunday ? 'Завтра воскресенье. Понедельник:\n\n' : '') + dayText(viewFor(state, user.grp, d)), openButton(user.grp, d)))
+    const off = study === tomorrow ? '' : dayOff(tomorrow)
+    const head = !off ? '' : `${off === 'Воскресенье' ? 'Завтра воскресенье.' : `Завтра выходной: ${esc(off)}.`} Следующий учебный день:\n\n`
+    return answer(user, head + dayMessage(user.grp, study), study)
   }
   if (text === 'замены' || text === '/subs') {
     // только сегодняшние и будущие: старые замены не показываем
     const dates = Object.keys(state.subs).filter((d) => d >= today).sort()
-    if (!dates.length) {
-      const next = weekday(addDays(today, 1)) === 0 ? addDays(today, 2) : addDays(today, 1)
-      return void (await send(chat, `Новых замен на сайте нет. На ${next === addDays(today, 1) ? 'завтра' : 'понедельник'} их ещё не выложили — напишу, когда появятся.`))
-    }
-    for (const d of dates) await send(chat, subsText(viewFor(state, user.grp, d)).replace(/^Выложили замены/, 'Замены'), openButton(user.grp, d))
+    const lost = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today)
+    for (const u of lost) await send(chat, `«${esc(u.title || 'Замены')}»: файл выложен, но прочитать его у меня не получилось. Откройте его сами:\n${esc(u.url)}`)
+    if (!dates.length && !lost.length) return void (await send(chat, `Новых замен на сайте нет. На ${onDay(study, today)} их ещё не выложили — напишу, когда появятся.`))
+    for (const d of dates) await answer(user, subsText(viewFor(state, user.grp, d)).replace(/^Выложили замены/, 'Замены'), d)
     return
   }
   if (text === 'настройки' || text === '/settings') return void (await send(chat, `Группа: <b>${esc(user.grp)}</b>\nУведомления о заменах:`, settings(user)))
-  await send(chat, 'Нажмите кнопку ниже: «Сегодня», «Завтра» или «Замены».', keyboard(user.grp))
+  await send(chat, 'Нажмите кнопку ниже: «Сегодня», «Завтра» или «Замены».', await keyboard(chat))
+  await putUser({ chat_id: chat, kb: KB })
 }
 
 // ---------- слежение за сайтом ----------
 
 const sha = async (bytes: Uint8Array): Promise<string> => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))].map((b) => b.toString(16).padStart(2, '0')).join('')
 const download = async (url: string): Promise<Uint8Array> => {
-  const res = await fetch(url, { headers: { 'user-agent': 'schedule-bot' } })
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { 'user-agent': 'schedule-bot' } })
   if (!res.ok) throw new Error(`${url}: ${res.status}`)
   return new Uint8Array(await res.arrayBuffer())
 }
 
+class PastDate extends Error {}
+
 async function tick(): Promise<Record<string, unknown>> {
-  const state = await loadState()
+  const { state, outbox } = await loadKv()
   state.seen ??= {}
   state.unread ??= {}
-  state.outbox ??= []
+  const before = JSON.stringify(state)
+  const waiting = outbox.length
   const { date: today } = minskNow()
   const now = new Date().toISOString()
   const report: Record<string, unknown> = {}
@@ -182,10 +206,10 @@ async function tick(): Promise<Record<string, unknown>> {
       }
     }
     // файл выложен, но прочитать его нельзя: об этом надо сказать, а не молчать как будто замен нет
-    const unreadable = (s: SiteSub): void => {
+    const unreadable = (s: SiteSub, dated = true): void => {
       const old = state.unread![s.url]
       if (old && old.publishedAt === s.publishedAt) return
-      const date = parseRuDate(s.title, today).date
+      const date = dated ? parseRuDate(s.title, today).date : null
       state.unread![s.url] = { title: s.title, url: s.url, date, publishedAt: s.publishedAt }
       if (!date || date >= today) events.push({ type: 'unread', title: s.title, url: s.url })
     }
@@ -203,16 +227,20 @@ async function tick(): Promise<Record<string, unknown>> {
         const parsed = parseSubs(readDocx(bytes), s.title, today)
         const doc = state.timetable ? bindGroups(parsed, state.timetable.data) : parsed
         if (!doc.date) throw new Error('не удалось понять, на какой день замены')
+        // выложили только что, а день уже прошёл: в заголовке опечатка
+        if (s.publishedAt && doc.date < minskNow(new Date(s.publishedAt)).date) throw new PastDate(`дата в заголовке уже прошла: ${doc.date}`)
         const ev = applySubs(state, doc, { url: s.url, publishedAt: s.publishedAt, hash: await sha(bytes) }, today)
         if (ev) events.push(ev)
         state.seen[s.url] = stamp
         delete state.unread[s.url]
       } catch (e) {
         problems.push(`${s.title}: ${String(e)}`)
-        unreadable(s)
+        unreadable(s, !(e instanceof PastDate))
       }
     }
     for (const s of page.unreadable) unreadable(s)
+    // раньше записи на странице были, а теперь не нашлось ни одной: либо их убрали, либо сайт сменил вид
+    if (!page.subs.length && !page.unreadable.length && Object.keys(state.seen).length) problems.push('на странице не нашлось ни одной записи о заменах')
     // помним только то, что сейчас есть на странице
     const live = new Set([...page.subs, ...page.unreadable].map((s) => s.url))
     for (const u of Object.keys(state.seen)) if (!live.has(u)) delete state.seen[u]
@@ -224,12 +252,13 @@ async function tick(): Promise<Record<string, unknown>> {
 
   // письма сначала записываются в очередь и сохраняются: если рассылка оборвётся, она продолжится при следующей проверке
   if (events.length && state.timetable) {
-    const users = (await db('/sched_users?grp=not.is.null&mode=neq.off&blocked=is.false&select=chat_id,grp,mode')) as User[]
+    const users = (await db('/sched_users?grp=not.is.null&mode=neq.off&blocked=is.false&select=chat_id,grp,mode,kb')) as User[]
     for (const ev of events) {
       for (const u of users) {
         if (!u.grp || !state.timetable.data.groups.includes(u.grp)) continue
-        if (ev.type === 'timetable') state.outbox.push({ chat: u.chat_id, text: 'Колледж обновил основное расписание. В боте и приложении уже новое.' })
-        else if (ev.type === 'unread') state.outbox.push({ chat: u.chat_id, text: `Колледж выложил замены («${esc(ev.title)}»), но прочитать файл у меня не получилось. Откройте его сами:\n${esc(ev.url)}` })
+        const letter = (text: string, date?: string): void => void outbox.push({ chat: u.chat_id, text, ...(date ? { date } : {}), ...((u.kb ?? 0) !== KB ? { kb: true } : {}) })
+        if (ev.type === 'timetable') letter('Колледж обновил основное расписание. В боте и приложении уже новое.')
+        else if (ev.type === 'unread') letter(`Колледж выложил замены${ev.title ? ` («${esc(ev.title)}»)` : ''}, но прочитать файл у меня не получилось. Откройте его сами:\n${esc(ev.url)}`)
         else {
           const cur = state.subs[ev.date]?.doc
           if (!cur) continue
@@ -237,33 +266,40 @@ async function tick(): Promise<Record<string, unknown>> {
           if (ev.again && groupPart(ev.prev, u.grp) === groupPart(cur, u.grp)) continue
           const v = viewFor(state, u.grp, ev.date)
           if (u.mode === 'mine' && v.subs !== 'yes' && !ev.again) continue
-          state.outbox.push({ chat: u.chat_id, text: subsText(v, ev.fix ? 'fix' : ev.again ? 'again' : 'new'), date: ev.date, group: u.grp })
+          letter(subsText(v, ev.fix ? 'fix' : ev.again ? 'again' : 'new'), ev.date)
         }
       }
     }
   }
-  await saveState(state)
+  const changed = JSON.stringify(state) !== before
+  if (changed || outbox.length !== waiting) await saveKv({ ...(changed ? { state } : {}), outbox })
   let sent = 0
+  const refused: string[] = []
   if (env('TELEGRAM_BOT_TOKEN')) {
-    while (state.outbox.length && sent < 600) {
-      const m = state.outbox[0]
-      let r: { ok: boolean; error_code?: number }
+    while (outbox.length && sent < 600) {
+      const m = outbox[0]
+      let r: { ok: boolean; error_code?: number; description?: string }
       try {
-        r = await send(m.chat, m.text, m.date && m.group ? openButton(m.group, m.date) : undefined)
+        r = await send(m.chat, m.text, m.kb ? await keyboard(m.chat) : m.date ? openButton(m.date) : undefined)
       } catch {
         break // связь с Telegram пропала: остальное уйдёт при следующей проверке
       }
-      if (r.error_code === 429) break
-      state.outbox.shift()
-      if (r.ok) sent++
-      else if (r.error_code === 403) await putUser({ chat_id: m.chat, blocked: true }) // бота заблокировали; настройка уведомлений остаётся прежней
-      if (sent % 15 === 14) await saveState(state)
+      // просят подождать или сломались на своей стороне — письмо остаётся в очереди
+      if (r.error_code === 429 || (r.error_code ?? 0) >= 500) break
+      outbox.shift()
+      // очередь сохраняется после каждого письма: при обрыве никто не получит его дважды
+      await saveKv({ outbox })
+      if (r.ok) {
+        sent++
+        if (m.kb) await putUser({ chat_id: m.chat, kb: KB })
+      } else if (r.error_code === 403) await putUser({ chat_id: m.chat, blocked: true }) // бота заблокировали; настройка уведомлений остаётся прежней
+      else refused.push(`${r.error_code}: ${r.description}`)
       await new Promise((done) => setTimeout(done, 40))
     }
-    await saveState(state)
   }
   report.sent = sent
-  if (state.outbox.length) report.waiting = state.outbox.length
+  if (refused.length) report.refused = refused
+  if (outbox.length) report.waiting = outbox.length
   // адрес для сообщений Telegram регистрируется сам, как только появился или сменился токен бота
   if (env('TELEGRAM_BOT_TOKEN')) {
     const hook = `${env('SUPABASE_URL')}/functions/v1/sched/tg`
@@ -273,11 +309,16 @@ async function tick(): Promise<Record<string, unknown>> {
       const r = await tg('setWebhook', { url: hook, secret_token: env('WEBHOOK_SECRET'), allowed_updates: ['message', 'callback_query'] })
       report.webhook = r.ok ? 'set' : r.description
       if (r.ok) {
-        await db('/sched_kv', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key: 'webhook', value: mark, updated_at: now }) })
+        await saveKv({ webhook: mark })
         await tg('setMyCommands', { commands: [{ command: 'today', description: 'Расписание на сегодня' }, { command: 'tomorrow', description: 'Расписание на завтра' }, { command: 'subs', description: 'Замены' }, { command: 'settings', description: 'Группа и уведомления' }] })
         if (env('APP_URL')) await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Расписание', web_app: { url: env('APP_URL') } } })
       }
     }
+  }
+  // журнал: всё, что произошло (пустые проверки не пишутся). По нему видно, что колледж выкладывал и что бот с этим сделал
+  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook) {
+    const files = page ? [...page.subs, ...page.unreadable].map((x) => ({ title: x.title, url: x.url, at: x.publishedAt })) : []
+    await db('/sched_log', { method: 'POST', body: JSON.stringify({ data: { ...report, files } }) }).catch((e) => console.error('журнал', e))
   }
   return report
 }
@@ -294,14 +335,16 @@ Deno.serve(async (req) => {
     if (route === 'data' && req.method === 'GET') {
       const state = await loadState()
       const today = minskNow().date
-      const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6)).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]))
+      // последний файл нужен всегда: по нему приложение подсказывает про практику и каникулы
+      const last = Object.keys(state.subs).sort().pop() ?? ''
+      const subs = Object.fromEntries(Object.entries(state.subs).filter(([d]) => d >= addDays(today, -6) || d === last).map(([d, s]) => [d, { doc: s.doc, url: s.url, publishedAt: s.publishedAt }]))
       const unread = Object.values(state.unread ?? {}).filter((u) => !u.date || u.date >= today)
       return json({ timetable: state.timetable?.data ?? null, timetableUrl: state.timetable?.url ?? null, subs, unread, anchor: state.anchor, today }, 200, { ...CORS, 'cache-control': 'public, max-age=60' })
     }
     if (route === 'me' && req.method === 'POST') {
       // приложение, открытое в Telegram, спрашивает или меняет группу: она одна на бота и приложение
-      const body = (await req.json().catch(() => ({}))) as { initData?: string; group?: string }
-      const chat = await checkInitData(String(body.initData ?? ''), env('TELEGRAM_BOT_TOKEN'))
+      const body = (await req.json().catch(() => ({}))) as { initData?: string; key?: string; group?: string }
+      const chat = (await checkInitData(String(body.initData ?? ''), env('TELEGRAM_BOT_TOKEN'))) ?? (await checkChatKey(String(body.key ?? ''), env('WEBHOOK_SECRET')))
       if (!chat) return json({ error: 'forbidden' }, 403, CORS)
       const state = await loadState()
       const groups = state.timetable?.data.groups ?? []
@@ -319,6 +362,8 @@ Deno.serve(async (req) => {
         await onUpdate(update)
       } catch (e) {
         console.error('tg', e)
+        const chat = update?.message?.chat?.id ?? update?.callback_query?.message?.chat?.id
+        if (chat) await send(chat, 'Не получилось ответить. Попробуйте ещё раз через минуту.').catch(() => {})
       }
       return json({ ok: true }) // Telegram не должен повторять сообщение из-за нашей ошибки
     }

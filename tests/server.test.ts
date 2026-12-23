@@ -28,7 +28,7 @@ describe('тексты бота', () => {
     const mine = subsText(dayView(tt, 'ЛХ02-26/1', '2026-12-08', 'upper', subs))
     expect(mine).toContain('<b>ЛХ02-26/1</b> — 2 пары')
     expect(mine).not.toContain('Английский')
-    expect(subsText(dayView(tt, 'РС02-24', '2026-12-08', 'upper', subs))).toContain('ПРАКТИКА')
+    expect(subsText(dayView(tt, 'РС02-24', '2026-12-08', 'upper', subs))).toContain('Практика')
   })
 })
 

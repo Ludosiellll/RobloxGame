@@ -30,3 +30,20 @@ export async function checkInitData(initData: string, token: string, nowSec = Ma
     return null
   }
 }
+
+const hexOf = (b: Uint8Array): string => [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+/**
+ * Ключ для кнопки под полем ввода: приложение, открытое такой кнопкой, Telegram не подписывает,
+ * поэтому бот подписывает номер сам. Ключ даёт только узнать и сменить группу этого человека.
+ */
+export async function chatKey(chat: number, secret: string): Promise<string> {
+  return `${chat}.${hexOf(await hmac(enc.encode(secret), `app:${chat}`)).slice(0, 32)}`
+}
+export async function checkChatKey(key: string, secret: string): Promise<number | null> {
+  const m = /^(\d{1,16})\.[0-9a-f]{32}$/.exec(key)
+  if (!m || !secret) return null
+  const want = await chatKey(Number(m[1]), secret)
+  let diff = want.length ^ key.length
+  for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ key.charCodeAt(i)
+  return diff === 0 ? Number(m[1]) : null
+}

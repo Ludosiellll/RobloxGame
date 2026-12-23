@@ -55,6 +55,7 @@ main { flex: 1; padding: 0 16px 96px; }
 .room { flex: none; font-size: 18px; font-weight: 800; text-align: right; max-width: 40%; overflow-wrap: anywhere; }
 .pair.is-past .item-title, .pair.is-past .room { font-weight: 600; }
 .note-block { padding: 16px 18px; border-radius: 20px; background: var(--yellow); font-size: 18px; font-weight: 800; }
+.hint { padding: 14px 18px; border-radius: 20px; background: var(--block); font-weight: 500; }
 .empty { padding: 22px 18px; border-radius: 20px; background: var(--block); color: var(--dim); font-weight: 500; }
 .foot { margin: 12px 4px 0; font-size: 13px; color: var(--dim); }
 .foot a { font-weight: 600; color: var(--ink); }

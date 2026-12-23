@@ -2,6 +2,7 @@
 
 import { cap, dayMonth, dayName, weekName } from '../core/dates'
 import type { DayView, Item } from '../core/day'
+import { calm } from '../core/text'
 
 export const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const plural = (n: number, one: string, few: string, many: string): string => {
@@ -30,9 +31,10 @@ export function statusLine(v: DayView): string {
 }
 
 /** Расписание группы на день. */
-export function dayText(v: DayView): string {
+export function dayText(v: DayView, hint = ''): string {
   const lines = [`<b>${cap(dayName(v.date))}, ${dayMonth(v.date)}</b>${v.week ? ' · ' + weekName(v.week) : ''}`, `${esc(v.group)} · ${statusLine(v)}`]
-  for (const n of v.notes) lines.push('', `<b>${esc(n)}</b>`)
+  if (hint) lines.push('', esc(hint))
+  for (const n of v.notes) lines.push('', `<b>${esc(calm(n))}</b>`)
   if (v.off) lines.push('', `${v.off}, пар нет.`)
   else if (!v.notes.length && !v.pairs.length) lines.push('', 'Пар нет.')
   for (const p of v.pairs) {
@@ -49,7 +51,7 @@ export function subsText(v: DayView, kind: 'new' | 'again' | 'fix' = 'new'): str
   const warn = v.warn ? '\n\nВ файле есть строки, которые не удалось разобрать, — загляните в сам файл.' : ''
   if (v.subs !== 'yes') return `${head}\n\nДля ${esc(v.group)} замен нет.${warn}`
   const lines = [head, '', !v.changed ? `<b>${esc(v.group)}</b>` : `<b>${esc(v.group)}</b> — ${pairsWord(v.changed)}`]
-  for (const n of v.notes) lines.push(esc(n))
+  for (const n of v.notes) lines.push(esc(calm(n)))
   for (const p of v.pairs) {
     const marked = p.items.filter((i) => i.mark)
     if (!marked.length) continue

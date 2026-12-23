@@ -17,9 +17,11 @@ export interface State {
   seen?: Record<string, string>
   /** выложенные замены, которые не удалось прочитать: адрес → запись */
   unread?: Record<string, { title: string; url: string; date: string | null; publishedAt: string | null }>
-  /** письма, которые ещё не отправлены (рассылка продолжится при следующей проверке) */
-  outbox?: { chat: number; text: string; date?: string; group?: string }[]
+  /** прежнее место очереди писем; теперь она хранится отдельно */
+  outbox?: Letter[]
 }
+/** Письмо в очереди. kb — вместе с ним отправить обновлённые кнопки. */
+export interface Letter { chat: number; text: string; date?: string; kb?: boolean }
 export type Event = { type: 'subs'; date: string; again: boolean; prev: SubsDoc | null; /** файл тот же, но раньше бот понял его неверно */ fix?: boolean } | { type: 'timetable' } | { type: 'unread'; title: string; url: string }
 
 export const emptyState = (): State => ({ timetable: null, subs: {}, anchor: null })
