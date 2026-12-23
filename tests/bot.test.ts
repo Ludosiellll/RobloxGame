@@ -12,6 +12,7 @@ let kv: Map<string, any>
 let users: Map<number, Row>
 let log: Row[]
 let calls: Call[]
+let photos: FormData[]
 let site: { page: string; files: Record<string, Uint8Array>; down?: boolean }
 let telegram: (method: string, body: Row) => { status?: number; json: Row } | 'offline'
 const jsonb = <T>(x: T): T => JSON.parse(JSON.stringify(x), (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v)) as T
@@ -22,12 +23,13 @@ const ENV: Record<string, string> = { SUPABASE_URL: 'https://db.test', SUPABASE_
 vi.stubGlobal('Deno', { env: { get: (n: string) => ENV[n] }, serve: (h: typeof handler) => { handler = h } })
 vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
   const url = new URL(String(input))
-  const body = init.body ? JSON.parse(String(init.body)) : null
+  const body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(String(init.body)) : null
   if (url.hostname === 'api.telegram.org') {
     const method = url.pathname.split('/').pop()!
     const r = telegram(method, body)
     if (r === 'offline') throw new TypeError('fetch failed')
-    if (method !== 'setWebhook' && method !== 'setMyCommands' && method !== 'setChatMenuButton' && r.json.ok) calls.push({ method, body })
+    if (method === 'setMyProfilePhoto') photos.push(body)
+    else if (method !== 'setWebhook' && method !== 'setMyCommands' && method !== 'setChatMenuButton' && r.json.ok) calls.push({ method, body })
     return new Response(JSON.stringify(r.json), { status: r.status ?? 200 })
   }
   if (url.hostname === 'db.test') {
@@ -63,7 +65,7 @@ const appKey = (m: Row): string => { const b = m.reply_markup.keyboard.flat().fi
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
-  kv = new Map(); users = new Map(); log = []; calls = []
+  kv = new Map(); users = new Map(); log = []; calls = []; photos = []
   telegram = () => ({ json: { ok: true, result: {} } })
   site = { page: page(entry('Замены на 22 декабря (вторник) верхняя неделя 2026 года', 'a22.docx', '2026-12-21T14:10:00.000Z')), files: { 'main.xlsx': file('sched.xlsx'), 'a22.docx': file('subs-2026-12-22.docx'), 'a23.docx': file('subs-2026-12-23.docx') } }
   at('2026-12-21T17:20')
@@ -147,6 +149,30 @@ describe('уведомления', () => {
     await tick()
     expect(log.length).toBe(n)
     expect(kv.get('state')).toBe(before)
+  })
+})
+
+describe('аватарка', () => {
+  it('бот ставит её себе сам один раз, а если картинка ещё не опубликована — при следующей проверке', async () => {
+    await tick()
+    expect(photos).toHaveLength(0)
+    site.files['goose.jpg'] = new Uint8Array([255, 216, 255])
+    expect((await tick()).avatar).toBe('set')
+    await tick()
+    expect(photos).toHaveLength(1)
+    const photo = JSON.parse(String(photos[0].get('photo')))
+    expect(photo).toEqual({ type: 'static', photo: 'attach://file' })
+    expect((photos[0].get('file') as File).size).toBe(3)
+  })
+  it('Telegram не принял картинку: запись в журнале, без повторов каждые 5 минут, письма уходят', async () => {
+    site.files['goose.jpg'] = new Uint8Array([1])
+    telegram = (m) => (m === 'setMyProfilePhoto' ? { status: 400, json: { ok: false, error_code: 400, description: 'PHOTO_INVALID' } } : { json: { ok: true } })
+    await tick()
+    expect(log.at(-1)!.data.avatar).toContain('PHOTO_INVALID')
+    users.set(1, { chat_id: 1, grp: 'РС02-24', mode: 'all', blocked: false, kb: 9 })
+    publish23()
+    expect((await tick()).sent).toBe(1)
+    expect(photos).toHaveLength(1)
   })
 })
 

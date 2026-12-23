@@ -51,10 +51,13 @@ const putUser = (u: Partial<User> & { chat_id: number }): Promise<unknown> => db
 
 // ---------- Telegram ----------
 
+/** Аватарка бота — файл из public. Новую картинку кладите под новым именем: бот увидит, что имя сменилось, и поставит её сам. */
+const AVATAR = 'goose.jpg'
+
 async function tg(method: string, body: unknown): Promise<{ ok: boolean; error_code?: number; description?: string }> {
   const token = env('TELEGRAM_BOT_TOKEN')
   if (!token) return { ok: false, description: 'нет токена бота' }
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { signal: AbortSignal.timeout(15000), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { signal: AbortSignal.timeout(15000), method: 'POST', ...(body instanceof FormData ? { body } : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) })
   return (await res.json()) as { ok: boolean; error_code?: number; description?: string }
 }
 const appUrl = (params: Record<string, string>): string => {
@@ -304,8 +307,9 @@ async function tick(): Promise<Record<string, unknown>> {
   if (env('TELEGRAM_BOT_TOKEN')) {
     const hook = `${env('SUPABASE_URL')}/functions/v1/sched/tg`
     const mark = `${hook}#${(await sha(new TextEncoder().encode(env('TELEGRAM_BOT_TOKEN') + env('WEBHOOK_SECRET') + env('APP_URL')))).slice(0, 16)}`
-    const flag = (await db('/sched_kv?key=eq.webhook&select=value')) as { value: string }[]
-    if (flag[0]?.value !== mark) {
+    const flags = (await db('/sched_kv?key=in.(webhook,avatar)&select=key,value')) as { key: string; value: string }[]
+    const flag = (key: string): string | undefined => flags.find((f) => f.key === key)?.value
+    if (flag('webhook') !== mark) {
       const r = await tg('setWebhook', { url: hook, secret_token: env('WEBHOOK_SECRET'), allowed_updates: ['message', 'callback_query'] })
       report.webhook = r.ok ? 'set' : r.description
       if (r.ok) {
@@ -314,9 +318,26 @@ async function tick(): Promise<Record<string, unknown>> {
         if (env('APP_URL')) await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Расписание', web_app: { url: env('APP_URL') } } })
       }
     }
+    if (env('APP_URL') && flag('avatar') !== AVATAR) {
+      // картинка ещё не опубликована или нет связи — попробуем при следующей проверке
+      try {
+        const pic = await fetch(new URL(AVATAR, env('APP_URL')).toString(), { signal: AbortSignal.timeout(15000) })
+        if (pic.ok) {
+          const form = new FormData()
+          form.set('photo', JSON.stringify({ type: 'static', photo: 'attach://file' }))
+          form.set('file', new Blob([await pic.arrayBuffer()], { type: 'image/jpeg' }), AVATAR)
+          const r = await tg('setMyProfilePhoto', form)
+          report.avatar = r.ok ? 'set' : `${r.error_code}: ${r.description}`
+          // отказ повторять бесполезно; просьбу подождать и сбой Telegram — нужно
+          if (r.ok || (r.error_code !== 429 && (r.error_code ?? 0) < 500)) await saveKv({ avatar: AVATAR })
+        }
+      } catch (e) {
+        console.error('аватарка', e)
+      }
+    }
   }
   // журнал: всё, что произошло (пустые проверки не пишутся). По нему видно, что колледж выкладывал и что бот с этим сделал
-  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook) {
+  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook || report.avatar) {
     const files = page ? [...page.subs, ...page.unreadable].map((x) => ({ title: x.title, url: x.url, at: x.publishedAt })) : []
     await db('/sched_log', { method: 'POST', body: JSON.stringify({ data: { ...report, files } }) }).catch((e) => console.error('журнал', e))
   }

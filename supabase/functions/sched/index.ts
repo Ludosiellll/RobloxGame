@@ -1244,10 +1244,11 @@ var loadState = async () => (await loadKv()).state;
 var saveKv = (values) => db("/sched_kv", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(Object.entries(values).map(([key2, value]) => ({ key: key2, value, updated_at: (/* @__PURE__ */ new Date()).toISOString() }))) });
 var getUser = async (chat) => (await db(`/sched_users?chat_id=eq.${chat}&select=chat_id,grp,mode,blocked,kb`))[0] ?? null;
 var putUser = (u) => db("/sched_users", { method: "POST", headers: { prefer: "resolution=merge-duplicates" }, body: JSON.stringify(u) });
+var AVATAR = "goose.jpg";
 async function tg(method, body) {
   const token = env("TELEGRAM_BOT_TOKEN");
   if (!token) return { ok: false, description: "\u043D\u0435\u0442 \u0442\u043E\u043A\u0435\u043D\u0430 \u0431\u043E\u0442\u0430" };
-  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { signal: AbortSignal.timeout(15e3), method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, { signal: AbortSignal.timeout(15e3), method: "POST", ...body instanceof FormData ? { body } : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } });
   return await res.json();
 }
 var appUrl = (params) => {
@@ -1477,8 +1478,9 @@ ${esc(ev.url)}`);
   if (env("TELEGRAM_BOT_TOKEN")) {
     const hook = `${env("SUPABASE_URL")}/functions/v1/sched/tg`;
     const mark = `${hook}#${(await sha(new TextEncoder().encode(env("TELEGRAM_BOT_TOKEN") + env("WEBHOOK_SECRET") + env("APP_URL")))).slice(0, 16)}`;
-    const flag = await db("/sched_kv?key=eq.webhook&select=value");
-    if (flag[0]?.value !== mark) {
+    const flags = await db("/sched_kv?key=in.(webhook,avatar)&select=key,value");
+    const flag = (key2) => flags.find((f) => f.key === key2)?.value;
+    if (flag("webhook") !== mark) {
       const r = await tg("setWebhook", { url: hook, secret_token: env("WEBHOOK_SECRET"), allowed_updates: ["message", "callback_query"] });
       report.webhook = r.ok ? "set" : r.description;
       if (r.ok) {
@@ -1487,8 +1489,23 @@ ${esc(ev.url)}`);
         if (env("APP_URL")) await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "\u0420\u0430\u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435", web_app: { url: env("APP_URL") } } });
       }
     }
+    if (env("APP_URL") && flag("avatar") !== AVATAR) {
+      try {
+        const pic = await fetch(new URL(AVATAR, env("APP_URL")).toString(), { signal: AbortSignal.timeout(15e3) });
+        if (pic.ok) {
+          const form = new FormData();
+          form.set("photo", JSON.stringify({ type: "static", photo: "attach://file" }));
+          form.set("file", new Blob([await pic.arrayBuffer()], { type: "image/jpeg" }), AVATAR);
+          const r = await tg("setMyProfilePhoto", form);
+          report.avatar = r.ok ? "set" : `${r.error_code}: ${r.description}`;
+          if (r.ok || r.error_code !== 429 && (r.error_code ?? 0) < 500) await saveKv({ avatar: AVATAR });
+        }
+      } catch (e) {
+        console.error("\u0430\u0432\u0430\u0442\u0430\u0440\u043A\u0430", e);
+      }
+    }
   }
-  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook) {
+  if (events.length || problems.length || sent || refused.length || outbox.length || report.webhook || report.avatar) {
     const files = page ? [...page.subs, ...page.unreadable].map((x2) => ({ title: x2.title, url: x2.url, at: x2.publishedAt })) : [];
     await db("/sched_log", { method: "POST", body: JSON.stringify({ data: { ...report, files } }) }).catch((e) => console.error("\u0436\u0443\u0440\u043D\u0430\u043B", e));
   }

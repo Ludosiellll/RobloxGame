@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640"><rect width="640" height="640" fill="#ffdd2d"/>
+    <path d="M96 660 C92 560 140 500 158 420 C170 362 128 318 128 232 C128 138 196 74 286 74 C372 74 436 132 438 214 C440 282 392 318 378 372 C362 440 420 520 436 660 Z" fill="#ffffff"/>
+    <path d="M404 246 C446 262 494 268 528 262 C520 292 478 306 436 300 C410 296 396 276 404 246Z" fill="#e8730c"/>
+    <g transform="rotate(8 470 372)"><rect x="384" y="272" width="172" height="184" rx="42" fill="#1a1a1a"/><text x="470" y="414" font-family="Onest" font-weight="800" font-size="144" text-anchor="middle" fill="#ffdd2d" >3</text></g>
+    <path d="M398 166 C442 158 520 190 552 232 C566 252 556 270 532 270 C486 274 440 266 402 250 C386 226 384 190 398 166Z" fill="#ff8a1f"/>
+    <path d="M446 206 L470 216" stroke="#1a1a1a" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="326" cy="196" r="27" fill="#1a1a1a"/><circle cx="335" cy="187" r="8" fill="#ffffff"/><path d="M276 138 L362 164" stroke="#1a1a1a" stroke-width="20" stroke-linecap="round"/>
+    <rect x="-20" y="556" width="680" height="120" rx="26" fill="#1a1a1a"/></svg>
