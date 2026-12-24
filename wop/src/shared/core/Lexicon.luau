@@ -13,7 +13,7 @@ Lexicon.byId = Words.byId
 
 export type Parsed = {
 	main: any, second: any, secondWord: string?, secondLead: boolean, items: { any }, traits: { { t: any, prep: boolean } }, el: string?,
-	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, count: number?, -- only: тело не названо, взято по признаку
+	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, dual: any?, count: number?, -- only: тело не названо, взято по признаку
 }
 type Token = { more: { string }?, w: string, noun: any?, mod: any?, prep: boolean, lead: boolean, extra: boolean, nv: number, mv: number }
 
@@ -41,7 +41,7 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean)
 	local i, bodies = 1, 0
 	while i <= #ws do
 		local w = ws[i]
-		local f, size = Words.phrase(ws, i)
+		local f: Words.Found?, size = Words.phrase(ws, i)
 		if not f then
 			if NOT[w] then
 				skip = true
@@ -62,7 +62,7 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean)
 			f = Words.look(w)
 			if not f then
 				if w:match("^%d+$") then
-					f = { nv = 0, iv = 0, tv = 100, trait = Traits.by.many }
+					f = { nv = 0, iv = 0, tv = 100, trait = Traits.by.many } :: Words.Found
 				else
 					local fixed = if Text.len(w) >= 3 then Words.mend(w) else nil
 					if fixed then
@@ -101,7 +101,7 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean)
 				mod = nil
 			end
 		end
-		local tk: Token = { more = f.more, w = w, noun = noun, mod = mod, prep = prep, lead = object and bodies > 0 and not prep, extra = false, nv = nv, mv = mv }
+		local tk: Token = { more = if f.nv > 0 and not noun then nil else f.more, w = w, noun = noun, mod = mod, prep = prep, lead = object and bodies > 0 and not prep, extra = false, nv = nv, mv = mv }
 		table.insert(out, tk)
 		if noun and not mod then
 			bodies += 1
@@ -119,7 +119,7 @@ end
 
 -- Тело, когда названы только признаки: «огненный», «из космоса», «золотой»
 local BY_EL = { fire = "огон", water = "вода", ice = "снежинк", electric = "робот", nature = "дерев", metal = "голем", dark = "призрак", light = "солнц", poison = "слиз", wind = "торнадо" }
-local BY_SLOT = { mat = "голем", char = "монстр", move = "человек", size = "монстр", count = "человек", misc = "человек", color = "слиз", item = "человек" }
+local BY_SLOT = { mat = "голем", char = "человек", move = "человек", size = "монстр", count = "человек", misc = "человек", color = "слиз", item = "человек" }
 local BY_PLACE = { hell = "демон", heaven = "ангел", space = "пришелец", ocean = "рыб", jungle = "дерев", desert = "муми", north = "йети", school = "школьник", kitchen = "повар", dump = "мусор", future = "робот", past = "рыцар", dream = "облак", game = "нуб", city = "человек" }
 local function stand(out: Parsed): any
 	local x = out.traits[1] and out.traits[1].t or out.items[1]
@@ -127,7 +127,7 @@ local function stand(out: Parsed): any
 		return nil
 	end
 	local by: any = Words.byId
-	return if x.place then by[(BY_PLACE :: any)[x.place] or "человек"] elseif out.el and x.slot ~= "item" then by[(BY_EL :: any)[out.el]] else by[(BY_SLOT :: any)[x.slot] or "человек"]
+	return if x.place then by[(BY_PLACE :: any)[x.place] or "человек"] elseif out.el and x.slot ~= "item" then by[(BY_EL :: any)[out.el]] elseif x.id == "angry" or x.id == "evil" or x.id == "scary" then by["монстр"] else by[(BY_SLOT :: any)[x.slot] or "человек"]
 end
 
 function Lexicon.parse(text: string): Parsed
@@ -187,13 +187,14 @@ function Lexicon.parse(text: string): Parsed
 	local main = pool[if en then #pool else 1]
 	for k = 1, #pool do
 		local x = pool[if en then #pool + 1 - k else k]
-		if not (x.noun :: any).role then
+		-- «директор школы»: слово в родительном падеже главным не станет
+		if not (x.noun :: any).role and (en or k == 1 or not (x.w:match("ы$") or x.w:match("и$") or x.w:match("ов$") or x.w:match("ев$") or x.w:match("ей$"))) then
 			main = x
 			break
 		end
 	end
 	if main then
-		out.main = main.noun
+		out.main, out.dual = main.noun, main.mod
 	elseif #unknown == 0 then
 		out.main, out.only = stand(out), true
 	end
@@ -376,9 +377,12 @@ function Lexicon.patch(text: string): Patch
 		end
 	end
 	out.el = p.el or Rules.elementOf(text)
-	local item = p.items[1]
-	local t = p.traits[1] and p.traits[1].t
+	-- «меч», «iron»: и тело, и вещь; в дописке это вещь
+	local dual = p.dual
+	local item = p.items[1] or if dual and dual.slot == "item" then dual else nil
+	local t = p.traits[1] and p.traits[1].t or if dual and dual.slot ~= "item" then dual else nil
 	out.kit = item and item.kit[1]
+	out.mat = t and t.mat
 	for _, x in p.traits do
 		out.mat = out.mat or x.t.mat
 	end
@@ -387,13 +391,13 @@ function Lexicon.patch(text: string): Patch
 	end
 	if item then
 		out.kind = if item.fly then "speed" elseif item.order == "guard" then "shield" elseif item.order then "strike" else "hat"
-	elseif p.main and not p.only then
+	elseif p.main and not p.only and not dual then
 		if out.el and p.main.tags:find("hot flame", 1, true) or p.main.id == "вода" then
 			out.kind = "element"
 		else
 			out.kind, out.body = "help", p.main.id
 		end
-	elseif out.el then
+	elseif out.el and not (out.el == "metal" and t and t.slot == "mat") then
 		out.kind = "element"
 	elseif t then
 		out.kind = if t.slot == "count" then "help" elseif t.slot == "mat" then "shield" elseif t.slot == "move" then "strike" elseif t.id == "tiny" or t.id == "fast" then "speed" elseif t.slot == "size" or t.slot == "char" then "grow" else "hat"

@@ -1,0 +1,152 @@
+--!strict
+-- Замах врага крупно у его головы, вокруг значка тает кольцо времени. Внизу три кнопки: Бей, Закройся, Обойди.
+local Duel = require("./Duel")
+local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
+local State = require("../State")
+local Types = require("@game/ReplicatedStorage/Shared/Types")
+local Ui = require("../Ui")
+
+type D = Duel.Duel
+local Orders = {}
+local C = Ui.C
+local tr = State.tr
+Orders.icon = { hit = "fight", guard = "guard", dodge = "next" } :: { [string]: string }
+Orders.name = { hit = "Бей", guard = "Закройся", dodge = "Обойди" } :: { [string]: string }
+local WILL: { [string]: string } = { hit = "сейчас ударит", guard = "закроется", dodge = "обойдёт" }
+local LIST = { "hit", "guard", "dodge" }
+
+type Badge = { box: Frame, who: number, ticks: { Frame }, shown: number }
+local badges: { Badge } = {}
+local buttons: { [string]: TextButton } = {}
+local chosen: string? = nil
+local N = 22
+
+-- order nil: замах спрятан сбоем
+local function badge(root: Frame, d: D, who: number, order: string?, small: boolean): Badge
+	local size = if small then 52 else 70
+	local text = if order then tr(WILL[order]) else tr("замах скрыт")
+	local font = if small then 15 else 20
+	local w = size + 16 + Ui.measure(text, font, "black")
+	local f = Ui.frame(root, 0, 0, w, size, C.plate, size / 2, { Name = "Intent", BackgroundTransparency = 0.06, AnchorPoint = Vector2.new(0.5, 1) })
+	local ticks = {}
+	for i = 1, N do
+		local a = i / N * math.pi * 2
+		local r = size / 2 - 6
+		ticks[i] = Ui.frame(f, size / 2 + math.sin(a) * r, size / 2 - math.cos(a) * r, 3, 8, State.color((if who == 1 then d.m.a else d.m.b).ai), 1, { AnchorPoint = Vector2.new(0.5, 0.5), Rotation = math.deg(a) })
+	end
+	local k = size * 0.42
+	if order then
+		Ui.icon(f, (size - k) / 2, (size - k) / 2, k, Orders.icon[order])
+	else
+		Ui.text(f, 0, 0, size, size, "?", k * 1.2, C.text, "black", Ui.MIDDLE)
+	end
+	Ui.text(f, size + 2, 0, w - size - 12, size, text, font, C.text, "black")
+	Ui.pop(f, 0.6)
+	return { box = f, who = who, ticks = ticks, shown = N }
+end
+
+local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
+	local me = d.mine :: number
+	local mine = d.F.tell[me]
+	local will = d.hud[me].will
+	local star = d.F.who[me].star
+	local open: { string } = {}
+	for _, o in LIST do
+		if d.m.teach == nil or (d.m.teach :: any)[o] then
+			table.insert(open, o)
+		end
+	end
+	local gap = 10
+	local w = math.min(184, (W - 24 - gap * 2) / 3)
+	local h = 80
+	local x = (W - w * #open - gap * (#open - 1)) / 2
+	for i, o in open do
+		local tell = o == mine
+		local sub = if tell then tr("по замаху ×1,25") elseif will > 0 then tr("минус точка воли") else tr("воли нет: ×0,6")
+		local key = o
+		local button = Ui.button(root, x + (i - 1) * (w + gap), H - h - 12, w, h, tr(Orders.name[o]), if tell then "main" else "plain", function()
+			Orders.press(d, key)
+		end, { icon = Orders.icon[o], size = 24, sub = sub, name = "order-" .. o })
+		if o == star then
+			Ui.icon(button, w - 26, 6, 18, "star", if tell then C.ink else Color3.fromHex("#ffd23c"))
+		end
+		Ui.rise(button, 60, (i - 1) * 0.03)
+		buttons[o] = button
+	end
+end
+
+function Orders.press(d: D, o: string)
+	if chosen or not buttons[o] then
+		return
+	end
+	chosen = o
+	Orders.send(o)
+	for name, b in buttons do
+		if name == o then
+			Ui.pop(b, 1.12)
+		else
+			for _, x in b:GetDescendants() do
+				if x:IsA("TextLabel") then
+					x.TextTransparency = 0.6
+				elseif x:IsA("ImageLabel") then
+					x.ImageTransparency = 0.6
+				end
+			end
+		end
+	end
+end
+Orders.send = function(_o: string) end -- ставит FightUi
+
+function Orders.show(root: Frame, d: D, b: Types.Beat, W: number, H: number)
+	Orders.clear()
+	for i, t in b.tells do
+		if i ~= d.mine and not d.A[i].gone then
+			table.insert(badges, badge(root, d, i, t.order, d.mine == nil))
+		end
+	end
+	if d.mine then
+		draw(root, d, b, W, H)
+	end
+end
+function Orders.clear()
+	for _, b in badges do
+		b.box:Destroy()
+	end
+	table.clear(badges)
+	for _, b in buttons do
+		b:Destroy()
+	end
+	table.clear(buttons)
+	chosen = nil
+end
+function Orders.open(): boolean
+	return next(buttons) ~= nil and chosen == nil
+end
+
+-- left: доля оставшегося времени
+function Orders.step(d: D, left: number, W: number, H: number)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local n = math.ceil(math.clamp(left, 0, 1) * N)
+	for _, b in badges do
+		local p = cam:WorldToScreenPoint(Duel.body(d, b.who, 1.12))
+		local k = Ui.unit()
+		local zero = (b.box.Parent :: Frame).AbsolutePosition -- вырез экрана сдвигает слой
+		local half = b.box.Size.X.Offset / 2
+		b.box.Position = UDim2.fromOffset(math.clamp((p.X - zero.X) / k, half + 8, W - half - 8), math.clamp((p.Y - zero.Y) / k, 66 + b.box.Size.Y.Offset, H - 110))
+		if n ~= b.shown then
+			for i, t in b.ticks do
+				t.BackgroundTransparency = if i <= n then 0 else 0.85
+			end
+			b.shown = n
+			if n <= 6 and Orders.open() then
+				State.play("tick", 1.2, 0.5)
+			end
+		end
+	end
+end
+
+Orders.beats = Numbers.beats
+return Orders

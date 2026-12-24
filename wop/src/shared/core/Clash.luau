@@ -254,6 +254,11 @@ function Clash.go(F: F, inputs: { Types.Input })
 		end
 	end
 	for i, me in F.who do
+		-- привычки для бота: идёт за замахом, отвечает на чужой, давит одну кнопку, играет наугад
+		local want = { F.tell[i], N.counter[F.tell[3 - i]], me.last[1] or "" }
+		for h = 1, 4 do
+			me.habit[h] *= if h == 4 then 0.33 elseif want[h] == order[i] then 0.7 else 0.15
+		end
 		me.last = { order[i], me.last[1] }
 		if me.boost and me.boost.n > 0 then
 			me.boost.n -= 1

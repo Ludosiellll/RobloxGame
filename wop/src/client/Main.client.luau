@@ -9,6 +9,7 @@ local StarterGui = game:GetService("StarterGui")
 local Base = require("./Base")
 local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local Guide = require("./Guide")
+local Home = require("./Home")
 local Hud = require("./Hud")
 local Jails = require("@game/ReplicatedStorage/Shared/data/Jails")
 local Mess = require("./Mess")
@@ -181,6 +182,9 @@ local function spots()
 		State.go("queue", true)
 	end, reach = 20 } else nil)
 end
+Base.onFly = function(n: number)
+	Guide.coming += n
+end
 Base.onBox = function(at: Vector3?)
 	Guide.box = at
 	Spots.set("box", if at then { at = CFrame.new(at), text = "Открыть", icon = "crate", press = Base.unbox, reach = 14 } else nil)
@@ -311,18 +315,18 @@ State.tell("offer", function(o: any)
 		cage = o
 		later()
 	elseif o.kind == "challenge" then
-		Hud.call = o
+		Home.call = o
 		State.play("chime")
 		Hud.draw(true)
 	end
 end)
 
 ---------------------------------------------------------------------- кнопки экрана
-Hud.story = function()
+Home.story = function()
 	State.go("story")
 end
 Guide.open = Hud.open
-Guide.story = Hud.story
+Guide.story = Home.story
 
 -- пульт: X — написать, Y — в бой, B — назад
 ContextActionService:BindActionAtPriority("prompts-pad", function(_, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult?
@@ -334,7 +338,7 @@ ContextActionService:BindActionAtPriority("prompts-pad", function(_, state: Enum
 		Hud.back()
 		return Enum.ContextActionResult.Sink
 	elseif State.screen == "base" and key == Enum.KeyCode.ButtonX then
-		Hud.story()
+		Home.story()
 		return Enum.ContextActionResult.Sink
 	elseif State.screen == "base" and key == Enum.KeyCode.ButtonY and Guide.allows("duel") then
 		State.go("queue", State.me.busy ~= "queue")

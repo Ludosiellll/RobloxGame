@@ -6,6 +6,7 @@ local Jails = require("../src/shared/data/Jails") :: any
 local Kit = require("./FightKit") :: any
 local Tours = require("../src/shared/data/Tours") :: any
 local fs = require("@lune/fs") :: any
+local Random = (require("./Stage") :: any).Random
 
 local NOUNS = { "кот", "дракон", "робот", "медведь", "слон", "рыцарь", "тигр", "волк", "акула", "паук" }
 
@@ -282,6 +283,67 @@ return function(t: any)
 			end
 			t.eq(#rare, 4)
 		end)
+	end)
+
+	t.test("хаос: восемь жмут всё подряд, входят и выходят целый круг — никто не застрял", function()
+		local e = k.arena({ at = 700, fps = 10 })
+		local r = Random.new(7)
+		local WORDS = { "огненный кот", "", "кот", "!!!", "ледяной дракон с мечом", "badword", ("слон "):rep(40), 5, "hit", {} } :: { any }
+		local ACTS = { "word", "swap", "order", "patch", "jail", "fix", "story", "daily", "queue", "challenge", "accept", "revenge", "join", "guess", "again", "leave", "deal", "cage", "use", "wake" }
+		local live = {}
+		local function enter(id: number)
+			if not e.stores["WarOfPrompts_v1/global"] or not k.row(e, id) then
+				k.skilled(e, id, { jails = { forget = 3 }, shadow = 9, credits = { bossword = 1, bossback = 1 } })
+			end
+			live[id] = k.fighter(e, { id = id, name = `P{id}`, boss = if id % 2 == 0 then hit else nil, play = id % 3 ~= 0 })
+		end
+		for id = 1, 8 do
+			enter(id)
+		end
+		for n = 1, 700 do
+			local id = r:NextInteger(1, 8)
+			local c = live[id]
+			if n % 40 == 0 then
+				e:leave(c)
+				live[id] = nil
+				e:run(1)
+				enter(id)
+			else
+				local act = if r:NextNumber() < 0.25 then "join" else ACTS[r:NextInteger(1, #ACTS)]
+				local arg: any = WORDS[r:NextInteger(1, #WORDS)]
+				if act == "join" then
+					arg = if r:NextNumber() < 0.5 then "boss" else "tour"
+				elseif act == "queue" or act == "cage" or act == "fix" then
+					arg = r:NextNumber() < 0.7
+				elseif act == "challenge" or act == "accept" or act == "guess" then
+					arg = r:NextInteger(1, 8)
+				elseif act == "jail" then
+					arg = "forget"
+				end
+				k.send(c, act, arg, WORDS[r:NextInteger(1, #WORDS)])
+				e:run(1)
+			end
+		end
+		for _, c in live do
+			c.play, c.boss = false, nil
+			k.act(c, "leave")
+			k.act(c, "queue", false)
+		end
+		e:run(200)
+		for id, c in live do
+			t.eq(c.me.busy, nil, `{id} застрял`)
+		end
+		t.eq(k.on(e, function(need: any)
+			local n = 0
+			for _ in need("Bout").live do
+				n += 1
+			end
+			for _ in need("Bout").inside do
+				n += 1
+			end
+			return n
+		end), 0)
+		k.clean(e)
 	end)
 
 	t.test("каждое сообщение боёв и Двора переведено", function()

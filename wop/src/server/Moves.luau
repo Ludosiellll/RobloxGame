@@ -54,7 +54,7 @@ function Moves.word(player: Player, raw: any): boolean
 	end
 	local round, rule = d.round, d.o.rule
 	s.checking = true
-	local text = Filter(player, raw, Config.prompt, if d.human then Config.words else Base.words(player, false))
+	local text = Filter(player, raw, Config.prompt, Base.words(player, d.human))
 	s.checking = false
 	if not text or d.round ~= round or d.state ~= "write" or s.ready or s.gone then
 		return true
@@ -105,7 +105,7 @@ local function swap(player: Player, old: any, new: any)
 	end
 	local round = d.round
 	s.checking = true
-	local clean = Filter(player, text, Config.prompt, if d.human then Config.words else Base.words(player, false))
+	local clean = Filter(player, text, Config.prompt, Base.words(player, d.human))
 	s.checking = false
 	if not clean or d.round ~= round or d.state ~= "write" or d.o.rule and not Ask.fits(d.o.rule.ask, clean) then
 		return

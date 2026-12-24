@@ -1,0 +1,66 @@
+--!strict
+-- Шары, рыбы, насекомые, змеи и машины: id из Nouns → вид. Предметы находят тело сами по пометке noun в наборе.
+local arms = { 0.56, 0.3, 0.55, 1.15 }
+local looks: { [string]: any } = {
+	-- змеи
+	["змея"] = { eyes = "eye_slit", eyec = "y", limbs = false },
+	["черв"] = { seg = "sn_ring", thick = 1.1, head = "hd_worm", n = 3, headk = 1.25, nod = 8, limbs = false, has = { "feelers" } },
+	["угор"] = { eyes = "eye_slit", eyec = "t", thick = 0.9, n = 6, limbs = false },
+	["улитк"] = { snail = true, has = { "feelers", "shell" } },
+	["сосиск"] = { thick = 1.15, n = 2, head = "hd_worm", headk = 1.2, nod = 4, rise = { 14, -8, -6 } },
+	["гидр"] = { eyes = "eye_slit", eyec = "r", heads = true, thick = 1.15, limbs = false },
+	-- тела-шары
+	["слиз"] = { body = "so_slime", legs = false, limbs = "goo", stuff = { a = "goo" } },
+	["кракен"] = { kind = "octo", head = "so_octo", eyes = "eye_slit", eyec = "y", has = { "tentacles" } },
+	["медуз"] = { kind = "octo", head = "so_jelly", thin = true, ty = 0.62, down = -0.55, has = { "tentacles" } },
+	["призрак"] = { body = "so_ghost", legs = false, limbs = "goo", stuff = { a = "ghost" } },
+	["облак"] = { body = "so_cloud", legs = false },
+	["солнц"] = { body = "so_ball" },
+	["лун"] = { body = "so_ball" },
+	["планет"] = { body = "so_ball" },
+	["метеорит"] = { body = "so_rock", eyec = "r" },
+	["бомб"] = { body = "so_ball" },
+	["мяч"] = { body = "so_foot", has = { "spots" } },
+	["смайл"] = { body = "so_ball" },
+	["вирус"] = { body = "so_ball", eyec = "r" },
+	["картошк"] = { body = "so_spud", has = { "spots" } },
+	["пельмен"] = { body = "so_dump" },
+	["пузыр"] = { body = "so_ball", stuff = { a = "bubble" } },
+	-- рыбы
+	["рыб"] = { kind = "fish", head = "fi_fish", finc = "b", has = { "fishtail" } },
+	["акул"] = { kind = "fish", head = "fi_shark", eyes = "eye_slit", eyec = "k", tk = 1.15, has = { "fishtail", "bigteeth" } },
+	["кит"] = { kind = "fish", head = "fi_whale", tailfin = "fi_flat", tk = 1.2, has = { "fishtail" } },
+	["дельфин"] = { kind = "fish", head = "fi_dolph", tailfin = "fi_flat", has = { "fishtail" } },
+	-- насекомые
+	["краб"] = { kind = "bug", head = "bg_crab", legs = 3, w = 0.52, out = 1.0, h = 0.42, claws = 1.15, cx = 0.62, pitch = -4, has = { "pincers" } },
+	["паук"] = { kind = "bug", rear = "bg_spid", legs = 4, out = 1.0, h = 0.56, lk = 1.2, eyec = "r", onhead = { { "bg_eyes4", "w" } }, ty = 0.08, has = { "spiderlegs" } },
+	["жук"] = { kind = "bug", rear = "bg_beet", rearc = "a", headc = "b", midc = "b", legc = "b", out = 0.82, h = 0.46, onhead = { { "horn_uni", "b", 0, -0.12, 0.05, 0, 0, 0, 0.9 } }, has = { "spiderlegs" } },
+	["мурав"] = { kind = "bug", rear = "bg_ant", out = 0.8, h = 0.46, has = { "spiderlegs" } },
+	["пчел"] = { kind = "bug", rear = "bg_bee", wings = "bug", midc = "b", legc = "b", out = 0.5, h = 0.55, lk = 0.8, eyec = "k" },
+	["муха"] = { kind = "bug", rear = "bg_ant", wings = "bug", eyec = "r", out = 0.5, h = 0.55, lk = 0.8 },
+	["бабочк"] = { kind = "bug", rear = "bf_body", rearc = "c", midc = "c", headc = "c", legc = "c", wings = "butterfly", out = 0.45, h = 0.6, lk = 0.75 },
+	["скорпион"] = { kind = "bug", rear = "bg_scor", sting = true, claws = 1.0, cx = 0.3, legs = 3, out = 0.86, h = 0.42, has = { "pincers", "spiderlegs" } },
+	-- машины
+	["танк"] = { body = "ca_tank", tracks = 0.6, turret = true, y = 0.27, has = { "cannon" } },
+	["машин"] = { arm = arms },
+	["гоночн"] = { body = "ca_race", arm = { 0.42, 0.2, 0.25, 1.1 } },
+	["грузовик"] = { body = "ca_truck", arm = { 0.6, 0.45, 0.6, 1.25 }, has = { "chimney", "cabin" } },
+	["автобус"] = { body = "ca_bus", arm = { 0.6, 0.45, 0.85, 1.25 }, has = { "cabin" } },
+	["поезд"] = { body = "ca_train", wheel = "wh_train", arm = { 0.5, 0.4, 0.75, 1.2 }, y = 0.33, has = { "cabin", "chimney" } },
+	["трактор"] = { body = "ca_tract", arm = { 0.38, 0.45, 0.75, 1.15 }, has = { "chimney" } },
+	["экскаватор"] = { body = "ca_excav", tracks = 0.46, boom = true, has = { "scoop", "chimney" } },
+	["такси"] = { onbody = { { "ca_taxi_2", "b" } }, arm = arms },
+	["скор"] = { onbody = { { "ca_medic_2", "b" } }, arm = arms, has = { "cabin" } },
+	["мотоцикл"] = { body = "ca_moto", arm = { 0.24, 0.62, 0.3, 1.05 }, has = { "spoiler" } },
+	["корабл"] = { body = "sh_boat", y = 0.12, arm = { 0.6, 0.6, 0.45, 1.2 }, has = { "sail" }, stuff = { a = "wood", b = "cloth" } },
+	["подлодк"] = { body = "sh_sub", y = 0.35, arm = { 0.48, 0.3, 0.45, 1.15 }, rotors = { { "pr_back", 0, 0.42, -1.05, 1 } }, has = { "propeller" } },
+	["самолёт"] = { body = "pl_jet", y = 0.75, arm = { 0.4, -0.2, 0.55, 1.1 }, has = { "planewings", "rockets" } },
+	["вертолёт"] = { body = "he_body", y = 0.8, arm = { 0.48, -0.16, 0.4, 1.1 }, rotors = { { "he_rotor", 0, 0.54, 0, 1 }, { "he_tail", 0.12, 0.3, -1.22, 0.8, "rotor2" } }, has = { "propeller", "rockets" } },
+	["нло"] = { body = "uf_body", y = 0.9, arm = { 0.6, 0.1, 0.5, 1.1 }, has = { "dome" } },
+	["дрон"] = { body = "dr_body", y = 0.9, arm = { 0.34, -0.12, 0.2, 1 }, rotors = { { "dr_rotor", 0.72, 0.24, 0.62, 1 }, { "dr_rotor", -0.72, 0.24, 0.62, 1 }, { "dr_rotor", 0.72, 0.24, -0.62, 1 }, { "dr_rotor", -0.72, 0.24, -0.62, 1 } }, has = { "propeller" } },
+	-- незнакомые слова
+	["нечто2"] = { body = "so_slime", legs = false, limbs = "goo", stuff = { a = "goo" } },
+	["нечто3"] = { body = "so_spud" },
+	["вещь"] = { body = "th_box" },
+}
+return looks

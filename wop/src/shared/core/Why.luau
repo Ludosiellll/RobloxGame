@@ -71,7 +71,7 @@ function Why.of(a: Rules.Fighter, b: Rules.Fighter, elA: string, elB: string, co
 			end
 		end
 	end
-	table.sort(out, function(p, q)
+	table.sort(out, function(p: Reason, q: Reason)
 		return if p.v ~= q.v then p.v > q.v elseif p.who ~= q.who then p.who < q.who else p.text < q.text
 	end)
 	local top = cap or N.why.cap

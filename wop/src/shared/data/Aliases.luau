@@ -148,8 +148,10 @@ local text = [[
 муха: flies mosquitoes mosquitos fruit-fly gnat dragonfly musquito стрекоз мошк комарик мух-цокотух
 бабочк: butterflies moth moths buterfly butterfree caterpie мотыл мотылек
 скорпион: scorpions scorpian scorpio skorpion
+слон: слонопотам
+мотоцикл ice: снегоход snowmobile
 картошк: potatoes potatos potatoe patato tater tater-tot tater-tots hash-brown hashbrown mashed-potato mashed-potatoes tato potate картоха картофан пюре
-картошк fastfood: french-fries fries french-fry chips chip crisps doritos dorito pringles pringle takis taki cheetos cheeto картошк-фри картофель-фри чипс чипсы сухарик читос
+картошк: french-fries fries french-fry chips chip crisps doritos dorito pringles pringle takis taki cheetos cheeto картошк-фри картофель-фри чипс чипсы сухарик читос
 пельмен: dumplings ravioli gyoza pierogi wonton perogies хинкал мант пельмешк равиоли
 пузыр: toothpaste зубн-паст bubbles soap-bubble soap shampoo мыло мыльн-пузыр шампун
 рыцар: knights templar crusader crusaders paladin paladins black-knight guardian gladiator gladiators spartan spartans lancelot arthur king-arthur knite kight nite hollow-knight royal-guard armored-knight squire hoplite palladin крестонос паладин гладиатор спартан спартанец витяз богатыр илья-муромец добрын алеша-попович тамплиер ланселот
@@ -162,7 +164,7 @@ local text = [[
 солдат: soldiers troop trooper troopers commando marine marines veteran army-man army-men green-army-man sergeant captain-soldier general commander mercenary merc swat swat-team special-forces navy-seal seal-team rambo solder soilder solider master-chief masterchief spartan-soldier infantry guard guards bodyguard sniper snipers sharpshooter gunner gunslinger operator fighter fighters fortnite-character солдатик десант десантник морпех снайпер командир генерал сержант капитан полковник майор маршал прапорщик охранник охран стражник страж боевик наемник рэмбо омон омоновец вдв вдвшник часовой партизан
 солдат robot: genji raiden halo-guy crysis
 маг: wizards mages sorceress warlock warlocks druid druids magician illusionist harry harry-potter potter dumbledore gandalf merlin hogwarts voldemort snape hermione doctor-strange dr-strange strange-wizard alchemist enchanter conjurer shaman shamans wizerd wizzard wizrd witcher geralt spellcaster priest cleric monk monks волшебник волшебниц чародейк гэндальф гендальф мерлин поттер гарри-поттер дамблдор волдеморт снейп хогвартс алхимик шаман друид жрец монах фокусник ведьмак геральт
-маг young white blindfold: gojo satoru gojo-satoru satoru-gojo годжо
+маг young white: gojo satoru gojo-satoru satoru-gojo годжо
 маг scary red: sukuna ryomen itadori yuji toji jujutsu jjk megumi сукун дзюдзюцу
 маг undead: necromancer necromancers lich liches некромант лич
 ведьм: witches hag hags hex witch-doctor voodoo maleficent elphaba sorceress-witch wednesday wednesday-addams wanda scarlet-witch ведьмочк баба-яга бабка-ежк бабк-ежк колдунь уэнсдей
@@ -237,13 +239,13 @@ local text = [[
 человек wolf: furry furries фурри
 человек evil: villain villains psychopath criminal criminals crook gangster gangsters mafia mobster thug bandit bandits robber robbers thief thieves burglar prisoner convict jason jason-voorhees michael-myers myers ghostface freddy-krueger leatherface hannibal bad-guy bad-guys outlaw-man злодей преступник бандит бандиты вор воры воришк грабител мафи мафиоз гангстер маньяк псих-убийц зек уголовник джейсон хулиган разбойник гопник гопн гопота пацанчик
 человек fire: fireman-torch human-torch matchstick-man match matches спичк
-человек time: time-traveler time-traveller time-lord путешественник-во-времени
+человек: time-traveler time-traveller time-lord путешественник-во-времени
 человек invisible: invisible-man invisibleman nobody невидимк никто
 человек wood axe: lumberjack woodcutter woodsman logger лесоруб дровосек
 человек metal: tin-man cyberman железный-дровосек
 человек rich: billionaire-man millionaire-man businessman business-man banker lawyer lawyers judge accountant salesman boss-lady manager-guy landlord entrepreneur butler waiter investor scrooge monopoly-man бизнесмен банкир адвокат юрист судья бухгалтер олигарх продавец кассир официант дворецк риелтор нотариус менеджер
 человек sea fish: aquaman merman mermen diver scuba-diver scuba snorkeler водяной водян водолаз ныряльщик аквамен
-человек sport: athletes swimmer runner-man cyclist skater skateboarder snowboarder skier gymnast surfer golfer tennis-player hockey-player hockey baseball-player acrobat olympian racer driver jogger спортсменк хоккеист теннисист пловец пловц бегун лыжник сноубордист скейтер скейтбордист велосипедист гимнаст гонщик водител шофер таксист байкер дальнобойщик тракторист машинист шахматист
+человек: athletes swimmer runner-man cyclist skater skateboarder snowboarder skier gymnast surfer golfer tennis-player hockey-player hockey baseball-player acrobat olympian racer driver jogger спортсменк хоккеист теннисист пловец пловц бегун лыжник сноубордист скейтер скейтбордист велосипедист гимнаст гонщик водител шофер таксист байкер дальнобойщик тракторист машинист шахматист
 человек flying: pilot pilots parachutist skydiver birdman bird-man пилот летчик парашютист карлсон
 человек artist: artist painter sculptor photographer actor actress writer-man author poet художник скульптор фотограф актер актерк писател поэт пушкин
 человек tool: mechanic carpenter repairman handyman blacksmith welder plumber plumbers mario super-mario luigi wario electrician plumer janitor custodian сантехник слесар плотник столяр электрик сварщик кузнец механик автомеханик водопроводчик марио луиджи дворник уборщик рабоч работяг грузчик
@@ -320,9 +322,9 @@ local text = [[
 тыкв: pumpkins pumkin jack-o-lantern jackolantern jack-o squash halloween-pumpkin pumpkin-man pumpkin-king eggplant aubergine zucchini тыквенн баклажан кабачок кабачк хэллоуин-тыкв свекл редиска
 гриб: mushrooms shroom shrooms fungus fungi toad-mario goomba mooshroom truffle mushrom musroom грибок грибочек поганк подберезовик боровик опят шампиньон
 бургер: burgers cheeseburger hamburgers cheeseburgers big-mac bigmac mcdonalds whopper burger-king krabby-patty krabbypatty borger buger mcburger patty-burger happy-meal бигмак крабсбургер макдональдс макдак бургеркинг вкусно-и-точк двойной-чизбургер
-кур meat fastfood: chicken-nugget chicken-nuggets nugget nuggets chicken-nugets mcnugget mcnuggets fried-chicken chicken-wing chicken-wings chicken-leg drumstick kfc-chicken roast-chicken wingstop наггетс нагетс крылыш крылышк окорочок куриная-ножк кфс
+кур meat: chicken-nugget chicken-nuggets nugget nuggets chicken-nugets mcnugget mcnuggets fried-chicken chicken-wing chicken-wings chicken-leg drumstick kfc-chicken roast-chicken wingstop наггетс нагетс крылыш крылышк окорочок куриная-ножк кфс
 шаурм: shawerma kebabs doner gyro burritos taco tacos quesadilla enchilada nachos nacho burito wrap taco-bell fajita steak steaks meatball meatballs meat beef beefsteak ribs rib bbq barbecue meatloaf стейк шашлык мясо котлет котлетк фрикадельк тефтел шаурмечн шавух шаверм тако начос буррито кебаб люля-кебаб
-хот-дог: hotdogs hot-dogs glizzy glizzys hod-dog хотдоги
+хот-дог: hot-dog hotdogs hot-dogs glizzy glizzys hod-dog хотдоги
 суши: sushis sashimi california-roll maki nigiri onigiri rice rice-ball tofu wasabi sushi-roll fish-and-chips суши-рол рис рисов роллы онигири васаби плов ролл
 торт: cakes cupcakes birthday-cake wedding-cake cheesecake muffin muffins brownie brownies pie pies apple-pie pastry tart eclair pudding dessert tiramisu creampuff cake-pop cookie cookies oreo oreos chocolate-chip-cookie biscuit croissant churro churros cinnamon-roll cinnamon-rolls macaron тортик пирог пирож пирожок пирожк кексик печень печеньк печенюх вафл эклер брауни маффин чизкейк круассан круасан десерт пудинг ватрушк булочк-с-корицей орео наполеон-торт рулет пряник плюшк
 пончик: donuts doughnuts dunkin krispy-kreme bagel bagels pretzel pretzels donut-man бублик баранк бараночк крендел сушк-баранк донат пончики
@@ -389,7 +391,7 @@ local text = [[
 кубик: cubes dices legos lego-brick lego-bricks lego-block toys block blocks minecraft-block dirt-block grass-block jenga domino dominoes tetris tetromino rubik rubiks rubiks-cube rubix rubix-cube d20 yo-yo yoyo fidget fidget-spinner fidgetspinner spinner chess chess-piece pawn checkers monopoly uno uno-card uno-reverse uno-reverse-card card cards playing-card playing-cards deck-of-cards jack-in-the-box slinky pop-it popit nerf-toy puzzle puzzles marbles spinning-top hot-wheel game-piece кубики лего-куб конструктор домино тетрис кубик-рубик рубик спиннер йо-йо поп-ит симпл-димпл симплдимпл шахмат пешк ферзь ладья карта-уно уно карты карточк игральн-карт пазл юла неваляшк волчок-игрушк игрушка игрушки машинка-игрушк
 звезд: stars superstar starfish star-fish gold-star north-star neutron-star starman mario-star asterisk morning-star звездочк морск-звезд сверхновая звезды
 сердц: hearts lovers valentine valentines heartbeat human-heart сердечко валентинк
-кроват sleep: nap bedtime
+кроват: nap bedtime
 сердц: tooth teeth-tooth finger ear nose foot toe leg-bone hand head зуб нос ухо палец рука голова brain brains eyeball eye eyes lungs kidney stomach liver organ organs мозг мозги глаз глаза глазик печень-орган желудок почк
 монет: coins golden-coin gold-coin quarter penny dime nickel dollars bills bucks euro euros pound money-bag moneybag cash-money robuxs bitcoins crypto dogecoin nft credit-card gold-bar gold-bars gold-ingot piggy-bank jackpot bank stonks деньги деньга денежк рубль рубли робукс робуксы евро доллары копейк крипт криптовалют слиток золот-слиток золотой-слиток купюр кошелек кошельк копилк банк банкомат стонкс
 алмаз: diamonds crystals gems rubies emeralds sapphires jewel jewels jewelry amethysts pearl pearls ring rings diamond-ring infinity-stone infinity-stones diamond-block chaos-emerald алмазы кристаллы бриллианты самоцвет жемчуг жемчужин кольцо кольц украшен изумруды рубины драгоцен
@@ -420,7 +422,7 @@ local text = [[
 монстр many: army horde legion apocalypse
 монстр funny pink: brainrot italian-brainrot brain-rot брейнрот
 робот spooky doll: poppy mommy-long-legs mommy-longlegs m3g4n squid-game-doll young-hee кукла-из-игры
-человек number mask: squid-game squidgame player-456 front-man pink-soldier игра-в-кальмара
+человек mask: squid-game squidgame player-456 front-man pink-soldier игра-в-кальмара
 angry: fuming irate hangry malicious hostile aggressive grrr mad-as-hell raged vengeful wrathful бешенный агрессивн раздражен
 scary: spoopy eerie nightmarish cursed uncanny horrific grotesque жуть стремн
 sly: mischievous slippery ninja-like shady плутоват

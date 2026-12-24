@@ -2,6 +2,7 @@
 -- Базы в мире: железо на местах, коробка с дроном, жар и искры, мелкие дела, охранник, пленный, ночной силуэт.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Body = require("./Body")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy") :: any
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware") :: any
 local Mess = require("./Mess")
@@ -10,7 +11,7 @@ local Portrait = require("./Portrait")
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe") :: any
 local State = require("./State")
 
-type Thing = { id: string, model: Model, at: CFrame, born: number, glow: { BasePart }, spin: { part: BasePart, at: CFrame, axis: Vector3 }?, tier: number, off: boolean, still: boolean }
+type Thing = { id: string, body: Body.Body, at: CFrame, born: number, glow: { BasePart }, spin: { part: BasePart, at: CFrame, back: CFrame, axis: Vector3 }?, tier: number, off: boolean, still: boolean }
 type Plot = { things: { [string]: Thing }, folder: Folder, guard: any, guardKey: string, prisoner: any, prisonerKey: string, at: CFrame }
 
 local Base = {}
@@ -20,32 +21,15 @@ local root = Instance.new("Folder")
 root.Name = "Bases"
 root.Parent = workspace
 
--- Поставить модель опорой в точку. Опора — низ, середина.
-local function foot(m: Model): CFrame
-	local cf, size = m:GetBoundingBox()
-	return m:GetPivot():ToObjectSpace(cf * CFrame.new(0, -size.Y / 2, 0)):Inverse()
-end
-local feet: { [Model]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
-function Base.put(m: Model, at: CFrame)
-	local f = feet[m]
-	if not f then
-		local known = m:GetAttribute("Foot") -- у моделей из Props опора уже в начале координат
-		f = if known then known :: any else foot(m)
-		feet[m] = f
-	end
-	m:PivotTo(at * f)
-end
-local put = Base.put
-
 -- Модель из Props по первому подходящему имени, иначе коробка.
-function Base.prop(names: { string }): Model
+local function prop(names: { string }): Body.Body
 	local props = ReplicatedStorage:FindFirstChild("Props")
 	for _, n in names do
 		if props and props:FindFirstChild(n) then
-			return Portrait.thing(n)
+			return Body.of(Portrait.thing(n))
 		end
 	end
-	return Portrait.thing(names[1])
+	return Body.of(Portrait.thing(names[1]))
 end
 
 ------------------------------------------------------------------------- железо
@@ -60,15 +44,15 @@ local function erect(p: Plot, i: number, slot: string, id: string)
 		at = Places.mount(at, it.mount)
 	end
 	local m = Portrait.thing(id)
-	local t: Thing = { id = id, model = m, at = at, born = clock, glow = {}, spin = nil, tier = if it then it.tier else 1, off = false, still = false }
-	put(m, at)
+	local t: Thing = { id = id, body = Body.of(m), at = at, born = clock, glow = {}, spin = nil, tier = if it then it.tier else 1, off = false, still = false }
+	Body.put(t.body, at)
 	for _, x in m:GetDescendants() do
 		if x:IsA("BasePart") then
 			x.Anchored, x.CanCollide = true, false
 			if x.Material == Enum.Material.Neon or x.Name:find("glow") then
 				table.insert(t.glow, x)
 			elseif x.Name:find("^spin") then
-				t.spin = { part = x, at = x.CFrame, axis = if id == "k_fan" then Vector3.zAxis else Vector3.yAxis }
+				t.spin = { part = x, at = x.CFrame, back = x.PivotOffset, axis = if id == "k_fan" then Vector3.zAxis else Vector3.yAxis }
 			end
 		end
 	end
@@ -129,7 +113,7 @@ function Base.sync()
 		local off = if mine and State.me then State.me.base.off or {} else {}
 		for slot, t in p.things do
 			if slots[slot] ~= t.id or (mine and waiting[slot]) then
-				t.model:Destroy()
+				Body.drop(t.body)
 				p.things[slot] = nil
 			end
 		end
@@ -159,8 +143,9 @@ function Base.sync()
 end
 
 ------------------------------------------------------------------- дрон и коробка
-type Drop = { slot: string, id: string, state: string, t: number, box: Model, drone: Model?, thing: Model?, to: CFrame? }
+type Drop = { slot: string, id: string, state: string, t: number, box: Body.Body, drone: Body.Body?, thing: Body.Body?, to: CFrame? }
 local crates: { Drop } = {}
+Base.onFly = function(_n: number) end -- коробка вылетела (+1) или упала (−1)
 Base.onBox = function(_at: Vector3?) end -- где лежит коробка: стрелка обучения и плашка «Открой»
 
 local function where(n: number): CFrame
@@ -171,8 +156,9 @@ function Base.deliver(slot: string, id: string)
 		return
 	end
 	waiting[slot] = id
+	Base.onFly(1)
 	local n = #crates + 1
-	local box, drone = Base.prop({ "box", "crate", "carton" }), Base.prop({ "drone" })
+	local box, drone = prop({ "box_new" }), prop({ "drone" })
 	local s = (Places.parse(slot) :: any)
 	local it = Hardware.byId[id]
 	local to = Places.plot(State.mine) * Places.slot(s.floor, s.kind, s.n)
@@ -180,24 +166,25 @@ function Base.deliver(slot: string, id: string)
 		to = Places.mount(to, it.mount)
 	end
 	table.insert(crates, { slot = slot, id = id, state = "fly", t = 0, box = box, drone = drone, to = to })
-	put(box, where(n) * CFrame.new(40, 60, -40))
-	put(drone, where(n) * CFrame.new(40, 66, -40))
-	box.Parent, drone.Parent = root, root
+	Body.put(box, where(n) * CFrame.new(40, 60, -40))
+	Body.put(drone, where(n) * CFrame.new(40, 66, -40))
+	Body.show(box, root)
+	Body.show(drone, root)
 	State.play("drone")
 	Base.sync()
 end
 function Base.unbox()
 	local any = false
-	for _, c in crates do
+	for i, c in crates do
 		if c.state == "wait" or c.state == "fall" then
 			c.state, c.t = "open", 0
 			any = true
-			local open = Base.prop({ "box_open", "crate_open", "carton_open", "box" })
-			put(open, c.box:GetPivot() * (feet[c.box] or CFrame.identity):Inverse())
-			open.Parent = root
-			c.box:Destroy()
+			local open = prop({ "box_new_open", "box_new" })
+			Body.put(open, where(i))
+			Body.show(open, root)
+			Body.drop(c.box)
 			c.box = open
-			c.thing = Portrait.thing(c.id)
+			c.thing = Body.of(Portrait.thing(c.id))
 			State.play("tear")
 		end
 	end
@@ -230,46 +217,45 @@ local function fly(dt: number)
 			local from = at * CFrame.new(40, 60, -40)
 			local pos = from.Position:Lerp((at * CFrame.new(0, 9, 0)).Position, k)
 			local lean = CFrame.Angles((1 - k) * 0.35, 0, (1 - k) * -0.2)
-			put(c.box, CFrame.new(pos) * at.Rotation * lean)
+			Body.put(c.box, CFrame.new(pos) * at.Rotation * lean)
 			if c.drone then
-				put(c.drone, CFrame.new(pos + Vector3.new(0, 3.1 + math.sin(clock * 9) * 0.08, 0)) * at.Rotation * lean)
+				Body.put(c.drone, CFrame.new(pos + Vector3.new(0, 3.1 + math.sin(clock * 9) * 0.08, 0)) * at.Rotation * lean)
 			end
 			if c.t >= 1.9 then
 				c.state, c.t = "fall", 0
 			end
 		elseif c.state == "fall" then
 			local h = math.max(0, 9 - 60 * c.t * c.t)
-			put(c.box, at * CFrame.new(0, h, 0))
+			Body.put(c.box, at * CFrame.new(0, h, 0))
 			if h == 0 then
 				c.state, c.t = "wait", 0
 				State.play("land")
+				Base.onFly(-1)
 				Mess.dust(at.Position)
 				Base.onBox(at.Position + Vector3.new(0, 3, 0))
 			end
 		elseif c.state == "wait" then
 			-- лёгкое подпрыгивание зовёт нажать
 			local k = math.max(0, math.sin(clock * 2.2 + n)) ^ 8
-			put(c.box, at * CFrame.new(0, k * 0.5, 0) * CFrame.Angles(0, 0, math.sin(clock * 30) * 0.03 * k))
+			Body.put(c.box, at * CFrame.new(0, k * 0.5, 0) * CFrame.Angles(0, 0, math.sin(clock * 30) * 0.03 * k))
 			if c.t > 90 then
 				Base.unbox()
 			end
 		elseif c.state == "open" and c.thing and c.to then
 			local m, to = c.thing, c.to
 			if c.t < 0.35 then
-				if m.Parent == nil then
-					m.Parent = root
+				if m.model.Parent == nil then
+					Body.show(m, root)
 				end
-				m:ScaleTo(0.25 + out(c.t / 0.35) * 0.45)
-				put(m, at * CFrame.new(0, 1 + out(c.t / 0.35) * 3.4, 0) * CFrame.Angles(0, c.t * 6, 0))
+				Body.put(m, at * CFrame.new(0, 1 + out(c.t / 0.35) * 3.4, 0) * CFrame.Angles(0, c.t * 6, 0), 0.25 + out(c.t / 0.35) * 0.45)
 			else
 				local k = math.clamp((c.t - 0.35) / 0.55, 0, 1)
 				local a, b = at * CFrame.new(0, 4.4, 0), to
 				local pos = a.Position:Lerp(b.Position, k) + Vector3.new(0, math.sin(k * math.pi) * 5, 0)
-				m:ScaleTo(0.7 + 0.3 * k)
-				put(m, CFrame.new(pos) * a.Rotation:Lerp(b.Rotation, k) * CFrame.Angles(0, (1 - k) * 7, 0))
+				Body.put(m, CFrame.new(pos) * a.Rotation:Lerp(b.Rotation, k) * CFrame.Angles(0, (1 - k) * 7, 0), 0.7 + 0.3 * k)
 				if k >= 1 then
-					m:Destroy()
-					c.box:Destroy()
+					Body.drop(m)
+					Body.drop(c.box)
 					waiting[c.slot] = nil
 					table.remove(crates, n)
 					State.play("bolt")
@@ -283,9 +269,9 @@ local function fly(dt: number)
 		if c.drone and c.state ~= "fly" then
 			local d = c.drone
 			local k = c.t + (if c.state == "fall" then 0 else 0.4)
-			put(d, at * CFrame.new(-k * k * 26, 12 + k * 10, -k * 12) * CFrame.Angles(0.2, 0, 0.3))
+			Body.put(d, at * CFrame.new(-k * k * 26, 12 + k * 10, -k * 12) * CFrame.Angles(0.2, 0, 0.3))
 			if k > 1.7 then
-				d:Destroy()
+				Body.drop(d)
 				c.drone = nil
 			end
 		end
@@ -311,19 +297,17 @@ function Base.step(dt: number)
 		for _, t in p.things do
 			local age = clock - t.born
 			if age < 0.7 then
-				t.model:ScaleTo(math.max(0.05, 0.55 + 0.45 * bounce(age / 0.7)))
-				put(t.model, t.at)
+				Body.put(t.body, t.at, math.max(0.05, 0.55 + 0.45 * bounce(age / 0.7)))
 			elseif not t.still then
 				t.still = true
-				t.model:ScaleTo(1)
-				put(t.model, t.at)
+				Body.put(t.body, t.at)
 				if t.spin then
-					t.spin.at = t.spin.part.CFrame
+					t.spin.at = t.spin.part.CFrame * t.spin.back
 				end
 			end
 			if t.spin and t.still and not t.off and far < 90 then
 				local a: Vector3 = t.spin.axis * clock * 14
-				t.spin.part.CFrame = t.spin.at * CFrame.Angles(a.X, a.Y, a.Z)
+				t.spin.part.CFrame = t.spin.at * CFrame.Angles(a.X, a.Y, a.Z) * t.spin.back:Inverse()
 			end
 			-- огоньки: мерцают вразнобой, без света не горят
 			if blink and far < 110 then

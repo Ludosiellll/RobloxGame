@@ -6,12 +6,13 @@ local Hardware = require("../src/shared/data/Hardware")
 local ROOM = { 4, 6, 6, 6, 6, 6 }
 local GOALS = { { 1.25, 60 }, { 2, 40 }, { 4, 60 }, { 7, 60 }, { 10, 100 }, { 25, 100 }, { 35, 150 } } -- когда примерно сделано дело первого дня и сколько за него
 
-type Who = { name: string, day: number, visits: number, win: number, pass: boolean, pack: number }
--- day — минут игры в сутки, visits — на сколько заходов разбиты, pass — «Двойные токены» и «Ночная смена», pack — раз в столько дней покупает 6500 токенов
+type Who = { name: string, day: number, visits: number, win: number, pass: boolean, pack: number, all: boolean?, spree: boolean? }
+-- day — минут игры в сутки, visits — на сколько заходов разбиты, pass — «Двойные токены» и «Ночная смена», pack — раз в столько дней покупает коробку токенов, all — каждый день все три пакета
 local WHO: { Who } = {
 	{ name = "обычный", day = 40, visits = 1, win = 0.5, pass = false, pack = 0 },
 	{ name = "активный", day = 120, visits = 3, win = 0.58, pass = false, pack = 0 },
 	{ name = "платящий", day = 40, visits = 1, win = 0.5, pass = true, pack = 7 },
+	{ name = "все пакеты каждый день", day = 40, visits = 1, win = 0.5, pass = true, pack = 0, all = true },
 }
 
 local function play(who: Who, days: number): any
@@ -104,6 +105,15 @@ local function play(who: Who, days: number): any
 		end
 	end
 
+	if who.spree then -- всё за один присест: сколько поддонов подряд до шестого этажа
+		local n = 0
+		while floors < 6 and n < 500 do
+			n += 1
+			tokens += Economy.pack(30000, 20, sum.rate)
+			shop()
+		end
+		return n
+	end
 	local fightIn, choreIn = 1.25, 5
 	for day = 1, days do
 		if day > 1 then -- пока игрока не было: копилка до предела, обучение, подарок
@@ -111,8 +121,11 @@ local function play(who: Who, days: number): any
 			tokens += Economy.gift(day, sum.rate) * mult
 			trainLeft -= 1440 - who.day
 			if who.pack > 0 and day % who.pack == 0 then
-				tokens += 6500
+				tokens += Economy.pack(6500, 5, sum.rate)
 			end
+		end
+		if who.all then -- 947 Robux в день
+			tokens += Economy.pack(1200, 1, sum.rate) + Economy.pack(6500, 5, sum.rate) + Economy.pack(30000, 20, sum.rate)
 		end
 		for _ = 1, who.day * 4 do -- по четверти минуты
 			minute += 0.25
@@ -168,6 +181,8 @@ return function(t: any)
 			end
 			print(line .. `; через 100 дней {math.round(r.rate)} в мин; поколение 5 на {r.gens[5]}, 8 на {r.gens[8]}, 10 на {r.gens[10]}, всего {r.gen}`)
 		end
+		local spree = play({ name = "за раз", day = 40, visits = 1, win = 0.5, pass = true, pack = 0, spree = true }, 1)
+		print(`все шесть этажей за один присест: {spree} поддонов по 699 = {spree * 699} Robux`)
 		local function between(v: number?, lo: number, hi: number, what: string)
 			t.truthy(v and v >= lo and v <= hi, `{what}: {v}, надо {lo}–{hi}`)
 		end
@@ -179,6 +194,7 @@ return function(t: any)
 		between(a[5], 17 * 40, 25 * 40, "5 этаж, минут")
 		between(a[6], 60 * 40, 90 * 40, "6 этаж, минут")
 		between(out["платящий"].at[6], 14 * 40, 40 * 40, "6 этаж за деньги, минут")
+		between(out["все пакеты каждый день"].at[6], 5 * 40, 40 * 40, "6 этаж, если каждый день покупать всё, минут")
 		between(out["активный"].at[6], 20 * 120, 45 * 120, "6 этаж у активного, минут")
 	end)
 

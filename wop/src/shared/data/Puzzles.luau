@@ -180,8 +180,8 @@ local list: { Puzzle } = {
 	{ foe = { "бумажный дракон", "paper dragon" }, sample = { "мокрый унитаз", "wet toilet" }, ask = { group = "home", none = {"fire"} },
 		text = "Победи бумажного дракона без огня и ножниц: хватит дома",
 		hint = "Вещь из дома, без огня" },
-	{ foe = { "твоя вчерашняя лень", "yesterday's laziness" }, sample = { "огромный злой быстрый огненный дракон ниндзя с мечом", "huge angry fast fire dragon ninja with a sword" }, ask = { least = 6 },
-		text = "Победи лень любым бойцом, но промпт от шести слов: придётся постараться",
+	{ foe = { "вчерашний ленивец в тапках", "yesterday's sloth in slippers" }, sample = { "огромный злой быстрый огненный дракон ниндзя с мечом", "huge angry fast fire dragon ninja with a sword" }, ask = { least = 6 },
+		text = "Победи лень: бойцом может быть кто угодно, но слов нужно шесть или больше. Придётся постараться",
 		hint = "Нужно шесть слов или больше" },
 }
 

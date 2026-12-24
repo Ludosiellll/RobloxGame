@@ -51,6 +51,7 @@ function Write.draw()
 	local w = math.min(W - left - 66, 470)
 	local x = math.max(left, (W - w) / 2)
 	local f = Ui.plate(root, x, 7, w, 52)
+	f.BackgroundTransparency = 0.1
 	side(f, 14, w * 0.36, me, true)
 	side(f, w - 14 - w * 0.36, w * 0.36, foe, false)
 	Ui.text(f, w / 2 - 50, 0, 100, 52, `{s.score[i]} : {s.score[3 - i]}`, 28, C.text, "black", Ui.MIDDLE)

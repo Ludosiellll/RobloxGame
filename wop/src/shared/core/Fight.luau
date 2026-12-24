@@ -27,7 +27,7 @@ function Fight.new(m: Types.Match): F
 		local max = f.hp - (if x.ai == "gem" then N.ai.gemHp else 0)
 		return {
 			f = f, i = i, ai = x.ai, hp = max, max = max, meter = (if (x :: any).fresh then N.fresh else 0) + (if f.words <= 3 then N.short else 0), will = N.will,
-			star = x.fav or f.star, mood = f.mood, el = f.element, adv = 0, last = {}, power = x.power or 1,
+			star = x.fav or f.star, mood = f.mood, el = f.element, adv = 0, last = {}, habit = { 0.35, 0.25, 0.1, 0.3 }, power = x.power or 1,
 			shield = 0, grow = 1, quick = 1, help = 0, half = if x.ai == "gem" then N.ai.gemHalf else 0, green = 0, wall = false, plus = true,
 			stars = false, clone = 0, cap = N.why.cap, legends = 0, lost = 0, dealt = 0, at = {}, skip = x.bot or x.ghost,
 		}
@@ -97,13 +97,13 @@ function Fight.beat(F: F): (Types.Beat, { Types.Event })
 	F.ev = {}
 	F.n += 1
 	local T = N.time
-	local b: Types.Beat
+	local b: any
 	if F.win then
 		F.kind = "over"
 		b = { n = F.n, kind = "over", dur = T.over, open = 0, close = 0, tells = {}, bonus = 1 }
 	elseif F.clash == 2 and not F.glitchDone then
 		F.glitchDone = true
-		F.draws = Twist.draw(F, F.m.kind == "tour")
+		F.draws = (F.m :: any).force or Twist.draw(F, F.m.kind == "tour") -- force: сбой для проверок и обучения
 		F.call = State.ORDERS[math.floor(F.r() * 3) + 1]
 		if #F.draws > 0 then
 			F.kind = "glitch"
@@ -166,7 +166,7 @@ function Fight.go(F: F, inputs: { Types.Input }): { Types.Event }
 	for k, e in F.ev do
 		at[e] = k
 	end
-	table.sort(F.ev, function(p, q)
+	table.sort(F.ev, function(p: Types.Event, q: Types.Event)
 		return if p.t ~= q.t then p.t < q.t else at[p] < at[q]
 	end)
 	local last = F.ev[#F.ev]

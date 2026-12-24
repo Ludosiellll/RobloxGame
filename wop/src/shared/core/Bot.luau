@@ -11,21 +11,29 @@ type Order = Types.Order
 local Bot = {}
 local ORDERS = State.ORDERS
 
--- чего ждать от врага: чем меньше у него воли, тем честнее замах
-local function guess(F: State.F, foe: State.Who): { [string]: number }
+-- чего ждать от врага: замах, его привычки в этом бою, остаток воли
+local function guess(F: State.F, foe: State.Who, skill: number): { [string]: number }
 	local told = F.ask[foe.i].order
-	local honest = if foe.will == 0 then 0.8 else 0.5
+	local h = if skill >= 0.4 then foe.habit else { 0.35, 0.2, 0, 0.45 }
+	local sum = h[1] + h[2] + h[3] + h[4]
 	local q = {}
 	for _, o in ORDERS do
-		if told then
-			q[o] = if o == told then honest else (1 - honest) / 2
-		else
-			local lean = foe.f.lean :: any
-			q[o] = lean[o] / (lean.hit + lean.guard + lean.dodge)
+		q[o] = h[4] / 3
+	end
+	if told then
+		q[told] += h[1] * (if foe.will == 0 then 2 else 1)
+	else
+		local lean = foe.f.lean :: any
+		for _, o in ORDERS do
+			q[o] += h[1] * lean[o] / (lean.hit + lean.guard + lean.dodge)
 		end
-		if foe.last[1] == o and foe.last[2] == o then -- третий раз подряд слабее, вряд ли
-			q[o] *= 0.5
-		end
+	end
+	q[N.counter[F.tell[3 - foe.i]]] += h[2]
+	if foe.last[1] then
+		q[foe.last[1]] += h[3]
+	end
+	for _, o in ORDERS do
+		q[o] /= sum
 	end
 	return q
 end
@@ -56,7 +64,7 @@ function Bot.order(F: State.F, who: number, skill: number): Order?
 	if F.m.teach or r() > 0.55 + skill * 0.45 then -- новичок просто согласен с замахом
 		return if r() < 0.5 then F.tell[who] else nil
 	end
-	local q = guess(F, foe)
+	local q = guess(F, foe, skill)
 	local cool = 2 + 5 * (1 - skill) -- насколько часто выбирает не лучшее
 	local w, all = {}, 0
 	for k, o in ORDERS do

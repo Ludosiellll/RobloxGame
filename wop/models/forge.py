@@ -21,7 +21,7 @@ def crom(p,k=5,cyc=False):
     if not cyc: out.append(p[-1])
     return out
 class G:
-    def __init__(s,name): s.name=name; s.v=[]; s.f=[]; s.fc=[]; s.fs=[]; s.fa=[]; s.M=[Matrix.Identity(4)]; s.paint={}; s.meta={}; s.on=None; s.noao=set()
+    def __init__(s,name): s.name=name; s.v=[]; s.f=[]; s.fc=[]; s.fs=[]; s.fa=[]; s.M=[Matrix.Identity(4)]; s.paint={}; s.meta={}; s.on=None; s.fp=[]; s.pn=0
     # ---- положение: with g.at((x,y,z),(градусы),масштаб)
     def at(s,loc=(0,0,0),rot=(0,0,0),k=1): return _At(s,Matrix.Translation(loc)@rad(rot).to_matrix().to_4x4()@Matrix.Diagonal((*(k if hasattr(k,'__len__') else (k,)*3),1)))
     def mesh(s,c,vs,fs,at=(0,0,0),rot=(0,0,0),ang=38):
@@ -29,7 +29,8 @@ class G:
         t=1
         if isinstance(c,tuple) and isinstance(c[0],str): c,t=c
         k=c[0]; col=(t,)*3 if k in 'ABC' else tuple(min(1,x*t) for x in rgb(c.lstrip('mgt')))
-        for f in fs: s.f.append([b+i for i in (reversed(f) if flip else f)]); s.fc.append(col); s.fs.append(k); s.fa.append(ang)
+        s.pn+=1
+        for f in fs: s.fp.append(s.pn); s.f.append([b+i for i in (reversed(f) if flip else f)]); s.fc.append(col); s.fs.append(k); s.fa.append(ang)
         return s
     def bm(s,c,bm,at,rot,ang=38):
         bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.verts.index_update(); s.mesh(c,[v.co.copy() for v in bm.verts],[[v.index for v in f.verts] for f in bm.faces],at,rot,ang); bm.free(); return s
@@ -144,8 +145,8 @@ class G:
         return s.mesh(c,vs,fs,at,rot,ang)
     def copy(s,k,ms):
         """повторить грани с номера k ещё раз под матрицами ms"""
-        f0,v0=k; fs=s.f[f0:]; vs=s.v[v0:]; c,sl,an=s.fc[f0:],s.fs[f0:],s.fa[f0:]
-        for m in ms: b=len(s.v)-v0; s.v+=[m@x for x in vs]; fl=m.determinant()<0; s.f+=[[i+b for i in (reversed(f) if fl else f)] for f in fs]; s.fc+=c; s.fs+=sl; s.fa+=an
+        f0,v0=k; fs=s.f[f0:]; vs=s.v[v0:]; c,sl,an=s.fc[f0:],s.fs[f0:],s.fa[f0:]; pp=s.fp[f0:]
+        for m in ms: b=len(s.v)-v0; s.v+=[m@x for x in vs]; fl=m.determinant()<0; s.f+=[[i+b for i in (reversed(f) if fl else f)] for f in fs]; s.fc+=c; s.fs+=sl; s.fa+=an; s.pn+=1000; s.fp+=[x+s.pn for x in pp]; s.pn+=1000
         return s
     def mark(s): return len(s.f),len(s.v)
     def mir(s,k): return s.copy(k,[Matrix.Diagonal((-1,1,1,1))])
@@ -154,15 +155,26 @@ class G:
     def face(s,z,gap,arm,leg,y=None): s.meta['want']=(z,gap,arm,leg,y); return s # лицо: высота и полширины глаз; arm — высота плеча или (y,z); leg — x или (x,y) бедра
     # ---- готово: тень, нормали, разрез по слотам
     def done(s,ao=.6):
-        vs=np.array([tuple(v) for v in s.v],dtype=float); tri=[];tc=[];ts=[];ta=[]
-        for f,c,k,a in zip(s.f,s.fc,s.fs,s.fa):
+        vs=np.array([tuple(v) for v in s.v],dtype=float); tri=[];tc=[];ts=[];ta=[];tp=[]
+        for f,c,k,a,pi in zip(s.f,s.fc,s.fs,s.fa,s.fp):
             if len(f)<=4: T=[(f[0],f[i],f[i+1]) for i in range(1,len(f)-1)]
             else:
                 from mathutils.geometry import tessellate_polygon
                 T=[tuple(f[i] for i in t) for t in tessellate_polygon([[V(vs[i]) for i in f]])]; n0=sum((V(vs[f[i]]).cross(V(vs[f[(i+1)%len(f)]])) for i in range(len(f))),V((0,0,0))); T=[t if (V(vs[t[1]])-V(vs[t[0]])).cross(V(vs[t[2]])-V(vs[t[0]])).dot(n0)>0 else t[::-1] for t in T]
             for t in T:
-                if len(set(t))==3: tri.append(t);tc.append(c);ts.append(k);ta.append(a)
-        tri=np.array(tri); fn=np.cross(vs[tri[:,1]]-vs[tri[:,0]],vs[tri[:,2]]-vs[tri[:,0]]); ar=np.linalg.norm(fn,axis=1); ok=ar>1e-9; tri=tri[ok]; fn=fn[ok]; ar=ar[ok]; tc=np.array(tc)[ok]; ts=np.array(ts)[ok]; ta=np.array(ta)[ok]; un=fn/ar[:,None]
+                if len(set(t))==3: tri.append(t);tc.append(c);ts.append(k);ta.append(a);tp.append(pi)
+        tri=np.array(tri); fn=np.cross(vs[tri[:,1]]-vs[tri[:,0]],vs[tri[:,2]]-vs[tri[:,0]]); ar=np.linalg.norm(fn,axis=1); ok=ar>1e-9; tri=tri[ok]; fn=fn[ok]; ar=ar[ok]; tc=np.array(tc)[ok]; ts=np.array(ts)[ok]; ta=np.array(ta)[ok]; tp=np.array(tp)[ok]; un=fn/ar[:,None]
+        for pi in np.unique(tp): # вывернутый кирпич: замкнутый — по объёму, открытый — наружу там, где свободно
+            q=tp==pi; T=tri[q]; ed={}
+            for x in T:
+                for i in range(3): e=tuple(sorted((tuple(np.round(vs[x[i]],5)),tuple(np.round(vs[x[(i+1)%3]],5))))); ed[e]=ed.get(e,0)+1
+            if all(n%2==0 for n in ed.values()): c0=vs[T].mean((0,1)); bad=np.einsum('ij,ij->i',np.cross(vs[T[:,0]]-c0,vs[T[:,1]]-c0),vs[T[:,2]]-c0).sum()<0
+            else:
+                bv0=BVHTree.FromPolygons([V(v) for v in vs],[tuple(int(i) for i in t) for t in tri]); sc=0; ix=np.where(q)[0]
+                for t_ in ix[::max(1,len(ix)//60)]:
+                    m=V(vs[tri[t_]].mean(0)); n=V(un[t_]); a=bv0.ray_cast(m+n*1e-3,n,3)[3]; b=bv0.ray_cast(m-n*1e-3,-n,3)[3]; sc+=((9 if a is None else a)-(9 if b is None else b))*ar[t_]
+                bad=sc<0
+            if bad: tri[q]=tri[q][:,::-1]; fn[q]*=-1; un[q]*=-1; s.flip=getattr(s,'flip',0)+1
         # сваренные вершины: соседи по положению
         key={}; idx=np.zeros(len(vs),int)
         for i,v in enumerate(np.round(vs,5)): idx[i]=key.setdefault(tuple(v),len(key))

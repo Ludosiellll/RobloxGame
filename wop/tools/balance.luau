@@ -1,0 +1,70 @@
+--!strict
+-- Баланс боя в числах. Каждый бой считается настоящим ядром, играют боты.
+--   lune run tools/balance.luau <что> [сколько боёв] [часть] [частей]
+-- что: all | body | answer | ai | glitch | jail | patch | order | words | conds | time | speed
+local process = require("@lune/process") :: any
+local Sim = require("./Sim")
+
+local what, n = process.args[1] or "all", tonumber(process.args[2]) or 4000
+local part, parts = tonumber(process.args[3]) or 1, tonumber(process.args[4]) or 1
+local function line(name: string, v: number, more: string?)
+	print(string.format("%-26s %5.1f %%  %s", name, v * 100, more or ""))
+end
+local function table_(name: string, rows: { { name: string, v: number } }, few: number?)
+	table.sort(rows, function(a, b)
+		return a.v < b.v
+	end)
+	print(`== {name}: {string.format("%.1f…%.1f %%", rows[1].v * 100, rows[#rows].v * 100)}`)
+	for k, r in rows do
+		if not few or k <= few or k > #rows - few then
+			line(r.name, r.v)
+		end
+	end
+end
+local run: { [string]: () -> () } = {
+	body = function()
+		table_("тело против случайных", Sim.bodies(n, part, parts), 12)
+	end,
+	answer = function()
+		local a = Sim.answers(n)
+		line("ответ с перевесом 12 %", a.cap)
+		line("верный ответ в матче", a.reply, "связь по смыслу, новое тело, проигравший отвечает")
+		line("ответ только стихией", a.el)
+	end,
+	ai = function()
+		table_("фракции друг против друга", Sim.factions(n))
+	end,
+	glitch = function()
+		table_("сбой меняет шанс", Sim.glitches(n))
+	end,
+	jail = function()
+		table_("джейлбрейк против дописки", Sim.jails(n))
+	end,
+	patch = function()
+		table_("дописка против случайной", Sim.patches(n))
+	end,
+	order = function()
+		table_("одна манера против смешанной", Sim.styles(n))
+	end,
+	words = function()
+		table_("слово против того же бойца без него", Sim.words(n))
+	end,
+	conds = function()
+		table_("условие: кому лучше против обычного", Sim.conds(n))
+	end,
+	time = function()
+		local a = Sim.time(math.max(300, n // 4))
+		print(string.format("стычек %.2f (5–95 %%: %d…%d), раунд %.0f с, матч %.0f с (5–95 %%: %.0f…%.0f), раундов %.2f, легендарных за раунд %.2f, до решения по здоровью %.0f %%", a.clash, a.low, a.high, a.round, a.match, a.mlow, a.mhigh, a.rounds, a.legend, a.last * 100))
+	end,
+	speed = function()
+		local a = Sim.speed(n)
+		print(string.format("бой целиком %.3f мс, сборка бойца %.3f мс", a.fight, a.build))
+	end,
+}
+if what == "all" then
+	for _, k in { "time", "ai", "order", "answer", "words", "patch", "glitch", "jail", "conds", "body", "speed" } do
+		run[k]()
+	end
+else
+	run[what]()
+end

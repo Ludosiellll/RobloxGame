@@ -21,8 +21,8 @@ local function measure(a: Actor)
 	local R = Rig.build(a.f)
 	local k = R.scale or a.f.scale or 1
 	a.family = R.family
-	a.h = math.clamp((if R.height > 0 then R.height else 3) * k, 1.2, 6)
-	a.r = math.clamp((if R.width > 0 then R.width else 1.6) * k * 0.36, 0.45, 1.7)
+	a.h = math.clamp((if R.height > 0 then R.height else 3) * k, 1.2, 9)
+	a.r = math.clamp((if R.width > 0 then R.width else 1.6) * k * 0.36, 0.45, if k > 2.2 then 2.6 else 1.7)
 end
 
 local function trail(a: Actor, ring: Ring)
@@ -109,6 +109,11 @@ function Actor.play(a: Actor, clip: string, o: any?)
 		Puppet.play(a.P, clip, o)
 		a.held = o ~= nil and o.hold == true
 	end
+end
+
+-- клип для вида приёма
+function Actor.clip(kind: string): string
+	return Anim.strike(kind)
 end
 
 function Actor.go(a: Actor, x: number, z: number, dur: number, up: number?, turns: number?, line: boolean?, y: number?)

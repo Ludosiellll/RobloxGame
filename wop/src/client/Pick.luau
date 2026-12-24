@@ -1,5 +1,6 @@
 --!strict
 -- Первый экран: пять модулей на полке над верстаком. Нажал модуль — он выдвинулся, внизу имя, плюс и минус.
+local Body = require("./Body")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Portrait = require("./Portrait")
@@ -9,7 +10,7 @@ local Ui = require("./Ui")
 local tr, C = State.tr, Ui.C
 local Pick = {}
 local chosen = 3
-local cores: { { model: Model, foot: CFrame, k: number } } = {}
+local cores: { { body: Body.Body, k: number } } = {}
 local layer: Frame? = nil
 local taps: { TextButton } = {}
 local eye: CFrame? = nil
@@ -67,9 +68,8 @@ function Pick.show()
 				end
 			end
 		end
-		local cf, size = m:GetBoundingBox()
+		cores[i] = { body = Body.of(m), k = 0 }
 		m.Parent = workspace
-		cores[i] = { model = m, foot = m:GetPivot():ToObjectSpace(cf * CFrame.new(0, -size.Y / 2, 0)):Inverse(), k = 0 }
 		local b = Ui.make("TextButton", layer, { Name = "core-" .. key, BackgroundTransparency = 1, Text = "", Size = UDim2.fromOffset(96, 120), AnchorPoint = Vector2.new(0.5, 0.5) })
 		b.Activated:Connect(function()
 			if chosen ~= i then
@@ -84,7 +84,7 @@ function Pick.show()
 end
 function Pick.hide()
 	for i, c in cores do
-		c.model:Destroy()
+		Body.drop(c.body)
 		taps[i]:Destroy()
 	end
 	table.clear(cores)
@@ -109,24 +109,23 @@ function Pick.step(dt: number)
 	local mid = plot * Places.core(3)
 	local W, H = Ui.size()
 	-- полка во всю ширину, над карточкой
-	local d = math.max(7.6, 5.4 / (math.tan(math.rad(21)) * W / H))
+	local d = math.max(8.6, 5.6 / (math.tan(math.rad(21)) * W / H))
 	local want = mid * CFrame.new(math.sin(clock * 0.4) * 0.25, 0.9, d) * CFrame.Angles(-0.02, 0, 0)
-	want = CFrame.lookAt(want.Position, (mid * CFrame.new(0, -0.55 - 0.05 * d, 0)).Position)
+	want = CFrame.lookAt(want.Position, (mid * CFrame.new(0, -0.05 - 0.05 * d, 0)).Position)
 	eye = if eye then (eye :: CFrame):Lerp(want, 1 - math.exp(-dt * 5)) else want
 	cam.CameraType, cam.FieldOfView, cam.CFrame = Enum.CameraType.Scriptable, 42, eye :: CFrame
 	for i, c in cores do
 		local on = i == chosen
 		c.k += ((if on then 1 else 0) - c.k) * math.min(1, dt * 9)
 		local at = plot * Places.core(i) * CFrame.new(0, c.k * (0.35 + math.sin(clock * 2) * 0.06), c.k * 1.1) * CFrame.Angles(0, c.k * math.sin(clock * 1.1) * 0.5, 0)
+		local size = 1 + c.k * 0.12
 		if on and gone then
 			-- модуль ныряет в компьютер на верстаке
 			local k = math.clamp(gone / 0.55, 0, 1)
 			at = at:Lerp(plot * Places.desk() * CFrame.new(0.4, 3.6, 0), k * k)
-			c.model:ScaleTo(math.max(0.1, 1.12 - k))
-		else
-			c.model:ScaleTo(1 + c.k * 0.12)
+			size = math.max(0.1, 1.12 - k)
 		end
-		c.model:PivotTo(at * c.foot)
+		Body.put(c.body, at, size)
 		local p = cam:WorldToViewportPoint((plot * Places.core(i) * CFrame.new(0, 0.8, 0)).Position)
 		local u = Ui.unit()
 		taps[i].Position = UDim2.fromOffset(p.X / u, p.Y / u)

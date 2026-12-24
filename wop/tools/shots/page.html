@@ -36,10 +36,10 @@ function draw(n,px,py){let s='left:'+(n.x-px)+'px;top:'+(n.y-py)+'px;width:'+n.w
  if(n.view){const id='v'+views.length;views.push({id,...n.view,w:n.w,h:n.h});inner+='<canvas id='+id+' style="position:absolute;width:100%;height:100%"></canvas>'}
  return '<div data-n="'+esc(n.name)+'" style="'+s+'">'+inner+arr(n.children).map(c=>draw(c,n.x,n.y)).join('')+'</div>'}
 const image=u=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(document.createElement('canvas'));i.src=u})
-let icons,art
+let icons,art,main,second
 window.show=async d=>{[icons,art]=await Promise.all([image('/ui/icons.png'),image('/ui/art.png')]);await Promise.all(['500 20px m','700 20px m','900 20px m','20px r'].map(f=>document.fonts.load(f,'aЖ')))
- const [w,h]=d.view,r=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(devicePixelRatio);r.setSize(w,h);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.15
- const s=new T.Scene();s.background=new T.Color('#5a4a63');s.fog=new T.Fog('#6b5364',90,330);s.add(new T.HemisphereLight(0x9fb4e0,0x6b5040,1.5));const sun=new T.DirectionalLight(0xffb27a,1.6);sun.position.set(-70,60,-80);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:320});sun.shadow.bias=-.0006;sun.shadow.normalBias=.1;s.add(sun)
+ const [w,h]=d.view,r=main??=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(w,h);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.15
+ const s=new T.Scene();s.background=new T.Color('#5a4a63');s.fog=new T.Fog('#6b5364',90,330);s.add(new T.HemisphereLight(0xb9c6ea,0x8a7060,2.6));const sun=new T.DirectionalLight(0xffb27a,1.6);sun.position.set(-70,60,-80);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:320});sun.shadow.bias=-.0006;sun.shadow.normalBias=.1;s.add(sun)
  const eye=new T.Vector3(...d.cam.slice(0,3));for(const l of arr(d.lamps).sort((a,b)=>eye.distanceTo(new T.Vector3(...a.p))-eye.distanceTo(new T.Vector3(...b.p))).slice(0,5)){const q=new T.PointLight(lin(l.rgb),l.k*34,l.r*1.6,1.6);q.position.set(...l.p);s.add(q)}
  await fill(s,arr(d.parts),true);r.render(s,camera(d.cam,d.fov,w/h));views=[];const cam=camera(d.cam,d.fov,w/h)
  let html='';for(const b of arr(d.boards)){const p=new T.Vector3(...b.p).applyMatrix4(cam.matrixWorldInverse);if(p.z>0)continue;p.applyMatrix4(cam.projectionMatrix);html+='<div style="left:'+((p.x+1)/2*w-b.w/2)+'px;top:'+((1-p.y)/2*h-b.h/2)+'px;width:'+b.w+'px;height:'+b.h+'px">'+arr(b.nodes).map(n=>draw(n,b.x??0,b.y??0)).join('')+'</div>'}
@@ -48,7 +48,7 @@ window.show=async d=>{[icons,art]=await Promise.all([image('/ui/icons.png'),imag
  if(d.touch)html+='<div style="right:22px;bottom:18px;width:74px;height:74px;border-radius:50%;background:rgba(20,22,24,.35);border:2px solid rgba(255,255,255,.35)"></div>'
  html+='<div style="left:16px;top:11px;width:44px;height:44px;border-radius:50%;background:rgba(18,18,21,.72);z-index:99"></div><div style="left:64px;top:11px;width:44px;height:44px;border-radius:50%;background:rgba(18,18,21,.72);z-index:99"></div>'
  document.getElementById('gui').innerHTML=html
- if(views.length){const R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});for(const v of views){const S=new T.Scene();S.add(new T.AmbientLight(lin(v.ambient),2.6));const q=new T.DirectionalLight(lin(v.light),2.4);q.position.set(.6,1,.9);S.add(q);await fill(S,arr(v.parts),false);R.setPixelRatio(2);R.setSize(v.w,v.h);R.render(S,camera(v.cam,v.fov,v.w/v.h));const c=document.getElementById(v.id);if(c){c.width=v.w*2;c.height=v.h*2;c.getContext('2d').drawImage(R.domElement,0,0)}}}
+ if(views.length){const R=second??=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});for(const v of views){const S=new T.Scene();S.add(new T.AmbientLight(lin(v.ambient),2.6));const q=new T.DirectionalLight(lin(v.light),2.4);q.position.set(.6,1,.9);S.add(q);await fill(S,arr(v.parts),false);R.setPixelRatio(2);R.setSize(v.w,v.h);R.render(S,camera(v.cam,v.fov,v.w/v.h));const c=document.getElementById(v.id);if(c){c.width=v.w*2;c.height=v.h*2;c.getContext('2d').drawImage(R.domElement,0,0)}}}
 }
 window.ready=true
 </script>

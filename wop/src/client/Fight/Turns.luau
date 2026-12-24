@@ -37,7 +37,7 @@ function Turns.drop(d: D, who: number, key: string)
 				Acts.stop(a)
 			end
 			if x.stop then
-				x.stop()
+				task.spawn(x.stop)
 			end
 		end
 	end

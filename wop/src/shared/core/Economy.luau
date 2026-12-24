@@ -115,6 +115,15 @@ function Economy.gift(streak: number, rate: number): number
 	return math.round(80 + 40 * s + rate * (10 + 5 * s))
 end
 
+-- Пакет токенов: не меньше tokens и не меньше hours часов работы базы. rate — Economy.nominal, она же пишется в лавке.
+function Economy.pack(tokens: number, hours: number?, rate: number): number
+	return math.max(tokens, math.floor(rate * 60 * (hours or 0)))
+end
+-- Ставка базы без всего временного: без пленника, прохлады после уборки и подарка Двору.
+function Economy.nominal(slots: { [string]: string }, miner: boolean?): number
+	return Economy.base(slots, { miner = miner }).rate
+end
+
 -- Мастерство слова: очки → звёзды.
 Economy.starPoints = { 1, 5, 15, 40, 100 }
 Economy.wordDay = 5 -- очков на слово за сутки

@@ -13,6 +13,7 @@ return function(t: any)
 		local from = e.t
 		k.act(c, "story")
 		local s = k.till(e, c, "write", 2)
+		t.truthy(s.till - e:serverTime() <= 45)
 		t.eq({ s.kind, s.best, s.cond }, { "tutorial", 1, nil })
 		t.eq(s.sides[2].nick, "Автоответчик")
 		k.till(e, c, "done", 75)
@@ -34,6 +35,39 @@ return function(t: any)
 		t.eq(c.me.busy, nil)
 		t.eq({ c.me.fights, #c.me.album }, { 1, 1 })
 		k.clean(e)
+	end)
+
+	t.test("первый бой выигрывает любой боец, который жмёт «Бей», и укладывается в срок", function()
+		local e = k.arena()
+		local bad = k.on(e, function(need: any): { string }
+			local shared = e.server:service("ReplicatedStorage").proxy.Shared
+			local Fight, Recipe = e.server:require(shared.core.Fight, nil), e.server:require(shared.Recipe, nil)
+			local out = {}
+			for _, prompt in { "кот", "огненный кот", "слон", "муха", "big red dragon", "tiny mouse", "бабушка на танке", "пельмень", "абракадабра", "robot ninja with a sword", "ледяной рыцарь", "улитка" } do
+				for _ = 1, 4 do
+					local m: any = { id = 1, place = 1, kind = "tutorial", seed = 1, round = 1, best = 1, score = { 0, 0 }, jail = {}, teach = { hit = true, glitch = true } }
+					m.a = Recipe.new(prompt, { bot = false, ai = "gpd" })
+					m.b = Recipe.new("ленивый телефон", { ai = "gpd", power = 0.7 })
+					m.a.fresh = true
+					m.seed = need("Story").giant(m)
+					local F, giant, time = Fight.new(m), false, 0
+					while time < 200 do
+						local b = Fight.beat(F)
+						if b.kind == "over" then
+							break
+						end
+						giant = giant or b.kind == "glitch" and b.glitch[1].key == "giant" and b.glitch[1].who == 1
+						local events = Fight.go(F, { if b.kind == "clash" then { order = "hit" } else {}, Fight.bot(F, 2, 0) })
+						time += b.close + (if #events > 0 then events[#events].t else 0)
+					end
+					if F.win ~= 1 or not giant or 45 + 3 + time > 75 then
+						table.insert(out, `{prompt}: победа {F.win}, великан {giant}, {math.floor(time)} с`)
+					end
+				end
+			end
+			return out
+		end)
+		t.eq(bad, {})
 	end)
 
 	t.test("двое в очереди: бой на площадке, победитель остаётся, проигравший видит чужой промпт", function()
@@ -110,7 +144,11 @@ return function(t: any)
 		k.till(e, b, "done", 200)
 		e:run(0.3)
 		t.eq(k.told(a, "reward", "fight"), nil)
-		t.truthy(k.told(a, "toast"):find("дрался бот", 1, true))
+		local said = false
+		for _, x in a.tells do
+			said = said or x[1] == "toast" and x[2]:find("дрался бот", 1, true) ~= nil
+		end
+		t.truthy(said)
 		t.eq(a.me.tokens, 100)
 		k.clean(e)
 	end)
@@ -250,6 +288,32 @@ return function(t: any)
 		t.eq(a.me.rung, 6)
 		t.eq(k.told(a, "reward", "fight").page, 1)
 		t.eq(a.me.shadow, 1)
+		k.clean(e)
+	end)
+
+	t.test("ЕДИНАЯ дерётся любимыми промптами игрока, после неё лестница не растёт", function()
+		local e = k.arena()
+		local album = {}
+		for i, x in { "сыр", "ниндзя медведь", "огненный слон", "ракета", "кот" } do
+			album[i] = { p = x, n = i, w = 0, ai = "gpd" }
+		end
+		k.skilled(e, 1, { rung = 47, album = album })
+		k.skilled(e, 2, { rung = 48, story = 8 })
+		local a, b = k.fighter(e, { id = 1, name = "Ann", locale = "ru-ru" }), k.fighter(e, { id = 2, name = "Bob" })
+		k.act(a, "story")
+		k.till(e, a, "fight", 10)
+		local open
+		for _, x in a.log do
+			open = if x[1] == "open" then x[2] else open
+		end
+		t.eq(open.b.prompt, "кот")
+		for _ = 1, 3 do
+			k.act(b, "story")
+			k.till(e, b, "done", 150)
+			k.act(b, "leave")
+			e:run(0.3)
+		end
+		t.eq({ b.me.rung, b.me.story, b.me.shadow }, { 48, 8, 0 })
 		k.clean(e)
 	end)
 

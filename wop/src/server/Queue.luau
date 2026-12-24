@@ -41,6 +41,10 @@ function Queue.me(player: Player): Match.Who
 	local p = Store.get(player) :: Store.Profile
 	return { player = player, nick = Seat.nick(player), ai = p.ai or "gpd" }
 end
+-- Ум бота и записи: растёт с опытом игрока; с 0,4 запоминает его привычки.
+function Queue.skill(level: number): number
+	return 0.05 + level * 0.45
+end
 -- Бот для тренировки: соперник с лестницы, честно помечен. level 0…1
 function Queue.bot(lang: string, level: number): Match.Who
 	local r = Ladder.rungs[math.random(math.clamp(math.floor(level * 40), 1, 42), math.clamp(math.floor(level * 40) + 6, 6, 48))]
@@ -48,12 +52,12 @@ function Queue.bot(lang: string, level: number): Match.Who
 	for i, p in r.prompts do
 		prompts[i] = p[if lang == "ru" then 1 else 2]
 	end
-	return { nick = r.nick, ai = r.ai, bot = true, prompts = prompts, skill = 0.15 + level * 0.6 }
+	return { nick = r.nick, ai = r.ai, bot = true, prompts = prompts, skill = Queue.skill(level) }
 end
 -- с опытом боты умнеют, но не до предела
 local function level(player: Player): number
 	local p = Store.get(player)
-	return if p then math.clamp(p.fights / 60, 0, 1) else 0
+	return if p then math.clamp(p.fights / 80, 0, 1) else 0
 end
 -- самый неопытный решает, какие кнопки открыты обоим
 function Queue.teach(players: { Player }): { [string]: boolean }?
@@ -72,6 +76,9 @@ function Queue.duel(a: Player, b: Player?, foe: Match.Who?, kind: string): Match
 	end
 	local both = if b then { a, b } else { a }
 	local p = Store.get(a)
+	if foe then
+		foe.skill = Queue.skill(level(a))
+	end
 	return Match.begin({
 		kind = kind, place = if kind == "duel" then 0 else nil, jail = Night.shared(both), teach = Queue.teach(both),
 		best = if p and p.fights == 0 and not b then 1 else 2, -- пришёл по ссылке в первый раз: один раунд
@@ -162,7 +169,7 @@ local function revenge(c: Actions.Ctx)
 	end
 	Match.begin({
 		kind = "revenge", best = 1, jail = Night.shared({ c.player }), teach = Queue.teach({ c.player }),
-		sides = { Queue.me(c.player), { nick = g.nick, ai = g.ai, user = c.p.more.grudgeUser, ghost = true, prompts = { g.foe }, skill = 0.6 } },
+		sides = { Queue.me(c.player), { nick = g.nick, ai = g.ai, user = c.p.more.grudgeUser, ghost = true, prompts = { g.foe }, skill = Queue.skill(level(c.player)) } },
 		over = function(_, _, won)
 			if won then
 				Capture.back(c.player)

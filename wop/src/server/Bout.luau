@@ -57,8 +57,8 @@ function Bout.view(d: Live): Types.Stage
 	end
 	local max = Config.words
 	for _, s in d.sides do
-		if s.player and not d.human then
-			max = Base.words(s.player, false)
+		if s.player then
+			max = Base.words(s.player, d.human)
 		end
 	end
 	return { id = d.id, place = d.place, kind = d.kind, cond = d.cond, state = d.state, till = d.till, round = d.round, score = d.score, sides = sides, guess = guess, max = max, best = d.best, rule = if d.o.rule then d.o.rule.text else nil, rung = d.o.rung, win = d.win } :: any

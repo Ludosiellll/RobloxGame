@@ -4,6 +4,7 @@ local Economy = require("../src/shared/core/Economy")
 local Goods = require("../src/shared/data/Goods") :: any
 local Kit = require("./PlayKit") :: any
 local Stage = require("./Stage") :: any
+local en = require("../src/shared/data/en/Server") :: any
 local fs = require("@lune/fs") :: any
 local serde = require("@lune/serde") :: any
 
@@ -44,6 +45,7 @@ return function(t: any)
 			local item = Goods.by[x.key]
 			t.truthy(item, x.key)
 			t.eq({ item.kind, item.price }, { x.kind, x.price }, x.key)
+			t.eq({ en[item.name], en[item.about] }, { x.name, x.desc }, x.key)
 		end
 	end)
 
@@ -106,6 +108,30 @@ return function(t: any)
 		t.eq(k.saved(e, 5).tokens, 1200)
 		t.eq(pay(e, 5, "неизвестный"), "NotProcessedYet")
 		t.eq(pay(e, 99, "tokens1"), "NotProcessedYet") -- человека на сервере нет
+		k.clean(e)
+	end)
+
+	t.test("пакет токенов растёт с базой: приходит ровно столько, сколько написано в лавке", function()
+		local e = start()
+		local slots = {}
+		for n = 1, 6 do
+			slots[`2-compute-{n}`], slots[`3-compute-{n}`] = "c_half", "c_half"
+		end
+		for f = 1, 3 do
+			slots[`{f}-power-1`], slots[`{f}-cool-1`] = "w_gen", "k_radiator"
+		end
+		local now = e:serverTime()
+		-- пленник временный: в пакет не идёт
+		k.put(e, 5, { v = 1, ai = "gpd", fights = 5, floors = 3, slots = slots, prisoner = { p = "кот", ai = "gem", nick = "Bob", till = now + 9000 } })
+		k.put(e, 6, { v = 1, ai = "gpd", fights = 5 })
+		local c, small = k.enter(e, { id = 5 }), k.enter(e, { id = 6 })
+		local hour = math.floor(Economy.nominal(slots) * 60)
+		t.truthy(hour > 1200 and c.me.base.rate * 60 > hour)
+		t.eq(c.me.goods.tokens1.tokens, hour)
+		t.eq(small.me.goods.tokens1.tokens, 1200)
+		pay(e, 5, "tokens1")
+		pay(e, 6, "tokens1")
+		t.eq({ c.me.tokens, small.me.tokens }, { hour, 1200 })
 		k.clean(e)
 	end)
 

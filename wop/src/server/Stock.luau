@@ -52,6 +52,7 @@ local function shape(name: string, from: Instance): Model
 	end
 	m.WorldPivot = CFrame.identity
 	m:SetAttribute("Foot", CFrame.identity)
+	m:SetAttribute("Prop", name)
 	return m
 end
 

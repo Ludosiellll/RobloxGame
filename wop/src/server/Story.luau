@@ -52,7 +52,7 @@ end
 local function tutorial(player: Player, seat: Seat.Seat)
 	local boss = Ladder.chapters[1].list[6]
 	Match.begin({
-		kind = "tutorial", place = seat.plot, best = 1, plain = true, write = 60, teach = Bout.teach(0), seed = Story.giant,
+		kind = "tutorial", place = seat.plot, best = 1, plain = true, write = 45, teach = Bout.teach(0), seed = Story.giant,
 		sides = { Queue.me(player), { nick = boss.nick, ai = boss.ai, bot = true, prompts = words(boss.prompts, seat.lang), power = 0.7, skill = 0 } },
 		again = function()
 			Story.play(player)
@@ -73,6 +73,11 @@ function Story.mirror(p: Store.Profile, spare: { string }): { string }
 	return out
 end
 
+-- С 0,4 бот запоминает привычки (core/Bot) и наказывает за одну и ту же кнопку. Первая половина лестницы до этого не доходит. k 0…1
+function Story.skill(k: number): number
+	return if k < 0.5 then 0.05 + 0.6 * k else 0.7 * k
+end
+
 local function climb(player: Player, seat: Seat.Seat, p: Store.Profile)
 	local r = Ladder.at(p.rung)
 	local k = (r.n - 1) / (#Ladder.rungs - 1)
@@ -83,9 +88,9 @@ local function climb(player: Player, seat: Seat.Seat, p: Store.Profile)
 	local rung = p.rung
 	Match.begin({
 		kind = "story", place = seat.plot, rung = r.n, teach = Bout.teach(p.fights), jail = Night.own(player), own = true, best = if p.fights < 3 then 1 else 2,
-		sides = { Queue.me(player), { nick = r.nick, ai = r.ai, bot = true, prompts = prompts, power = 0.85 + 0.35 * k, skill = 0.1 + 0.7 * k } },
+		sides = { Queue.me(player), { nick = r.nick, ai = r.ai, bot = true, prompts = prompts, power = 0.85 + 0.35 * k, skill = Story.skill(k) } },
 		over = function(_, _, won)
-			if not won or p.rung ~= rung then
+			if not won or p.rung ~= rung or rung >= #Ladder.rungs then -- лестница пройдена: дальше бои только за токены
 				return nil
 			end
 			p.rung += 1
@@ -202,7 +207,7 @@ local function daily(c: Actions.Ctx)
 	local at = if seat.lang == "ru" then 1 else 2
 	Match.begin({
 		kind = "daily", place = seat.plot, best = 1, plain = true, teach = Bout.teach(p.fights), rule = { ask = puzzle.ask, text = puzzle.hint, samples = { puzzle.sample } },
-		sides = { Queue.me(player), { nick = "Задание дня", ai = "deep", bot = true, prompts = { puzzle.foe[at] }, skill = 0.45 } },
+		sides = { Queue.me(player), { nick = "Задание дня", ai = "deep", bot = true, prompts = { puzzle.foe[at] }, skill = 0.25 } },
 		over = function(x, i, won)
 			if not won then
 				return nil

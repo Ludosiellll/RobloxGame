@@ -37,6 +37,9 @@ def marks(n,p):
     """Пометки детали: свой json (и его meta) плюс точка крепления и краски из @k(…) в gear.py и things.py."""
     j=json.load(open(p)) if os.path.exists(p) else {}; e={**{k:x for k,x in j.items() if k!='meta'},**j.get('meta',{})}
     if n in DECL and 'on' not in e: e.update(DECL[n])
+    own=re.sub(r'_(2|3|own|metal|glow|glass)$','',n)
+    if own in NOUN and e.get('face'): e.update(noun=NOUN[own],body=own)
+    e.pop('want',None)
     return {k:x for k,x in e.items() if x is not None and k not in('name','tris','lo','hi','id','size','at','hash')}
 def decl():
     out={}
@@ -45,7 +48,10 @@ def decl():
         for on,a,n in re.findall(r"@k\('(\w+)'([^\n]*)\)\s*\n(?:@[^\n]*\n)*def (\w+)",open(f'{H}/{f}.py').read()):
             d=dict(on=on); d.update({q.lower():v for q,v in re.findall(r"\b([ABC])='([^']*)'",a)}); out[n.rstrip('_')]=d
     return out
-DECL=decl()
+def nouns():
+    """th_имя → id из словаря (@t('id') в things.py)."""
+    p=f'{H}/things.py'; return {'th_'+n.rstrip('_'):i for i,n in re.findall(r"@t\('([^']+)'[^\n]*\)\s*\n(?:@[^\n]*\n)*def (\w+)",open(p).read())} if os.path.exists(p) else {}
+DECL=decl(); NOUN=nouns()
 def write(ids):
     L=['--!strict','-- Файл создаёт models/publish_kit.py. Руками не менять.','-- id — сетка, size — размер, at — середина сетки от сустава или точки крепления; остальное — пометки детали.',
        'export type Part = { id: string, size: Vector3, at: Vector3, tris: number, [string]: any }','local v = Vector3.new','local kit: { [string]: any } = {']; total=0

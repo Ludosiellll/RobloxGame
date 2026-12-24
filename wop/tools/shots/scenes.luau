@@ -21,6 +21,18 @@ local EN: { [string]: string } = {
 	["ледяной единорог"] = "ice unicorn", ["бабушка с половником"] = "grandma with a ladle", ["тостер ниндзя"] = "toaster ninja", ["злой борщ"] = "angry soup",
 }
 
+local FAKE = [[
+local function fake(info: any): Model
+	local m = Instance.new("Model")
+	for name, d in info.parts do
+		local p = Instance.new("MeshPart")
+		p.Name, p.Size, p.CFrame = name, d.size, FLIP * CFrame.new(d.at)
+		p:SetAttribute("Glb", info.name .. "/" .. name)
+		p.Parent = m
+	end
+	return m
+end
+]]
 return function(scene: string, x: any)
 	local U = process.env.U :: string
 	local en = x.options.en ~= nil
@@ -29,13 +41,12 @@ return function(scene: string, x: any)
 	local patch: any = { ["src/shared/data/Ids.luau"] = function()
 		return "return { double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 17, tokens1 = 18, tokens2 = 19, tokens3 = 20, train10 = 21, train60 = 22, train480 = 23, night2 = 24, bossback = 25, bossword = 26, rain = 27, gift = 28 } :: any"
 	end }
-	if not fs.isFile("src/server/World.luau") then
-		patch["src/server/World.luau"] = function()
-			return fs.readFile(U .. "/world.luau")
-		end
-		patch["src/shared/data/Props.luau"] = function()
-			return fs.readFile(U .. "/world.sizes.luau")
-		end
+	patch["src/shared/data/Props.luau"] = function()
+		return fs.readFile(U .. "/props.luau")
+	end
+	-- Roblox отдаёт модель по номеру; здесь её заменяют детали тех же размеров, сетку подставит draw.mjs
+	patch["src/server/Stock.luau"] = function(text: string): string
+		return (text:gsub("pcall%(InsertService%.LoadAsset, InsertService, info%.id%)", "pcall(fake, info)"):gsub("function Stock%.load%(%)", FAKE .. "function Stock.load()", 1))
 	end
 	local e = x.Stage.new({ published = true, owns = {}, patch = patch })
 	local function ago(s: number): number
@@ -108,10 +119,20 @@ return function(scene: string, x: any)
 		cam.CFrame = x.Data.CFrame.lookAt(a, b)
 	end
 	local V, CF = x.Data.Vector3, x.Data.CFrame
+	x.need = function(c: any, name: string): any
+		return c.world:require(c.world:service("ReplicatedStorage").proxy.Shared[name], nil)
+	end
 	-- игрок в своём контейнере, обычная камера за спиной
 	local function home(c: any, me: any?)
 		wait(c, "story", 30)
 		e:run(1)
+		-- камера, как у игрока, который стоит перед своей базой
+		client(c, function(need)
+			local P = need("State").mine
+			local at = x.need(c, "Places").plot(P)
+			eye(c, (at * CF.new(5, 8.5, -27)).Position, (at * CF.new(-1.5, 4.6, 0)).Position)
+		end)
+		e:run(0.2)
 	end
 	local function page(c: any, name: string, arg: any?, seconds: number?, as: string?)
 		client(c, function(need)

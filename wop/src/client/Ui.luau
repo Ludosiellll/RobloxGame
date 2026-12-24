@@ -192,7 +192,8 @@ function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number
 		local pad = if more.icon then step + 8 else 0
 		local style: Style = if kind == "main" then "black" else "bold"
 		-- значок и текст стоят вместе посередине
-		local wide = math.min(w - 20, pad + Ui.measure(text, size, style))
+		local small = if more.sub then Ui.fit(more.sub, w - pad - 20, 13, "body", 10) else 0
+		local wide = math.min(w - 20, pad + math.max(Ui.measure(text, size, style), if more.sub then Ui.measure(more.sub, small) else 0))
 		local from = if more.left then 14 else (w - wide) / 2
 		local lift = if more.sub then 8 else 0
 		if more.icon then
@@ -200,7 +201,7 @@ function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number
 		end
 		Ui.text(cap, from + pad, -lift, w - from - pad - (if more.left then 8 else 4), tall, text, size, ink, style, { Name = "Title", TextTruncate = Enum.TextTruncate.AtEnd })
 		if more.sub then
-			Ui.text(cap, from + pad, tall / 2 + size * 0.5 - 8, w - from - pad - 6, 16, more.sub, 13, ink, "body", { Name = "Sub", TextTransparency = 0.15 })
+			Ui.text(cap, from + pad, tall / 2 + size * 0.5 - 8, w - from - pad - 4, 16, more.sub, small, ink, "body", { Name = "Sub", TextTransparency = 0.15 })
 		end
 	end
 	local function sit(on: boolean)

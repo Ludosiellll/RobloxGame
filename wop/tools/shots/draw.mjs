@@ -1,6 +1,6 @@
 // Рисует записанное record.luau: node draw.mjs <папка> [начало имени]. THREE, FONTS, U, GLB — из окружения. Меши — из glb, буквы — из шрифтов самого Roblox.
 import { createServer } from 'node:http'
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
@@ -19,15 +19,16 @@ const url = `http://127.0.0.1:${server.address().port}/page`
 mkdirSync(join(dir, 'png'), { recursive: true })
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] })
 const names = readdirSync(dir).filter((f) => f.endsWith('.json') && f.startsWith(only))
+  .filter((f) => { const p = join(dir, 'png', f.replace('.json', '.png')); return !existsSync(p) || statSync(p).mtimeMs < statSync(join(dir, f)).mtimeMs }) // дорисовать то, что не успел
 const work = async () => {
   const page = await browser.newPage({ deviceScaleFactor: 1.5 })
   page.on('pageerror', (e) => console.log(e.message))
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && console.log(m.text()))
+  await page.goto(url)
+  await page.waitForFunction(() => window.ready)
   for (let f; (f = names.shift()); ) {
     const d = JSON.parse(readFileSync(join(dir, f), 'utf8'))
     await page.setViewportSize({ width: d.view[0], height: d.view[1] })
-    await page.goto(url)
-    await page.waitForFunction(() => window.ready)
     await page.evaluate((x) => window.show(x), d)
     await page.screenshot({ path: join(dir, 'png', f.replace('.json', '.png')) })
   }

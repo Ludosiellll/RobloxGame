@@ -98,7 +98,7 @@ local function fill(rule: Tours.Rule, n: number, lang: string): { Match.Who }
 	while #out < n do
 		local i = #out + 1
 		local r = Ladder.rungs[nicks[i]]
-		table.insert(out, { nick = r.nick, ai = r.ai, bot = true, prompts = { rule.prompts[prompts[i]][if lang == "ru" then 1 else 2] }, skill = 0.3 + math.random() * 0.4 })
+		table.insert(out, { nick = r.nick, ai = r.ai, bot = true, prompts = { rule.prompts[prompts[i]][if lang == "ru" then 1 else 2] }, skill = 0.2 + math.random() * 0.3 })
 	end
 	return out
 end

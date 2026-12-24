@@ -3,6 +3,7 @@
 local Actor = require("./Actor")
 local Duel = require("./Duel")
 local Fx = require("../Fx")
+local Glitch = require("./Glitch")
 local Moves = require("./Moves")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
 local Puppet = require("../Puppet") :: any
@@ -10,6 +11,7 @@ local State = require("../State")
 local Strikes = require("./Strikes")
 local Stuff = require("./Stuff")
 local Things = require("./Things")
+local Turns = require("./Turns")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 type D = Duel.Duel
@@ -318,7 +320,8 @@ end
 
 ---------------------------------------------------------------------- развязка целиком
 -- ждать до начала — after секунд показа
-function Play.clash(d: D, events: { Event }, after: number)
+-- возвращает секунду удара
+function Play.clash(d: D, events: { Event }, after: number): number
 	local more: any = { orders = { "hit", "hit" }, power = { 1, 1 }, legend = { false, false } }
 	local win, why, start = 0, nil :: string?, 0
 	d.pending = { {}, {} }
@@ -398,12 +401,23 @@ function Play.clash(d: D, events: { Event }, after: number)
 			end
 		end
 	end)
+	return start + plan.hit
 end
 
 -- событие вне постановки
 function Play.one(d: D, e: Event, more: any?)
 	local v = e.v
-	if e.k == "hurt" then
+	if Turns.event(d, e) then
+		return
+	elseif e.k == "glitch" then
+		if v.off then
+			Glitch.stop(d, v.key, e.who)
+		else
+			Glitch.start(d, v.key, e.who)
+		end
+	elseif e.k == "fixed" then
+		Glitch.stop(d, v.key, e.who, true)
+	elseif e.k == "hurt" then
 		local dir = dirOf(d, 3 - e.who, e.who)
 		if v.own or v.lava then
 			Play.land(d, e.who, V(0, 1, 0), 0.4, v.el, 0.15)

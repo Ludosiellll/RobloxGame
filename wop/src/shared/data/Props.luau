@@ -1,3 +1,50 @@
 --!strict
--- Создаёт models/publish_props.py. Руками не править.
-return {}
+-- Файл создаёт models/publish_props.py. Руками не менять.
+-- Предметы мира: id — модель в Roblox, size и at — размер и середина от точки опоры (лицо +Z), parts — сустав подвижных частей, screens — плоские экраны, lights — где лампы.
+export type Screen = { at: Vector3, look: Vector3, up: Vector3, w: number, h: number }
+export type Prop = { id: number, size: Vector3, at: Vector3, tris: number, parts: { [string]: { joint: Vector3? } }, screens: { [string]: Screen }?, lights: { [string]: Vector3 }? }
+local v = Vector3.new
+local props: { [string]: Prop } = {
+	b_floor = { id = 119857043973440, size = v(12.965, 0.31, 16), at = v(0, -0.145, 0), tris = 2244, parts = { main = { } } },
+	b_lamp = { id = 78670049700236, size = v(6.4, 1.28, 0.7), at = v(0, 0.21, 0), tris = 132, parts = { glow = { }, main = { } } },
+	b_roof = { id = 130168605681785, size = v(8.717, 0.266, 16.035), at = v(0.025, 0.133, -0.018), tris = 292, parts = { main = { } } },
+	b_sign = { id = 115033201916204, size = v(15, 3.364, 1.596), at = v(0, 1.218, -0.406), tris = 992, parts = { glow = { }, main = { } }, screens = { name = { at = v(0, 1.45, 0.3), look = v(0, 0, 1), up = v(0, 1, 0), w = 13.6, h = 1.9 } } },
+	c_blade = { id = 116670524801796, size = v(3.737, 6.779, 3.091), at = v(0, 3.533, 0.033), tris = 784, parts = { glow = { }, main = { } } },
+	c_consoles = { id = 132341500902603, size = v(3.726, 5.447, 1.98), at = v(0, 2.723, -0.027), tris = 3964, parts = { glow = { }, main = { } } },
+	c_cryo = { id = 70723961683293, size = v(3.031, 6.444, 3.078), at = v(0, 3.222, 0.024), tris = 5774, parts = { glass = { }, glow = { }, main = { } } },
+	c_gaming = { id = 127346952328693, size = v(3.096, 3.384, 1.879), at = v(0, 1.692, 0.004), tris = 1860, parts = { glass = { }, glow = { }, main = { } } },
+	c_half = { id = 83283273365371, size = v(2.746, 4.822, 2.52), at = v(0.149, 2.413, 0), tris = 2154, parts = { glow = { }, main = { } } },
+	c_laptop = { id = 92844954916173, size = v(2.817, 3.06, 2.225), at = v(-0.035, 1.472, -0.14), tris = 2036, parts = { glow = { }, main = { } } },
+	c_liquid = { id = 127759475893613, size = v(3.636, 6.838, 3.045), at = v(0.054, 3.421, 0.155), tris = 3272, parts = { glass = { }, glow = { }, main = { } } },
+	c_mine = { id = 71378733671965, size = v(3.661, 3.636, 2.232), at = v(0, 1.818, 0), tris = 2794, parts = { glow = { }, main = { } } },
+	c_monolith = { id = 104671993606855, size = v(3.318, 6.408, 3.312), at = v(0.003, 3.204, 0), tris = 1094, parts = { glow = { }, main = { }, slab = { joint = v(0, 1.296, 0) }, slab_glow = { joint = v(0, 1.296, 0) } } },
+	c_oil = { id = 128157675002581, size = v(3.672, 4.907, 2.239), at = v(0, 2.453, 0.004), tris = 2972, parts = { glass = { }, glow = { }, main = { } } },
+	c_rack = { id = 71933593135662, size = v(2.931, 6.86, 3.003), at = v(0, 3.432, 0.097), tris = 2394, parts = { glow = { }, main = { } } },
+	c_tower = { id = 90073803213376, size = v(3.096, 2.808, 1.884), at = v(0, 1.44, 0.042), tris = 1034, parts = { glow = { }, main = { } } },
+	d_bust = { id = 135150424007450, size = v(2.232, 6.264, 2.232), at = v(0, 3.132, 0), tris = 1230, parts = { glow = { }, main = { } } },
+	d_crab = { id = 98472688263368, size = v(3.888, 4.842, 1.956), at = v(-0.144, 2.421, -0.03), tris = 2562, parts = { crab = { joint = v(0.36, 2.592, 0.216) }, glass = { }, glow = { }, main = { } } },
+	d_cups = { id = 79452092401417, size = v(3.636, 6.12, 1.206), at = v(0, 3.06, -0.333), tris = 4654, parts = { glow = { }, main = { } } },
+	d_disco = { id = 133415928338749, size = v(1.965, 3.214, 1.951), at = v(0, -1.607, 0), tris = 2300, parts = { main = { }, spin = { joint = v(0, -2.232, 0) } } },
+	d_fridge = { id = 121998765217084, size = v(2.124, 4.784, 2.311), at = v(0, 2.356, 0.112), tris = 926, parts = { main = { } } },
+	d_gnome = { id = 129797234330287, size = v(2.134, 4.3, 2.555), at = v(0, 2.15, 0.306), tris = 2174, parts = { glow = { }, main = { } } },
+	d_lava = { id = 101760493987494, size = v(1.944, 5.159, 1.944), at = v(0, 2.569, 0), tris = 1084, parts = { glass = { }, lava_glow = { joint = v(0, 3.168, 0) }, main = { } } },
+	d_neon = { id = 133148667606618, size = v(4.032, 2.664, 0.277), at = v(0, 0, 0.139), tris = 716, parts = { glow = { }, main = { } } },
+	d_plant = { id = 105658166920390, size = v(3.94, 5.711, 3.702), at = v(0.158, 2.856, 0.151), tris = 3486, parts = { glow = { }, main = { } } },
+	d_poster = { id = 80471276745842, size = v(3.231, 4.268, 0.074), at = v(0.005, -0.007, 0.039), tris = 62, parts = { main = { } } },
+	d_rug = { id = 74453873815074, size = v(8.392, 0.113, 5.256), at = v(0, 0.057, 0), tris = 526, parts = { main = { } } },
+	d_sofa = { id = 87328406221197, size = v(4.68, 3.059, 2.848), at = v(0, 1.529, -0.052), tris = 518, parts = { glow = { }, main = { } } },
+	d_vending = { id = 72203280291700, size = v(3.6, 6.84, 2.796), at = v(0, 3.42, -0.006), tris = 844, parts = { glow = { }, main = { } } },
+	desk = { id = 138014719717117, size = v(8.712, 7.48, 3.115), at = v(0, 3.658, 0.081), tris = 9124, parts = { glow = { }, main = { } }, screens = { main = { at = v(-0.432, 5.101, -0.477), look = v(0, 0, 1), up = v(0, 1, 0), w = 4.896, h = 2.772 } }, lights = { lamp = v(-3.168, 4.615, -0.18), socket = v(3.061, 4.615, 0.641) } },
+	k_ac = { id = 130417666120433, size = v(3.257, 5.222, 1.8), at = v(0.174, 2.575, 0), tris = 1448, parts = { glow = { }, main = { }, spin1 = { joint = v(-0.432, 1.494, 0.67) }, spin2 = { joint = v(-0.432, 3.708, 0.67) } } },
+	k_chiller = { id = 131850194658949, size = v(3.175, 5.414, 2.765), at = v(0.104, 2.707, 0.05), tris = 1560, parts = { glow = { }, main = { }, spin1 = { joint = v(-0.72, 5.292, -0.18) }, spin2 = { joint = v(0.72, 5.292, -0.18) } } },
+	k_cryo = { id = 115830038799958, size = v(3.038, 6.912, 2.959), at = v(-0.011, 3.456, 0.039), tris = 3776, parts = { glow = { }, main = { } } },
+	k_fan = { id = 98003681217016, size = v(2.935, 5.495, 2.446), at = v(0.004, 2.748, 0.359), tris = 2652, parts = { main = { }, spin = { joint = v(0.013, 4.019, 0.106) } } },
+	k_radiator = { id = 136497773452157, size = v(3.264, 4.32, 1.872), at = v(0.009, 2.232, 0.036), tris = 2204, parts = { glass = { }, glow = { }, main = { } } },
+	terminal = { id = 138607508833419, size = v(3.272, 8.713, 2.843), at = v(0.052, 4.356, -0.241), tris = 1048, parts = { glow = { }, main = { } }, screens = { main = { at = v(0, 5.264, -0.256), look = v(0, 0.315, 0.949), up = v(0, 0.949, -0.315), w = 2.376, h = 1.8 } } },
+	w_gen = { id = 116278798712602, size = v(3.277, 3.964, 2.554), at = v(-0.127, 1.911, 0.207), tris = 2434, parts = { glow = { }, main = { } } },
+	w_panel = { id = 76114319523080, size = v(4.244, 6.281, 3.63), at = v(-0.333, 3.048, 0.915), tris = 2206, parts = { glow = { }, main = { } } },
+	w_reactor = { id = 122836462754689, size = v(2.961, 6.012, 3.192), at = v(0, 3.006, 0.115), tris = 2836, parts = { glow = { }, main = { }, spin = { joint = v(0, 2.592, 0) } } },
+	w_solar = { id = 134045574374513, size = v(3.528, 5.809, 2.52), at = v(0, 2.94, 0), tris = 778, parts = { glow = { }, main = { } } },
+	w_strip = { id = 73287709397662, size = v(3.017, 4.202, 2.569), at = v(-0.095, 2.012, -0.229), tris = 5202, parts = { glow = { }, main = { } } },
+}
+return props

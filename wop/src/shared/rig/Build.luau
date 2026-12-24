@@ -9,7 +9,7 @@ export type Look = {
 	plan: string, id: string?, colors: { string }, skin: string?, scale: number?, wide: number?, neck: number?, fly: boolean?, nowings: boolean?, body: string?, eyes: number?,
 	kit: { string }?, mat: string?, painted: boolean?, headless: string?, derp: boolean?, flip: boolean?, limp: boolean?, headScale: number?, [string]: any,
 }
-export type Leg = { hip: number, knee: number, foot: number, step: string, a: number, b: number, bend: number, rest: Vector3 }
+export type Leg = { hip: number, knee: number, foot: number, step: string, a: number, b: number, bend: number, rest: Vector3, up: boolean? }
 export type Node = { name: string, p: number, at: CFrame, k: number, leg: Leg? }
 export type Piece = { node: number, part: string, cf: CFrame, size: Vector3, color: Color3, mat: string, refl: number, trans: number, tag: string?, shape: string }
 export type Mount = { node: number, cf: CFrame, k: number }
@@ -111,12 +111,12 @@ function Build.mount(B: Builder, name: string, node: string, cf: any, k: number?
 	B.R.mounts[name] = { node = B.R.index[node], cf = if typeof(cf) == "Vector3" then CFrame.new(cf) else cf, k = k or 1 }
 end
 
-function Build.leg(B: Builder, side: string, parent: string, at: Vector3, a: number, b: number, bendTo: number, ankle: Vector3)
+function Build.leg(B: Builder, side: string, parent: string, at: Vector3, a: number, b: number, bendTo: number, ankle: Vector3, up: boolean?)
 	local R = B.R
 	local hip = Build.node(B, "leg" .. side, parent, at)
 	local knee = Build.node(B, "shin" .. side, hip, Vector3.new(0, -a, 0))
 	local foot = Build.node(B, "foot" .. side, knee, Vector3.new(0, -b, 0))
-	local leg: Leg = { hip = hip, knee = knee, foot = foot, step = "step" .. side, a = a, b = b, bend = bendTo, rest = ankle }
+	local leg: Leg = { hip = hip, knee = knee, foot = foot, step = "step" .. side, a = a, b = b, bend = bendTo, rest = ankle, up = up }
 	R.nodes[hip].leg, R.nodes[knee].leg, R.nodes[foot].leg = leg, leg, leg
 	table.insert(R.legs, leg)
 end
@@ -191,8 +191,8 @@ function Build.wires(B: Builder, parent: string, x: number, y: number, z: number
 		Build.node(B, "arm" .. side, parent, Vector3.new(s * x, y, z), k)
 		Build.node(B, "fore" .. side, "arm" .. side, Vector3.new(0, -0.34, 0))
 		Build.node(B, "hand" .. side, "fore" .. side, Vector3.new(0, -0.32, 0))
-		Build.put(B, "arm" .. side, "li_wire", "k")
-		Build.put(B, "fore" .. side, "li_wire", "k")
+		Build.put(B, "arm" .. side, "li_wire", B.look.wirec or "k", { mat = "rubber" })
+		Build.put(B, "fore" .. side, "li_wire", B.look.wirec or "k", { mat = "rubber" })
 		Build.put(B, "hand" .. side, "ha_man", B.look.glove or "w", { left = s < 0, k = 1.05, mat = "rubber" })
 	end
 	Build.hands(B)
@@ -225,6 +225,21 @@ function Build.tail(B: Builder, t: { any })
 		local last = i == n
 		local thick = (t[7] or 1) * (1 - (i - 1) / n * (t[8] or 0))
 		Build.put(B, node, if last then t[2] else t[1], (if last then t[6] else nil) or t[5], { k = Vector3.new(thick, thick, step / 0.3 * (if last then 1 else 1.1)) })
+	end
+end
+
+-- Ноги-провода в ботинках: y — где они выходят из тела.
+function Build.boots(B: Builder, parent: string, x: number, y: number, z: number, k: number)
+	local a = (y - 0.13 * k) / 2 * 1.02
+	for i, side in { "L", "R" } do
+		local s = if i == 2 then 1 else -1
+		local at = B.R.nodes[B.R.index[parent]].at.Position
+		Build.leg(B, side, parent, Vector3.new(s * x, y, z) - at, a, a, 1, Vector3.new(s * (x + 0.03), 0.13 * k, z + 0.02))
+		for _, n in { "leg", "shin" } do
+			Build.put(B, n .. side, "li_wire", B.look.wirec or "k", { k = Vector3.new(1.05, a / 0.34, 1.05), mat = "rubber" })
+		end
+		Build.put(B, "foot" .. side, "fo_boot", B.look.boot or "k", { k = k, mat = "rubber" })
+		Build.mount(B, "foot" .. side, "foot" .. side, Vector3.zero)
 	end
 end
 

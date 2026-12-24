@@ -14,6 +14,7 @@ export type Step = { key: string, title: string, sub: string?, world: (() -> Vec
 
 local Guide = {}
 Guide.box = nil :: Vector3? -- где лежит неоткрытая коробка (ставит Base)
+Guide.coming = 0 -- сколько коробок ещё в воздухе
 Guide.open = function(_name: string, _arg: any?) end -- ставит Main: страница базы
 Guide.story = function() end
 
@@ -35,7 +36,7 @@ local RULES: { Rule } = {
 	{ n = 4, key = "box", title = "Открой коробку", world = function()
 		return Guide.box
 	end, when = function(_, box)
-		return box
+		return box or Guide.coming > 0
 	end },
 	{ n = 3, key = "buy", title = "Поставь первый компьютер", sub = "пустое место у стены", world = spot(Places.slot(1, "compute", 1), 3.4), when = function(me)
 		return me.gen <= 2 and next(me.base.slots) == nil

@@ -37,7 +37,7 @@ function Duel.new(m: Types.Match, side: number?): Duel
 		A = { Actor.new(1, F.who[1].f, ring), Actor.new(2, F.who[2].f, ring) }, hud = { bar(1), bar(2) },
 		t = 0, rate = 1, stop = 0, slow = nil, cues = {}, busy = 0, phase = "birth", n = 0, beat = nil, beatAt = 0, from = 0, gone = 0, theta = 0, home = 2.6, cam = side or 1, near = true, skip = 0,
 		shot = nil, kick = Vector3.zero, shake = 0, pending = { {}, {} }, pick = m.seed % 97, tellShown = 0, birth = nil, order = nil, last = false,
-		words = { m.a.prompt:split(" "), m.b.prompt:split(" ") }, fx = {}, close = nil, lastWhy = 0, floor = cf.Position.Y,
+		words = { m.a.prompt:split(" "), m.b.prompt:split(" ") }, fx = { keep = {} }, close = nil, lastWhy = 0, floor = cf.Position.Y,
 	}
 	return d
 end

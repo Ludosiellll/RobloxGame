@@ -130,7 +130,7 @@ function Boss.write(player: Player, raw: any): boolean
 	end
 	local round = v.round
 	f.checking = true
-	local text = Filter(player, raw, Config.prompt, Config.words)
+	local text = Filter(player, raw, Config.prompt, Base.words(player, true))
 	f.checking = false
 	if not text or crew[player] ~= f or not on or v.round ~= round or v.state ~= "write" then
 		return true

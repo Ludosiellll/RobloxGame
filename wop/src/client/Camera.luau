@@ -1,0 +1,275 @@
+--!strict
+-- Камера боя как у оператора: держит обоих целиком, подъезжает на замах, облетает победителя, от удара качается в его сторону.
+-- Режет только на легендарный приём и обратно, остальное — плавные переезды. Чей экран — решает State.screen.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local Arena = require("./Arena")
+local Frame = require("./Fight/Frame")
+local Places = require("@game/ReplicatedStorage/Shared/Places")
+local Prompt = require("./Prompt")
+local State = require("./State")
+
+local Camera = {}
+Camera.film = false -- режим съёмки: без интерфейса, под вертикальный ролик
+Camera.low = 0 -- доля экрана снизу, занятая плашкой
+Camera.busy = false -- камера сейчас наша
+Camera.raid = nil :: ((dt: number) -> ({ Vector3 }?, number, number, number))? -- бой с боссом даёт свои точки: точки, азимут, подъём, угол
+local V = Vector3.new
+
+local now, fov, az, el = CFrame.identity, 40, 0, 0.16
+local pos, vel, tiltv, tilt = Vector3.zero, Vector3.zero, 0, 0 -- качание от ударов
+local fresh = true -- первый кадр без переезда
+local clock = 0
+local lastKind = ""
+local hidden = false
+
+local function hide(on: boolean)
+	if hidden == on then
+		return
+	end
+	hidden = on
+	local c = Players.LocalPlayer.Character
+	for _, p in if c then c:GetDescendants() else {} do
+		if p:IsA("BasePart") or p:IsA("Decal") then
+			(p :: any).LocalTransparencyModifier = if on then 1 else 0
+		end
+	end
+end
+
+-- свободная от кнопок часть кадра
+local function box(tall: boolean): Frame.Box
+	if Camera.film then
+		local size = (Workspace.CurrentCamera :: Camera).ViewportSize
+		local k = math.min(1, (size.Y * 9 / 16) / size.X) -- на широком экране ролик вырежут из середины
+		return { l = -0.88 * k, r = 0.88 * k, b = -0.62, t = 0.6 }
+	elseif Prompt.shown then
+		return { l = -0.86, r = 0.86, b = math.min(0, -1 + 2 * Prompt.dock()) + 0.04, t = if tall then 0.78 else 0.66 }
+	elseif State.screen == "write" or State.screen == "fight" then
+		return { l = -0.84, r = 0.84, b = math.max(if tall then -0.5 else -0.46, -1 + 2 * Camera.low + 0.03), t = if tall then 0.68 else 0.62 }
+	end
+	return { l = -0.84, r = 0.84, b = -0.7, t = 0.72 }
+end
+
+local function body(d: Arena.Duel, i: number, out: { Vector3 }, low: number, high: number, more: number?)
+	local a = d.A[i]
+	local r = a.r + (more or 0.25)
+	for _, x in { -r, r } do
+		for _, y in { low, high } do
+			table.insert(out, (d.cf:PointToWorldSpace(V(a.x + x, a.y * 0.7 + a.lift + a.h * y, a.z) * d.u)))
+		end
+	end
+end
+
+local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number, number, boolean, number)
+	local pts: { Vector3 } = {}
+	local s = d.shot
+	local kind = if s then s.kind else "wide"
+	local side = if d.cam > 0 then 0 else math.pi
+	local sway = math.sin(clock * 0.23) * 0.16
+	-- высокий кадр: камера уходит вбок и смотрит вдоль линии боя, иначе бойцы мельчают
+	local turn = if tall then 0.92 * (if d.mine == 2 then -1 else 1) else 0
+	local rise = if tall then 0.24 else 0.13
+	local cut = kind == "legend" and lastKind ~= "legend" or lastKind == "legend" and kind ~= "legend"
+	lastKind = kind
+	local speed = 3.2
+	if kind == "legend" and s then
+		body(d, s.who, pts, 0.18, 1.25, 0.3)
+		local lean = if s.who == 1 then 0.42 else -0.42
+		return pts, side + lean + s.t * 0.1 * (if s.who == 1 then -1 else 1), 0.03, 36, cut, 6
+	elseif kind == "win" and s then
+		body(d, s.who, pts, 0, 1.3, 0.7)
+		return pts, side + math.sin(s.t * 0.5) * 0.5 + turn * 0.4, 0.1, 40, false, 2.4
+	elseif kind == "birth" then
+		for i, a in d.A do
+			local x = a.side * (if tall then 4.4 else 6.2)
+			table.insert(pts, (d.cf:PointToWorldSpace(V(x, 0, 0) * d.u)))
+			table.insert(pts, (d.cf:PointToWorldSpace(V(x, 4.5, -d.cam * 1.2) * d.u)))
+		end
+		return pts, side + turn * 0.75 + sway * 0.5, rise, 42, false, 4
+	end
+	body(d, 1, pts, 0, 1.12)
+	body(d, 2, pts, 0, 1.12)
+	if kind == "ko" and s then
+		return pts, side + turn + (if s.who == 1 then -0.3 else 0.3) * math.min(1, s.t), 0.06, 38, false, 5
+	elseif kind == "tell" then
+		-- из-за плеча своего бойца: чужой замах крупнее
+		local from = if s and s.who > 0 then (if s.who == 1 then -0.2 else 0.2) else 0
+		return pts, side + turn + (if tall then 0 else from) + sway * 0.3, rise * 0.75, 37, false, 2.6
+	elseif kind == "glitch" then
+		return pts, side + turn + sway, rise * 0.7, 36, false, 3.4
+	end
+	return pts, side + turn + sway, rise, 40, false, speed
+end
+
+local function place(cf: CFrame, f: number, k: number, wider: number)
+	-- отъезжает быстро, чтобы никого не обрезать, подъезжает спокойно
+	local a = 1 - math.exp(-k)
+	local b = 1 - math.exp(-k * wider)
+	local far = if wider > 1 then b else a
+	now = CFrame.new(now.Position:Lerp(cf.Position, far)) * now.Rotation:Lerp(cf.Rotation, a)
+	fov += (f - fov) * a
+end
+
+local lastDist = 10
+local function shoot(cam: Camera, points: { Vector3 }, a: number, e: number, f: number, cut: boolean, speed: number, tall: boolean, dt: number)
+	if cut or fresh then
+		az, el, fov = a, e, f
+	else
+		local k = 1 - math.exp(-dt * speed * 0.7)
+		local da = (a - az + math.pi) % (2 * math.pi) - math.pi
+		az += da * k
+		el += (e - el) * k
+	end
+	local wide = if tall then math.min(62, f * 1.42) else f
+	local size = cam.ViewportSize
+	local cf, dist = Frame.fit(points, az, el, wide, size.X / math.max(1, size.Y), box(tall))
+	if cut or fresh then
+		now, fov, lastDist = cf, wide, dist
+		fresh = false
+	else
+		place(cf, wide, dt * speed * 1.6, if dist > lastDist then 2.6 else 1)
+	end
+	lastDist += (dist - lastDist) * math.min(1, dt * 5)
+end
+
+local function take(on: boolean)
+	if Camera.busy == on then
+		return
+	end
+	Camera.busy = on
+	local cam = Workspace.CurrentCamera :: Camera
+	if on then
+		fresh, lastKind = true, ""
+		cam.CameraType = Enum.CameraType.Scriptable
+	elseif State.screen == "base" or State.screen == "page" then
+		cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, 70
+		local c = Players.LocalPlayer.Character
+		local h = c and c:FindFirstChildOfClass("Humanoid")
+		if h then
+			cam.CameraSubject = h
+		end
+	end
+	hide(on)
+end
+
+local function calm(): boolean
+	local ok, v = pcall(function()
+		return (GuiService :: any).ReducedMotionEnabled
+	end)
+	return ok and v == true
+end
+local still = false
+
+function Camera.step(dt: number)
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	clock += dt
+	local ours = State.screen == "write" or State.screen == "fight"
+	local d = if ours or Camera.film then Arena.focus(if ours then 1000 else 70) else nil
+	if ours and d and not d.mine and State.own() then
+		d = nil -- своего боя ещё нет, чужой не показываем
+	end
+	local raid = Camera.raid and Camera.raid(dt)
+	if not (ours or raid or Camera.film and d) then
+		take(false)
+		return
+	end
+	take(true)
+	local size = cam.ViewportSize
+	local tall = size.Y > size.X or Camera.film
+	local rate = 1
+	if Camera.raid and raid then
+		local pts, a, e, f = Camera.raid(0)
+		if pts then
+			shoot(cam, pts, a, e, f, false, 3, tall, dt)
+		end
+	elseif d then
+		local side = if d.mine == 2 then -1 else 1 -- свой боец всегда слева
+		if d.cam ~= side then
+			d.cam, fresh = side, true
+		end
+		local pts, a, e, f, cut, speed = want(d, tall)
+		shoot(cam, pts, a, e, f, cut, speed, tall, dt)
+		rate = d.rate
+		local k = if still then 0.12 else 1
+		vel += d.kick * 5.5 * d.u * 0.6 * k
+		tiltv += d.shake * (if clock % 0.02 < 0.01 then 0.5 else -0.5) * k
+		d.kick, d.shake = Vector3.zero, 0
+	else
+		-- первый раунд пишем: на пустом кольце ждёт место боя
+		local s = State.own()
+		local ring, u = Places.ring(if s then s.place else 0), Places.unit(if s then s.place else 0)
+		local pts = {}
+		for _, x in { -4.4, 4.4 } do
+			table.insert(pts, (ring * V(x * u, 0, 0)))
+			table.insert(pts, (ring * V(x * u, 3.6 * u, 0)))
+		end
+		shoot(cam, pts, math.sin(clock * 0.2) * 0.3 + (if tall then 0.9 else 0), 0.2, 42, false, 2, tall, dt)
+	end
+	-- пружина: удар толкнул, камера вернулась
+	local h = math.min(dt, 0.033)
+	vel += (-pos * 260 - vel * 19) * h
+	pos += vel * h
+	tiltv += (-tilt * 300 - tiltv * 16) * h
+	tilt += tiltv * h
+	cam.CFrame = now * CFrame.new((now:VectorToObjectSpace(pos))) * CFrame.Angles(0, 0, tilt * 0.06)
+	cam.FieldOfView = fov - math.min(3, vel.Magnitude * 0.12) + (if rate < 0.4 then -1 else 0)
+	cam.Focus = CFrame.new(cam.CFrame.Position + cam.CFrame.LookVector * lastDist)
+end
+
+-- Съёмка: прячет интерфейс, на телефоне поворачивает экран. Выход — касание.
+local shutter: ScreenGui? = nil
+function Camera.shoot(on: boolean)
+	if Camera.film == on then
+		return
+	end
+	Camera.film = on
+	fresh = true
+	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui") :: PlayerGui
+	for _, g in gui:GetChildren() do
+		if g:IsA("ScreenGui") and g ~= shutter then
+			if on then
+				g:SetAttribute("Was", g.Enabled)
+				g.Enabled = false
+			elseif g:GetAttribute("Was") ~= nil then
+				g.Enabled = g:GetAttribute("Was") == true
+				g:SetAttribute("Was", nil)
+			end
+		end
+	end
+	if State.touch then
+		pcall(function()
+			gui.ScreenOrientation = if on then Enum.ScreenOrientation.Portrait else Enum.ScreenOrientation.LandscapeSensor
+		end)
+	end
+	if on and not shutter then
+		local s = Instance.new("ScreenGui")
+		s.Name, s.IgnoreGuiInset, s.DisplayOrder, s.ResetOnSpawn = "Shutter", true, 50, false
+		local b = Instance.new("TextButton")
+		b.Name, b.Text, b.BackgroundTransparency, b.Size = "Exit", "", 1, UDim2.fromScale(1, 1)
+		b.Activated:Connect(function()
+			Camera.shoot(false)
+		end)
+		b.Parent = s
+		s.Parent = gui
+		shutter = s
+	end
+	if shutter then
+		shutter.Enabled = on
+	end
+end
+
+function Camera.start()
+	still = calm()
+	State.onChange(function()
+		if Camera.film and State.screen ~= "fight" and State.screen ~= "base" then
+			Camera.shoot(false)
+		end
+	end)
+end
+
+return Camera

@@ -198,8 +198,9 @@ misc("electricity", "заряжен charged powered supercharged energy энер
 misc("nature", "природн natural nature vegan organic", "plant", { element = "nature", kit = { "sprouts" } })
 
 -- Вещи: kit — деталь из data/Kits, order — какому приказу помогает, приём меняет этот приказ
+local NO_KIT = { tail = true, belt = true, limbs = true } :: { [string]: boolean }
 local function item(kit: string, words: string, order: string?, tags: string?, name: string?, en: string?, kind: string?, el: string?)
-	local x: any = { kit = { kit }, order = order }
+	local x: any = { kit = if NO_KIT[kit] then {} else { kit }, order = order }
 	if name then
 		x.move = { name = name, en = en, kind = kind, element = el }
 	end
@@ -259,7 +260,7 @@ item("mask", "маск маске mask balaclava", nil, "sly")
 item("eyepatch", "повязк повязкой eyepatch eye-patch", nil, "pirate")
 item("bigteeth", "зуб зубами зубы клык клыки клыками teeth fangs tusks", "hit", "predator", "укус", "bite", "bite")
 item("belt", "ремн ремень поясом belt", "hit", "", "ремень", "belt whip", "slash")
-item("fists", "рук руками руки ног ногами ноги лап лапы arms arm hands legs leg feet long-legs", nil, "")
+item("limbs", "рук руками руки ног ногами ноги лап лапы arms arm hands legs leg feet long-legs", nil, "")
 item("tail", "хвост хвостом tail", nil, "")
 item("cross", "крест crest cross badge", nil, "")
 item("propeller", "пропеллер propeller", nil, "flying")
@@ -275,7 +276,7 @@ move("shoot", "стреля пуля палит shoot shoots shooting shot fires
 move("spit", "плю плюет плюющ spit spits spitting vomits puking puke barf throwing-up", "dodge", "shot", "плевок", "spit", "poison")
 move("throw", "кида броса швыря метает throw throws throwing tosses yeets yeet yeeting launching launches", "dodge", "throw", "бросок", "throw")
 move("explode", "взрыва explode explodes detonates", "hit", "slam", "взрыв", "explosion", "fire", "explosive")
-move("sing", "пою поет поющ sing sings singing screams scream shouts yells рэпует", "guard", "beam", "песня", "song", nil, "music loud")
+move("sing", "пою поет поющ sing sings singing speak speaks talking talk talks screams scream shouts yells рэпует", "guard", "beam", "песня", "song", nil, "music loud")
 move("dance", "танцу танцев танцует танец пляш dance dances dancing breakdance breakdancing griddy dab dabbing floss flossing", "dodge", "kick", "танец", "dance move", nil, "music")
 move("bite", "куса кусач грызет грызущ bite bites biting chomping chews chewing", "hit", "bite", "укус", "bite", nil, "predator")
 move("eat", "ест поеда жрет пожира жует eat eats eating devours devouring consumes swallows swallowing drinks drinking пьет", "hit", "bite", "сожрать", "devour", nil, "predator")

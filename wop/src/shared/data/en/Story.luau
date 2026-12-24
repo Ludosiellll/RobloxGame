@@ -381,7 +381,7 @@ local en: { [string]: string } = {
 	["Три слова или больше, все на одну букву"] = "Three words or more, same first letter",
 	["Победи бумажного дракона без огня и ножниц: хватит дома"] = "Beat the paper dragon with something from home, no fire",
 	["Вещь из дома, без огня"] = "Something from home, no fire",
-	["Победи лень любым бойцом, но промпт от шести слов: придётся постараться"] = "Beat laziness with anything, but use six words or more. Effort counts",
+	["Победи лень: бойцом может быть кто угодно, но слов нужно шесть или больше. Придётся постараться"] = "Beat laziness: any fighter will do, but use six words or more. Effort counts",
 	["Нужно шесть слов или больше"] = "Six words or more",
 }
 return en

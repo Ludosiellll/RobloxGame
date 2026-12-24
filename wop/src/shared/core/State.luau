@@ -10,7 +10,7 @@ type Order = Types.Order
 export type Reason = { text: string, args: any?, who: number, v: number, kind: string } -- text по-русски, перевод в en/Fight; v — доля урона
 export type Who = {
 	f: Rules.Fighter, i: number, ai: string, hp: number, max: number, meter: number, will: number, star: Order, mood: string, el: string, adv: number,
-	last: { Order }, glitch: string?, power: number,
+	last: { Order }, habit: { number }, glitch: string?, power: number,
 	shield: number, grow: number, quick: number, help: number, half: number, green: number, wall: boolean, plus: boolean,
 	stars: boolean, boost: { n: number, k: number }?, clone: number, cap: number, legends: number, lost: number, dealt: number,
 	at: { [string]: number }, -- состояние джейлбрейка → до какой стычки держится: cage sleep oneword play fridge

@@ -48,7 +48,7 @@ local function clean(player: Player, g: Ghost): boolean
 	return true
 end
 local function who(g: Ghost): Who
-	return { nick = g.nick, ai = g.ai, user = g.u, ghost = true, prompts = g.ps, skill = 0.6 }
+	return { nick = g.nick, ai = g.ai, user = g.u, ghost = true, prompts = g.ps, skill = 0.35 }
 end
 
 -- side — сторона матча: её промпты прошли фильтр

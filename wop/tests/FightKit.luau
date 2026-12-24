@@ -1,6 +1,7 @@
 --!strict
 -- Помощники боёв и Двора: сервер со всеми модулями, время круга, игрок-робот, который пишет промпты и жмёт кнопки.
 local Kit = require("./PlayKit") :: any
+local N = require("../src/shared/data/Numbers") :: any
 local Stage = require("./Stage") :: any
 local Engine = Stage.Engine
 local Scheduler = Engine.Scheduler
@@ -82,11 +83,12 @@ return function(t: any): any
 					end
 				elseif kind == "beat" then
 					local s = c.stages[a]
-					for _, side in if s then s.sides else {} do
+					for i, side in if s then s.sides else {} do
 						if side.user == id and not side.ghost then
 							local wait = math.max(0, at - e:serverTime() + b.open + 0.3)
 							if b.kind == "clash" then
-								later(wait, "order", c.order or "hit")
+								local told = b.tells[3 - i] and b.tells[3 - i].order -- отвечает на замах врага
+								later(wait, "order", c.order or (told and N.counter[told]) or "hit")
 							elseif b.kind == "patch" then
 								later(wait, "patch", "щит")
 							elseif b.kind == "glitch" then

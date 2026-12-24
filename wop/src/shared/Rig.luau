@@ -62,6 +62,9 @@ local function bend(R: Rig, F: { CFrame }, leg: Leg, pose: Pose)
 	if own then
 		front = (hip * CFrame.Angles(0, rad(own[2]), rad(own[3]))).LookVector * -leg.bend
 	end
+	if leg.up then
+		front = F[1].UpVector * leg.bend
+	end
 	local down = d.Unit
 	front -= down * front:Dot(down)
 	front = if front.Magnitude < 1e-3 then hip.UpVector * leg.bend else front.Unit

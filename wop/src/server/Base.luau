@@ -2,6 +2,7 @@
 -- База: этажи, железо, свет, жар, копилка. И все деньги игрока: приходят через pay, уходят через spend.
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
+local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
@@ -48,6 +49,11 @@ end
 function Base.pay(player: Player, tokens: number, reason: string): number
 	local p = Store.get(player)
 	return if p then Base.give(player, tokens * Base.mult(player, p), reason) else 0
+end
+-- Сколько токенов в пакете для этого игрока прямо сейчас: столько и написано в лавке.
+function Base.pack(player: Player, item: Goods.Item): number
+	local p = Store.get(player)
+	return Economy.pack(item.tokens or 0, item.hours, if p then Economy.nominal(p.slots, Base.perk(p, "miner")) else 0)
 end
 function Base.spend(player: Player, tokens: number, reason: string): boolean
 	local p = Store.get(player)
@@ -228,7 +234,7 @@ function Base.start()
 	Actions.on("collect", collect)
 	for _, key in { "tokens1", "tokens2", "tokens3" } do
 		Shop.on(key, function(player, _, item)
-			Base.give(player, item.tokens or 0, "robux")
+			Base.give(player, Base.pack(player, item), "robux")
 		end)
 	end
 	Shop.on("starter", function(player, p, item)
@@ -257,6 +263,10 @@ function Base.start()
 			floors = p.floors, slots = p.slots, compute = s.compute, power = s.power, watts = s.watts, heat = s.heat, cool = s.cool,
 			bank = p.bank, at = p.bankAt, rate = s.rate, cap = s.cap, off = s.off, hot = s.hot, free = p.free,
 		}
+		for key, x in me.goods do -- Shop дописывает goods раньше: он стартует первым
+			local item = Goods.by[key]
+			x.tokens = if item.tokens then Base.pack(player, item) else nil
+		end
 		me.fame = p.fame + s.fame
 		me.boost = Base.boost
 		me.words = Base.words(player, false)

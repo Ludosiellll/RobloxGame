@@ -3,19 +3,19 @@
 -- Случайного за Robux нет, победу над человеком не продаём.
 local Ids = require("./Ids") :: { [string]: any }
 
--- tokens, skip (секунд обучения), credit — «лежит в запасе, пока не потратит» (Shop.take)
-export type Item = { key: string, kind: string, price: number, name: string, about: string, tokens: number?, skip: number?, credit: boolean?, once: boolean? }
+-- tokens (или hours часов работы базы, если это больше: Economy.pack), skip (секунд обучения), credit — «лежит в запасе, пока не потратит» (Shop.take)
+export type Item = { key: string, kind: string, price: number, name: string, about: string, tokens: number?, hours: number?, skip: number?, credit: boolean?, once: boolean? }
 local list: { Item } = {
 	{ key = "double", kind = "pass", price = 249, name = "Двойные токены", about = "Все токены, что ты зарабатываешь, вдвое. Навсегда: бои, мелкие дела и датацентр." },
 	{ key = "nightshift", kind = "pass", price = 199, name = "Ночная смена", about = "Датацентр копит токены 10 часов вместо 2, а обучение без тебя идёт вдвое быстрее." },
 	{ key = "gold", kind = "pass", price = 399, name = "Золотой контейнер", about = "Вся база в золоте, золотое имя и место на VIP-помосте. Только вид." },
 	{ key = "album", kind = "pass", price = 99, name = "Большой альбом", about = "60 бойцов вместо 20 и три охранника у базы." },
-	{ key = "skins", kind = "pass", price = 149, name = "Облики ИИ", about = "Новые корпуса для ядра твоей ИИ. Только вид." },
+	{ key = "skins", kind = "pass", price = 149, name = "Облики ИИ", about = "Четыре отделки ядра твоей ИИ: золото, ночь, конфета и хром. Только вид." },
 	{ key = "finishers", kind = "pass", price = 129, name = "Сцены победы", about = "Новые праздники победы, их видит весь Двор. Только вид." },
 	{ key = "starter", kind = "product", price = 59, name = "Набор новичка", about = "600 токенов, неоновая вывеска и плащ охраннику. Один раз.", tokens = 600, once = true },
-	{ key = "tokens1", kind = "product", price = 49, name = "1 200 токенов", about = "Карман токенов на датацентр.", tokens = 1200 },
-	{ key = "tokens2", kind = "product", price = 199, name = "6 500 токенов", about = "Коробка токенов на датацентр.", tokens = 6500 },
-	{ key = "tokens3", kind = "product", price = 699, name = "30 000 токенов", about = "Поддон токенов на датацентр.", tokens = 30000 },
+	{ key = "tokens1", kind = "product", price = 49, name = "Карман токенов", about = "1 200 токенов. Датацентр уже большой — час его работы.", tokens = 1200, hours = 1 },
+	{ key = "tokens2", kind = "product", price = 199, name = "Коробка токенов", about = "6 500 токенов. Датацентр уже большой — пять часов его работы.", tokens = 6500, hours = 5 },
+	{ key = "tokens3", kind = "product", price = 699, name = "Поддон токенов", about = "30 000 токенов. Датацентр уже большой — двадцать часов его работы.", tokens = 30000, hours = 20 },
 	{ key = "train10", kind = "product", price = 19, name = "Доучить 10 минут", about = "Пропускает до 10 минут обучения.", skip = 600 },
 	{ key = "train60", kind = "product", price = 39, name = "Доучить час", about = "Пропускает до часа обучения.", skip = 3600 },
 	{ key = "train480", kind = "product", price = 99, name = "Доучить 8 часов", about = "Пропускает до 8 часов обучения.", skip = 28800 },
