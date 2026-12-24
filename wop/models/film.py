@@ -58,6 +58,11 @@ def frame(f):
         for i in range(len(v)): a.data[i].color=(1,1,1,(i//2)/len(P))
         m,n,l,b=newmat('trail'); e=n.new('ShaderNodeEmission'); e.inputs[0].default_value=(*[x**2.2 for x in t['rgb']],1); e.inputs[1].default_value=1.6; tr=n.new('ShaderNodeBsdfTransparent'); mx=n.new('ShaderNodeMixShader'); at=n.new('ShaderNodeVertexColor'); at.layer_name='Color'; mu=n.new('ShaderNodeMath'); mu.operation='MULTIPLY'; mu.inputs[1].default_value=.8; l.new(at.outputs[1],mu.inputs[0]); l.new(mu.outputs[0],mx.inputs[0]); l.new(tr.outputs[0],mx.inputs[1]); l.new(e.outputs[0],mx.inputs[2]); l.new(mx.outputs[0],n['Material Output'].inputs[0])
         me.materials.append(m); o=bpy.data.objects.new('trail',me); bpy.context.scene.collection.objects.link(o)
+    for i in range(6): # лампы сцены
+        n=f'lamp{i}'; o=bpy.data.objects.get(n); L=(f.get('lamps') or [])
+        if not o: o=bpy.data.objects.new(n,bpy.data.lights.new(n,'POINT')); bpy.context.scene.collection.objects.link(o); o.data.shadow_soft_size=.8
+        o.hide_render=i>=len(L)
+        if i<len(L): q=L[i]; o.location=C@Vector(q['p']); o.data.color=q['rgb']; o.data.energy=q['k']*q['r']*28
     x=f['cam']; cam_.matrix_world=C@Matrix(((x[3],x[4],x[5],x[0]),(x[6],x[7],x[8],x[1]),(x[9],x[10],x[11],x[2]),(0,0,0,1))); cam_.data.angle=math.radians(f['fov'])
     k=[Vector(q['c'][:3]) for q in f['parts'] if (q.get('mesh') or '').startswith('kit:')]; e=Vector(x[:3])
     cam_.data.dof.focus_distance=(sum(k,Vector())/len(k)-e).length if k else 25
@@ -86,7 +91,7 @@ def main(src,out,a,b,every,w,spp,*mode):
     x=fr[0]['cam']; back=C.to_3x3()@Vector((x[5],0,x[11])) # от бойцов к камере
     sun(aim((.7,-.8,-.6)),2.4,'#ffb27a',.05); sun(aim(-back+Vector((.5,.2,-.9))),2.6,'#fff0dc',.2); sun(aim(back*.8+Vector((0,0,-.7))),2.2,'#9db8ff',.1)
     bpy.ops.object.camera_add(); cam_=bpy.context.object; bpy.context.scene.camera=cam_; cam_.data.sensor_fit='VERTICAL'; cam_.data.clip_end=900; cam_.data.dof.use_dof=True; cam_.data.dof.aperture_fstop=.16
-    s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=int(spp); s.cycles.use_denoising=True; s.cycles.max_bounces=4; s.cycles.use_adaptive_sampling=True; s.cycles.adaptive_threshold=.06; s.render.use_persistent_data=True; s.render.resolution_x=w; s.render.resolution_y=h; s.view_settings.view_transform='AgX'; s.view_settings.look='AgX - Medium High Contrast'; s.view_settings.exposure=.35
+    s=bpy.context.scene; s.render.threads_mode='FIXED'; s.render.threads=1; s.render.engine='CYCLES'; s.cycles.samples=int(spp); s.cycles.use_denoising=True; s.cycles.max_bounces=4; s.cycles.use_adaptive_sampling=True; s.cycles.adaptive_threshold=.06; s.render.use_persistent_data=True; s.render.resolution_x=w; s.render.resolution_y=h; s.view_settings.view_transform='AgX'; s.view_settings.look='AgX - Medium High Contrast'; s.view_settings.exposure=.35
     for i,f in enumerate(fr):
         frame(f); bpy.context.view_layer.update(); seen(f); s.render.filepath=f'{out}/r{i:04d}.png'; bpy.ops.render.render(write_still=True)
         if i%10==0: print(i,'/',len(fr),round(time.time()-t0),'с',flush=True)

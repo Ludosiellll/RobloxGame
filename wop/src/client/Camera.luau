@@ -7,12 +7,14 @@ local Workspace = game:GetService("Workspace")
 
 local Arena = require("./Arena")
 local Frame = require("./Fight/Frame")
+local Fx = require("./Fx")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Prompt = require("./Prompt")
 local State = require("./State")
 
 local Camera = {}
 Camera.film = false -- режим съёмки: без интерфейса, под вертикальный ролик
+Camera.clean = false -- полос жизни нет: сверху свободно
 Camera.low = 0 -- доля экрана снизу, занятая плашкой
 Camera.busy = false -- камера сейчас наша
 Camera.raid = nil :: ((dt: number) -> ({ Vector3 }?, number, number, number))? -- бой с боссом даёт свои точки: точки, азимут, подъём, угол
@@ -48,7 +50,7 @@ local function box(tall: boolean): Frame.Box
 	elseif Prompt.shown then
 		return { l = -0.86, r = 0.86, b = math.min(0, -1 + 2 * Prompt.dock()) + 0.04, t = if tall then 0.78 else 0.66 }
 	elseif State.screen == "write" or State.screen == "fight" then
-		return { l = -0.84, r = 0.84, b = math.max(if tall then -0.5 elseif close then -0.8 else -0.46, -1 + 2 * Camera.low + 0.03), t = if tall then 0.68 else 0.62 }
+		return { l = -0.84, r = 0.84, b = math.max(if tall then -0.5 elseif close then -0.8 else -0.46, -1 + 2 * Camera.low + 0.03), t = if Camera.clean then 0.9 elseif tall then 0.68 else 0.62 }
 	end
 	return { l = -0.84, r = 0.84, b = -0.7, t = 0.72 }
 end
@@ -80,8 +82,8 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 		local lean = if s.who == 1 then 0.42 else -0.42
 		return pts, side + lean + s.t * 0.1 * (if s.who == 1 then -1 else 1), 0.03, 36, cut, 6
 	elseif kind == "win" and s then
-		body(d, s.who, pts, 0.42, 1.2, 0.3) -- ноги закрыты итогом, поэтому крупно по пояс
-		return pts, side + math.sin(s.t * 0.5) * 0.5 + turn * 0.4, 0.1, 40, false, 2.4
+		body(d, s.who, pts, 0.36, 1.12, 0.15) -- ноги закрыты итогом, поэтому крупно по пояс
+		return pts, side + math.sin(s.t * 0.4) * 0.22, 0.05, 36, false, 4
 	elseif kind == "birth" and not (d.birth and d.birth.t > 1.7) then
 		for i, a in d.A do
 			local x = a.side * (if tall then 4.4 else 5.4)
@@ -157,6 +159,7 @@ local function focus(on: boolean, dist: number, span: number)
 	end
 end
 
+local lit = 0 -- с какой стороны горит свет ринга
 local function take(on: boolean)
 	if Camera.busy == on then
 		return
@@ -176,6 +179,10 @@ local function take(on: boolean)
 	end
 	hide(on)
 	focus(on, 20, 9)
+	if not on then
+		lit = 0
+		Fx.studio(nil, 1, 1)
+	end
 end
 
 local function calm(): boolean
@@ -207,6 +214,10 @@ function Camera.step(dt: number)
 	local tall = size.Y > size.X or Camera.film
 	local rate = 1
 	if Camera.raid and raid then
+		if lit ~= 9 then
+			lit = 9
+			Fx.studio(Places.ring(0), Places.unit(0) * 1.4, 1)
+		end
 		local pts, a, e, f = Camera.raid(0)
 		if pts then
 			shoot(cam, pts, a, e, f, false, 3, tall, dt)
@@ -220,6 +231,10 @@ function Camera.step(dt: number)
 		local pts, a, e, f, cut, speed = want(d, tall)
 		shoot(cam, pts, a, e, f, cut, speed, tall, dt)
 		rate = d.rate
+		if lit ~= d.cam then
+			lit = d.cam
+			Fx.studio(d.cf, d.u, d.cam)
+		end
 		local k = if still then 0.12 else 1
 		vel += d.kick * 5.5 * d.u * 0.6 * k
 		tiltv += d.shake * (if clock % 0.02 < 0.01 then 0.5 else -0.5) * k

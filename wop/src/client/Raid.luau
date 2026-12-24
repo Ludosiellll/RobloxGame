@@ -349,7 +349,7 @@ function Raid.start()
 		for _, x in { -6.4, 6.4 } do
 			table.insert(pts, (ring.cf * (V(x, 0, 3.6) * ring.u)))
 		end
-		table.insert(pts, (ring.cf * (V(0, b.h * 1.1, -1) * ring.u)))
+		table.insert(pts, (ring.cf * (V(0, b.h * 1.32, -1) * ring.u)))
 		return pts, math.sin(State.now() * 0.2) * 0.22, 0.17, 46
 	end
 end

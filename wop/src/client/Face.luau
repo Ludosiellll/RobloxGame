@@ -1,7 +1,7 @@
 --!strict
 -- Лицо: выражение → повороты век, бровей, челюсти и зрачков в позе.
 local Face = {}
-type Expr = { lid: number, tilt: number, low: number, brow: number, roll: number, mouth: string, jaw: number, gaze: number }
+type Expr = { lid: number, tilt: number, low: number, brow: number, roll: number, mouth: string, jaw: number, gaze: number, skew: number? }
 
 local function add(pose: any, name: string): { number }
 	local v = pose[name]
@@ -21,12 +21,13 @@ function Face.apply(R: any, pose: any, e: Expr, yaw: number, pitch: number)
 			local eye = add(pose, "eye" .. tag)
 			eye[1], eye[2] = pitch + e.gaze, yaw
 			local lid = add(pose, "lid" .. tag)
-			lid[1], lid[3] = e.lid, d * e.tilt
+			local skew = (e.skew or 0) * d
+			lid[1], lid[3] = e.lid - skew * 0.8, d * e.tilt
 			local low = add(pose, "low" .. tag)
 			low[1] = 24 - e.low * 1.4
 			low[3] = d * -e.tilt * 0.3
 			local brow = add(pose, "brow" .. tag)
-			brow[3], brow[5] = d * e.roll, e.brow
+			brow[3], brow[5] = d * e.roll - math.abs(skew) * 0.4, e.brow + skew * 0.0035
 		end
 	end
 	if R.jaw then

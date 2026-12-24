@@ -198,6 +198,44 @@ function Ring.new(o: any?): any
 		end)
 		return m
 	end
+	-- бой Двора: круг «пишем — дерёмся», потом победа или поражение
+	function r.raid(x: any): any
+		local T = r.client()
+		T.State.screen, T.State.me.busy = "base", "boss"
+		local v: any = { key = x.key, name = x.name or x.key, hp = 200, max = 200, weak = "Боится огня, но никому не скажет", round = 1, state = "write", till = e:serverTime() + 3, fighters = {}, hits = {}, down = {}, crew = #x.words }
+		local function send()
+			tell("World", "yard", { phase = "boss", till = v.till, boss = table.clone(v) })
+		end
+		local function round(n: number)
+			v.round, v.state, v.till, v.fighters, v.hits, v.down = n, "write", e:serverTime() + 3, {}, {}, {}
+			send()
+			r.at(1.5, function()
+				for i, w in x.words do
+					table.insert(v.fighters, Recipe.new(w, { ai = ({ "gpd", "claw", "grok", "deep" })[i % 4 + 1], nick = "Мира", user = i, seed = i }))
+				end
+				send()
+			end)
+			r.at(3, function()
+				local per = v.max / 2 / #x.words * (if x.lose then 0.5 else 1)
+				for i in x.words do
+					table.insert(v.hits, { user = i, nick = "Мира", p = "", d = math.round(per), t = 0.6 + (i - 1) * math.min(1, 6 / #x.words), weak = i % 3 == 0, again = false })
+				end
+				v.hp = math.max(0, v.hp - per * #x.words)
+				v.state, v.till, v.down = "fight", e:serverTime() + 10, { #x.words }
+				send()
+			end)
+			r.at(13, function()
+				if n == 2 then
+					v.state, v.till = if x.lose then "lost" else "won", e:serverTime() + 8
+					send()
+				else
+					round(n + 1)
+				end
+			end)
+		end
+		round(1)
+		return v
+	end
 	return r
 end
 

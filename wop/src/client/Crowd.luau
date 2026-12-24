@@ -1,5 +1,5 @@
 --!strict
--- Зрители: фигурки из четырёх деталей за рингом и на трибунах площадки. Подпрыгивают на ударах, скандируют, держат плакаты с промптами.
+-- Зрители: фигурки из пяти деталей за рингом и на трибунах площадки. Подпрыгивают на ударах, скандируют, держат плакаты с промптами.
 -- Детали созданы один раз, двигаются по трети за кадр. На больших экранах площадки — оба промпта и счёт.
 local CollectionService = game:GetService("CollectionService")
 
@@ -10,7 +10,7 @@ local Pool = require("./Fight/Pool")
 local State = require("./State")
 local Ui = require("./Ui")
 
-type Fan = { parts: { BasePart }, home: CFrame, jump: number, vy: number, phase: number, side: number, k: number, away: boolean }
+type Fan = { parts: { BasePart }, at: { Vector3 }, home: CFrame, jump: number, vy: number, phase: number, side: number, k: number, away: boolean }
 type Board = { part: Part, label: TextLabel, fan: number }
 local Crowd = {}
 local fans: { Fan } = {}
@@ -34,8 +34,20 @@ local function part(size: Vector3, color: Color3, kind: Enum.MeshType): BasePart
 	return p
 end
 -- туловище, голова, два глаза; место каждой детали от ступней
-local REST = { CFrame.new(0, 0.95, 0), CFrame.new(0, 2.2, 0.05), CFrame.new(0.2, 2.3, 0.5), CFrame.new(-0.2, 2.3, 0.5) }
-local SIZE = { V(1.5, 2, 1.2), V(1.2, 1.15, 1.1), V(0.17, 0.26, 0.12), V(0.17, 0.26, 0.12) }
+-- четыре телосложения и пять уборов: круглый, коробка, жердь, крепыш; кепка, ухо, ирокез, рог, наушники
+type Build = { body: Enum.MeshType, head: Enum.MeshType, size: { Vector3 }, at: { Vector3 } }
+local BALL, BRICK, WEDGE = Enum.MeshType.Sphere, Enum.MeshType.Brick, Enum.MeshType.Wedge
+local BUILDS: { Build } = {
+	{ body = BALL, head = BALL, size = { V(1.5, 2, 1.2), V(1.2, 1.15, 1.1) }, at = { V(0, 0.95, 0), V(0, 2.2, 0.05) } },
+	{ body = BRICK, head = BRICK, size = { V(1.25, 1.5, 0.85), V(1.15, 0.95, 0.95) }, at = { V(0, 0.8, 0), V(0, 2.05, 0) } },
+	{ body = BALL, head = BALL, size = { V(0.95, 2.7, 0.85), V(0.9, 1.05, 0.9) }, at = { V(0, 1.3, 0), V(0, 2.95, 0.05) } },
+	{ body = BALL, head = BRICK, size = { V(1.95, 1.8, 1.35), V(0.95, 0.85, 0.85) }, at = { V(0, 0.9, 0), V(0, 1.95, 0.05) } },
+}
+local HATS: { { kind: Enum.MeshType, size: Vector3, at: Vector3 } } = { -- at от макушки
+	{ kind = BRICK, size = V(1.05, 0.26, 1.35), at = V(0, -0.08, 0.16) }, { kind = WEDGE, size = V(0.3, 0.65, 0.5), at = V(0.34, 0.1, 0) },
+	{ kind = BRICK, size = V(0.18, 0.5, 1), at = V(0, 0.12, -0.05) }, { kind = WEDGE, size = V(0.28, 0.75, 0.45), at = V(0, 0.24, 0.1) },
+	{ kind = BRICK, size = V(1.4, 0.45, 0.36), at = V(0, -0.5, 0) },
+}
 
 local function make()
 	local colors = { "#f0c9a0", "#c98f5f", "#8a5636", "#59b83c", "#7d5bb0", "#4d86d1", "#ffcf33", "#ff8fc0" }
@@ -50,10 +62,17 @@ local function make()
 	for i = 1, N do
 		local k = 0.85 + rnd:NextNumber() * 0.4
 		local skin = Color3.fromHex(colors[rnd:NextInteger(1, #colors)])
-		local f: Fan = { parts = {}, home = Pool.AWAY, jump = 0, vy = 0, phase = rnd:NextNumber() * 6, side = i % 2 + 1, k = k, away = true }
-		for n, s in SIZE do
-			f.parts[n] = part(s * k, if n == 1 then Color3.fromHex(shirts[i % #shirts + 1]):Lerp(dusk, 0.45) elseif n == 2 then skin:Lerp(dusk, 0.3) else Color3.fromHex("#15181a"), Enum.MeshType.Sphere)
-		end
+		local b = BUILDS[(i * 3 + i // 5) % #BUILDS + 1]
+		local top = b.at[2] + V(0, b.size[2].Y / 2, 0)
+		local eye = b.at[2] + V(0, 0.1, b.size[2].Z / 2 - (if b.head == BALL then 0.06 else 0))
+		local hat = HATS[(i * 2 + i // 4) % #HATS + 1]
+		local shirt = Color3.fromHex(shirts[i % #shirts + 1])
+		local f: Fan = { parts = {}, at = { b.at[1], b.at[2], eye + V(0.2, 0, 0), eye - V(0.2, 0, 0), top + hat.at }, home = Pool.AWAY, jump = 0, vy = 0, phase = rnd:NextNumber() * 6, side = i % 2 + 1, k = k, away = true }
+		f.parts = {
+			part(b.size[1] * k, shirt:Lerp(dusk, 0.35), b.body), part(b.size[2] * k, skin:Lerp(dusk, 0.2), b.head),
+			part(V(0.17, 0.26, 0.12) * k, Color3.fromHex("#15181a"), BALL), part(V(0.17, 0.26, 0.12) * k, Color3.fromHex("#15181a"), BALL),
+			part(hat.size * k, Color3.fromHex(shirts[(i * 3 + 1) % #shirts + 1]):Lerp(dusk, 0.25), hat.kind),
+		}
 		fans[i] = f
 	end
 	for i = 1, 2 do
@@ -222,8 +241,7 @@ function Crowd.step(dt: number)
 		local lean = math.sin(now * 2.1 + f.phase) * 0.07
 		local at = f.home * CFrame.new(0, up, 0) * CFrame.Angles(0, math.sin(now * 0.7 + f.phase) * 0.15, lean)
 		for n, p in f.parts do
-			local r = REST[n]
-			Pool.shift(p, if f.away then Pool.AWAY else at * CFrame.new(r.Position * f.k))
+			Pool.shift(p, if f.away then Pool.AWAY else at * CFrame.new(f.at[n] * f.k))
 		end
 	end
 	for i, b in boards do

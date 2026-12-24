@@ -22,21 +22,32 @@ local function around(n: number, r: number, i: number, more: number?): (number, 
 end
 
 local SCENE: { [string]: Scene } = {
-	fire = function(a, at, u, dur, color) -- три огненные косы закручиваются вокруг бойца
-		local list, tones = {}, { hex("#ffc21c"), hex("#ff9a1c"), color, hex("#d8321c") }
-		for i = 1, 42 do
-			local h = (i - 1) // 3 / 13
-			list[i] = a.bit("ball", V(1, 1, 1), tones[math.floor(h * 3.4) + 1], M.Neon)
+	fire = function(a, at, u, dur, color) -- языки пламени: тёмный край, рыжая середина, светлая сердцевина
+		local tones = { hex("#d8321c"), color, hex("#fff0a8") }
+		local list = {}
+		for i = 1, 9 do
+			local tongue = {}
+			for k, tone in tones do
+				tongue[k] = { a.bit("wedge", V(1, 1, 1), tone, M.Neon), a.bit("wedge", V(1, 1, 1), tone, M.Neon) }
+			end
+			list[i] = tongue
 		end
 		return function(t: number)
-			local up = math.min(1, t / 0.7)
-			for i, b in list do
-				local h = (i - 1) // 3 / 13
-				local k = Acts.env(t - h * 0.5, dur - 0.1 - h * 0.5, 0.2)
-				local x, z = around(3, (2.3 - h * 0.9) * u, i, t * 6 - h * 3.6)
-				local w = (0.62 - h * 0.44 + math.sin(t * 21 + i * 2) * 0.07) * u * k
-				Acts.size(b, V(1, 1, 1) * math.max(0.05, w))
-				Acts.move(b, at * cf(x, (0.25 + h * 4.6 * up) * u, z))
+			for i, tongue in list do
+				local x, z = around(9, 2.3 * u, i, 0.35)
+				local grow = Acts.env(t - i * 0.05, dur - 0.05, 0.3) * (if z > 0.3 * u then 0.34 else 1) * u
+				local lick = math.sin(t * 13 + i * 2.1)
+				local base = at * cf(x, 0, z) * turn(0, 0, -x / u * 0.07 + lick * 0.13 + (i % 3 - 1) * 0.16)
+				for k, pair in tongue do
+					local h = (2.9 + (i * 5 % 4) * 0.5 + math.sin(t * 19 + i + k) * 0.35) * (1.18 - k * 0.27) * grow
+					local w = (1.15 - k * 0.26) * grow
+					for n, b in pair do -- две половины разной ширины: язык острый и кривой
+						local side = n * 2 - 3
+						local wide = w * (if n == 1 then 0.42 else 0.75)
+						Acts.size(b, V(math.max(0.05, (0.36 + k * 0.05) * grow), math.max(0.05, h), math.max(0.05, wide)))
+						Acts.move(b, base * cf(side * wide / 2, h / 2, 0) * turn(0, side * -math.pi / 2, 0))
+					end
+				end
 			end
 		end
 	end,
@@ -93,7 +104,7 @@ local SCENE: { [string]: Scene } = {
 	nature = function(a, at, u, dur, color) -- стебли и цветы
 		local list = {}
 		for i = 1, 6 do
-			list[i] = { a.bit("cyl", V(1, 1, 1), hex("#3f7d34")), a.bit("ball", V(1, 1, 1), hex(if i % 2 == 0 then "#ff8fc0" else "#ffd23c")), a.bit("box", V(1, 1, 1), color) }
+			list[i] = { a.bit("cyl", V(1, 1, 1), hex("#3f7d34")), a.bit("ball", V(1, 1, 1), hex(if i % 2 == 0 then "#ff8fc0" else "#ffd23c")), a.bit("wedge", V(1, 1, 1), color) }
 		end
 		return function(t: number)
 			for i, c in list do
@@ -114,7 +125,7 @@ local SCENE: { [string]: Scene } = {
 	metal = function(a, at, u, dur) -- клинки висят веером и целятся
 		local list = {}
 		for i = 1, 9 do
-			list[i] = { a.bit("box", V(0.22, 1.7, 0.08) * u, hex("#cfd8df"), M.Metal), a.bit("wedge", V(0.08, 0.4, 0.22) * u, hex("#cfd8df"), M.Metal), a.bit("box", V(0.6, 0.14, 0.16) * u, hex("#ffb02e"), M.Metal) }
+			list[i] = { a.bit("box", V(0.22, 1.7, 0.08) * u, hex("#cfd8df"), M.Metal), a.bit("wedge", V(0.08, 0.4, 0.22) * u, hex("#cfd8df"), M.Metal), a.bit("box", V(0.42, 0.14, 0.16) * u, hex("#ffb02e"), M.Metal) }
 		end
 		return function(t: number)
 			local k = Acts.env(t, dur, 0.3)
@@ -131,7 +142,7 @@ local SCENE: { [string]: Scene } = {
 		local sun, rim = a.bit("ball", V(1, 1, 1), hex("#0d0818")), a.bit("ring", V(1, 1, 1), hex("#c58bff"), M.Neon)
 		local arms = {}
 		for i = 1, 8 do
-			arms[i] = a.bit("box", V(1, 1, 1), hex("#1e1430"))
+			arms[i] = a.bit("wedge", V(1, 1, 1), hex(if i % 2 == 0 then "#1e1430" else "#5a3a8c"))
 		end
 		return function(t: number)
 			local k = Acts.env(t, dur, 0.5)
@@ -143,8 +154,8 @@ local SCENE: { [string]: Scene } = {
 			for i, b in arms do
 				local x, z = around(8, 2.3 * u, i, -t)
 				local h = (0.5 + math.abs(math.sin(t * 4 + i)) * (if z > 0 then 0.5 else 1.8)) * u * k + 0.05
-				Acts.size(b, V(0.3 * u, h, 0.3 * u))
-				Acts.move(b, at * cf(x, h / 2, z) * turn(0, t * 3, math.sin(t * 5 + i) * 0.3))
+				Acts.size(b, V(0.35 * u, h, 0.6 * u))
+				Acts.move(b, at * cf(x, h / 2, z) * turn(0, -i / 8 * math.pi * 2 + t, math.sin(t * 5 + i) * 0.2))
 			end
 		end
 	end,
@@ -183,7 +194,7 @@ local SCENE: { [string]: Scene } = {
 	wind = function(a, at, u, dur, color) -- смерч вокруг бойца
 		local list = {}
 		for i = 1, 18 do
-			list[i] = a.bit("box", V(1, 1, 1), if i % 3 == 0 then WHITE else color)
+			list[i] = a.bit("wedge", V(1, 1, 1), if i % 3 == 0 then WHITE else color)
 		end
 		return function(t: number)
 			for i, b in list do
@@ -192,8 +203,8 @@ local SCENE: { [string]: Scene } = {
 				local long = (0.8 + h * 1.5) * u * Acts.env(t, dur, 0.3) + 0.05
 				local p = at * V(x, h * 5 * u, z)
 				local mid = at * V(0, h * 5 * u, 0)
-				Acts.size(b, V(long, 0.12 * u, 0.3 * u))
-				Acts.move(b, CFrame.lookAt(p, mid))
+				Acts.size(b, V(0.14 * u, 0.36 * u, long)) -- острый хвост тянется за полётом
+				Acts.move(b, CFrame.lookAt(p, mid) * turn(0, math.pi / 2, 0))
 			end
 		end
 	end,
@@ -255,6 +266,7 @@ Play.legend = function(d: D, who: number, v: any, dur: number)
 				puff = 0.16
 				Puppet.squash(a.P, 0.25)
 				Fx.element(el, Duel.body(d, who, 0.4), V(0, 1, 0), 0.4, d.u)
+				Fx.light(Duel.body(d, who, 0.35), color, 3 + math.random(), 15 * d.u, 0.3) -- стихия светит на бойца и настил
 			end
 			-- раздувается к концу замаха
 			Puppet.scale(a.P, 1 + math.min(1, t / dur) * (if a.family == "blob" then 0.45 else 0.22))

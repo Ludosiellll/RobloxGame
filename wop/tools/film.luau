@@ -57,6 +57,8 @@ local function part(c: any): any?
 			local kind = prop(m, "MeshType").Name
 			if kind == "Sphere" then
 				shape = "Ball"
+			elseif kind == "Wedge" then
+				shape = "Wedge"
 			elseif kind == "FileMesh" then
 				local k = prop(m, "Scale")
 				shape, s = "Ring", { k.X * 1.115, k.Y * 1.115, k.Z * 0.8 }
@@ -138,6 +140,7 @@ local trails: { [any]: { any } } = {}
 local function look(c: any, t: number, still: { any }?): any
 	local world = c.world
 	local parts, boards, faces, strips = {}, {}, {}, {}
+	local lamps = {}
 	local function walk(d: any)
 		for _, x in d.children do
 			local name = x.desc.name
@@ -161,6 +164,8 @@ local function look(c: any, t: number, still: { any }?): any
 					local r = Gui.rectOf(x)
 					table.insert(faces, { c = frame(on.CFrame), s = xyz(on.Size), face = prop(x, "Face").Name, w = r.w, h = r.h, x = r.x, y = r.y, nodes = layer(x) })
 				end
+			elseif name == "PointLight" and not still and prop(x, "Enabled") and prop(x, "Brightness") > 0.05 then
+				table.insert(lamps, { p = xyz(x.proxy.Parent.Position), rgb = color(prop(x, "Color")), k = r3(prop(x, "Brightness")), r = r3(prop(x, "Range")) })
 			elseif name == "Trail" and not still then
 				local line = trails[x] or {}
 				trails[x] = line
@@ -196,7 +201,7 @@ local function look(c: any, t: number, still: { any }?): any
 		end
 	end
 	local cam = world.workspace.proxy.CurrentCamera
-	return { t = r3(t), cam = frame(cam.CFrame), fov = r3(cam.FieldOfView), parts = parts, boards = boards, faces = faces, strips = strips, layers = layers, grade = grade }
+	return { t = r3(t), cam = frame(cam.CFrame), fov = r3(cam.FieldOfView), parts = parts, boards = boards, faces = faces, strips = strips, lamps = lamps, layers = layers, grade = grade }
 end
 
 ----------------------------------------------------------------------------- съёмка
@@ -213,7 +218,9 @@ if o.world then
 	look(r.c, 0, still)
 end
 local jailed = false
-r.fight({
+if o.raid then
+	r.raid({ key = o.raid, words = (o.words or "огненный кот,робот,жаба с мечом,ледяной дракон,борщ,рыцарь,акула,пират"):split(","), lose = o.lose ~= nil })
+else r.fight({
 	a = o.a or "огненный рыцарь с мечом", b = o.b or "ледяной дракон", seed = num("seed", 5), force = if o.glitch then { { key = o.glitch, who = if Glitches.by[o.glitch].side == "all" then 0 else num("who", 1) } } else nil, watch = o.watch ~= nil, place = num("place", 1), stay = o.stay ~= nil,
 	aiA = o.aiA, aiB = o.aiB,
 	plan = function(n: number, kind: string, who: number): any
@@ -233,7 +240,7 @@ r.fight({
 		return nil
 	end,
 	jail = if o.jail then { { key = o.jail, chance = 0.6 } } else nil,
-})
+}) end
 if o.film then
 	r.run(0.5)
 	r.client().Camera.shoot(true)

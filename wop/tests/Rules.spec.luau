@@ -55,6 +55,20 @@ return function(t: any)
 		t.truthy(c.plus.hit + c.plus.guard + c.plus.dodge <= 3 * N.plus)
 	end)
 
+	t.test("светящееся слово даёт акцент, а не заливает бойца", function()
+		local a = get("рыцарь").colors
+		for s, paint in { ["огненный рыцарь с мечом"] = "#ff6a2b", ["fire knight"] = "#ff6a2b", ["электрический рыцарь"] = "#ffd62e" } do
+			local b = get(s).colors
+			t.eq(b[2], a[2], s)
+			t.eq(b[3], paint, s)
+			t.eq(b[1], a[1], s)
+		end
+		t.eq(get("красный рыцарь").colors[1], get("red knight").colors[1])
+		t.truthy(get("красный огненный рыцарь").colors[1] ~= "#ff6a2b")
+		t.truthy(get("красный огненный рыцарь").painted and not get("огненный рыцарь").painted and not get("золотой рыцарь").painted)
+		t.eq(get("золотой рыцарь").colors[1], "#ffc52e")
+	end)
+
 	t.test("рецепт один — боец один", function()
 		t.eq(get("fire dragon"), get("fire dragon"))
 		t.eq(get("блямбр").plan, get("блямбр").plan)

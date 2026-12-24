@@ -214,6 +214,8 @@ local function light(c: string): boolean
 	return bit32.rshift(n, 16) * 0.3 + bit32.band(bit32.rshift(n, 8), 255) * 0.59 + bit32.band(n, 255) * 0.11 > 150
 end
 
+local GLOW = Text.set("fire neon electric cosmos") -- светятся сами: краска на всё тело съела бы светотень
+
 -- слова нет ни в каком словаре: существо, которого ещё не было, но у всех одинаковое
 local function stranger(r: () -> number): any
 	local function pick(a: { any }): any
@@ -283,11 +285,15 @@ function Lexicon.fromWords(text: string, hint: string?): any
 		mark(f.tags, it.tags)
 		boost("item", it.order, it.move)
 	end
-	local painted = false
+	local painted, glow = false, false
 	for _, x in p.traits do
 		local t = x.t
-		if t.color and not x.prep and (not painted or t.slot == "color") then
+		if t.mat and GLOW[t.mat] then -- «огненный рыцарь»: цвета рыцаря, а огонь — акцентом
+			glow = true
+			f.colors[3] = t.color or f.colors[3]
+		elseif t.color and not x.prep and (not painted or t.slot == "color") then
 			painted = true
+			f.painted = f.painted or t.slot == "color"
 			f.colors[1] = t.color
 			if m.mon then
 				f.skin = t.color
@@ -333,7 +339,7 @@ function Lexicon.fromWords(text: string, hint: string?): any
 	end
 	if p.el then
 		local paint = N.elements[p.el][2]
-		if not painted then
+		if not painted and not glow then
 			f.colors[if m.element and m.element ~= p.el then 1 else 2] = paint
 		end
 		f.element = p.el

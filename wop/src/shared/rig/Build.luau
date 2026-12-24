@@ -16,9 +16,9 @@ export type Piece = { node: number, part: string, cf: CFrame, size: Vector3, col
 export type Mount = { node: number, cf: CFrame, k: number }
 export type Rig = {
 	f: Look, look: any, family: string, nodes: { Node }, index: { [string]: number }, pieces: { Piece }, mounts: { [string]: Mount }, legs: { Leg },
-	height: number, width: number, scale: number, mouths: { [string]: boolean }, jaw: boolean,
+	height: number, width: number, scale: number, mouths: { [string]: boolean }, jaw: boolean, mood: string,
 }
-export type Builder = { f: Look, look: any, R: Rig, wide: number, paint: { [string]: Color3 }, stuff: { [string]: string }, word: any }
+export type Builder = { f: Look, look: any, R: Rig, wide: number, paint: { [string]: Color3 }, stuff: { [string]: string }, word: any, glow: Color3?, lit: number }
 export type Opt = { at: CFrame?, k: any, c: any, tag: string?, left: boolean?, mat: string?, only: boolean? }
 
 local Build = {}
@@ -53,19 +53,46 @@ function Build.new(f: Look, family: string): Builder
 	local c = f.colors
 	local a: Color3, b: Color3, d: Color3 = Color3.fromHex(c[1]), Color3.fromHex(c[2] or c[1]), Color3.fromHex(c[3] or "#2b2b33")
 	local word = if f.mat then Materials.get(f.mat) else nil
-	if word then -- «железный кот»: цвет даёт материал, если игрок сам не назвал другой (тогда главный цвет уже не тот, что в словаре)
+	-- огонь, неон, молния, космос светятся только на акцентах: тело остаётся телом, лишь оттенок чуть теплее или холоднее
+	local glow: Color3? = nil
+	if word and word.mat == "Neon" then
+		local own = Color3.fromHex(ORIGIN[f.id or ""] or c[1])
+		if f.painted or c[1] ~= word.color then
+			own = a
+		end
+		local lamp: Color3 = if word.color then Color3.fromHex(word.color) else own
+		if light(lamp) < 0.42 then
+			lamp = lamp:Lerp(white, 0.4)
+		end
+		glow = lamp
+		a = own:Lerp(lamp, 0.16) :: Color3
+		b = b:Lerp(lamp, 0.12) :: Color3
+		if word.color == nil then -- неоновый: тёмное тело, свет его собственного цвета
+			a, b = shade(own, 0.42), shade(b :: Color3, 0.3)
+		end
+		if math.abs(light(a) - light(b :: Color3)) < 0.12 then
+			b = shade(a, 0.55)
+		end
+		d = lamp
+	elseif word then -- «железный кот»: цвет даёт материал, если игрок сам не назвал другой (тогда главный цвет уже не тот, что в словаре)
 		local own = if word.color and ORIGIN[f.id or ""] == c[1] and not f.painted then Color3.fromHex(word.color) else a
 		a, b, d = own, own:Lerp(b, 0.3) :: Color3, shade(own, 0.5) :: Color3
+		if math.abs(light(a) - light(b :: Color3)) < 0.1 then -- одним цветом боец сливается в пятно
+			b = shade(own, 0.68)
+		end
+		if word.key == "lava" then -- остывшая корка рядом с жаром
+			b, d = Color3.fromHex("#3a2b2c"), Color3.fromHex("#ffb347")
+		end
 	end
-	local skin: Color3 = if word then a elseif f.skin then Color3.fromHex(f.skin) else a
+	local skin: Color3 = if word and not glow then a elseif f.skin then Color3.fromHex(f.skin) else a
 	-- брови видны на любой коже
 	local hair: Color3 = if math.abs(light(d :: Color3) - light(skin)) > 0.22 then d else if light(skin) > 0.35 then shade(skin, 0.3) else skin:Lerp(white, 0.55)
 	local wide = f.wide or 1
 	return {
-		f = f, look = look, wide = wide, word = word,
-		paint = { a = a, b = b, c = d, s = skin, w = white, h = hair, l = shade(skin, 0.8), k = shade(b :: Color3, 0.36):Lerp(Color3.fromHex("#241c18"), 0.5), y = Color3.fromHex("#ffd84a"), r = Color3.fromHex("#ff4a3a"), g = Color3.fromHex("#8cf26a"), t = Color3.fromHex("#5fe6ff"), o = Color3.fromHex("#ff9a2e"), p = Color3.fromHex("#ff9fb0") },
+		f = f, look = look, wide = wide, word = word, glow = glow, lit = 0,
+		paint = { a = a :: Color3, b = b :: Color3, c = d :: Color3, s = skin, w = white, h = hair, l = shade(skin, 0.8), k = shade(b :: Color3, 0.36):Lerp(Color3.fromHex("#241c18"), 0.5), y = Color3.fromHex("#ffd84a"), r = Color3.fromHex("#ff4a3a"), g = Color3.fromHex("#8cf26a"), t = Color3.fromHex("#5fe6ff"), o = Color3.fromHex("#ff9a2e"), p = Color3.fromHex("#ff9fb0") },
 		stuff = look.stuff or {},
-		R = { f = f, look = look, family = family, nodes = { { name = "root", p = 0, at = CFrame.identity, k = 1 } }, index = { root = 1 }, pieces = {}, mounts = {}, legs = {}, height = 0, width = 0, scale = f.scale or 1, mouths = {}, jaw = false },
+		R = { f = f, look = look, family = family, nodes = { { name = "root", p = 0, at = CFrame.identity, k = 1 } }, index = { root = 1 }, pieces = {}, mounts = {}, legs = {}, height = 0, width = 0, scale = f.scale or 1, mouths = {}, jaw = false, mood = "calm" },
 	}
 end
 
@@ -89,10 +116,18 @@ local function one(B: Builder, node: number, name: string, slot: string, o: Opt,
 	end
 	slot = (e and e.c or slot) :: string
 	stuff = e and e.mat or stuff or o.mat or B.stuff[slot] or "plastic"
-	local word = B.word
+	local word, glow = B.word, B.glow
+	local accent = glow and o.tag ~= "gear" and (slot == "c" or o.tag == "eye" and slot ~= "w")
 	-- слово-материал красит всё, кроме глаз, зубов и светящегося
-	local m = if word and slot ~= "w" and slot ~= "h" and stuff ~= "neon" and stuff ~= "glass" and slot ~= "l" then word else Materials.base(stuff :: string)
+	local m = if glow then Materials.base(if accent then "neon" else stuff :: string) elseif word and slot ~= "w" and slot ~= "h" and stuff ~= "neon" and stuff ~= "glass" and slot ~= "l" then word else Materials.base(stuff :: string)
+	if word and word.key == "lava" and slot == "b" then
+		m = Materials.get("coal") or m
+	end
 	local color = if string.sub(slot, 1, 1) == "#" then Color3.fromHex(slot) else B.paint[slot] or white
+	if glow and accent then
+		color = glow
+		B.lit += if o.tag == "eye" then 0 else 1
+	end
 	table.insert(B.R.pieces, { node = node, part = name, cf = (o.at or CFrame.identity) * CFrame.new(at * k), size = size * k, color = color, mat = m.mat, refl = m.refl, trans = m.trans, tag = o.tag, shape = shape })
 end
 
@@ -161,7 +196,7 @@ function Build.face(B: Builder, head: string, m: any)
 	end
 	if m.mouth then
 		Build.node(B, "mouth", head, spot(0, m.mouth[1], m.mouth[2]), m.mouth[3])
-		local set: { string } = m.mouths or { "mouth_grin", "mouth_grit", "mouth_open", "mouth_flat" }
+		local set: { string } = m.mouths or { "mouth_grin", "mouth_grit", "mouth_open", "mouth_flat", "mouth_smile" }
 		for _, name in set do
 			local key = name:sub(7)
 			Build.put(B, "mouth", name, "w", { tag = if #set > 1 then "mouth:" .. key else nil })
@@ -272,7 +307,7 @@ function Build.gear(B: Builder, name: string): boolean
 		if m then
 			local o: Opt = { at = m.cf, k = m.k, tag = "gear" }
 			if e then
-				one(B, m.node, name, slots.a, o, "plastic")
+				one(B, m.node, name, if B.look.tint and B.look.tint[name] then B.look.tint[name] else slots.a, o, "plastic")
 			end
 			for _, s in SUFFIX do
 				if Kit[name .. s[1]] then
@@ -319,6 +354,15 @@ function Build.finish(B: Builder): Rig
 		R.index.eyeL, R.index.eyeR, R.index.jaw, R.index.mouth, R.mouths, R.jaw = nil :: any, nil :: any, nil :: any, nil :: any, {}, false
 		Build.head(B, "head", if f.headless == "cone" then "hd_cone" else "hd_toaster", "w")
 	end
+	if B.glow and B.lit < 2 then -- третьего цвета на теле нет: светятся кулаки и ступни или то, чем он кончается
+		for _, p in R.pieces do
+			local n = R.nodes[p.node].name
+			if p.tag == nil and (n:sub(1, 4) == "hand" or n:sub(1, 4) == "foot" or n == "tail1" or n:sub(1, 3) == "tip" or n == "wheel" or n == "track" or n == "rotor" or n:sub(1, 3) == "fin" or n:sub(1, 3) == "ear") then
+				p.color, p.mat, p.refl, p.trans = B.glow, "Neon", 0, 0
+			end
+		end
+	end
+	R.mood = Looks.rest(f, B.look)
 	-- масштаб узла действует на всё, что ниже
 	local ks: { number } = {}
 	for i, n in R.nodes do

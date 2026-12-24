@@ -11,7 +11,7 @@ export type Move = { key: string, kind: string, el: string, name: string, en: st
 export type Orders = { hit: number, guard: number, dodge: number }
 export type Fighter = {
 	name: string, id: string?, plan: string, body: string?, fly: boolean, nowings: boolean, scale: number, wide: number, neck: number, eyes: number, skin: string?,
-	colors: { string }, kit: { string }, mat: string?, stuff: string?, element: string, char: string?, mood: string, place: string?, count: number,
+	colors: { string }, painted: boolean, kit: { string }, mat: string?, stuff: string?, element: string, char: string?, mood: string, place: string?, count: number,
 	unknown: string?, guess: boolean, typo: boolean, words: number, tags: { [string]: boolean },
 	moves: { hit: Move, guard: Move, dodge: Move }, star: Order, lean: Orders, build: number, hp: number, plus: Orders, cost: number, even: number, -- поправка силы тела, чтобы все тела были равны
 }
@@ -108,7 +108,7 @@ function Rules.fighter(raw: any): Fighter
 	local f: Fighter = {
 		name = Text.cut(raw.name, 26), id = raw.id, plan = if PLANS[raw.plan] then raw.plan else "blob", body = raw.body, fly = raw.fly == true, nowings = raw.nowings == true,
 		scale = math.clamp(raw.scale or 1, 0.65, 1.6), wide = math.clamp(raw.wide or 1, 0.8, 1.4), neck = math.clamp(raw.neck or 0, 0, 1.4), eyes = raw.eyes or 2, skin = raw.skin,
-		colors = colors, kit = raw.kit, mat = raw.mat, stuff = raw.stuff, element = el, char = raw.char, mood = raw.mood or "calm", place = raw.place, count = raw.count or 1,
+		colors = colors, painted = raw.painted == true, kit = raw.kit, mat = raw.mat, stuff = raw.stuff, element = el, char = raw.char, mood = raw.mood or "calm", place = raw.place, count = raw.count or 1,
 		unknown = raw.unknown, guess = raw.guess == true, typo = raw.typo == true, words = raw.words or 1, tags = raw.tags,
 		moves = moves, star = star, lean = raw.lean or { hit = 1, guard = 1, dodge = 1 }, build = build, hp = 0, plus = raw.plus or { hit = 0, guard = 0, dodge = 0 }, cost = raw.cost or 0, even = 1 + (Even[raw.id or ""] or 0) / 1000,
 	}

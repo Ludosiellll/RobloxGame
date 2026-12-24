@@ -83,4 +83,16 @@ return function(t: any)
 		t.truthy(r.client().Arena.mine() ~= nil, "свой бой на месте")
 		t.eq(Stage.errors(r.e), "")
 	end)
+	t.test("бой Двора: восемь бойцов, победа и поражение, потом чисто", function()
+		for _, lose in { false, true } do
+			local r = Ring.new({ fps = 20 })
+			r.raid({ key = if lose then "printer" else "fridge", lose = lose, words = { "кот", "робот", "жаба с мечом", "ледяной дракон", "борщ", "рыцарь с луком", "акула", "пират" } })
+			r.run(30)
+			t.eq(Stage.errors(r.e), "")
+			r.tell("World", "yard", { phase = "calm", till = 0 })
+			r.run(1)
+			t.eq(#r.c.world.workspace.proxy.Raid:GetDescendants(), 0)
+			t.eq(Stage.errors(r.e), "")
+		end
+	end)
 end

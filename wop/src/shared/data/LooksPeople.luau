@@ -51,7 +51,7 @@ local looks: { [string]: any } = {
 	["сумоист"] = { body = "fat", head = "hd_man", c = { torso = "s", hip = "b", leg = "s", foot = "s" }, foot = "fo_ape", has = { "bigbelly" } },
 	["качок"] = { body = "buff", head = "hd_man", has = { "shoulders" }, c = { torso = "a", arm = "s" } },
 	["футболист"] = { body = "man", head = "hd_man" },
-	["супергеро"] = { body = "buff", head = "hd_man", wings = false, c = { torso = "a", fore = "a", hand = "b", leg = "a", hip = "b", foot = "b" }, stuff = { a = "paint", b = "paint", s = "skin" } },
+	["супергеро"] = { tint = { cape = "b" }, onbody = { { "sign", "w" } }, body = "buff", head = "hd_man", wings = false, c = { torso = "a", fore = "a", hand = "b", leg = "a", hip = "b", foot = "b" }, stuff = { a = "paint", b = "paint", s = "skin" } },
 	["шахтёр"] = { body = "buff", head = "hd_man", brow = "brow_bush" },
 	["строител"] = { body = "buff", head = "hd_man" },
 	["фермер"] = { body = "man", head = "hd_man" },

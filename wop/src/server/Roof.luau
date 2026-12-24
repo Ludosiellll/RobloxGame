@@ -194,6 +194,19 @@ local function things(f: Instance, solid: Solid, lamp: Lamp, text: Text)
 			lamp(f, CFrame.new(v[1], 5, v[2]), "#ff9445", 2, 22)
 		end
 	end
+	-- жители: кладовщик у груза возле лифта, Модератор сторожит площадку
+	for name, at in { npc_clerk = face(-70, -13, -40, 0), npc_moderator = face(-34, 7, 0, 0) } :: { [string]: CFrame } do
+		Stock.put(name, at, f, { done = function(m: Model)
+			local s = m:FindFirstChild("screen_price")
+			if s and s:IsA("BasePart") then
+				local l = text(s, "Price", 0.1, 0.8, 60, hex("#ffcf5a"))
+				l.Text = "PRICES"
+				l:SetAttribute("ru", "ПРАЙС")
+				l:AddTag("Say")
+			end
+		end })
+		solid(f, "Body", Vector3.new(3, 5, 2.6), at * CFrame.new(0, 2.5, 0))
+	end
 	for _, at in Places.dealers do -- лавки стоят всегда, торговец приходит ночью
 		Stock.put("stall", at, f, { done = function(m: Model)
 			m:AddTag("Stall")

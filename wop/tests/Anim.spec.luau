@@ -99,6 +99,13 @@ return function(t)
 		end
 	end)
 
+	t.test("нравы из Looks известны лицу", function()
+		for _, n in Nouns do
+			local mood = Rig.build(Rigs.fighter(Nouns, n.id)).mood
+			t.truthy(Anim.faces[mood], `{n.id}: {mood}`)
+		end
+	end)
+
 	t.test("смешивание: края точны, полный оборот не раскручивается назад", function()
 		local a, b = { hip = { 0, 350, 0, 0, 0, 0 } }, { hip = { 10, 0, 0, 0, 1, 0 } }
 		t.near(Anim.mix(a, b, 0).hip[2], 350)

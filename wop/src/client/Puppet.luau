@@ -60,7 +60,7 @@ function Puppet.new(f: any, unit: number, parent: Instance): Puppet
 	local P: Puppet = {
 		f = f, rig = R, family = R.family, model = model, parts = parts, sizes = sizes, unit = unit * R.scale, k = 1, F = {}, at0 = CFrame.identity,
 		act = nil, from = nil, fade = 0, fadeT = 0, pose = {}, base = {}, other = {}, mix = {}, phase = 0, time = seed, speed = 0, want = 0,
-		target = nil, yaw = 0, pitch = 0, face = table.clone(Anim.face(f.mood or "angry")), moodName = f.mood or "angry", mouth = "", blink = seed % 3 + 1, last = nil, leanX = 0, leanZ = 0,
+		target = nil, yaw = 0, pitch = 0, face = table.clone(Anim.face(R.mood)), moodName = R.mood, mouth = "", blink = seed % 3 + 1, last = nil, leanX = 0, leanZ = 0,
 		sq = 0, sqv = 0, shown = 9, shownK = 1, shaking = 0, glow = nil, glowT = 0, fly = f.fly == true and Anim.info(R.family, "fly").name == "fly", free = not parent:IsDescendantOf(Workspace), gone = false, skip = 0, seed = seed,
 	}
 	Rig.pose(R, {}, P.F)

@@ -18,10 +18,10 @@ for i = 2, #process.args do
 	local R = Rig.build(f)
 	local clip, t = a[2] or "idle", tonumber(a[3] or "0") or 0
 	local pose = if clip == "тихо" then {} else Anim.sample(R.family, clip, t)
-	Face.apply(R, pose, Anim.face(if a[4] and a[4] ~= "" then a[4] else Anim.mood(R.family, clip, t) or "angry"), 0, 0)
+	Face.apply(R, pose, Anim.face(if a[4] and a[4] ~= "" then a[4] else Anim.mood(R.family, clip, t) or R.mood), 0, 0)
 	local F = Rig.pose(R, pose)
 	local parts = {}
-	local mouth = Face.mouth(R, Anim.face(if a[4] and a[4] ~= "" then a[4] else Anim.mood(R.family, clip, t) or "angry"))
+	local mouth = Face.mouth(R, Anim.face(if a[4] and a[4] ~= "" then a[4] else Anim.mood(R.family, clip, t) or R.mood))
 	for _, q in R.pieces do
 		if not q.tag or q.tag:sub(1, 6) ~= "mouth:" or q.tag == "mouth:" .. mouth then
 			local cf = F[q.node] * q.cf

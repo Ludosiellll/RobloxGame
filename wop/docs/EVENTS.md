@@ -83,7 +83,8 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 | `name` | промпт, до 26 знаков |
 | `id` | id тела из `Nouns` или nil (не узнали) |
 | `plan, body, fly, nowings, scale` (0,65–1,6), `wide, neck, eyes` (2 или 3), `skin?` | форма |
-| `colors` | три цвета `#rrggbb` |
+| `colors` | три цвета `#rrggbb`. Слово-краска и материал меняют первый; светящиеся слова (`mat` fire, neon, electric) оставляют свои первый и второй, их цвет — третий |
+| `painted` | игрок сам назвал цвет, он в `colors[1]` |
 | `kit` | имена вещей, самые важные первыми |
 | `mat` | материал из слова игрока или nil: `iron steel gold silver bronze copper diamond crystal stone wood ice glass paper cardboard rubber plastic cloth wool leather plush lava slime chocolate candy cheese jelly bone brick concrete sand mud snow neon foam bubblegum clay marble porcelain pixel hologram water fire cloud leaf` |
 | `stuff` | материал для правил: из слова или свой у тела |
@@ -124,7 +125,7 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 | Дописка «стихия» | меняет стихию | ещё и бьёт на 8 | смена стихии часто ничего не давала |
 | Скорость, щит, шляпа | +30 %, 14, +6 | +70 % и 15 шкалы, 13, +8 | дописки разной силы: от 41 до 56 % |
 | Рецепт борща | без удара, +15 шкалы | ещё +6 здоровья и +20 шкалы | отнимал 9 % шанса |
-| Икота, Уточки, Золотая кожа | −50 %, +50 %, −50 % | −30 %, +20 %, −30 % | меняли шанс на 7–10 % |
+| Икота, Уточки, Золотая кожа | −50 %, +50 %, −50 % | −25 %, +20 %, −30 % | меняли шанс на 7–10 % |
 | Минус на минус | лечит 5 вместо урона | урон проходит, потом лечит 6 | давал 63 % побед |
 | Съел промпт | +8 здоровья | +6 | вместе с «Пусть!» был выгоднее счастливых |
 | Двойник (сбой) | вполовину | −40 % урона | давал 57 % побед |

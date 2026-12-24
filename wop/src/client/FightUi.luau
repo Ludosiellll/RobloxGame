@@ -266,8 +266,11 @@ function FightUi.step(dt: number)
 			build(d)
 		end
 	end
+	Camera.clean = false
 	Camera.low = if Panels.kind ~= "" then Panels.high / select(2, Ui.size()) else 0
 	if d then
+		Camera.clean = Panels.kind == "done"
+		Bars.show(not Camera.clean)
 		Bars.step(d, dt)
 		local b = beat
 		if b and b.kind == "clash" then

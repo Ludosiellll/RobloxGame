@@ -39,7 +39,7 @@ const work = async () => {
     await p.screenshot(mode === 'ui' ? { path: name + '.png', omitBackground: true } : { path: name + '.jpg', quality: 88, type: 'jpeg' })
   }
 }
-await Promise.all([work(), work(), work()])
+await work()
 await browser.close(); server.close()
 const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a])
 if (mode === 'video') ff('-framerate', String(d.fps / +every), '-i', join(out, '%04d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2', out + '.mp4')

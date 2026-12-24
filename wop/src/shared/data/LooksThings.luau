@@ -50,7 +50,7 @@ local looks: { [string]: any } = {
 	["трактор"] = { body = "ca_tract", arm = { 0.38, 0.45, 0.75, 1.15 }, has = { "chimney" } },
 	["экскаватор"] = { body = "ca_excav", tracks = 0.46, boom = true, has = { "scoop", "chimney" } },
 	["такси"] = { onbody = { { "ca_taxi_2", "b" } }, arm = arms },
-	["скор"] = { onbody = { { "ca_medic_2", "b" } }, arm = arms, has = { "cabin" } },
+	["скор"] = { onbody = { { "ca_medic_2", "#2fb56a" } }, arm = arms, has = { "cabin" } },
 	["мотоцикл"] = { body = "ca_moto", arm = { 0.24, 0.62, 0.3, 1.05 }, has = { "spoiler" } },
 	["корабл"] = { body = "sh_boat", y = 0.12, arm = { 0.6, 0.6, 0.45, 1.2 }, has = { "sail" }, stuff = { a = "wood", b = "cloth" } },
 	["подлодк"] = { body = "sh_sub", y = 0.35, arm = { 0.48, 0.3, 0.45, 1.15 }, rotors = { { "pr_back", 0, 0.42, -1.05, 1 } }, has = { "propeller" } },

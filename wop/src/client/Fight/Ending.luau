@@ -65,7 +65,9 @@ function Ending.win(d: D, who: number, v: any)
 	if not a.gone then
 		a.still = true
 		Puppet.mood(a.P, "happy")
-		Actor.play(a, "win" .. (d.m.seed % 3 + 1), { fade = 0.12 })
+		a.turned = { z = d.cam * 9, till = 9, back = false } -- лицом к зрителю
+		-- щит в позах 2 и 3 закрывает лицо
+		Actor.play(a, "win" .. (if table.find(a.f.kit or {}, "shield") then 1 else d.m.seed % 3 + 1), { fade = 0.12 })
 	end
 	if not foe.gone then -- по здоровью: проигравший стоит и переживает
 		foe.still = true

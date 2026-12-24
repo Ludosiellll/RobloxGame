@@ -79,9 +79,12 @@ function Biped.build(B: Build.Builder)
 		Build.put(B, "shin" .. side, s.shin, c.shin or leg, { k = lk, left = left })
 		Build.put(B, "foot" .. side, look.foot or s.foot, foot, { k = s.fk, left = left })
 	end
+	local z = if s.torso == "to_fat" then 0.5 elseif s.torso == "to_ape" then 0.42 else 0.34
+	for _, x in look.onbody or {} do
+		Build.put(B, "torso", x[1], x[2], { at = CFrame.new(0, 0.62, z) })
+	end
 	Animals.ears(B)
 	Build.hands(B)
-	local z = if s.torso == "to_fat" then 0.5 elseif s.torso == "to_ape" then 0.42 else 0.34
 	Build.mount(B, "back", "torso", V(0, 0.62, -0.36))
 	Build.mount(B, "chest", "torso", V(0, 0.6, z))
 	Build.mount(B, "body", "torso", V(0, 0.45, 0))

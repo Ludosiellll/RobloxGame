@@ -150,7 +150,7 @@ end
 
 -- Слова легендарного приёма: крупно снизу, пока идёт его сцена.
 function Panels.legend(root: Frame, W: number, H: number, name: string, color: Color3, dur: number)
-	local f = Ui.frame(root, 0, H - 118, W, 84, nil, nil, { Name = "Legend" })
+	local f = Ui.frame(root, 0, H - 92, W, 84, nil, nil, { Name = "Legend" })
 	local size = Ui.fit(name, W - 80, 46, "black", 20)
 	Ui.text(f, 0, 0, W, 20, tr("Легендарный приём"), 15, C.text, "bold", Ui.MIDDLE)
 	local t = Ui.text(f, 0, 18, W, 60, name, size, color, "black", Ui.MIDDLE)

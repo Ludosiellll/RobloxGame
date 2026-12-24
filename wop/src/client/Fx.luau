@@ -189,6 +189,20 @@ local function stepLamps(dt: number)
 	end
 end
 
+-- Свет ринга на время боя: тёплый со стороны камеры, холодный контур сзади. cf — середина ринга, nil — выключить.
+local studio: { { part: Part, light: PointLight } } = {}
+local STUDIO = { { V = Vector3.new(-5, 9, 9), color = "#ffe6c4", power = 2.2, range = 34 }, { V = Vector3.new(6, 8, -8), color = "#a9c0ff", power = 1.7, range = 26 } }
+function Fx.studio(cf: CFrame?, u: number, side: number)
+	for i, s in studio do
+		s.light.Enabled = cf ~= nil
+		if cf then
+			local at = STUDIO[i].V
+			s.part.CFrame = cf * CFrame.new(Vector3.new(at.X * side, at.Y, at.Z * side) * u)
+			s.light.Range = STUDIO[i].range * u
+		end
+	end
+end
+
 -- Затемнение и окраска кадра. b, c, s — яркость, контраст, насыщенность; speed — как быстро.
 local tint: ColorCorrectionEffect
 local mood = { 0, 0, 0, WHITE, 6 } :: { any }
@@ -311,7 +325,7 @@ end
 function Fx.start()
 	Pool.start()
 	Words.start()
-	for _ = 1, 3 do
+	for _ = 1, 5 do -- три вспышки и два света ринга
 		local part = Instance.new("Part")
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow, part.Transparency = true, false, false, false, false, 1
 		part.Size = Vector3.one * 0.1
@@ -322,6 +336,12 @@ function Fx.start()
 		part.Parent = Pool.folder
 		table.insert(lamps, { part = part, light = light, left = 0, life = 1, power = 0 })
 	end
+	for i = 1, 2 do
+		local l = lamps[i + 3]
+		l.part.Name, l.light.Color, l.light.Brightness = "Studio", Color3.fromHex(STUDIO[i].color), STUDIO[i].power
+		studio[i] = { part = l.part, light = l.light }
+	end
+	lamps[4], lamps[5] = nil, nil
 	tint = Instance.new("ColorCorrectionEffect")
 	tint.Name = "FightTint"
 	tint.Enabled = false

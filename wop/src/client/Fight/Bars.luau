@@ -14,6 +14,8 @@ local C = Ui.C
 local tr = State.tr
 local halves: { Half } = {}
 local score: TextLabel? = nil
+local plates: { Frame } = {}
+local seen = true
 local HIGH = 56
 
 -- side: 1 слева, 2 справа. Правая полоса убывает к середине, как в драках.
@@ -59,8 +61,19 @@ function Bars.build(root: Frame, d: D, left: number, W: number)
 	end
 	local s = Ui.plate(root, mid - 38, 6, 76, HIGH)
 	local n = d.m.score
+	plates = { halves[1].box, halves[2].box, s }
+	seen = true
 	score = Ui.text(s, 0, 2, 76, 34, `{n[first]}:{n[3 - first]}`, 26, C.text, "black", Ui.MIDDLE)
 	Ui.text(s, 0, 33, 76, 16, tr("раунд {n}", { n = d.m.round }), 12, C.dim, "body", Ui.MIDDLE)
+end
+-- на итоге боя счёт уже в панели, полосы только мешают победителю
+function Bars.show(on: boolean)
+	if on ~= seen then
+		seen = on
+		for _, f in plates do
+			f.Visible = on
+		end
+	end
 end
 function Bars.score(a: number, b: number)
 	if score then
@@ -109,6 +122,7 @@ function Bars.step(d: D, dt: number)
 end
 function Bars.clear()
 	table.clear(halves)
+	table.clear(plates)
 	score = nil
 end
 

@@ -122,6 +122,49 @@ return function(t)
 		t.eq(color(Rig.build(f), "hd_cat"), "#2f7de0")
 	end)
 
+	t.test("огонь, неон, молния и космос светятся на акцентах, а тело читается", function()
+		for _, id in { "рыцар", "кот", "маг", "дракон", "змея", "акул", "холодильник", "танк", "утк" } do
+			for _, mat in { "fire", "electric", "neon", "cosmos" } do
+				local R = Rig.build(Rigs.fighter(Nouns, id, mat))
+				local lit, all, tones = 0, 0, {}
+				for _, p in R.pieces do
+					if not p.tag then
+						local v = p.size.X * p.size.Y * p.size.Z
+						all += v
+						lit += if p.mat == "Neon" then v else 0
+						tones[p.color:ToHex()] = true
+					end
+				end
+				local n = 0
+				for _ in tones do
+					n += 1
+				end
+				t.truthy(n >= 3, `{mat} {id}: тонов {n}`)
+				t.truthy(lit > 0 and lit < all * 0.4, `{mat} {id}: светится {lit / all}`)
+			end
+		end
+	end)
+
+	t.test("нрав в покое разный, злых мало, слово игрока сильнее", function()
+		local seen, kinds, angry, all = {}, 0, 0, 0
+		for _, n in Nouns do
+			if n.plan == "biped" then
+				local mood = Rig.build(Rigs.fighter(Nouns, n.id)).mood
+				all += 1
+				angry += if mood == "angry" then 1 else 0
+				if not seen[mood] then
+					seen[mood] = true
+					kinds += 1
+				end
+			end
+		end
+		t.truthy(kinds >= 8 and angry < all * 0.2, `{kinds} видов, злых {angry} из {all}`)
+		local f = Rigs.fighter(Nouns, "бабушк")
+		t.eq(Rig.build(f).mood, "sly")
+		f.mood, f.tags = "angry", {}
+		t.eq(Rig.build(f).mood, "angry")
+	end)
+
 	t.test("сбои вида: без головы, вверх головой, большая голова", function()
 		for _, id in { "рыцар", "кот", "холодильник", "танк" } do
 			for flag, v in { headless = "cone", flip = true, derp = true, headScale = 1.7, limp = true } :: { [string]: any } do
