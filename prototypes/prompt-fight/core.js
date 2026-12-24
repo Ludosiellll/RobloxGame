@@ -1,3 +1,4 @@
+import { KIT } from './words.js'
 // Правила боя промптов. Без графики: то же самое потом переносится в Roblox.
 export const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num = (v, d) => Number.isFinite(+v) && v !== null && v !== '' ? +v : d
@@ -15,7 +16,7 @@ export const against = (a, b) => STRONG[a]?.includes(b) ? 1.2 : STRONG[b]?.inclu
 // Прокачка своей ИИ. Каждая линия видна в бойце, а не только в числе.
 export const UPGRADES = {
   context: { name: 'Контекст', what: 'сколько слов влезает в промпт', cost: [0, 60, 140, 280, 500], val: [3, 5, 8, 12, 18], unit: 'слов' },
-  size: { name: 'Параметры', what: 'сколько деталей у бойца и сколько в нём силы', cost: [0, 70, 160, 320, 560], val: [6, 10, 14, 20, 26], unit: 'деталей' },
+  size: { name: 'Параметры', what: 'сколько вещей на бойце и сколько в нём силы', cost: [0, 70, 160, 320, 560], val: [2, 3, 4, 6, 9], parts: [6, 10, 14, 20, 26], unit: 'вещей' },
   training: { name: 'Обучение', what: 'меньше галлюцинаций', cost: [0, 60, 150, 300, 480], val: [1, 0.7, 0.45, 0.25, 0.1], unit: 'ошибок на бойца' },
   gpu: { name: 'Видеокарты', what: 'сколько раз можно дописать промпт в бою', cost: [0, 90, 220, 420, 700], val: [1, 2, 3, 4, 5], unit: 'раз' },
 }
@@ -24,7 +25,8 @@ export const AIS = {
   gpd: { name: 'chatGPD', about: 'Попугай. Уверен во всём, даже когда выдумывает.', plus: 'бьёт на 4 % сильнее', minus: 'чаще галлюцинирует' },
   claw: { name: 'Clawde', about: 'Кот с когтями. Очень вежливый, делает точно по промпту.', plus: 'ещё 2 слова в промпте', minus: 'в начале боя тратит время на вежливость' },
 }
-export const words = s => (String(s).trim().match(/[^\s,.;:!?«»"()—–]+/g) || [])
+export const words = s => tokens(s).filter(w => !FREE.has(w))
+const FREE = new Set('с со в во на и из к от для без а но у о за под над the a an of and with in on to'.split(' '))
 export const maxWords = (ai, up) => UPGRADES.context.val[up.context] + (ai === 'claw' ? 2 : 0)
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -37,14 +39,17 @@ export function normalize(raw, { size = 0, name = 'Боец' } = {}) {
   s = s.map(v => clamp(mean + (v * k - mean) * .7, 1, 10))   // крайности сглажены: слово помогает, но не решает бой
   const element = ELEMENTS[raw.element] ? raw.element : 'normal'
   const colors = [0, 1, 2].map(i => HEX.test(raw.colors?.[i]) ? raw.colors[i] : [ELEMENTS[element][1], '#fff6e6', '#2b2b33'][i])
-  const extra = (Array.isArray(raw.extra) ? raw.extra : []).filter(e => e && SHAPES.includes(e.s)).slice(0, UPGRADES.size.val[size]).map(e => ({
-    s: e.s, on: e.on === 'head' ? 'head' : 'body', at: v3(e.at, [0, 1, 0], -2.2, 2.8), size: v3(e.size, [.4, .4, .4], .05, 2.4), rot: v3(e.rot, [0, 0, 0], -360, 360), c: HEX.test(e.c) ? e.c : colors[1], glow: !!e.glow }))
+  const paint = c => HEX.test(c) ? c : colors[+c] || colors[1], fromKit = (p, on) => ({ s: p.s, on, at: [...p.at], size: [...p.size], rot: [...p.rot], c: paint(p.c), glow: !!p.glow })
+  const kit = (Array.isArray(raw.kit) ? raw.kit : []).filter((k, i, a) => KIT[k] && a.indexOf(k) === i).slice(0, UPGRADES.size.val[size])   // вещей тем больше, чем крупнее модель
+  const base = (Array.isArray(raw.base) ? raw.base : []).map(p => fromKit(p, 'body')).concat(kit.flatMap(k => KIT[k].parts.map(p => fromKit(p, KIT[k].on))))
+  const extra = base.concat((Array.isArray(raw.extra) ? raw.extra : []).filter(e => e && SHAPES.includes(e.s)).slice(0, UPGRADES.size.parts[size]).map(e => ({
+    s: e.s, on: e.on === 'head' ? 'head' : 'body', at: v3(e.at, [0, 1, 0], -2.2, 2.8), size: v3(e.size, [.4, .4, .4], .05, 2.4), rot: v3(e.rot, [0, 0, 0], -360, 360), c: HEX.test(e.c) ? e.c : colors[1], glow: !!e.glow })))
   const attacks = (Array.isArray(raw.attacks) ? raw.attacks : []).filter(a => a && KINDS.includes(a.kind)).slice(0, 3)
     .map(a => ({ name: String(a.name || 'удар').slice(0, 28), kind: a.kind, el: ELEMENTS[a.element] ? a.element : element }))
   if (!attacks.some(a => !['shield', 'heal'].includes(a.kind))) attacks.unshift({ name: 'удар с разбега', kind: 'melee', el: element })
   if (attacks.length < 2) attacks.push({ name: 'прыжок', kind: 'slam', el: element })
-  return { name: String(raw.name || name).slice(0, 26), plan: PLANS.includes(raw.plan) ? raw.plan : 'blob', fly: !!raw.fly, scale: clamp(num(raw.scale, 1), .7, 1.45), element, colors, extra,
-    stats: Object.fromEntries(keys.map((key, i) => [key, s[i]])), attacks: attacks.slice(0, 3), line: String(raw.line || '').slice(0, 70), edge: clamp(Math.round(num(raw.edge, 0)), -2, 2), why: String(raw.why || '').slice(0, 90), glitches: [] }
+  return { name: String(raw.name || name).slice(0, 26), plan: PLANS.includes(raw.plan) ? raw.plan : 'blob', fly: !!raw.fly, scale: clamp(num(raw.scale, 1), .65, 1.6), wide: clamp(num(raw.wide, 1), .8, 1.4), neck: clamp(num(raw.neck, 0), 0, 1.4), nowings: !!raw.nowings, body: ['fish', 'puddle'].includes(raw.body) ? raw.body : 'round', skin: HEX.test(raw.skin) ? raw.skin : null, eyes: raw.eyes === 3 ? 3 : 2, element, colors, kit, extra,
+    stats: Object.fromEntries(keys.map((key, i) => [key, s[i]])), attacks: attacks.slice(0, 3), line: String(raw.line || '').slice(0, 70), edge: clamp(Math.round(num(raw.edge, 0)), -2, 2), tune: clamp(num(raw.tune, 0), -.4, .5), why: String(raw.why || '').slice(0, 90), glitches: [] }
 }
 
 const GLITCHES = [
@@ -63,7 +68,7 @@ export function hallucinate(f, ai, up, r) {
 // ——— бой ———
 export function createFight(a, b, { seed = 1, aiA = 'gpd', aiB = 'claw', patches = 1 } = {}) {
   const r = rng(seed), mk = (f, i, ai) => ({ f, i, ai, x: i ? 4.6 : -4.6, z: 0, y: 0, hpMax: 115 + f.stats.hp * 13, hp: 115 + f.stats.hp * 13, shield: 0, el: f.element, power: f.stats.power, speed: f.stats.speed, armor: f.stats.armor,
-    boost: 1 + (ai === 'gpd' ? .04 : 0) + f.edge * .08 + (r() - .5) * .3, state: 'idle', t: ai === 'claw' ? 1.3 : .9, cd: [0, 0, 0], atk: null, side: r() < .5 ? 1 : -1, grow: 1, patches: i ? 1 : patches, minis: [] })
+    boost: 1 + (ai === 'gpd' ? .04 : 0) + f.edge * .08 + f.tune + (r() - .5) * .3, state: 'idle', t: ai === 'claw' ? 1.3 : .9, cd: [0, 0, 0], atk: null, side: r() < .5 ? 1 : -1, grow: 1, patches: i ? 1 : patches, minis: [] })
   return { r, t: 0, who: [mk(a, 0, aiA), mk(b, 1, aiB)], shots: [], ev: [], over: null, id: 0 }
 }
 const RANGE = { melee: 3, slam: 3.4, shot: 7, beam: 6, swarm: 8, shield: 99, heal: 99 }; export const BASE = { melee: 14.4, slam: 15.6, shot: 8.7, beam: 13.7, swarm: 4.9 }; const CD = { melee: 1.5, slam: 4, shot: 2, beam: 3.4, swarm: 5.5, shield: 8, heal: 9 }
@@ -72,7 +77,7 @@ function hurt(F, from, to, base, el) {
   if (F.over || to.hp <= 0) return
   const m = against(el, to.el), late = 1 + Math.max(0, F.t - 26) * .07
   const many = from.f.attacks.filter(a => !['shield', 'heal'].includes(a.kind)).length
-  let d = base * [1, 1.35, 1, .86][many] * (.62 + from.power * .075) * from.boost * m * (1 - to.armor * .056) * late * (.88 + F.r() * .24) * (from.hp < from.hpMax * .35 && from.hp < to.hp ? 1.3 : 1), crit = F.r() < .13; if (crit) d *= 1.9
+  let d = base * [1, 1.35, 1, .86][many] * (from.f.attacks.length > many ? .9 : 1) * (.62 + from.power * .075) * from.boost * m * (1 - to.armor * .056) * late * (.88 + F.r() * .24) * (from.hp < from.hpMax * .35 && from.hp < to.hp ? 1.3 : 1), crit = F.r() < .13; if (crit) d *= 1.9
   if (to.shield > 0) { const eat = Math.min(to.shield, d); to.shield -= eat; d -= eat; if (to.shield <= 0) push(F, 'break', { who: to.i }) }
   d = Math.round(d); to.hp = Math.max(0, to.hp - d)
   push(F, 'hit', { who: to.i, d, el, m, crit, x: to.x, z: to.z, y: to.y })
@@ -85,7 +90,7 @@ function fire(F, me, foe, atk) {
   else if (atk.kind === 'beam') { if (Math.abs(foe.z - me.z) < 2.4) hurt(F, me, foe, p, atk.el) }
   else if (atk.kind === 'shot') F.shots.push({ id: ++F.id, from: me.i, x: me.x, z: me.z, y: 1.3, vx: Math.sign(foe.x - me.x) * 9, vz: (foe.z - me.z) / Math.max(.3, Math.abs(foe.x - me.x) / 9), el: atk.el, p, life: 1.6 })
   else if (atk.kind === 'swarm') for (let k = 0; k < 4; k++) F.shots.push({ id: ++F.id, mini: true, from: me.i, x: me.x, z: me.z + (k - 1.5) * .8, y: .3, vx: 0, vz: 0, sp: 2.6 + F.r() * 1.4, el: atk.el, p, life: 5 })
-  else if (atk.kind === 'shield') me.shield = Math.max(me.shield, 26 + me.power * 2)
+  else if (atk.kind === 'shield') me.shield = Math.max(me.shield, 16 + me.power * 1.6)
   else if (atk.kind === 'heal') me.hp = Math.min(me.hpMax, me.hp + me.hpMax * .13)
 }
 export function step(F, dt) {
@@ -116,18 +121,22 @@ export function step(F, dt) {
   return F.ev.splice(0)
 }
 const PATCH = [
-  [/щит|защи|брон|стен|купол|shield|armor|wall/i, 'щит', (F, me) => { me.shield += 45 }],
-  [/леч|аптеч|здоров|жизн|бинт|heal|hp/i, 'лечение', (F, me) => { me.hp = Math.min(me.hpMax, me.hp + me.hpMax * .22) }],
-  [/быстр|скор|уско|турбо|реактив|fast|speed/i, 'скорость', (F, me) => { me.speed = Math.min(14, me.speed + 4) }],
-  [/больш|огромн|гигант|вырос|велик|big|giant|huge/i, 'рост', (F, me) => { me.grow *= 1.25; me.power += 1.5; me.hp = Math.min(me.hpMax, me.hp + 14) }],
-  [/клон|копи|арми|друз|толп|рой|стая|army|clone/i, 'подмога', (F, me, foe) => fire(F, me, foe, { name: 'подмога', kind: 'swarm', el: me.el })],
-  [/бомб|ракет|взрыв|меч|лазер|пушк|пулем|молот|топор|метеор|bomb|laser|sword|gun/i, 'удар', (F, me, foe) => { push(F, 'act', { who: me.i, atk: { name: 'внезапный удар', kind: 'beam', el: me.el } }); hurt(F, me, foe, 24, me.el) }],
-]
-const EWORDS = [['fire', /огн|огон|плам|горя|лав|fire|lava/i], ['water', /вод|мор|дожд|волн|water/i], ['ice', /лёд|лед|снег|снеж|мороз|холод|ice|snow/i], ['electric', /молни|электр|ток|гроз|electr|thunder/i], ['nature', /трав|дерев|лес|цвет|кактус|раст|plant/i], ['metal', /металл|желез|сталь|стальн|робот|metal|iron|robot/i], ['dark', /тьм|тёмн|темн|чёрн|черн|тен|зомб|призрак|dark|ghost/i], ['light', /свет|солн|ангел|свят|радуг|light|sun/i], ['poison', /яд|токс|слиз|кисл|poison|toxic/i], ['wind', /ветер|ветр|торнад|ураган|воздух|wind|tornado/i]]
-export const elementOf = s => EWORDS.find(([, re]) => re.test(s))?.[0] || null
+  ['щит,защи,брон,стен,купол,shield,armor,wall', 'щит', (F, me) => { me.shield += 45 }],
+  ['леч,вылеч,исцел,аптеч,здоров,жизн,бинт,heal,hp', 'лечение', (F, me) => { me.hp = Math.min(me.hpMax, me.hp + me.hpMax * .22) }],
+  ['быстр,скор,уско,турбо,реактив,fast,speed,faster', 'скорость', (F, me) => { me.speed = Math.min(14, me.speed + 4) }],
+  ['больш,огромн,гигант,вырос,вырас,раст,велик,big,giant,huge,grow', 'рост', (F, me) => { me.grow *= 1.25; me.power += 1.5; me.hp = Math.min(me.hpMax, me.hp + 14) }],
+  ['клон,копи,арми,друз,друг,толп,рой,ста,army,clone,friends', 'подмога', (F, me, foe) => fire(F, me, foe, { name: 'подмога', kind: 'swarm', el: me.el })],
+  ['бомб,ракет,взрыв,взорв,меч,лазер,пушк,пулем,молот,топор,метеор,удар,bomb,laser,sword,gun,punch,rocket', 'удар', (F, me, foe) => { push(F, 'act', { who: me.i, atk: { name: 'внезапный удар', kind: 'beam', el: me.el } }); hurt(F, me, foe, 24, me.el) }],
+].map(([k, ...v]) => [k.split(','), ...v])
+const EWORDS = Object.entries({ fire: 'огн,огон,пламен,пламя,горя,горящ,лав,раскал,fire,lava,flam,burn', ice: 'лед,ледян,снег,снеж,мороз,холодн,замерз,замороз,ice,icy,snow,frozen,frost', electric: 'молни,электр,ток,током,гроз,electr,thunder,lightning', water: 'вод,водян,морск,море,дожд,волн,мокр,water,sea,wet', nature: 'трав,дерев,лес,цвет,раст,plant,forest,nature', metal: 'металл,желез,сталь,стальн,титан,metal,iron,steel', dark: 'тьм,темн,тень,тенев,мрач,зомб,призрачн,проклят,dark,shadow,ghost,cursed', light: 'свет,солн,ангел,свят,радуж,сия,light,sun,holy,rainbow', poison: 'яд,ядов,токс,слиз,кисл,poison,toxic,acid', wind: 'ветер,ветр,торнад,ураган,воздуш,буря,wind,tornado,storm' }).map(([k, v]) => [k, v.split(',')])
+const NOT_EL = ['ледене', 'леден', 'мороже', 'цветн', 'лесорол', 'водите', 'водо', 'лавк', 'токар', 'гроз-', 'растол', 'icecream', 'светоф']
+export const tokens = s => String(s).toLowerCase().replaceAll('ё', 'е').split(/[^a-zа-я0-9]+/).filter(Boolean)
+const starts = (w, list) => list.some(k => w.startsWith(k))
+export const wordElement = w => starts(w, NOT_EL) ? null : EWORDS.find(([, l]) => l.some(k => k.length < 4 ? w === k || w.startsWith(k) && w.length <= k.length + 5 && !(k === 'лав' && w.length < 4) : w.startsWith(k)))?.[0] || null
+export const elementOf = s => { for (const w of tokens(s)) { const e = wordElement(w); if (e) return e } return null }
 export function patch(F, i, text) {
   const me = F.who[i], foe = F.who[1 - i]; if (F.over || me.patches <= 0 || !words(text).length) return null
-  me.patches--; const hit = PATCH.find(([re]) => re.test(text)), el = elementOf(text); let label
+  me.patches--; const ws = tokens(text), hit = PATCH.find(([l]) => ws.some(w => starts(w, l))), el = elementOf(text); let label
   if (hit) { label = hit[1]; if (el) me.el = el; hit[2](F, me, foe) } else if (el) { me.el = el; me.power += 2; label = 'стихия: ' + ELEMENTS[el][0] } else { me.hp = Math.min(me.hpMax, me.hp + 8); label = 'галлюцинация: выросла шляпа' }
   push(F, 'patch', { who: i, text, label, el: me.el, hat: label.startsWith('галл') }); return label
 }

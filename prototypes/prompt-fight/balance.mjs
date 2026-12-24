@@ -1,0 +1,10 @@
+// Подбирает поправку силы каждому слову, чтобы ни одно не выигрывало всегда. node balance.mjs [круги] → balance.js
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import fs from 'node:fs'
+import { createFight, step, normalize } from './core.js'; import { fromWords, NOUNS } from './lexicon.js'
+const K = NOUNS.map(n => n[1]), N = K.length, PER = 48, TH = 4
+if (!isMainThread) { const S = K.map(w => normalize(fromWords(w.replace('-', ' ')))); parentPort.on('message', ({ tune, round }) => { S.forEach((f, i) => f.tune = tune[i]); const win = Array(N).fill(0), n = Array(N).fill(0); for (let i = workerData; i < N; i += TH) for (let s = 0; s < PER; s++) { const j = (i + 1 + (s * 37 + i * 7 + round * 11) % (N - 1)) % N, F = createFight(S[i], S[j], { seed: s * 97 + i * 31 + j + round * 1009, aiB: 'gpd' }); while (!F.over) step(F, 1 / 30); n[i]++; n[j]++; if (F.over.win) win[j]++; else win[i]++ } parentPort.postMessage({ win, n }) }) }
+else {
+  let tune = K.map(w => 0); const { BALANCE } = await import('./balance.js'); tune = K.map(w => BALANCE[w] || 0); const ws = [...Array(TH)].map((_, i) => new Worker(new URL(import.meta.url), { workerData: i })), rounds = +process.argv[2] || 6
+  for (let r = 0; r <= rounds; r++) { const out = await Promise.all(ws.map(w => new Promise(ok => { w.once('message', ok); w.postMessage({ tune, round: r }) }))), p = K.map((_, i) => out.reduce((a, o) => a + o.win[i], 0) / out.reduce((a, o) => a + o.n[i], 0)), L = K.map((k, i) => [p[i], k]).sort((a, b) => a[0] - b[0]); console.log(r, L.slice(0, 4).map(x => x[1] + ' ' + x[0].toFixed(2)).join(', '), '|', L.slice(-4).map(x => x[1] + ' ' + x[0].toFixed(2)).join(', ')); if (r < rounds) { tune = tune.map((t, i) => Math.max(-.4, Math.min(.5, t + (.5 - p[i]) * .45))) } }
+  fs.writeFileSync(new URL('./balance.js', import.meta.url), '// Поправки силы слов. Файл создаёт balance.mjs, руками не менять.\nexport const BALANCE = ' + JSON.stringify(Object.fromEntries(K.map((k, i) => [k, Math.round(tune[i] * 100) / 100]))) + '\n'); ws.forEach(w => w.terminate())
+}
