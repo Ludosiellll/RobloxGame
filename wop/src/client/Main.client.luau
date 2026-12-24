@@ -7,6 +7,8 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
 local Base = require("./Base")
+local Boost = require("./Boost")
+local Crate = require("./Crate")
 local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local Guide = require("./Guide")
 local Home = require("./Home")
@@ -19,6 +21,7 @@ local Portrait = require("./Portrait")
 local Prompt = require("./Prompt")
 local Spots = require("./Spots")
 local State = require("./State")
+local Talk = require("./Talk")
 local Things = require("./Things")
 local Ui = require("./Ui")
 local Write = require("./Write")
@@ -118,12 +121,15 @@ local function refresh()
 	Write.draw()
 end
 
-Base.onFly = function(n: number)
+Crate.onSet = function()
+	Talk.about("part")
+end
+Crate.onFly = function(n: number)
 	Guide.coming += n
 end
-Base.onBox = function(at: Vector3?)
+Crate.onBox = function(at: Vector3?)
 	Guide.box = at
-	Spots.set("box", if at then { at = CFrame.new(at), text = "Открыть", icon = "crate", press = Base.unbox, reach = 14 } else nil)
+	Spots.set("box", if at then { at = CFrame.new(at), text = "Открыть", icon = "crate", press = Crate.unbox, reach = 14 } else nil)
 	refresh()
 end
 
@@ -164,6 +170,8 @@ Net.get("Me").OnClientEvent:Connect(function(me: any)
 	if not started then
 		started = true
 		begin()
+		Talk.start()
+		Boost.start()
 	end
 	later()
 end)
@@ -201,7 +209,7 @@ Net.get("Tell").OnClientEvent:Connect(function(kind: string, a: any, b: any, ...
 		State.play("chime", 0.9, 0.5)
 	elseif kind == "reward" and type(a) == "table" then
 		if a.kind == "box" then
-			Base.deliver(a.slot, a.item)
+			Crate.deliver(a.slot, a.item)
 			if Hud.page == "buy" then
 				Hud.back()
 			end
@@ -305,6 +313,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Prompt.step()
 		Write.step()
 		Portrait.step(dt)
+		Talk.step(dt)
+		Boost.step(dt)
 	end
 	if puppet then
 		puppet.flush()

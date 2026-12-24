@@ -11,12 +11,12 @@ local State = require("./State")
 local Sky = {}
 local hex = Color3.fromHex
 local clock, night, applied = 0, 0, -1
-local crown: string? = nil -- чья ИИ выиграла неделю: её цветом тронута дымка
+local crown: any = nil -- чья ИИ выиграла неделю: её цветом тронута дымка
 
 -- вечер, ночь
 type Mood = { clock: number, ambient: Color3, outdoor: Color3, bright: number, exposure: number, haze: number, density: number, air: Color3, decay: Color3, glare: number, tint: Color3, contrast: number, bloom: number, rays: number }
-local EVE: Mood = { clock = 17.72, ambient = hex("#4c4657"), outdoor = hex("#756f93"), bright = 2.1, exposure = 0.12, haze = 1.7, density = 0.3, air = hex("#c98f86"), decay = hex("#4d4f86"), glare = 0.32, tint = hex("#fff4ea"), contrast = 0.12, bloom = 0.55, rays = 0.07 }
-local DARK: Mood = { clock = 19.4, ambient = hex("#343650"), outdoor = hex("#4b5280"), bright = 1.3, exposure = 0.26, haze = 1.1, density = 0.31, air = hex("#4a5687"), decay = hex("#1c2147"), glare = 0, tint = hex("#eef2ff"), contrast = 0.15, bloom = 0.8, rays = 0 }
+local EVE: Mood = { clock = 17.72, ambient = hex("#4c4657"), outdoor = hex("#756f93"), bright = 2.1, exposure = 0.3, haze = 1.7, density = 0.3, air = hex("#c98f86"), decay = hex("#4d4f86"), glare = 0.32, tint = hex("#fff4ea"), contrast = 0.12, bloom = 0.55, rays = 0.07 }
+local DARK: Mood = { clock = 19.4, ambient = hex("#343650"), outdoor = hex("#4b5280"), bright = 1.3, exposure = 0.45, haze = 1.1, density = 0.31, air = hex("#4a5687"), decay = hex("#1c2147"), glare = 0, tint = hex("#eef2ff"), contrast = 0.15, bloom = 0.8, rays = 0 }
 
 local air: Atmosphere, bloom: BloomEffect, tint: ColorCorrectionEffect, rays: SunRaysEffect
 local function make(class: string, name: string, parent: Instance): any
@@ -224,8 +224,9 @@ function Sky.start()
 	each("Stall", stall)
 	each("BigScreen", board)
 	each("Say", function(x: Instance)
-		if x:IsA("TextLabel") then
-			x.Text = if State.lang == "ru" then x:GetAttribute("ru") or x.Text else x.Text
+		local ru: any = x:GetAttribute("ru")
+		if ru and x:IsA("TextLabel") then
+			x.Text = State.tr(ru)
 		end
 	end)
 end
@@ -243,7 +244,10 @@ function Sky.step(dt: number)
 		night = if to > night then math.min(1, night + dt / 16) else math.max(0, night - dt / 16)
 	end
 	local last: any = State.week and State.week.last
-	local won: string? = if type(last) == "table" then tostring(last.ai) elseif type(last) == "string" then last else nil
+	local won: any = nil
+	if last then
+		won = if type(last) == "table" then last.ai else last
+	end
 	if won ~= crown then
 		crown, applied = won, -1
 	end

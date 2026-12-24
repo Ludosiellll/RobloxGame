@@ -1,7 +1,7 @@
 --!strict
 -- Лавка: полка коробок с картинками, листается вбок. Цена в Robux на клавише, что даёт — одной фразой.
+local Boost = require("../Boost")
 local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
-local Prompt = require("../Prompt")
 local State = require("../State")
 local Ui = require("../Ui")
 
@@ -53,9 +53,7 @@ local function draw(P: any)
 		Ui.button(card, 6, h - 60, w - 12, 54, if mine then tr("Написать слово") elseif have then tr("Твоё") else `\u{E002}{price}`, if have then "label" else "main", function()
 			if mine then
 				P.close()
-				Prompt.open({ kind = "patch", title = tr(it.name), words = 2, limit = 24, button = tr("Готово"), send = function(text)
-					State.go("use", it.key, text)
-				end, back = function() end })
+				Boost.write(it.key)
 			elseif not have then
 				State.go("shop", it.key)
 			end

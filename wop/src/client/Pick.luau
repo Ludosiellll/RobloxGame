@@ -109,7 +109,7 @@ function Pick.step(dt: number)
 	local mid = plot * Places.core(3)
 	local W, H = Ui.size()
 	-- полка во всю ширину, над карточкой
-	local d = math.max(8.6, 5.6 / (math.tan(math.rad(21)) * W / H))
+	local d = math.max(7, 4.5 / (math.tan(math.rad(21)) * W / H))
 	local want = mid * CFrame.new(math.sin(clock * 0.4) * 0.25, 0.9, d) * CFrame.Angles(-0.02, 0, 0)
 	want = CFrame.lookAt(want.Position, (mid * CFrame.new(0, -0.05 - 0.05 * d, 0)).Position)
 	eye = if eye then (eye :: CFrame):Lerp(want, 1 - math.exp(-dt * 5)) else want

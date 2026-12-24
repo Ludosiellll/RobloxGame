@@ -4,6 +4,7 @@ local Kit = require("../data/Kit") :: { [string]: any }
 local Kits = require("../data/Kits") :: { [string]: any }
 local Looks = require("../data/Looks") :: any
 local Materials = require("../Materials")
+local Nouns = require("../data/Nouns")
 
 export type Look = {
 	plan: string, id: string?, colors: { string }, skin: string?, scale: number?, wide: number?, neck: number?, fly: boolean?, nowings: boolean?, body: string?, eyes: number?,
@@ -18,7 +19,7 @@ export type Rig = {
 	height: number, width: number, scale: number, mouths: { [string]: boolean }, jaw: boolean,
 }
 export type Builder = { f: Look, look: any, R: Rig, wide: number, paint: { [string]: Color3 }, stuff: { [string]: string }, word: any }
-type Opt = { at: CFrame?, k: any, c: string?, tag: string?, left: boolean?, mat: string?, only: boolean? }
+export type Opt = { at: CFrame?, k: any, c: any, tag: string?, left: boolean?, mat: string?, only: boolean? }
 
 local Build = {}
 local SUFFIX: { { string } } = { { "_2", "b" }, { "_3", "c" }, { "_own", "w" }, { "_metal", "w", "metal" }, { "_glow", "w", "neon" }, { "_glass", "w", "glass" } }
@@ -28,6 +29,10 @@ local SPARE: { [string]: { any } } = {
 	jw = { "ball", 0.4, 0.15, 0.45, 0 }, bo = { "ball", 0.9, 0.9, 1.7, 0 }, li = { "ball", 0.24, 0.5, 0.24, -0.2 }, ma = { "box", 1.6, 0.9, 2.2, 0.3 }, so = { "ball", 1.7, 1.7, 1.7, 0.85 },
 }
 local white = Color3.new(1, 1, 1)
+local ORIGIN: { [string]: string } = {} -- главный цвет слова по словарю
+for _, n in Nouns do
+	ORIGIN[n.id] = n.colors[1]
+end
 local rad = math.rad
 
 function Build.shade(c: Color3, k: number): Color3
@@ -46,19 +51,19 @@ Build.spot = spot
 function Build.new(f: Look, family: string): Builder
 	local look = Looks.find(f, family)
 	local c = f.colors
-	local a, b, d = Color3.fromHex(c[1]), Color3.fromHex(c[2] or c[1]), Color3.fromHex(c[3] or "#2b2b33")
+	local a: Color3, b: Color3, d: Color3 = Color3.fromHex(c[1]), Color3.fromHex(c[2] or c[1]), Color3.fromHex(c[3] or "#2b2b33")
 	local word = if f.mat then Materials.get(f.mat) else nil
-	if word and word.color and not f.painted then -- «железный кот»: цвет даёт сам материал
-		local own = Color3.fromHex(word.color)
-		a, b, d = own, own:Lerp(b, 0.3), shade(own, 0.5)
+	if word then -- «железный кот»: цвет даёт материал, если игрок сам не назвал другой (тогда главный цвет уже не тот, что в словаре)
+		local own = if word.color and ORIGIN[f.id or ""] == c[1] and not f.painted then Color3.fromHex(word.color) else a
+		a, b, d = own, own:Lerp(b, 0.3) :: Color3, shade(own, 0.5) :: Color3
 	end
-	local skin = if word then a elseif f.skin then Color3.fromHex(f.skin) else a
+	local skin: Color3 = if word then a elseif f.skin then Color3.fromHex(f.skin) else a
 	-- брови видны на любой коже
-	local hair = if math.abs(light(d) - light(skin)) > 0.22 then d else if light(skin) > 0.35 then shade(skin, 0.3) else skin:Lerp(white, 0.55)
+	local hair: Color3 = if math.abs(light(d :: Color3) - light(skin)) > 0.22 then d else if light(skin) > 0.35 then shade(skin, 0.3) else skin:Lerp(white, 0.55)
 	local wide = f.wide or 1
 	return {
 		f = f, look = look, wide = wide, word = word,
-		paint = { a = a, b = b, c = d, s = skin, w = white, h = hair, l = shade(skin, 0.8), k = shade(b, 0.36):Lerp(Color3.fromHex("#241c18"), 0.5), y = Color3.fromHex("#ffd84a"), r = Color3.fromHex("#ff4a3a"), g = Color3.fromHex("#8cf26a"), t = Color3.fromHex("#5fe6ff"), o = Color3.fromHex("#ff9a2e"), p = Color3.fromHex("#ff9fb0") },
+		paint = { a = a, b = b, c = d, s = skin, w = white, h = hair, l = shade(skin, 0.8), k = shade(b :: Color3, 0.36):Lerp(Color3.fromHex("#241c18"), 0.5), y = Color3.fromHex("#ffd84a"), r = Color3.fromHex("#ff4a3a"), g = Color3.fromHex("#8cf26a"), t = Color3.fromHex("#5fe6ff"), o = Color3.fromHex("#ff9a2e"), p = Color3.fromHex("#ff9fb0") },
 		stuff = look.stuff or {},
 		R = { f = f, look = look, family = family, nodes = { { name = "root", p = 0, at = CFrame.identity, k = 1 } }, index = { root = 1 }, pieces = {}, mounts = {}, legs = {}, height = 0, width = 0, scale = f.scale or 1, mouths = {}, jaw = false },
 	}
@@ -82,12 +87,12 @@ local function one(B: Builder, node: number, name: string, slot: string, o: Opt,
 		local s = SPARE[name:match("^(%a+)_") or name] or { "ball", 0.3, 0.3, 0.3, 0 }
 		size, at, shape = Vector3.new(s[2], s[3], s[4]), Vector3.new(0, s[5], 0), s[1]
 	end
-	slot = e and e.c or slot
+	slot = (e and e.c or slot) :: string
 	stuff = e and e.mat or stuff or o.mat or B.stuff[slot] or "plastic"
 	local word = B.word
 	-- слово-материал красит всё, кроме глаз, зубов и светящегося
 	local m = if word and slot ~= "w" and slot ~= "h" and stuff ~= "neon" and stuff ~= "glass" and slot ~= "l" then word else Materials.base(stuff :: string)
-	local color = if slot:sub(1, 1) == "#" then Color3.fromHex(slot) else B.paint[slot] or white
+	local color = if string.sub(slot, 1, 1) == "#" then Color3.fromHex(slot) else B.paint[slot] or white
 	table.insert(B.R.pieces, { node = node, part = name, cf = (o.at or CFrame.identity) * CFrame.new(at * k), size = size * k, color = color, mat = m.mat, refl = m.refl, trans = m.trans, tag = o.tag, shape = shape })
 end
 
@@ -198,7 +203,7 @@ function Build.wires(B: Builder, parent: string, x: number, y: number, z: number
 	Build.hands(B)
 end
 function Build.hands(B: Builder, k: number?)
-	for name, node in { hand = "handR", hand2 = "handL" } do
+	for name, node in { hand = "handR", hand2 = "handL" } :: { [string]: string } do
 		Build.mount(B, name, node, CFrame.new(0, -0.2, 0.02) * CFrame.Angles(math.pi / 2, 0, 0), k)
 	end
 end
@@ -291,15 +296,17 @@ function Build.finish(B: Builder): Rig
 			Build.gear(B, name)
 		end
 	end
-	if f.headScale and R.index.head then
-		R.nodes[R.index.head].k *= f.headScale
+	local head: number? = R.index.head
+	if f.headScale and head then
+		R.nodes[head].k *= f.headScale
 	end
-	if f.flip and R.index.head and R.mounts.top then
-		local n = R.nodes[R.index.head]
-		n.at *= CFrame.new(0, R.mounts.top.cf.Y, 0) * CFrame.Angles(0, 0, math.pi)
+	if f.flip and head and R.mounts.top then
+		local n = R.nodes[head]
+		local top = R.mounts.top :: Mount
+		n.at *= CFrame.new(0, top.cf.Y, 0) * CFrame.Angles(0, 0, math.pi)
 	end
-	if f.headless and R.index.head then -- вместо головы конус или тостер: своя голова прячется вместе со всем, что на ней
-		local under: { [number]: boolean } = { [R.index.head] = true }
+	if f.headless and head then -- вместо головы конус или тостер: своя голова прячется вместе со всем, что на ней
+		local under: { [number]: boolean } = { [head] = true }
 		for i, n in R.nodes do
 			under[i] = under[i] or under[n.p] or nil
 		end
@@ -313,7 +320,7 @@ function Build.finish(B: Builder): Rig
 		Build.head(B, "head", if f.headless == "cone" then "hd_cone" else "hd_toaster", "w")
 	end
 	-- масштаб узла действует на всё, что ниже
-	local ks = {}
+	local ks: { number } = {}
 	for i, n in R.nodes do
 		local p = if n.p == 0 then 1 else ks[n.p]
 		ks[i] = p * n.k
@@ -325,8 +332,11 @@ function Build.finish(B: Builder): Rig
 	end
 	for _, m in R.mounts do
 		local k = ks[m.node]
-		m.cf, m.k = CFrame.new(m.cf.Position * k) * m.cf.Rotation, m.k * k
+		m.cf = CFrame.new(m.cf.Position * k) * m.cf.Rotation
+		m.k *= k
 	end
+	R.height *= ks[1]
+	R.width *= ks[1]
 	local w = B.wide
 	if w ~= 1 then
 		-- вширь растёт тело, а голова и кисти нет

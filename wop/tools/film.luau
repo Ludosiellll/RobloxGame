@@ -1,0 +1,271 @@
+--!strict
+-- Киноплёнка боя без Roblox: играет настоящий бой на поддельном движке и пишет кадры (детали, камера, экран) в один json.
+-- Быстро смотреть — node tools/film.mjs, красиво — models/film.py.
+--   lune run tools/film.luau выход.json a="огненный кот" b="ледяной рыцарь" [seed=5] [fps=15] [from=0] [to=60] [view=844x390] [glitch=ключ]
+--   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [bare] [watch] [stay]
+local fs = require("@lune/fs") :: any
+local process = require("@lune/process") :: any
+local serde = require("@lune/serde") :: any
+
+local Gui = require("../../roblox/tests/engine/Gui") :: any
+local Physics = require("../../roblox/tests/engine/Physics") :: any
+local Ring = require("../tests/Ring") :: any
+local Stage = require("../tests/Stage") :: any
+local Glitches = require("../src/shared/data/Glitches") :: any
+local prop = Physics.prop
+local ROOT = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tools/film%.?l?u?a?u?$", ""))
+
+local o: { [string]: string } = {}
+for i = 2, #process.args do
+	local k, v = process.args[i]:match("^(%w+)=?(.*)$")
+	o[k :: string] = v :: string
+end
+local function num(key: string, own: number): number
+	return tonumber(o[key]) or own
+end
+
+------------------------------------------------------------------------- что видно
+local function r3(n: number): number
+	return math.round(n * 1000) / 1000
+end
+local function color(c: any): { number }
+	return { r3(c.R), r3(c.G), r3(c.B) }
+end
+local function frame(cf: any): { number }
+	local c = { cf:GetComponents() }
+	for i, v in c do
+		c[i] = math.round(v * 1e4) / 1e4
+	end
+	return c
+end
+local function xyz(v: any): { number }
+	return { r3(v.X), r3(v.Y), r3(v.Z) }
+end
+
+local function part(c: any): any?
+	local seen = (1 - prop(c, "Transparency")) * (1 - prop(c, "LocalTransparencyModifier"))
+	local cf = c.proxy.CFrame
+	if seen < 0.02 or cf.Position.Y < -200 then
+		return nil
+	end
+	local size = prop(c, "Size")
+	local name = c.desc.name
+	local shape = if name == "Part" then prop(c, "Shape").Name elseif name == "WedgePart" then "Wedge" else name
+	local s = { size.X, size.Y, size.Z }
+	for _, m in c.children do
+		if m.desc.name == "SpecialMesh" then
+			local kind = prop(m, "MeshType").Name
+			if kind == "Sphere" then
+				shape = "Ball"
+			elseif kind == "FileMesh" then
+				local k = prop(m, "Scale")
+				shape, s = "Ring", { k.X * 1.115, k.Y * 1.115, k.Z * 0.8 }
+			end
+		end
+	end
+	local up = c.parent
+	local mesh = if name == "MeshPart" then prop(c, "MeshId") else nil
+	if up and up.name == "Puppet" and fs.isFile(ROOT .. "models/kit/" .. c.name .. ".glb") then
+		mesh = "kit:" .. c.name
+	end
+	local rgb = color(prop(c, "Color"))
+	local glow = if up and up.name == "Puppet" then up.proxy:FindFirstChildOfClass("Highlight") else nil
+	if glow and glow.Enabled then -- вспышка бойца
+		local k, to = 1 - glow.FillTransparency, glow.FillColor
+		for i, x in { to.R, to.G, to.B } do
+			rgb[i] = r3(rgb[i] + (x - rgb[i]) * k)
+		end
+	end
+	return { k = shape, s = { r3(s[1]), r3(s[2]), r3(s[3]) }, c = frame(cf), rgb = rgb, a = r3(seen), m = prop(c, "Material").Name, r = r3(prop(c, "Reflectance")), glb = c.proxy:GetAttribute("Glb"), mesh = mesh, n = c.name }
+end
+
+local FONTS = { Montserrat = "m", RobotoMono = "r" }
+local function gui(d: any): any
+	if not d.desc.isa.GuiObject or not prop(d, "Visible") then
+		return nil
+	end
+	local r = Gui.rectOf(d)
+	local isa = d.desc.isa
+	local node: any = { name = d.name, x = r.x, y = r.y, w = r.w, h = r.h, z = prop(d, "ZIndex"), clip = prop(d, "ClipsDescendants"), back = color(prop(d, "BackgroundColor3")), alpha = 1 - prop(d, "BackgroundTransparency"), turn = prop(d, "Rotation"), children = {} }
+	if isa.TextLabel or isa.TextButton or isa.TextBox then
+		local empty = isa.TextBox and prop(d, "Text") == ""
+		node.text = if empty then prop(d, "PlaceholderText") else prop(d, "Text")
+		if prop(d, "RichText") then
+			node.text = node.text:gsub("<[^>]+>", "")
+		end
+		node.size = prop(d, "TextSize") * r.scale
+		if prop(d, "TextScaled") then -- движок подбирает размер сам, здесь грубо
+			local n = math.max(1, utf8.len(node.text) or 1)
+			local lines = if prop(d, "TextWrapped") then math.clamp(math.ceil(math.sqrt(n * 0.6 * r.h / math.max(1, r.w))), 1, 4) else 1
+			node.size = math.min(r.h / lines, r.w * lines / n / 0.62)
+		end
+		node.color, node.ink = color(prop(d, if empty then "PlaceholderColor3" else "TextColor3")), 1 - prop(d, "TextTransparency")
+		node.across, node.down, node.wrap = prop(d, "TextXAlignment").Name, prop(d, "TextYAlignment").Name, prop(d, "TextWrapped")
+		local face = prop(d, "FontFace")
+		node.font, node.weight = FONTS[(tostring(face.Family):match("(%w+)%.json") or "") :: string] or "m", face.Weight.Value
+	elseif isa.ImageLabel then
+		local at, size = prop(d, "ImageRectOffset"), prop(d, "ImageRectSize")
+		node.img = { art = d.name:sub(1, 4) == "art-", x = at.X, y = at.Y, s = size.X, rgb = color(prop(d, "ImageColor3")), a = 1 - prop(d, "ImageTransparency") }
+	end
+	for _, c in d.children do
+		local n = c.desc.name
+		if n == "UICorner" then
+			local v = prop(c, "CornerRadius")
+			node.round = v.Offset * r.scale + v.Scale * math.min(r.w, r.h)
+		elseif n == "UIStroke" then
+			node.stroke = { color = color(prop(c, "Color")), thick = prop(c, "Thickness") * r.scale, alpha = 1 - prop(c, "Transparency"), border = not node.text }
+		else
+			local x = gui(c)
+			if x then
+				table.insert(node.children, x)
+			end
+		end
+	end
+	return node
+end
+local function layer(g: any): { any }
+	local list = {}
+	for _, c in g.children do
+		local x = gui(c)
+		if x then
+			table.insert(list, x)
+		end
+	end
+	return list
+end
+
+local trails: { [any]: { any } } = {}
+local function look(c: any, t: number, still: { any }?): any
+	local world = c.world
+	local parts, boards, faces, strips = {}, {}, {}, {}
+	local function walk(d: any)
+		for _, x in d.children do
+			local name = x.desc.name
+			if x.name == "World" and not still then
+				continue
+			elseif x.desc.isa.BasePart then
+				local p = part(x)
+				if p then
+					table.insert(still or parts, p)
+				end
+			elseif name == "BillboardGui" and prop(x, "Enabled") then
+				local on = x.proxy.Adornee or x.proxy.Parent
+				local at = on and (if on:IsA("Attachment") then on.WorldPosition else on.Position)
+				if at and at.Y > -200 then
+					local r, so = Gui.rectOf(x), prop(x, "SizeOffset")
+					table.insert(boards, { p = xyz(at + x.proxy.StudsOffsetWorldSpace), w = r.w, h = r.h, x = r.x, y = r.y, ox = so.X, oy = so.Y, world = prop(x, "Size").X.Scale > 0, top = prop(x, "AlwaysOnTop"), nodes = layer(x) })
+				end
+			elseif name == "SurfaceGui" and prop(x, "Enabled") and not still then
+				local on = x.proxy.Adornee or x.proxy.Parent
+				if on and on:IsA("BasePart") and on.Position.Y > -200 then
+					local r = Gui.rectOf(x)
+					table.insert(faces, { c = frame(on.CFrame), s = xyz(on.Size), face = prop(x, "Face").Name, w = r.w, h = r.h, x = r.x, y = r.y, nodes = layer(x) })
+				end
+			elseif name == "Trail" and not still then
+				local line = trails[x] or {}
+				trails[x] = line
+				if prop(x, "Enabled") then
+					local a, b = x.proxy.Attachment0, x.proxy.Attachment1
+					table.insert(line, { t = t, a = xyz(a.WorldPosition), b = xyz(b.WorldPosition) })
+				end
+				while line[1] and t - line[1].t > prop(x, "Lifetime") do
+					table.remove(line, 1)
+				end
+				if #line > 1 then
+					table.insert(strips, { rgb = color(x.proxy.Color.Keypoints[1].Value), points = table.clone(line) })
+				end
+			end
+			walk(x)
+		end
+	end
+	walk(if still then world.workspace.proxy:FindFirstChild("World")._ else world.workspace)
+	if still then
+		return nil
+	end
+	local layers = {}
+	for _, g in world.playerGui.children do
+		if g.desc.name == "ScreenGui" and prop(g, "Enabled") then
+			table.insert(layers, { order = prop(g, "DisplayOrder"), nodes = layer(g) })
+		end
+	end
+	local grade = { 0, 0, 0, 1, 1, 1 }
+	for _, x in world.services.Lighting.children do
+		if x.desc.name == "ColorCorrectionEffect" and prop(x, "Enabled") then
+			local q = prop(x, "TintColor")
+			grade = { grade[1] + prop(x, "Brightness"), grade[2] + prop(x, "Contrast"), grade[3] + prop(x, "Saturation"), grade[4] * q.R, grade[5] * q.G, grade[6] * q.B }
+		end
+	end
+	local cam = world.workspace.proxy.CurrentCamera
+	return { t = r3(t), cam = frame(cam.CFrame), fov = r3(cam.FieldOfView), parts = parts, boards = boards, faces = faces, strips = strips, layers = layers, grade = grade }
+end
+
+----------------------------------------------------------------------------- съёмка
+local vw, vh = (o.view or "844x390"):match("^(%d+)x(%d+)$")
+local r = Ring.new({ w = tonumber(vw), h = tonumber(vh), locale = if o.en then "en-us" else "ru-ru", puppet = o.puppet or process.env.PUPPET, fps = 60, world = o.world ~= nil, touch = o.pc == nil })
+local orders: { { string } } = {}
+for pair in (o.orders or ""):gmatch("[^,]+") do
+	table.insert(orders, pair:split(":"))
+end
+local clash = 0
+local last = 0
+local still = {}
+if o.world then
+	look(r.c, 0, still)
+end
+local jailed = false
+r.fight({
+	a = o.a or "огненный рыцарь с мечом", b = o.b or "ледяной дракон", seed = num("seed", 5), force = if o.glitch then { { key = o.glitch, who = if Glitches.by[o.glitch].side == "all" then 0 else num("who", 1) } } else nil, watch = o.watch ~= nil, place = num("place", 1), stay = o.stay ~= nil,
+	aiA = o.aiA, aiB = o.aiB,
+	plan = function(n: number, kind: string, who: number): any
+		if kind == "clash" then
+			if n ~= last then
+				last, clash = n, clash + 1
+			end
+			local p = orders[clash]
+			return if p then { order = p[who] } else nil
+		elseif kind == "patch" and who == 1 then
+			if o.jail and not jailed then
+				jailed = true
+				return { jail = o.jail, luck = num("luck", 0.01) }
+			end
+			return if o.patch then { patch = o.patch } else nil
+		end
+		return nil
+	end,
+	jail = if o.jail then { { key = o.jail, chance = 0.6 } } else nil,
+})
+if o.film then
+	r.run(0.5)
+	r.client().Camera.shoot(true)
+end
+local from, to, step = num("from", 0), num("to", 60), 1 / num("fps", 15)
+local start, next = r.e.t, from
+local frames, log = {}, {}
+local seen, played = "", false
+r.run(to, function(): boolean?
+	local t = r.e.t - start
+	if t >= next then
+		next += step
+		local f = look(r.c, t)
+		if o.bare then
+			f.layers = {}
+		end
+		table.insert(frames, f)
+	end
+	local d = r.client().Arena.mine() or r.client().Arena.focus()
+	if d and `{d.phase}{d.n}` ~= seen then
+		seen = `{d.phase}{d.n}`
+		table.insert(log, string.format("%.2f %s %s hp %d/%d", t, d.phase, table.concat(d.F.tell, ":"), d.hud[1].hp, d.hud[2].hp))
+	end
+	if o.legend and t > 4.9 and d and not played then -- поставить одну сцену легендарного приёма
+		played = true
+		r.client().Play.legend(d, num("who", 1), { el = o.legend, order = "hit", long = true }, 2.5)
+	end
+	return #r.e.errors > 0
+end)
+print(table.concat(log, "\n"))
+if #r.e.errors > 0 then
+	print(Stage.errors(r.e))
+end
+fs.writeFile(process.args[1], serde.encode("json", { view = { tonumber(vw), tonumber(vh) }, fps = 1 / step, still = still, frames = frames }))
+print(`кадров {#frames}`)

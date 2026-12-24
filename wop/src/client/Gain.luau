@@ -9,6 +9,7 @@ local over = Ui.layer("Over", 20)
 
 Gain.shown = -1 -- что сейчас написано на счётчике
 Gain.wallets = {} :: { [string]: TextLabel } -- счётчики базы и страницы
+Gain.quiet = 0 -- до этого времени на экране крупная награда: напарник молчит
 Gain.goal = Vector2.new(36, 317) -- куда летят токены на базе
 
 ---------------------------------------------------------------------- тосты и награды
@@ -75,6 +76,7 @@ end
 
 -- Награда: крупное число посреди экрана и токены в кошелёк. r — { tokens, word?, stars?, why? }.
 function Gain.reward(r: any)
+	Gain.quiet = os.clock() + 2.4
 	local W, H = Ui.size()
 	local y = H * 0.4
 	local n = r.tokens or 0

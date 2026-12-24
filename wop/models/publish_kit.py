@@ -1,5 +1,5 @@
 """Набор деталей в игру: kit/*.glb (+ kit/*.json с пометками) → Roblox → ../src/shared/data/Kit.luau.
-Грузит только новое и изменённое (по хэшу файла), номера помнит в ids.json. Запуск: python3 publish_kit.py [часть имени]
+Грузит только новое и изменённое (по хэшу файла), номера помнит в ids.json. Запуск: python3 publish_kit.py [часть имени | тела]; «тела» — всё, кроме снаряжения и предметов
 Место и размер детали берутся из самого glb, поэтому json нужен только для пометок (on, face, facew, arm, leg и любых других)."""
 import sys,os,json,glob,struct,hashlib,re
 from concurrent.futures import ThreadPoolExecutor,as_completed
@@ -64,12 +64,15 @@ def write(ids):
     L+=['}','return kit','']; open(OUT,'w').write('\n'.join(L)); print('Kit.luau: деталей',total)
 def load(): return json.load(open(IDS)) if os.path.exists(IDS) else {}
 def save(ids): json.dump(ids,open(IDS+'.tmp','w'),indent=0,sort_keys=True,ensure_ascii=False); os.replace(IDS+'.tmp',IDS)
+def mine(n,part):
+    if part!='тела': return part in n
+    own=re.sub(r'(_(2|3|l|own|metal|glow|glass))+$','',n); return n not in DECL and own not in DECL and not n.startswith('th_')
 def main(part=''):
     from up import upload
     todo=[]; ids=load()
     for p in sorted(glob.glob(H+'/kit/*.glb')):
         n=os.path.basename(p)[:-4]; h=hashlib.sha1(open(p,'rb').read()).hexdigest()[:16]
-        if part in n and not n.startswith('t_') and (ids.get(n) or {}).get('hash')!=h: todo.append((n,p,h))
+        if mine(n,part) and not n.startswith('t_') and (ids.get(n) or {}).get('hash')!=h: todo.append((n,p,h))
     print('грузить',len(todo))
     with ThreadPoolExecutor(5) as ex:
         jobs={ex.submit(upload,p,'prompts '+n):(n,h) for n,p,h in todo}

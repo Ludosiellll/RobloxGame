@@ -1,0 +1,91 @@
+--!strict
+-- По-английски: экран, база, страницы. Числа — через «n: 5», чтобы не склонять.
+local en: { [string]: string } = {
+	-- общее
+	["Готово"] = "Done", ["Открыть"] = "Open", ["Забрать"] = "Claim", ["Принять"] = "Accept", ["Пусто"] = "Empty", ["пусто"] = "empty", ["урок"] = "lesson",
+	[" млрд"] = "B", [" млн"] = "M", [" тыс."] = "K", ["{h} ч {m} мин"] = "{h}h {m}m", ["{d} дн. {h} ч"] = "{d}d {h}h",
+
+	-- база
+	["Поколение {n}"] = "Generation {n}", ["поколение {n}"] = "generation {n}", ["выбери урок"] = "pick a lesson", ["ИИ доучилась"] = "Training done", ["почти"] = "almost", ["начать"] = "start",
+	["Босс Двора"] = "Yard boss", ["Турнир"] = "Tournament", ["Торговец"] = "Night dealer",
+	["Твой боец в клетке у {n}"] = "{n} caged your fighter", ["Отбить"] = "Win it back",
+	["лестница, ступень {n}"] = "ladder, step {n}", ["Написать промпт"] = "Write a prompt", ["Ищу…"] = "Searching…", ["нажми, чтобы не ждать"] = "tap to cancel", ["Ищу, {n} с"] = "Searching, {n}s",
+	["В бой"] = "Fight", ["против людей"] = "vs players",
+	["{n} зовёт на бой"] = "{n} wants to fight", ["ждёт {n} с"] = "{n}s left",
+
+	-- предметы
+	["Поставить компьютер"] = "Add a computer", ["Поставить питание"] = "Add power", ["Поставить охлаждение"] = "Add cooling", ["Украсить"] = "Decorate", ["Улучшить"] = "Upgrade",
+	["Забрать токены"] = "Collect tokens", ["Сдёрни ткань"] = "Pull off the cloth", ["Вызвать: {n}"] = "Challenge {n}", ["Бой с человеком"] = "Fight a player",
+	["Подними рубильник"] = "Flip the breaker", ["Прогони крысу"] = "Chase the rat away", ["Хлопни баг"] = "Squash the bug", ["Сбей пыль"] = "Dust it off",
+
+	-- обучение
+	["Вставь ИИ в компьютер"] = "Plug an AI into the computer", ["Напиши, кого создать"] = "Type who to create", ["Открой коробку"] = "Open the box",
+	["Поставь первый компьютер"] = "Place your first computer", ["пустое место у стены"] = "empty spot by the wall", ["Выбери урок"] = "Pick a lesson", ["Начни обучение"] = "Start training", ["у компьютера на верстаке"] = "at the desk computer",
+	["Сходи на площадку"] = "Go to the arena", ["ИИ доучится и без тебя"] = "your AI keeps training", ["Выиграй ещё один бой"] = "Win one more fight", ["Сразись с человеком"] = "Fight a real player", ["награда {n}"] = "reward {n}",
+	["Проверь «{w}» в бою"] = "Try “{w}” in a fight", ["ИИ выучила его за ночь"] = "learned overnight", ["Учи поколение {n}"] = "Train generation {n}", ["ИИ просит слово на ночь"] = "Your AI wants a word for the night",
+	["Накопи на: {name}"] = "Save up for: {name}", ["{a} из {b}"] = "{a} of {b}", ["Поставь: {name}"] = "Place: {name}", ["Победи соперника {n}"] = "Beat rival {n}",
+
+	-- награды и письма
+	["из копилки"] = "from the vault", ["за помощь"] = "for helping out", ["подарок дня"] = "daily gift", ["код принят"] = "code accepted",
+	["Этаж {n} готов"] = "Floor {n} is ready", ["{n} дарит всем двойные токены"] = "{n} gives everyone double tokens", ["Пока тебя не было, база накопила {n}"] = "Your base saved up {n} while you were away",
+	["ИИ доучилась до поколения {n}"] = "Your AI reached generation {n}", ["Новая модель. Токенов теперь на {n} % больше"] = "New model. You now earn {n}% more tokens", ["Спасибо! {name} уже у тебя"] = "Thanks! You've got {name}",
+	["Слово «{w}»: звёзд {n} из 5"] = "Word “{w}”: {n} of 5 stars", ["Фраза «{w}» теперь у тебя"] = "You've got the phrase “{w}”",
+
+	-- пять ИИ
+	["Выигранный удар на 4 % сильнее"] = "Winning hits are 4% stronger", ["Сбои случаются чаще"] = "Glitches happen more often",
+	["Раз за матч можно заменить слово после сдачи"] = "Swap one word after sending, once per match", ["Джейлбрейк удаётся на 5 % реже"] = "Jailbreaks work 5% less often",
+	["Обучение на 15 % дешевле, с третьей стычки шкала растёт быстрее"] = "Training is 15% cheaper, meter fills faster from clash 3", ["В первой стычке думает и копит шкалу медленнее"] = "Thinks through clash 1, meter fills slower",
+	["Двойник гасит половину первого проигрыша"] = "A twin takes half of the first lost hit", ["Здоровья на 4 меньше"] = "4 less health",
+	["Хорошие сбои чаще плохих"] = "Good glitches come up more often than bad", ["Сбоев больше у обоих"] = "More glitches for both sides",
+
+	-- промпт
+	["допиши слово"] = "add a word", ["напиши, кого создать"] = "type who to create", ["убери слов: {n}"] = "words to remove: {n}", ["Оживить"] = "Bring to life",
+	["запись"] = "recording", ["тренировка"] = "practice", ["ступень {n}"] = "step {n}", ["в прошлый раз"] = "last time", ["Напиши ответ"] = "Write your answer", ["Кого создаём?"] = "Who do we create?", ["Можно заменить одно слово"] = "You can swap one word",
+	["Оживляем…"] = "Bringing to life…", ["{n} ещё пишет"] = "{n} is still typing", ["Оставить"] = "Keep", ["Вместо «{w}»"] = "Instead of “{w}”", ["Заменить"] = "Swap", ["Вставить"] = "Plug in",
+	["кто"] = "who", ["какой"] = "what kind", ["из чего"] = "made of", ["с чем"] = "with what",
+	["держит удар"] = "takes hits better", ["чинит бойца"] = "heals your fighter", ["чаще бьёт"] = "hits more often", ["крупнее и сильнее"] = "bigger and stronger", ["бьёт сразу"] = "strikes at once", ["зовёт подмогу"] = "calls for backup",
+
+	-- железо и этажи
+	["Железо"] = "Hardware", ["Компьютер на это место"] = "Computer for this spot", ["Питание для базы"] = "Power for the base", ["Охлаждение для базы"] = "Cooling for the base", ["Украшение"] = "Decoration",
+	["Сейчас: {name}"] = "Now: {name}", ["Продать за {n}"] = "Sell for {n}", ["+{n} вычислений"] = "+{n} compute", ["{n} Вт"] = "{n} W", [", не хватит света"] = ", not enough power", ["жар {n}"] = "heat {n}", [", будет жарко"] = ", too hot",
+	["+{n} Вт"] = "+{n} W", ["уносит жара {n}"] = "removes {n} heat", ["слава +{n}"] = "fame +{n}", ["Нужен этаж {n}"] = "Needs floor {n}", ["Бесплатно"] = "Free", ["не хватает {n}"] = "{n} short",
+	["Новый этаж"] = "New floor", ["Этаж {n}"] = "Floor {n}", ["Все этажи построены. Выше только облака."] = "Every floor is built. Only clouds above.", ["Мест под компьютеры: +{n}"] = "Computer spots: +{n}", ["Железо до ступени {n} из 12"] = "Hardware up to tier {n} of 12",
+	["Ещё одно место под питание и охлаждение"] = "One more spot for power and cooling", ["Украшений можно больше на {n}"] = "Decoration spots: +{n}", ["Построить за {n}"] = "Build for {n}", ["база сама накопит за {t}"] = "your base will save this up in {t}",
+
+	-- учёба
+	["Поколение {n}: чему научить?"] = "Generation {n}: what to teach?", ["Слово «{w}»"] = "Word “{w}”", ["Сразу +{n} к мастерству слова"] = "+{n} word mastery right away", ["редкий урок"] = "rare lesson", ["необычный урок"] = "uncommon lesson", ["Научить"] = "Teach",
+	["ИИ выучила: {name}"] = "Your AI learned: {name}", ["Чему уже научилась"] = "Learned so far", ["умений: {n}"] = "skills: {n}", ["Учит поколение {n}"] = "Training generation {n}",
+	["Учится и без тебя. Поставишь железо сильнее — закончит раньше."] = "It trains without you too. Stronger hardware finishes sooner.", ["доучить сейчас"] = "finish now", ["минус {t}"] = "skip {t}",
+	["Вся лестница пройдена"] = "You cleared the whole ladder", ["Собрать новую модель"] = "Build a new model",
+	["Собери новую модель: поколение, уроки и лестница начнутся заново. База, облики и слова останутся, а токенов навсегда будет на 10 % больше."] = "Build a new model: generation, lessons and ladder start over. Your base, looks and words stay, and you earn 10% more tokens forever.",
+	["столько займёт учёба при {n} вычислений"] = "training time with {n} compute", ["Часть железа стоит без света"] = "Some hardware has no power", ["Жарко: вычислений меньше на {n} %"] = "Too hot: {n}% less compute", ["Учить"] = "Train",
+	["Ночная учёба"] = "Night school", ["Доучилась"] = "Finished", ["Учится до утра"] = "Studying until morning", ["Пора смотреть"] = "Time to look", ["Сдёрнуть ткань"] = "Pull off the cloth",
+	["Кто под тканью, увидишь утром. Он выйдет в бой бесплатно и добавит слову звезду."] = "See who's under the cloth in the morning. The first fight is free and the word gains a star.",
+	["ИИ попросит слово с поколения {n}"] = "Opens at generation {n}", ["Какое слово выучить за ночь?"] = "Which word to learn tonight?", ["Восемь часов ИИ сидит над одним словом. Уходить из игры можно."] = "Your AI studies one word for eight hours. You can leave the game.",
+	["Второй боец оплачен: выбери ему слово"] = "Second fighter is paid for: pick a word", ["Второй боец на эту ночь: \u{E002}{n}"] = "Second fighter tonight: \u{E002}{n}", ["ИИ села за слово «{w}»"] = "Your AI is studying “{w}”",
+
+	-- альбом, клетка, облики
+	["Альбом"] = "Album", ["Альбом: {a} из {b}"] = "Album: {a} of {b}", ["Пусто. Первый боец появится после первого боя."] = "Empty. Your first fighter shows up after your first fight.", ["Снять с охраны"] = "Off guard duty", ["Поставить охранять базу"] = "Put on guard duty", ["боёв {n}, побед {w}"] = "fights {n}, wins {w}",
+	["Клетка"] = "Cage", ["Клетка занята. Кого оставить?"] = "The cage is full. Who stays?", ["Оставить бойца {n}"] = "Keep {n}'s fighter", ["Отпустить"] = "Let go", ["Боец игрока {n} работает на тебя"] = "{n}'s fighter works for you", ["+30 % токенов в копилку"] = "+30% tokens to the vault", ["сбежит через {t}"] = "escapes in {t}",
+	["Победи живого игрока, и его боец посидит здесь 12 часов. Пока сидит, база приносит на 30 % больше."] = "Beat a real player and their fighter sits here for 12 hours. Meanwhile your base earns 30% more.",
+	["Клетка откроется на поколении {n}"] = "The cage opens at generation {n}", ["А твой сидит у {n}"] = "And yours is held by {n}", ["Бой против того, кто его победил. Награда двойная."] = "Fight whoever beat it. Double reward.",
+	["Облики"] = "Looks", ["Корпус ИИ"] = "AI case", ["Победа"] = "Victory", ["База"] = "Base", ["Имя"] = "Name", ["Охранник"] = "Guard", ["Любимый приказ"] = "Favourite order", ["Бей"] = "Hit", ["Закройся"] = "Guard", ["Обойди"] = "Dodge",
+
+	-- лестница, задания, неделя
+	["Лестница"] = "Ladder", ["Глава {n}. {name}"] = "Chapter {n}. {name}", ["глава {a} из {b}"] = "chapter {a} of {b}", ["Эта глава откроется, когда победишь босса предыдущей."] = "Beat the previous chapter's boss to open this one.", ["Вернуться к своей ступени"] = "Back to my step", ["Босс: {name}"] = "Boss: {name}",
+	["Решено. Новое задание в полночь по Гринвичу"] = "Solved. New puzzle at midnight UTC", ["Награда {n}, если уложишься в условие"] = "Reward {n} if you follow the rule",
+	["Неделя"] = "Week", ["Неделя войны"] = "Week of war", ["Бой с человеком приносит очки твоей ИИ. До конца недели {t}. Победившей достанется корона."] = "Fights with players score points for your AI. {t} left this week. The winner gets a crown.",
+	["На этой неделе ещё никто не дрался с людьми. Будешь первым?"] = "Nobody has fought players this week yet. Be the first?", ["Твои очки"] = "Your points",
+
+	-- меню, лавка, торговец
+	["Меню"] = "Menu", ["бойцов: {n}"] = "fighters: {n}", ["решено"] = "solved", ["ты на {n} месте"] = "you are #{n}", ["твои очки: {n}"] = "your points: {n}", ["можно забрать"] = "ready to claim", ["с поколения {n}"] = "from generation {n}", ["ИИ, база, победа"] = "AI, base, victory",
+	["Лавка"] = "Shop", ["товаров: {n}"] = "items: {n}", ["пока закрыта"] = "closed for now", ["Лавка пока закрыта"] = "The shop is closed for now", ["каждый месяц"] = "monthly", ["навсегда"] = "forever", ["Написать слово"] = "Type the word", ["Твоё"] = "Yours",
+	["Код"] = "Code", ["код"] = "code", ["ввести код"] = "enter a code", ["Ввести код"] = "Enter a code", ["Ввести"] = "Enter", ["Коды мы пишем в описании игры и в группе."] = "We post codes in the game description and in the group.", ["Уже введены: {list}"] = "Already used: {list}",
+	["Позвать друга"] = "Invite a friend", ["играть вместе"] = "play together", ["Позови друга: придумает слова смешнее твоих?"] = "Bring a friend: can they type funnier words than you?", ["Roblox не даёт звать друзей с этого аккаунта"] = "Roblox doesn't let this account invite friends",
+	["Настройки"] = "Settings", ["звук, ИИ"] = "sound, AI", ["Тряска камеры"] = "Camera shake", ["Твоя ИИ: {name}"] = "Your AI: {name}", ["Сменить можно раз в неделю. База, токены и альбом останутся."] = "You can switch once a week. Your base, tokens and album stay.",
+	["Подарок дня"] = "Daily gift", ["день {n}"] = "day {n}", ["Приходи каждый день: подарок растёт. На седьмой день сверху три теневые монеты."] = "Come back every day: the gift grows. Day seven adds three shadow coins.", ["следующий через {t}"] = "next in {t}",
+	["Ночной торговец"] = "Night dealer", ["теней: {n}"] = "shadows: {n}", ["уйдёт через {t}"] = "leaves in {t}", ["Прилавок пуст. Он приходит ночью и каждый раз прячется в новом месте."] = "Nobody here. He comes at night and hides somewhere new every time.",
+	["Торговец говорит только с теми, у кого поколение {n}"] = "The dealer only talks to generation {n} and up", ["шанс {n} %"] = "{n}% chance", ["у тебя {n}"] = "you have {n}", ["Бабушка просит"] = "Granny wants", ["и отдаст за это"] = "and gives you", ["Уже отдала"] = "Already traded", ["Отдать бойца"] = "Hand over a fighter",
+	["в запасе {n}"] = "in stock: {n}", ["Слово боссу"] = "Word for the boss", ["Встать снова"] = "Get back up", ["Дождь из слова «{w}» от {n}"] = "{n} makes it rain “{w}”", ["Босс теперь носит слово «{w}» от {n}"] = "The boss now wears “{w}” from {n}",
+}
+return en

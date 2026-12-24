@@ -46,16 +46,17 @@ local function make()
 		end
 	end
 	table.sort(shirts)
+	local dusk = Color3.fromHex("#2c2a3a") -- зрители в тени: ярче всех те, кто дерётся
 	for i = 1, N do
 		local k = 0.85 + rnd:NextNumber() * 0.4
 		local skin = Color3.fromHex(colors[rnd:NextInteger(1, #colors)])
 		local f: Fan = { parts = {}, home = Pool.AWAY, jump = 0, vy = 0, phase = rnd:NextNumber() * 6, side = i % 2 + 1, k = k, away = true }
 		for n, s in SIZE do
-			f.parts[n] = part(s * k, if n == 1 then Color3.fromHex(shirts[i % #shirts + 1]) elseif n == 2 then skin else Color3.fromHex("#15181a"), Enum.MeshType.Sphere)
+			f.parts[n] = part(s * k, if n == 1 then Color3.fromHex(shirts[i % #shirts + 1]):Lerp(dusk, 0.45) elseif n == 2 then skin:Lerp(dusk, 0.3) else Color3.fromHex("#15181a"), Enum.MeshType.Sphere)
 		end
 		fans[i] = f
 	end
-	for i = 1, 4 do
+	for i = 1, 2 do
 		local p = Instance.new("Part")
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 		p.Material, p.Color, p.Size = Enum.Material.SmoothPlastic, Color3.fromHex("#f2efe8"), V(3.8, 1.5, 0.12)
@@ -65,7 +66,7 @@ local function make()
 		local label = Ui.text(gui, 0, 0, 0, 0, "", 40, Ui.C.ink, "mono", { Position = UDim2.fromScale(0.05, 0.08), Size = UDim2.fromScale(0.9, 0.84), TextScaled = true, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
 		gui.Parent = p
 		p.Parent = Pool.folder
-		boards[i] = { part = p, label = label, fan = i * 3 }
+		boards[i] = { part = p, label = label, fan = ({ 1, 11 })[i] } -- с краёв: в середине кадра бой
 	end
 end
 
@@ -80,7 +81,7 @@ local function sit(place: number, cam: number)
 			local row = (i - 1) // 11
 			local n = (i - 1) % 11
 			local x = (n - 5) * 2.5 + (row % 2) * 1.2
-			local z = -cam * (10 + row * 2 + math.abs(n - 5) * -0.12)
+			local z = -cam * (11.5 + row * 2.4 - math.abs(n - 5) * 0.12)
 			f.home = if row <= 1 then ring * CFrame.new(x, -0.2, z) * CFrame.Angles(0, if cam > 0 then 0 else math.pi, 0) else Pool.AWAY
 		end
 		f.away = false

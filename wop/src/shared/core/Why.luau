@@ -51,7 +51,7 @@ function Why.of(a: Rules.Fighter, b: Rules.Fighter, elA: string, elB: string, co
 		local me, foe = pair[i], pair[3 - i]
 		local link = Why.link(me.tags, foe.tags)
 		if link then
-			add(i, "link", link.ru, N.why.link)
+			add(i, "link", link.ru, if link.w > 1 then N.why.link else N.why.loose)
 		end
 		local s = N.strong[el[i]] and N.strong[el[i]][el[3 - i]]
 		if s then

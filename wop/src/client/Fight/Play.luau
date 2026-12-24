@@ -71,7 +71,7 @@ end
 function Play.hurt(d: D, e: Event, from: number?)
 	local v = e.v
 	Duel.show(d, e)
-	local head = Duel.body(d, e.who, 1.02)
+	local head = Duel.body(d, e.who, 0.82)
 	if v.d >= 0.5 then
 		local mine = d.mine == e.who
 		Fx.float(head, "−" .. math.floor(v.d + 0.5), if v.big or v.legend then "big" else "num", if mine then Color3.fromHex("#ff8a78") else Color3.fromHex("#fff6e6"))

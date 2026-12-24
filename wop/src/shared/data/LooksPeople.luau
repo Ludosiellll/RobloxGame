@@ -1,6 +1,5 @@
 --!strict
 -- Двуногие: id из Nouns → вид.
-local man = { torso = "a", hip = "b" }
 local beastly = { torso = "a", hip = "b", foot = "a", hand = "a" } -- шерсть вместо одежды
 local fur = { a = "fur", b = "fur", s = "fur" }
 local bare = { torso = "s", hip = "k", leg = "s", foot = "s" }
@@ -16,7 +15,7 @@ local looks: { [string]: any } = {
 	["тролл"] = { body = "fat", head = "hd_orc", c = bare, has = { "bigbelly", "shoulders" }, foot = "fo_ape" },
 	["горилл"] = { body = "ape", head = "hd_ape", head2 = "b", c = { torso = "a", hip = "a", hand = "b", foot = "b" }, stuff = fur, lean = 16, has = { "shoulders" } },
 	["обезьян"] = { body = "monkey", head = "hd_ape", head2 = "b", c = { torso = "a", hip = "a", hand = "b", foot = "b" }, stuff = fur, has = { "roundears" }, tail = { "tl_1", "tl_1", 4, 0.3, "a", "a", 0.75, 0.2 } },
-	["кенгуру"] = { body = "monkey", head = "hd_rabbit", c = beastly, stuff = fur, foot = "fo_paw", has = { "longears" }, tail = { "tl_1", "tl_1", 3, 0.32, "a", "a", 1.7, 0.7 } },
+	["кенгуру"] = { body = "monkey", head = "hd_dog", ears = { "ea_long", "a", 20, 0.62 }, c = beastly, stuff = fur, foot = "fo_paw", has = { "longears" }, tail = { "tl_1", "tl_1", 3, 0.32, "a", "a", 1.7, 0.7 } },
 	["йети"] = { body = "ape", head = "hd_ape", head2 = "b", c = { torso = "a", hip = "a", hand = "b", foot = "b" }, stuff = fur, lean = 10, has = { "shoulders" } },
 	["зомби"] = { body = "man", head = "hd_zombie", hand = "ha_open", c = { torso = "a", hip = "b", foot = "k" }, has = { "hair" }, brow = "brow" },
 	["скелет"] = { body = "bone", head = "hd_skull", eyec = "r", c = { torso = "w", hip = "w", arm = "w", fore = "w", hand = "w", leg = "w", foot = "w", head = "w" }, has = { "ribs" } },

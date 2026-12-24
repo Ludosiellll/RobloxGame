@@ -118,14 +118,15 @@ class G:
         b=bmesh.new(); vv=[b.verts.new(x) for x in vs]; [b.faces.new([vv[i] for i in f]) for f in fs]; return s.bm(c,b,at,rot,60)
     def S(s,c,items,tris=500,vox=.03,sm=6,at=(0,0,0),rot=(0,0,0),flat=None):
         """лепка: items = (x,y,z, r|(rx,ry,rz)) шар или (a,b,r1,r2) капсула, всё слито в одну гладкую форму"""
-        b=bmesh.new()
+        VS=[]; FS=[]
+        def ball(k,m): v,f=_ball(*k); n=len(VS); VS.extend((m@q) for q in v); FS.extend([[i+n for i in q] for q in f])
         for p in items:
             if hasattr(p[0],'__len__'):
                 a,q,r1=V(p[0]),V(p[1]),p[2]; r2=p[3] if len(p)>3 else r1; n=max(2,int((q-a).length/min(r1,r2)*2.5))
-                for i in range(n+1): u=i/n; bmesh.ops.create_uvsphere(b,u_segments=14,v_segments=9,radius=r1+(r2-r1)*u,matrix=Matrix.Translation(a.lerp(q,u)))
+                for i in range(n+1): u=i/n; ball((14,9),Matrix.Translation(a.lerp(q,u))@Matrix.Scale(r1+(r2-r1)*u,4))
             else:
-                r=p[3] if hasattr(p[3],'__len__') else (p[3],)*3; e=rad(p[4]).to_matrix().to_4x4() if len(p)>4 else Matrix.Identity(4); bmesh.ops.create_uvsphere(b,u_segments=20,v_segments=12,radius=1,matrix=Matrix.Translation(p[:3])@e@Matrix.Diagonal((*r,1)))
-        me=bpy.data.meshes.new('s'); b.to_mesh(me); b.free(); o=bpy.data.objects.new('s',me); bpy.context.scene.collection.objects.link(o); r=o.modifiers.new('r','REMESH'); r.mode='VOXEL'; r.voxel_size=vox; m=o.modifiers.new('m','SMOOTH'); m.iterations=sm
+                r=p[3] if hasattr(p[3],'__len__') else (p[3],)*3; e=rad(p[4]).to_matrix().to_4x4() if len(p)>4 else Matrix.Identity(4); ball((20,12),Matrix.Translation(p[:3])@e@Matrix.Diagonal((*r,1)))
+        me=bpy.data.meshes.new('s'); me.from_pydata([tuple(v) for v in VS],[],FS); o=bpy.data.objects.new('s',me); bpy.context.scene.collection.objects.link(o); r=o.modifiers.new('r','REMESH'); r.mode='VOXEL'; r.voxel_size=vox; m=o.modifiers.new('m','SMOOTH'); m.iterations=sm
         bpy.context.view_layer.update(); q=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); n=sum(len(p.vertices)-2 for p in q.polygons)
         if n>tris: d=o.modifiers.new('d','DECIMATE'); d.ratio=tris/n; bpy.context.view_layer.update(); q=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
         s.mesh(c,[v.co.copy() for v in q.vertices],[list(p.vertices) for p in q.polygons],at,rot,75); bpy.data.objects.remove(o); return s
@@ -206,8 +207,8 @@ class G:
             if bad.any(): F[t][bad]=(F[t][~bad].mean()*.8 if (~bad).any() else .6)
         s.tris=len(tri); s.lo=vs[np.unique(tri)].min(0); s.hi=vs[np.unique(tri)].max(0); objs=[]; out=[]
         if 'want' in s.meta:
-            z,gap,arm,leg,y=s.meta.pop('want'); C=bv.ray_cast; hit=lambda o,d,e:(lambda q:q if q is not None else V(e))(C(V(o),V(d))[0]); ay,az=arm if hasattr(arm,'__len__') else (0,arm); lx,ly=leg if hasattr(leg,'__len__') else (leg,0)
-            fy=y if y is not None else sum(hit((x*gap,-9,z),(0,1,0),(0,-.4,0)).y for x in(-1,1))/2; s.meta=dict(face=[0,round(fy,3),z],facew=round(gap*2,3),arm=[round(hit((9,ay,az),(-1,0,0),(.6,0,0)).x,3),ay,az],leg=[lx,ly])
+            z,gap,arm,leg,y,*fx=s.meta.pop('want'); fx=fx[0] if fx else 0; C=bv.ray_cast; hit=lambda o,d,e:(lambda q:q if q is not None else V(e))(C(V(o),V(d))[0]); ay,az=arm if hasattr(arm,'__len__') else (0,arm); lx,ly=leg if hasattr(leg,'__len__') else (leg,0)
+            fy=y if y is not None else sum(hit((fx+x*gap,-9,z),(0,1,0),(0,-.4,0)).y for x in(-1,1))/2; k=min(max(gap/.21,.55),1.25); mz=z-.32*k; my=min([min(hit((fx+d*k,-9,mz),(0,1,0),(0,fy,0)).y,fy+.1) for d in(-.08,0,.08)]); my=max(my,fy-.32); s.meta=dict(face=[fx,round(fy,3),z],mouth=[fx,round(my,3),round(mz,3)],mouthat=[round(my-.012,3),round(mz,3),round(k,3)],facew=round(gap*2,3),arm=[round(hit((9,ay,az),(-1,0,0),(.6,0,0)).x,3),ay,az],leg=[lx,ly])
         for k in 'ABC#mgt':
             q=ts==k
             if not q.any(): continue
@@ -223,6 +224,11 @@ class G:
             o.data.materials.clear(); o.data.materials.append(m); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
             with _quiet(): bpy.ops.export_scene.gltf(filepath=f'{p}/{j["n"]}.glb',use_selection=True,export_format='GLB',export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
             json.dump(dict(name=j['n'],lo=j['lo'],hi=j['hi'],tris=j['tris'],meta=s.meta if j is s.out[0] else {}),open(f'{p}/{j["n"]}.json','w'))
+_B={}
+def _ball(n,m): # заготовка шара: готовая копируется быстро
+    if (n,m) not in _B:
+        b=bmesh.new(); bmesh.ops.create_uvsphere(b,u_segments=n,v_segments=m,radius=1); b.verts.index_update(); _B[n,m]=([v.co.copy() for v in b.verts],[[v.index for v in f.verts] for f in b.faces]); b.free()
+    return _B[n,m]
 class _At:
     def __init__(s,g,m): s.g=g; s.m=m
     def __enter__(s): s.g.M.append(s.g.M[-1]@s.m); return s.g
@@ -247,8 +253,8 @@ def sheet(gs,path,cols=6,w=1100,h=620,spp=16,yaw=-28,back=False,faces=False,bg='
         for o,j in zip(g.objs,g.out): o.parent=e; o.data.materials.clear(); o.data.materials.append(_mat(j['k'],g.paint.get(j['k'],'#ffffff') if j['k'] in 'ABC' else '#ffffff'))
         if faces and g.meta.get('face'):
             import kit as K; f=g.meta['face']; u=g.meta['facew']/2; W=K.M('#ffffff',.15,0,0); D=K.M('#0c0c10',.15,0,0)
-            for x in(-1,1): K.ball(u*.62,W,(x*u,f[1],f[2]),e,(1,.6,1.1),n=16); K.ball(u*.34,D,(x*u*.95,f[1]-u*.3,f[2]),e,(1,.5,1.1),n=12); K.ball(.09,D,tuple(V(g.meta['arm'])*1) if x>0 else (-g.meta['arm'][0],*g.meta['arm'][1:]),e,n=10); K.ball(.09,D,(x*g.meta['leg'][0],g.meta['leg'][1],0),e,n=10)
-            K.tube([(-u*.7,f[1]-.01,f[2]-u*1.25),(0,f[1]-.03,f[2]-u*1.5),(u*.7,f[1]-.01,f[2]-u*1.25)],.022,D,e)
+            for x in(-1,1): K.ball(u*.62,W,(f[0]+x*u,f[1],f[2]),e,(1,.6,1.1),n=16); K.ball(u*.34,D,(f[0]+x*u*.95,f[1]-u*.3,f[2]),e,(1,.5,1.1),n=12); K.ball(.09,D,tuple(V(g.meta['arm'])*1) if x>0 else (-g.meta['arm'][0],*g.meta['arm'][1:]),e,n=10); K.ball(.09,D,(x*g.meta['leg'][0],g.meta['leg'][1],0),e,n=10)
+            q=g.meta['mouth']; K.tube([(q[0]-.13,q[1]-.01,q[2]+.03),(q[0],q[1]-.03,q[2]-.02),(q[0]+.13,q[1]-.01,q[2]+.03)],.024,D,e)
     W=cw*cols; b=kit.plane(W*3,W*3,kit.M(bg,.9,0,0),(0,2.2,0)); kit.area((-W*.4,-W*.6,W*.7),(0,0,0),W*.5,W*W*9,'#fff2e2'); kit.area((W*.6,-W*.5,W*.15),(0,0,0),W*.5,W*W*3.2,'#cfe0ff'); kit.world('#dfe6ee',.55)
     c=kit.cam((0,-60,0),(0,0,0),50); c.data.type='ORTHO'; c.data.ortho_scale=W; kit.render(path,w,h,spp,.1,'AgX - Medium High Contrast',4)
     try:

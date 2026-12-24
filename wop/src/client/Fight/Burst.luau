@@ -37,7 +37,7 @@ function Burst.throw(c: Chip, p: Vector3, dir: Vector3, n: number, color: Color3
 end
 
 -- Клубы: упругие белёсые комки, как глиняная пыль.
-local PUFF: Chip = { shape = "ball", mat = Enum.Material.SmoothPlastic, size = Vector3.one * 0.62, spread = 0.55, speed = 4.2, up = 1.6, grav = -1.5, drag = 4.2, bounce = 0, life = 0.55, spin = 0 }
+local PUFF: Chip = { shape = "ball", mat = Enum.Material.SmoothPlastic, size = Vector3.one * 0.62, spread = 0.55, speed = 4.2, up = 1.6, grav = -1.5, drag = 4.2, bounce = 0, life = 0.55, spin = 0, trans = 0.35 }
 function Burst.puff(p: Vector3, n: number, color: Color3, u: number, size: number?, force: number?)
 	local c = table.clone(PUFF)
 	c.size *= size or 1

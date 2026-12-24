@@ -89,7 +89,7 @@ local function level(site: Site, plot: CFrame, n: number): Folder
 	put(wall, CFrame.new(W / 2 - 0.35, 0.4, -4) * SIDE:Inverse(), { stretch = Vector3.new(8 / 8.667, 1, 1) })
 	put(wall, CFrame.new(W / 2 - 0.35, 0.4, if n == 1 then 4 else 1.8) * SIDE:Inverse(), { stretch = Vector3.new((if n == 1 then 8 else 3.6) / 8.667, 1, 1) })
 	put("b_lamp", CFrame.new(0, H - 1.6, 1.5))
-	lamp(f, at * CFrame.new(-4, H - 3.4, -0.5), "#ffc27d", 1.7, 25)
+	lamp(f, at * CFrame.new(-4, H - 3.4, -0.5), "#ffbe78", 4.2, 27)
 	solid(f, "Slab", Vector3.new(W, 0.5, D), at * CFrame.new(0, -0.25, 0))
 	solid(f, "Back", Vector3.new(W, H, 0.6), at * CFrame.new(0, H / 2, D / 2 - 0.3))
 	solid(f, "Left", Vector3.new(0.6, H, D), at * CFrame.new(-W / 2 + 0.3, H / 2, 0))
@@ -106,7 +106,7 @@ local function level(site: Site, plot: CFrame, n: number): Folder
 		solid(f, "Terminal", Vector3.new(3, 6, 2.2), at * Places.spot("terminal") * CFrame.new(0, 3, 0))
 		solid(f, "Cage", Vector3.new(4.4, 6.4, 4.4), at * Places.spot("cage") * CFrame.new(0, 3.2, 0))
 		solid(f, "Chest", Vector3.new(3.3, 2.4, 2.2), at * Places.spot("chest") * CFrame.new(0, 1.2, 0))
-		lamp(f, at * Places.desk() * CFrame.new(2.6, 4.6, 0.6), "#ffb765", 1.1, 11)
+		lamp(f, at * Places.desk() * CFrame.new(2.6, 4.6, 0.6), "#ffb765", 2.4, 13)
 	else
 		put("b_balcony", CFrame.identity)
 		solid(f, "Balcony", Vector3.new(30.4, 0.5, 2.6), at * CFrame.new(2.2, -0.25, -9.3))

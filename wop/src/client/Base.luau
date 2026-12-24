@@ -1,8 +1,9 @@
 --!strict
 -- Базы в мире: железо на местах, коробка с дроном, жар и искры, мелкие дела, охранник, пленный, ночной силуэт.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Body = require("./Body")
+local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
+local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
+local Crate = require("./Crate")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy") :: any
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware") :: any
 local Mess = require("./Mess")
@@ -10,9 +11,10 @@ local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Portrait = require("./Portrait")
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe") :: any
 local State = require("./State")
+local Talk = require("./Talk")
 
 type Thing = { id: string, body: Body.Body, at: CFrame, born: number, glow: { BasePart }, spin: { part: BasePart, at: CFrame, back: CFrame, axis: Vector3 }?, tier: number, off: boolean, still: boolean }
-type Plot = { things: { [string]: Thing }, folder: Folder, guard: any, guardKey: string, prisoner: any, prisonerKey: string, at: CFrame }
+type Plot = { things: { [string]: Thing }, folder: Folder, guard: any, guardKey: string, prisoner: any, prisonerKey: string, at: CFrame, core: Body.Body?, coreKey: string }
 
 local Base = {}
 local plots: { [number]: Plot } = {}
@@ -20,17 +22,6 @@ local clock = 0
 local root = Instance.new("Folder")
 root.Name = "Bases"
 root.Parent = workspace
-
--- Модель из Props по первому подходящему имени, иначе коробка.
-local function prop(names: { string }): Body.Body
-	local props = ReplicatedStorage:FindFirstChild("Props")
-	for _, n in names do
-		if props and props:FindFirstChild(n) then
-			return Body.of(Portrait.thing(n))
-		end
-	end
-	return Body.of(Portrait.thing(names[1]))
-end
 
 ------------------------------------------------------------------------- железо
 local function place(i: number, id: string): CFrame
@@ -60,13 +51,11 @@ local function erect(p: Plot, i: number, slot: string, id: string)
 	p.things[slot] = t
 end
 
--- Ждут, пока игрок откроет коробку: место пустое, хотя сервер вещь уже поставил.
-local waiting: { [string]: string } = {}
 local function fresh(i: number): Plot
 	local f = Instance.new("Folder")
 	f.Name = `Base{i}`
 	f.Parent = root
-	return { things = {}, folder = f, guard = nil, guardKey = "", prisoner = nil, prisonerKey = "", at = Places.plot(i) }
+	return { things = {}, folder = f, guard = nil, guardKey = "", prisoner = nil, prisonerKey = "", at = Places.plot(i), core = nil, coreKey = "" }
 end
 
 ------------------------------------------------------------------ живые: охранник, пленный
@@ -88,6 +77,39 @@ local function drop(p: any)
 	if p then
 		Puppet.destroy(p)
 	end
+end
+
+-- Ядро своей ИИ на полке. Облик — перекраска без текстуры.
+local function brain(p: Plot, ai: string?, skin: string)
+	local key = if ai then ai .. skin else ""
+	if key == p.coreKey then
+		return
+	end
+	p.coreKey = key
+	Body.drop(p.core)
+	p.core = nil
+	if not ai then
+		return
+	end
+	local m = Portrait.thing(Factions[ai].core)
+	for _, look in Goods.looks do
+		local colors = look.colors
+		if look.kind == "skin" and look.key == skin and colors then
+			for _, x in m:GetDescendants() do
+				if x:IsA("SurfaceAppearance") then
+					x:Destroy()
+				elseif x:IsA("MeshPart") and x.Material ~= Enum.Material.Neon then
+					x.TextureID, x.Color = "", Color3.fromHex(colors[1])
+					x.Material = if skin == "gold" or skin == "chrome" or skin == "war" then Enum.Material.Metal else Enum.Material.SmoothPlastic
+					x.Reflectance = if skin == "chrome" then 0.35 elseif skin == "gold" then 0.18 else 0
+				end
+			end
+		end
+	end
+	local b = Body.of(m)
+	Body.put(b, p.at * Places.core(3))
+	Body.show(b, p.folder)
+	p.core = b
 end
 
 function Base.sync()
@@ -112,13 +134,13 @@ function Base.sync()
 		local slots: { [string]: string } = if mine and State.me then State.me.base.slots else v.slots
 		local off = if mine and State.me then State.me.base.off or {} else {}
 		for slot, t in p.things do
-			if slots[slot] ~= t.id or (mine and waiting[slot]) then
+			if slots[slot] ~= t.id or (mine and Crate.waiting[slot]) then
 				Body.drop(t.body)
 				p.things[slot] = nil
 			end
 		end
 		for slot, id in slots do
-			if not p.things[slot] and not (mine and waiting[slot]) and Hardware.byId[id] and Places.parse(slot) then
+			if not p.things[slot] and not (mine and Crate.waiting[slot]) and Hardware.byId[id] and Places.parse(slot) then
 				erect(p, i, slot, id)
 			end
 			local t = p.things[slot]
@@ -126,6 +148,8 @@ function Base.sync()
 				t.off = off[slot] == true
 			end
 		end
+		-- пока игрок выбирает ИИ, на полке стоят все пять
+		brain(p, if mine and State.screen == "pick" then nil else v.ai, v.looks.skin or "own")
 		local g, c = v.guard or "", v.prisoner or ""
 		if g ~= p.guardKey then
 			drop(p.guard)
@@ -142,148 +166,16 @@ function Base.sync()
 	Mess.sync()
 end
 
-------------------------------------------------------------------- дрон и коробка
-type Drop = { slot: string, id: string, state: string, t: number, box: Body.Body, drone: Body.Body?, thing: Body.Body?, to: CFrame? }
-local crates: { Drop } = {}
-Base.onFly = function(_n: number) end -- коробка вылетела (+1) или упала (−1)
-Base.onBox = function(_at: Vector3?) end -- где лежит коробка: стрелка обучения и плашка «Открой»
-
-local function where(n: number): CFrame
-	return Places.plot(State.mine :: number) * Places.spot("drop") * CFrame.new((n - 1) * 3.4, 0, 0)
-end
-function Base.deliver(slot: string, id: string)
-	if not State.mine or not Hardware.byId[id] or not Places.parse(slot) then
-		return
-	end
-	waiting[slot] = id
-	Base.onFly(1)
-	local n = #crates + 1
-	local box, drone = prop({ "box_new" }), prop({ "drone" })
-	local s = (Places.parse(slot) :: any)
-	local it = Hardware.byId[id]
-	local to = Places.plot(State.mine) * Places.slot(s.floor, s.kind, s.n)
-	if it.kind == "decor" then
-		to = Places.mount(to, it.mount)
-	end
-	table.insert(crates, { slot = slot, id = id, state = "fly", t = 0, box = box, drone = drone, to = to })
-	Body.put(box, where(n) * CFrame.new(40, 60, -40))
-	Body.put(drone, where(n) * CFrame.new(40, 66, -40))
-	Body.show(box, root)
-	Body.show(drone, root)
-	State.play("drone")
-	Base.sync()
-end
-function Base.unbox()
-	local any = false
-	for i, c in crates do
-		if c.state == "wait" or c.state == "fall" then
-			c.state, c.t = "open", 0
-			any = true
-			local open = prop({ "box_new_open", "box_new" })
-			Body.put(open, where(i))
-			Body.show(open, root)
-			Body.drop(c.box)
-			c.box = open
-			c.thing = Body.of(Portrait.thing(c.id))
-			State.play("tear")
-		end
-	end
-	if any then
-		Base.onBox(nil)
-	end
-end
-function Base.pending(): number
-	local n = 0
-	for _, c in crates do
-		n += if c.state == "wait" then 1 else 0
-	end
-	return n
-end
-
-local function out(t: number): number -- мягкая остановка
-	return 1 - (1 - math.clamp(t, 0, 1)) ^ 3
-end
+--------------------------------------------------------------------- каждый кадр
 local function bounce(t: number): number -- 0 → 1 с отскоком
 	t = math.clamp(t, 0, 1)
 	return 1 - math.exp(-6 * t) * math.cos(t * 11)
 end
-local function fly(dt: number)
-	for n = #crates, 1, -1 do
-		local c = crates[n]
-		c.t += dt
-		local at = where(n)
-		if c.state == "fly" then
-			local k = out(c.t / 1.9)
-			local from = at * CFrame.new(40, 60, -40)
-			local pos = from.Position:Lerp((at * CFrame.new(0, 9, 0)).Position, k)
-			local lean = CFrame.Angles((1 - k) * 0.35, 0, (1 - k) * -0.2)
-			Body.put(c.box, CFrame.new(pos) * at.Rotation * lean)
-			if c.drone then
-				Body.put(c.drone, CFrame.new(pos + Vector3.new(0, 3.1 + math.sin(clock * 9) * 0.08, 0)) * at.Rotation * lean)
-			end
-			if c.t >= 1.9 then
-				c.state, c.t = "fall", 0
-			end
-		elseif c.state == "fall" then
-			local h = math.max(0, 9 - 60 * c.t * c.t)
-			Body.put(c.box, at * CFrame.new(0, h, 0))
-			if h == 0 then
-				c.state, c.t = "wait", 0
-				State.play("land")
-				Base.onFly(-1)
-				Mess.dust(at.Position)
-				Base.onBox(at.Position + Vector3.new(0, 3, 0))
-			end
-		elseif c.state == "wait" then
-			-- лёгкое подпрыгивание зовёт нажать
-			local k = math.max(0, math.sin(clock * 2.2 + n)) ^ 8
-			Body.put(c.box, at * CFrame.new(0, k * 0.5, 0) * CFrame.Angles(0, 0, math.sin(clock * 30) * 0.03 * k))
-			if c.t > 90 then
-				Base.unbox()
-			end
-		elseif c.state == "open" and c.thing and c.to then
-			local m, to = c.thing, c.to
-			if c.t < 0.35 then
-				if m.model.Parent == nil then
-					Body.show(m, root)
-				end
-				Body.put(m, at * CFrame.new(0, 1 + out(c.t / 0.35) * 3.4, 0) * CFrame.Angles(0, c.t * 6, 0), 0.25 + out(c.t / 0.35) * 0.45)
-			else
-				local k = math.clamp((c.t - 0.35) / 0.55, 0, 1)
-				local a, b = at * CFrame.new(0, 4.4, 0), to
-				local pos = a.Position:Lerp(b.Position, k) + Vector3.new(0, math.sin(k * math.pi) * 5, 0)
-				Body.put(m, CFrame.new(pos) * a.Rotation:Lerp(b.Rotation, k) * CFrame.Angles(0, (1 - k) * 7, 0), 0.7 + 0.3 * k)
-				if k >= 1 then
-					Body.drop(m)
-					Body.drop(c.box)
-					waiting[c.slot] = nil
-					table.remove(crates, n)
-					State.play("bolt")
-					Mess.dust(to.Position)
-					Base.sync()
-					Mess.flash(to.Position + to.LookVector * -2 + Vector3.new(0, 3, 0))
-				end
-			end
-		end
-		-- пустой дрон улетает
-		if c.drone and c.state ~= "fly" then
-			local d = c.drone
-			local k = c.t + (if c.state == "fall" then 0 else 0.4)
-			Body.put(d, at * CFrame.new(-k * k * 26, 12 + k * 10, -k * 12) * CFrame.Angles(0.2, 0, 0.3))
-			if k > 1.7 then
-				Body.drop(d)
-				c.drone = nil
-			end
-		end
-	end
-end
-
---------------------------------------------------------------------- каждый кадр
 local slow = 0
 function Base.step(dt: number)
 	clock += dt
 	slow += dt
-	fly(dt)
+	Crate.step(clock, dt)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local blink = slow > 0.18
 	if blink then
@@ -332,6 +224,10 @@ function Base.step(dt: number)
 			Puppet.step(p.prisoner, p.at * Places.spot("cage") * CFrame.new(0, 0.3, 0), dt)
 		end
 	end
+	local own = if State.mine then plots[State.mine] else nil
+	if own and own.core and Talk.kind then
+		Body.put(own.core, own.at * Places.core(3) * CFrame.new(0, Talk.nod, 0), 1 + Talk.nod * 0.5)
+	end
 	Mess.step(clock, dt)
 end
 
@@ -352,5 +248,7 @@ end
 function Base.tier(kind: string): number
 	return Economy.tier(kind, State.me.base.floors)
 end
+
+Crate.changed = Base.sync
 
 return Base

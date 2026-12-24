@@ -1,0 +1,150 @@
+--!strict
+-- Чертёж бойца: у каждого слова словаря есть своё тело, узлы и точки целы, ноги стоят на земле, вес в пределах.
+local Rigs = require("./Rigs") :: any
+local Rig = Rigs.load("src/shared/Rig")
+local Kit = Rigs.load("src/shared/data/Kit")
+local Looks = Rigs.load("src/shared/data/Looks")
+local Materials = Rigs.load("src/shared/Materials")
+local Nouns = Rigs.load("src/shared/data/Nouns")
+local Traits = Rigs.load("src/shared/data/Traits")
+
+local function finite(v: Vector3): boolean
+	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and v.Magnitude < 60
+end
+local function color(R: any, tagless: string): string
+	for _, p in R.pieces do
+		if p.part == tagless then
+			return "#" .. p.color:ToHex():lower()
+		end
+	end
+	return "нет " .. tagless
+end
+
+return function(t)
+	t.test("каждое слово словаря собирается: детали целы, узлы на месте", function()
+		for _, n in Nouns do
+			local f = Rigs.fighter(Nouns, n.id)
+			local R = Rig.build(f)
+			t.truthy(#R.pieces >= 8, `{n.id}: мало деталей`)
+			t.truthy(#R.pieces <= 90, `{n.id}: {#R.pieces} деталей`)
+			t.truthy(R.height > 0.7 and R.height < 4 and R.width > 0.3 and R.width < 4, `{n.id}: {R.height} × {R.width}`)
+			for _, p in R.pieces do
+				t.truthy(R.nodes[p.node] and finite(p.cf.Position) and finite(p.size) and p.size.X > 0 and p.size.Y > 0 and p.size.Z > 0, `{n.id}: {p.part}`)
+			end
+			for _, m in { "top", "face", "earL", "earR", "back", "chest", "waist", "tail", "body", "neck" } do
+				t.truthy(R.mounts[m], `{n.id}: нет точки {m}`)
+			end
+			for i, cf in Rig.rest(R) do
+				t.truthy(finite(cf.Position), `{n.id}: узел {R.nodes[i].name}`)
+			end
+			t.truthy(R.index.eyeR, `{n.id}: нет лица`)
+		end
+	end)
+
+	t.test("у тел есть слепленные детали, а не запасные шары", function()
+		for _, n in Nouns do
+			if n.plan ~= "thing" then
+				t.truthy(Looks.all[n.id], `нет вида {n.id}`)
+				local R = Rig.build(Rigs.fighter(Nouns, n.id))
+				for _, p in R.pieces do
+					t.truthy(p.shape == "mesh", `{n.id}: нет детали {p.part}`)
+				end
+			end
+		end
+	end)
+
+	t.test("вес: деталь тела до 3500, голова до 3700, боец до 36 тысяч треугольников", function()
+		for name, e in Kit do
+			t.truthy(e.tris <= (if name:sub(1, 3) == "hd_" then 3700 elseif name:sub(1, 3) == "th_" then 5000 else 3500), `{name}: {e.tris}`)
+		end
+		local worst, who = 0, ""
+		for _, n in Nouns do
+			local sum = 0
+			for _, p in Rig.build(Rigs.fighter(Nouns, n.id)).pieces do
+				sum += if Kit[p.part] then Kit[p.part].tris else 0
+			end
+			if sum > worst then
+				worst, who = sum, n.id
+			end
+		end
+		t.truthy(worst <= 36000, `{who}: {worst}`)
+	end)
+
+	t.test("нет детали в наборе — боец собирается из простых форм", function()
+		local saved = table.clone(Kit)
+		table.clear(Kit)
+		for _, id in { "рыцар", "кот", "холодильник", "змея", "танк", "дракон", "сов", "паук" } do
+			local R = Rig.build(Rigs.fighter(Nouns, id))
+			t.truthy(#R.pieces >= 8, id)
+			t.truthy(R.pieces[1].shape ~= "mesh")
+		end
+		for k, v in saved do
+			Kit[k] = v
+		end
+	end)
+
+	t.test("ступни на земле, кости ног не растягиваются", function()
+		for _, id in { "рыцар", "качок", "малыш", "горилл", "кот", "слон", "лошад", "утк", "дракон" } do
+			local R = Rig.build(Rigs.fighter(Nouns, id))
+			local F = Rig.pose(R, { stepL = { 20, 0, 0, 0, 0.3, 0.6 }, hip = { 0, 30, 0, 0, -0.2, 0.1 } })
+			local low = math.huge
+			for _, p in R.pieces do
+				if R.nodes[p.node].name:sub(1, 4) == "foot" then
+					local cf = Rig.rest(R)[p.node] * p.cf
+					low = math.min(low, cf.Y - p.size.Y / 2)
+				end
+			end
+			t.truthy(math.abs(low) < 0.09, `{id}: подошва на {low}`)
+			for _, l in R.legs do
+				local a, b = (F[l.knee].Position - F[l.hip].Position).Magnitude, (F[l.foot].Position - F[l.knee].Position).Magnitude
+				t.truthy(math.abs(a - l.a) < 0.01 and math.abs(b - l.b) < 0.02, `{id}: {a} {b}`)
+			end
+		end
+	end)
+
+	t.test("вещь в руке есть даже у того, у кого нет рук", function()
+		for _, id in { "рыцар", "кот", "орёл", "змея", "слиз", "акул", "танк", "холодильник", "слон" } do
+			local R = Rig.build(Rigs.fighter(Nouns, id .. "+sword"))
+			local found = false
+			for _, p in R.pieces do
+				found = found or p.part:match("^sword") ~= nil
+			end
+			t.truthy(found and R.mounts.hand, id)
+		end
+	end)
+
+	t.test("цвет: материал красит сам, но слово-цвет игрока сильнее", function()
+		local gold = Rig.build(Rigs.fighter(Nouns, "кот", "gold"))
+		t.eq(color(gold, "hd_cat"), "#" .. Materials.get("gold").color:sub(2))
+		t.eq(gold.pieces[1].mat, "Foil")
+		local f = Rigs.fighter(Nouns, "кот", "iron")
+		f.colors[1] = "#2f7de0"
+		t.eq(color(Rig.build(f), "hd_cat"), "#2f7de0")
+	end)
+
+	t.test("сбои вида: без головы, вверх головой, большая голова", function()
+		for _, id in { "рыцар", "кот", "холодильник", "танк" } do
+			for flag, v in { headless = "cone", flip = true, derp = true, headScale = 1.7, limp = true } :: { [string]: any } do
+				local f = Rigs.fighter(Nouns, id)
+				f[flag] = v
+				t.truthy(#Rig.build(f).pieces > 7, `{id} {flag}`)
+			end
+		end
+	end)
+
+	t.test("материалы: не меньше сорока, на двух языках, и все слова словаря известны", function()
+		t.truthy(#Materials.keys >= 40, tostring(#Materials.keys))
+		for word, key in { ["железный"] = "iron", ["Золотая"] = "gold", ["деревянный"] = "wood", ["ледяная"] = "ice", ["стеклянный"] = "glass", ["плюшевый"] = "plush", ["wooden"] = "wood", ["golden"] = "gold", ["lava"] = "lava" } :: { [string]: string } do
+			local m = Materials.get(word)
+			t.eq(m and m.key, key, word)
+		end
+		for _, x in Traits.all do
+			if x.mat then
+				t.truthy(Materials.get(x.mat), `материал {x.mat}`)
+			end
+		end
+		for _, w in { "кот", "ледокол", "собака", "банан" } do
+			t.truthy(w == "ледокол" or Materials.get(w) == nil, w)
+		end
+	end)
+end

@@ -14,13 +14,13 @@ return {
 	late = 1.5, lateFrom = 6, last = 8, -- множитель урона с шестой стычки, последняя стычка
 	legend = { win = 12, draw = 16, lose = 8, scene = 2.5, again = 1.2 },
 	plus = 3, plusCost = 3, -- вещь, материал и приём: прибавка к одному приказу и её цена в здоровье
-	why = { link = 0.1, el = 0.07, mat = 0.05, cond = 0.05, cap = 0.15, more = 0.25 },
+	why = { link = 0.1, loose = 0.06, el = 0.06, mat = 0.04, cond = 0.04, cap = 0.12, more = 0.2 },
 	guess = 0.95, guessGlitch = 0.1, -- тело не узнали
 	fresh = 20, short = 10, -- шкала на старте: новое тело, промпт до трёх слов
 	glitch = { base = 0.3, low = 0.15, high = 0.45, bad = 0.6, common = 0.1 },
 	fix = 10, luck = 10, -- шкала: «Исправь!» и сопернику за чужой счастливый сбой
-	patch = { shield = 14, heal = 12, strike = 11, grow = 1.2, speed = 1.3, help = 0.5, hat = 6, again = 0.7 },
-	ai = { gpdWin = 1.04, gpdGlitch = 0.06, clawJail = 0.05, deepSlow = 0.5, deepFast = 1.2, gemHp = 4, gemHalf = 0.5, grokGood = 0.6, grokGlitch = 0.06 },
+	patch = { shield = 13, heal = 12, strike = 11, grow = 1.2, speed = 1.7, rush = 15, help = 0.5, element = 8, hat = 8, again = 0.7 },
+	ai = { gpdWin = 1.04, gpdGlitch = 0.06, clawJail = 0.05, deepSlow = 0.5, deepFast = 1.2, gemHp = 4, gemHalf = 0.75, grokGood = 0.6, grokGlitch = 0.06 },
 	time = { clash = 4, open = 1.2, close = 3, slow = 2.5, glitch = 2, patch = 6, over = 3 }, -- slow: окно приказа у новичка
 	elements = {
 		normal = { "обычный", "#f3e9d6", "plain" }, fire = { "огонь", "#ff6a2b", "fire" }, water = { "вода", "#2f9bff", "water" }, ice = { "лёд", "#a5e8ff", "ice" },

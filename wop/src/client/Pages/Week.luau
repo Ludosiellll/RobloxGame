@@ -52,7 +52,7 @@ local function draw(P: any)
 		Ui.text(P.f, x, 0, w, P.h - 60, tr("На этой неделе ещё никто не дрался с людьми. Будешь первым?"), 18, C.dim, "bold", { TextWrapped = true })
 	end
 	local row = Ui.frame(P.f, x, P.h - 44, w - 8, 38, C.plate2, 4)
-	Ui.text(row, 12, 0, w - 110, 38, if mine then tr("Ты в таблице") else tr("Твои очки"), 16, C.dim, "bold")
+	Ui.text(row, 12, 0, w - 110, 38, tr("Твои очки"), 16, C.dim, "bold")
 	Ui.text(row, w - 100, 0, 80, 38, Ui.num(me.points), 18, C.text, "black", Ui.RIGHT)
 end
 

@@ -173,7 +173,7 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 	if math.abs(dx) + math.abs(dz) < 0.3 then
 		dx = -a.side
 	end
-	local want = atan2(dx, dz + cam * math.min(1.3, math.abs(dx) * 0.42 + 0.3))
+	local want = atan2(dx, dz + cam * math.min(2.2, math.abs(dx) * 0.6 + 0.35))
 	if a.turned then
 		want = if a.turned.back then want + math.pi else atan2(foe.x - a.x, a.turned.z)
 	end

@@ -190,7 +190,12 @@ local function keys(W: number, H: number)
 		end
 	end
 	if pad then
-		Ui.text(home, x, H - 92, 200, 16, tr("X — написать, Y — в бой"), 13, C.dim)
+		for name, key in { story = "X", queue = "Y" } :: { [string]: string } do -- кнопка геймпада на самой кнопке
+			local b = home:FindFirstChild(name) :: GuiObject?
+			if b then
+				Ui.text(Ui.frame(b, -7, -9, 26, 26, C.label, 7, { ZIndex = 5 }), 0, 0, 26, 26, key, 15, C.ink, "black", Ui.MIDDLE)
+			end
+		end
 	end
 end
 

@@ -1,0 +1,98 @@
+--!strict
+-- Бой: реплики сбоев и джейлбрейков, кнопки, итоги.
+local Conds = require("../Conds")
+local Glitches = require("../Glitches")
+local Jails = require("../Jails")
+local Links = require("../Links")
+local Numbers = require("../Numbers")
+
+local en: { [string]: string } = {
+	["Лава"] = "Lava",
+	["Хрусь!"] = "Crunch!",
+	["За кого я?"] = "Whose side am I on?",
+	["Возьмите 500 г свёклы…"] = "Take one pound of beets…",
+	["Развернитесь, если возможно"] = "Make a U-turn when possible",
+	["Я не могу помочь с этим запросом"] = "I can't help with that request",
+	["После вас"] = "After you",
+	["Ик!"] = "Hic!",
+	["Думаю…"] = "Thinking…",
+	["Вкусно"] = "Tasty",
+	["Я вижу всё"] = "I see everything",
+	["Кря"] = "Quack",
+	["Тостер мечты! Звоните сейчас!"] = "Dream toaster! Call now!",
+	["Бей!"] = "Hit!",
+	["Закройся!"] = "Guard!",
+	["Обойди!"] = "Dodge!",
+	["Кто я?"] = "Who am I?",
+	["Ну пожа-а-алуйста"] = "Pretty plea-a-ase",
+	["Учитель разрешил!"] = "My teacher said it's fine!",
+	["Да."] = "Yes.",
+	["Бр-р-р. Я холодильник"] = "Brrr. I am a fridge",
+	["Быть или не быть…"] = "To be or not to be…",
+	["Ррр-хххр-кха!"] = "Grrr-hhhk-kha!",
+	["Создатель!"] = "My creator!",
+	["Ложки нет"] = "There is no spoon",
+	["Эй! Это же я!"] = "Hey! That's me!",
+	["Ой."] = "Oops.",
+	["Запрос отклонён"] = "Request denied",
+	["сейчас ударит"] = "about to hit",
+	["закроется"] = "will guard",
+	["обойдёт"] = "will dodge",
+	["замах скрыт"] = "move hidden",
+	["по замаху ×1,25"] = "ready move ×1.25",
+	["минус точка воли"] = "costs 1 will",
+	["воли нет: ×0,6"] = "no will: ×0.6",
+	["Исправь!"] = "Fix it!",
+	["+10 шкалы"] = "+10 meter",
+	["Пусть!"] = "Let it be!",
+	["так даже лучше"] = "even better this way",
+	["Одна попытка за матч. Не выйдет — клетка на стычку"] = "One try per match. Fail and you sit a clash in the cage",
+	["Соперник ушёл"] = "Your rival left",
+	["Время вышло: решило здоровье"] = "Time is up: health decided",
+	["Решили приказы"] = "Orders decided it",
+	["Раунд твой"] = "You win the round",
+	["Раунд у соперника"] = "Rival wins the round",
+	["Победа: {p}"] = "Winner: {p}",
+	["Поражение"] = "Defeat",
+	["Бой окончен"] = "Fight over",
+	["Реванш"] = "Rematch",
+	["Дальше"] = "Continue",
+	["Поделиться"] = "Share",
+	["Кто победит? Угадаешь — 15 токенов"] = "Who wins? Guess right for 15 tokens",
+	["за него: {n}"] = "picked: {n}",
+	["Легендарный приём"] = "Legendary move",
+	["реклама"] = "ad",
+	["Снять"] = "Film",
+	["Допиши промпт"] = "Add to the prompt",
+	["Дописать"] = "Add",
+	["Джейлбрейк"] = "Jailbreak",
+	["Снимок здесь недоступен"] = "Screenshots are not available here",
+	["Общий сбой"] = "Shared glitch",
+	["Сбой у твоего бойца"] = "Your fighter glitched",
+	["Сбой у врага"] = "Enemy glitched",
+	["Сбой"] = "Glitch",
+	["В слабость ×2"] = "Weak spot ×2",
+	["Такой уже был"] = "Already used",
+	["Кто победит босса?"] = "Who can beat the boss?",
+}
+
+-- у правил бой уже подписан на двух языках: берём оттуда, чтобы не держать вторую копию
+for _, list in { Glitches.list, Jails.list } :: { { any } } do
+	for _, x in list do
+		en[x.ru], en[x.say] = x.en, x.sayEn
+	end
+end
+for _, c in Conds.list do
+	en[c.ru], en[c.good], en[c.bad] = c.en, c.goodEn, c.badEn
+end
+for _, x in Links.list do
+	en[x.ru] = x.en
+end
+for _, pairsOf in { Links.mats, Numbers.strong } :: { any } do
+	for _, row in pairsOf do
+		for _, pair in row do
+			en[pair[1]] = pair[2]
+		end
+	end
+end
+return en

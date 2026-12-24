@@ -13,7 +13,7 @@ local Clash = {}
 
 -- во сколько раз сильнее всё, что делает боец: телосложение, причины, рост, фракция сюда не входит
 local function might(F: F, me: Who): number
-	local k = (100 / me.f.build) * (1 + math.max(me.adv, 0)) * me.f.even * me.grow * me.power * (if me.f.guess then N.guess else 1)
+	local k = (100 / me.f.build) * (1 + me.adv) * me.f.even * me.grow * me.power * (if me.f.guess then N.guess else 1)
 	return k * (if F.clash >= N.lateFrom then N.late else 1)
 end
 
@@ -91,6 +91,9 @@ function Clash.plan(F: F, me: Who, want: Order?): (Order, number, boolean)
 		for _, g in State.glitches(F, F.who[3 - me.i]) do
 			k *= g.eye or 1
 		end
+	end
+	if held(F, me, "oneword") then
+		k = 0.6
 	end
 	return order, k, spend
 end

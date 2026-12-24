@@ -48,6 +48,15 @@ return function(scene: string, x: any)
 	patch["src/server/Stock.luau"] = function(text: string): string
 		return (text:gsub("pcall%(InsertService%.LoadAsset, InsertService, info%.id%)", "pcall(fake, info)"):gsub("function Stock%.load%(%)", FAKE .. "function Stock.load()", 1))
 	end
+	-- клавиатура телефона: занимает нижнюю половину
+	local typing = false
+	local _, IG = (require("../../../roblox/tests/engine/Instances") :: any).class("UserInputService")
+	IG.OnScreenKeyboardVisible = function()
+		return typing
+	end
+	IG.OnScreenKeyboardPosition = function()
+		return x.Data.v2(0, x.view.Y * 0.47)
+	end
 	local e = x.Stage.new({ published = true, owns = {}, patch = patch })
 	local function ago(s: number): number
 		return math.floor(e:serverTime() + s)
@@ -222,6 +231,33 @@ return function(scene: string, x: any)
 		home(d)
 		page(d, "night", nil, nil, "night0")
 		page(d, "train", nil, nil, "train0")
+	elseif scene == "talk" then
+		save(1, { credits = { bossword = 1, bossback = 2, rain = 1 } })
+		local c = join("Den", 1)
+		home(c)
+		client(c, function(need)
+			need("State").version += 0
+		end)
+		e:run(2.6)
+		x.shoot(c, "talk")
+		client(c, function(need)
+			local S = need("State")
+			S.yard = { phase = "boss", till = S.now() + 200, rain = { text = if en then "pickle" else "огурец", nick = "Kira", till = S.now() + 50 }, boss = { key = "captcha", name = "Капча", hp = 300, max = 500, weak = "Боится огня", round = 2, state = "fight", till = S.now() + 9, fighters = {}, down = { 1 }, word = nil } }
+			S.me.busy = "boss"
+			S.changed()
+		end)
+		e:run(0.6)
+		x.shoot(c, "bossdown")
+	elseif scene == "room" then -- верстак вблизи: ядро ИИ, доска, предмет с плашкой
+		save(1)
+		local c = join("Den", 1)
+		home(c)
+		client(c, function(need)
+			local at = x.need(c, "Places").plot(need("State").mine)
+			eye(c, (at * CF.new(-1, 7.6, -3)).Position, (at * CF.new(-11, 6, -1.5)).Position)
+		end)
+		e:run(2)
+		x.shoot(c, "room")
 	elseif scene == "keys" then -- экранная клавиатура открыта
 		save(1)
 		local c = join("Den", 1)
@@ -230,12 +266,7 @@ return function(scene: string, x: any)
 		wait(c, "prompt", 14)
 		e:run(1)
 		x.shoot(c, "write")
-		client(c, function(need)
-			local P = need("Prompt")
-			local U_ = need("Ui")
-			P.board = x.view.Y * 0.5
-			local _ = U_
-		end)
+		typing = true
 		c:type(has(c, "prompt"), if en then "huge ice bear" else "огромный ледяной медведь")
 		e:run(0.6)
 		x.shoot(c, "board")

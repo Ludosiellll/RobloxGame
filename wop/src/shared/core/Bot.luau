@@ -16,7 +16,7 @@ local function guess(F: State.F, foe: State.Who, skill: number): { [string]: num
 	local told = F.ask[foe.i].order
 	local h = if skill >= 0.4 then foe.habit else { 0.35, 0.2, 0, 0.45 }
 	local sum = h[1] + h[2] + h[3] + h[4]
-	local q = {}
+	local q: { [string]: number } = {}
 	for _, o in ORDERS do
 		q[o] = h[4] / 3
 	end

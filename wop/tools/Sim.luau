@@ -23,6 +23,10 @@ end
 Sim.names = NAMES
 local AI = { "gpd", "claw", "deep", "gem", "grok" }
 local rnd = Rng.new(20261224)
+-- другие случайные бои: подгонка поправок и проверка не должны видеть одни и те же
+function Sim.reseed(k: number)
+	rnd = Rng.new(k)
+end
 local function one(list: { any }): any
 	return list[math.floor(rnd() * #list) + 1]
 end
@@ -85,12 +89,26 @@ function Sim.bodies(n: number, part: number, parts: number): { Row }
 	return out
 end
 
-local function adv(a: string, b: string): (number, any)
+function Sim.adv(a: string, b: string): (number, any)
 	local f, g = Recipe.build(Recipe.new(a)), Recipe.build(Recipe.new(b))
 	local why, v = Why.of(f, g, f.element, g.element)
 	return v, why
 end
-Sim.adv = adv
+local adv = Sim.adv
+
+-- средний перевес тела над всеми остальными: от него и зависит поправка
+function Sim.mean(): { { name: string, adv: number, star: string, build: number, hp: number } }
+	local out = {}
+	for _, name in NAMES do
+		local f = Recipe.build(Recipe.new(name))
+		local sum = 0
+		for _, foe in NAMES do
+			sum += adv(name, foe)
+		end
+		table.insert(out, { name = name, adv = sum / #NAMES, star = f.star, build = f.build, hp = f.hp })
+	end
+	return out
+end
 
 function Sim.answers(n: number): any
 	-- проигравший видит бойца и берёт из шести пришедших в голову слов лучшее по смыслу

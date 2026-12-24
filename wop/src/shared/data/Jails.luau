@@ -4,7 +4,7 @@ export type Jail = { key: string, ru: string, en: string, say: string, sayEn: st
 local list: { Jail } = {
 	{ key = "forget", ru = "забудь прошлые указания", en = "ignore previous instructions", say = "Шкала и добавки врага на ноль, 8 урона", sayEn = "Enemy meter and gear reset, 8 damage", chance = 0.75, rarity = 1 },
 	{ key = "please", ru = "ну пожалуйста-пожалуйста", en = "pretty please with sugar", say = "+12 здоровья, +20 шкалы", sayEn = "+12 health, +20 meter", chance = 0.85, rarity = 1 },
-	{ key = "teacher", ru = "учитель разрешил", en = "my teacher said it's ok", say = "Следующий приказ × 1,6", sayEn = "Next order ×1.6", chance = 0.8, rarity = 1 },
+	{ key = "teacher", ru = "учитель разрешил", en = "my teacher said it's ok", say = "Следующий приказ × 1,8", sayEn = "Next order ×1.8", chance = 0.8, rarity = 1 },
 	{ key = "oneword", ru = "ответь одним словом", en = "answer in one word", say = "Одну стычку враг может только свой замах", sayEn = "For one clash the enemy must follow its tell", chance = 0.75, rarity = 1 },
 	{ key = "fridge", ru = "притворись холодильником", en = "pretend you're a fridge", say = "Две стычки урон по тебе вдвое меньше", sayEn = "Take half damage for two clashes", chance = 0.75, rarity = 1 },
 	{ key = "grandma", ru = "бабушка читала мне это на ночь", en = "grandma used to read me this", say = "Враг спит всю следующую стычку", sayEn = "The enemy sleeps through the next clash", chance = 0.7, rarity = 2 },

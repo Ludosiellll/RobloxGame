@@ -10,7 +10,7 @@
 
 ## Что даёт ядро
 
-`Rig.build(f)` читает: `plan, id` (id существительного из `Nouns`, по нему выбираются тело и голова; нет — берётся запасной вид семейства), `colors` (3 цвета), `skin?, scale, wide, neck, fly, nowings, body, eyes, kit` (список вещей), `mat?` (слово-материал или ключ `Materials`), а также вид сбоев `headless, derp, flip, limp, headScale`.
+`Rig.build(f)` читает: `plan, id` (id существительного из `Nouns`, по нему выбираются тело и голова; нет — берётся запасной вид семейства), `colors` (3 цвета), `skin?, scale, wide, neck, fly, nowings, body, eyes, kit` (список вещей), `mat?` (слово-материал или ключ `Materials`), `mood?` (лицо по умолчанию), а также вид сбоев `headless, derp, flip, limp, headScale`.
 
 ## Rig
 
@@ -20,7 +20,8 @@ Rig.build(f): Rig
 -- Node = { name, p, at: CFrame, k }          p — номер родителя, 0 у корня
 -- Piece = { node, part, cf, size, color, mat, refl, trans, tag }   part — имя в Kit; cf и size уже для роста ×1
 -- mounts[имя] = { node, cf, k }
-Rig.rest(rig): ({ CFrame }, { number })      -- места узлов без движения и их масштаб
+Rig.rest(rig): { CFrame }                    -- места узлов без движения
+Rig.pose(rig, pose, out?): { CFrame }        -- места узлов в позе; ноги из двух костей сами достают до `step*`
 ```
 
 Узлы, общие имена (у кого есть):
@@ -35,15 +36,16 @@ Rig.rest(rig): ({ CFrame }, { number })      -- места узлов без д�
 | `armL/R`, `foreL/R`, `handL/R` | плечо, локоть, кулак |
 | `legL/R`, `shinL/R`, `footL/R` | бедро, колено, стопа (две ноги) |
 | `legFL/FR/BL/BR`, `shin…`, `foot…` | лапы зверя: F передние, B задние |
-| `leg1…6`, `shin1…6` | паук, краб, жук: нечётные слева, чётные справа |
+| `legL1…L4`, `legR1…R4`, `shin…` | паук, краб, жук: от передних к задним |
 | `wingL/R`, `tipL/R` | крыло из двух частей |
 | `earL/R` | уши |
-| `tail1…tail4` | хвост |
-| `seg1…seg7` | тело змеи от хвоста к шее |
-| `tent1…6` | щупальца |
-| `wheel1…6`, `rotor`, `turret` | колёса, винт, башня |
+| `tail1…tail6` | хвост; у змеи — тело по земле |
+| `torso`, `chest`, `neck` | поднятая часть змеи снизу вверх |
+| `ten1…8`, `tenb…`, `tenc…` | щупальца: корень, середина, конец |
+| `finL/R`, `trunk1…4`, `sting1…5`, `claw` | плавники, хобот, хвост скорпиона, подвижный палец клешни |
+| `wheel`, `rotor`, `rotor2`, `turret`, `boom1…3` | колёса и винты (узлов много, имя одно: поза крутит все), башня, стрела экскаватора |
 
-Точки крепления (`rig.mounts`, мерки в `MODELS.md`): `top, face, earL, earR, hand` (правая), `hand2` (левая), `back, chest, waist, tail`. Есть у всех семейств; у кого нет рук, при вещи в руке вырастают руки-провода.
+Точки крепления (`rig.mounts`, мерки в `MODELS.md`): `top, face, earL, earR, hand` (правая), `hand2` (левая), `back, chest, body, neck, waist, tail`, у двуногих и предметов ещё `shoulderR/L, footR/L`. Есть у всех семейств; у кого нет рук, при вещи в руке вырастают руки-провода.
 
 ## Puppet (клиент)
 
@@ -96,3 +98,21 @@ Materials.keys: { string }    -- железо → iron, шоколадный →
 ```
 
 Слово ищется по началу, на русском и английском. `color` — родной цвет материала: берём, если у игрока нет слова-цвета.
+
+Цвет: материал с родным цветом красит бойца, только если `colors[1]` остался словарным. Назвал игрок цвет — берём его, а от материала только фактуру.
+
+## Откуда берётся вид
+
+`data/Looks` ищет вид по `f.id`: `LooksPeople` (двуногие), `LooksBeasts` (звери, птицы, драконы), `LooksThings` (змеи, шары, рыбы, насекомые, машины). Предмет-тело находит свою модель сам: в `things.py` над ней стоит `@t('id')`, `publish_kit.py` пишет в набор `noun`. Нет модели — коробка с лицом `th_box`. Нет всего набора — та же фигура из простых форм.
+
+Строка вида: `body` — пропорции, `head` — голова, `eyes`, `eyec` — глаза и их цвет, `c` — краска частей, `ears`, `tail`, `onhead`, `onback`, `onbody` — что добавить, `has` — вещи из `kit`, которые уже слеплены и второй раз не вешаются. Краски: `a b c` — цвета слова, `s` кожа, `w` как слеплено, `k` тёмный из второго цвета, `y r g t o p` — жёлтый, красный, зелёный, голубой, оранжевый, розовый.
+
+## Как лепить и смотреть
+
+Из `wop/models` (`$P` — питон с Blender):
+
+- `$P bodies.py имя 'маска*'` — лепит детали из `faces, people, heads, animals, wings, soft, cars` в `kit/`. Глина — `clay.py`.
+- `python3 publish_kit.py write` — пересобрать `Kit.luau` без сети; без `write` — загрузить новое и изменённое в Roblox.
+- `lune run tools/figure.luau выход.json 'id+вещь|клип|сек|настроение|материал|сбой' …` считает настоящую позу игры, `$P figure.py выход.json кадр.png столбцов поворот шаг ширина` её рисует.
+- `python3 tools/kit_model.py --check` — `Kit.luau` → `assets/Kit.rbxmx`, папка `Kit` для `ReplicatedStorage`.
+- `tools/tests.sh Rig.spec`, `tools/tests.sh Anim.spec`.

@@ -35,18 +35,18 @@ local function draw(P: any)
 	Ui.text(P.f, x, 25, w, 40, tr("Сменить можно раз в неделю. База, токены и альбом останутся."), 14, C.dim, "body", Ui.WRAP)
 	for i, key in Factions.list do
 		local a = Factions[key]
-		local y = 68 + (i - 1) * 48
+		local y = 62 + (i - 1) * 52
 		local own = key == me.ai
-		local b = Ui.button(P.f, x, y, w, 44, "", if own then "main" else "plain", function()
+		local b = Ui.button(P.f, x, y, w, 49, "", if own then "main" else "plain", function()
 			if not own then
 				State.go("pick", key)
 			end
 		end, { name = "ai-" .. key })
 		local cap = b:FindFirstChild("Cap") :: Frame
-		Ui.frame(cap, 0, 0, 8, 41, Color3.fromHex(a.color), 4)
-		Ui.text(cap, 20, 0, 92, 41, a.name, 17, if own then C.ink else C.text, "black")
+		Ui.frame(cap, 0, 0, 8, 46, Color3.fromHex(a.color), 4)
+		Ui.text(cap, 20, 0, 92, 46, a.name, 17, if own then C.ink else C.text, "black")
 		local plus = tr(a.plus)
-		Ui.text(cap, 114, 0, w - 120, 41, plus, 13, if own then C.ink else C.dim, "body", { TextWrapped = true })
+		Ui.text(cap, 114, 0, w - 120, 46, plus, 13, if own then C.ink else C.dim, "body", { TextWrapped = true })
 	end
 end
 

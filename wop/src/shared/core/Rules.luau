@@ -115,10 +115,11 @@ function Rules.fighter(raw: any): Fighter
 	f.hp = N.hp * build / 100 - f.cost
 	local t = f.tags
 	t[el] = true
-	t.flying = t.flying or f.fly
-	t.small = t.small or f.scale <= 0.8
-	t.giant = t.giant or f.scale >= 1.35
-	t.heavy = t.heavy or f.scale >= 1.25
+	-- метка есть или её нет: false в таблице связи приняли бы за метку
+	t.flying = if t.flying or f.fly then true else nil :: any
+	t.small = if t.small or f.scale <= 0.8 then true else nil :: any
+	t.giant = if t.giant or f.scale >= 1.35 then true else nil :: any
+	t.heavy = if t.heavy or f.scale >= 1.25 then true else nil :: any
 	if FAR[moves.hit.kind] or FAR[moves.dodge.kind] and FAR[moves.guard.kind] then
 		t.shooter = true
 	else

@@ -76,6 +76,8 @@ function State.hurt(F: F, me: Who, d: number, t: number, v: any, safe: boolean?)
 	end
 	if safe then
 		d = math.min(d, math.max(0, me.hp - 1))
+	elseif me.hp - d < 1 then -- на полоске ноль — значит, упал
+		d = me.hp
 	end
 	me.hp = State.round(me.hp - d)
 	me.lost += d

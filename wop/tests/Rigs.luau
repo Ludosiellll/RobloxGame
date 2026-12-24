@@ -5,6 +5,7 @@ local luau = require("@lune/luau") :: any
 local roblox = require("@lune/roblox") :: any
 local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Rigs%.?l?u?a?u?$", ""))
 local done: { [string]: any } = {}
+local extra: { [string]: any } = {} -- подмены для тестов: game, Instance…
 
 local function load(path: string): any
 	if done[path] then
@@ -26,6 +27,9 @@ local function load(path: string): any
 			return load(table.concat(out, "/"))
 		end,
 	}, { __index = getfenv(0) :: any })
+	for k, v in extra do
+		rawset(env :: any, k, v)
+	end
 	local code = luau.compile(fs.readFile(root .. path .. ".luau"), { optimizationLevel = 1, debugLevel = 1 })
 	done[path] = luau.load(code, { debugName = path, environment = env })()
 	return done[path]
@@ -52,4 +56,4 @@ local function fighter(nouns: { any }, id: string, mat: string?): any
 	error("нет в словаре: " .. id)
 end
 
-return { fighter = fighter, load = load, root = root, roblox = roblox }
+return { extra = extra, fighter = fighter, load = load, root = root, roblox = roblox }

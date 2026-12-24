@@ -90,8 +90,8 @@ def render(names,w=960,h=540,spp=28):
     e[0].position=.1; e.new(.2); e.new(.36); e[-1].position=.8
     sun=bpy.data.lights.new('sun','SUN'); so=bpy.data.objects.new('sun',sun); sc.collection.objects.link(so); sun.angle=.03; ls=[]
     for (k,c,b,r,a),M in lights:
-        L=bpy.data.lights.new('l','SPOT' if k=='SpotLight' else 'POINT'); L.color=lin(c); L.energy=b*r*r*(1.1 if k=='SpotLight' else .55); L.shadow_soft_size=.6
-        if k=='SpotLight': L.spot_size=math.radians(a); L.spot_blend=.6; L.energy*=4
+        L=bpy.data.lights.new('l','SPOT' if k=='SpotLight' else 'POINT'); L.color=lin(c); L.energy=b*r*r*(.44 if k=='SpotLight' else .55); L.shadow_soft_size=.6
+        if k=='SpotLight': L.spot_size=math.radians(a); L.spot_blend=.6
         o=bpy.data.objects.new('l',L); o.matrix_world=C@M; o.scale=(1,1,1); sc.collection.objects.link(o); ls.append((L,L.energy))
     cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co; cam.clip_end=3000
     P=lambda p:Vector((p[0],-p[2],p[1]))
@@ -103,7 +103,7 @@ def render(names,w=960,h=540,spp=28):
         for q in fogs: q.inputs[0].default_value=fc+(1,); q.inputs[1].default_value=.35 if night else .75
         sun.energy=.35 if night else 2.2; sun.color=lin('9db4ff' if night else 'ffb27a'); so.rotation_euler=(math.radians(74),0,math.radians(-62)) if not night else (math.radians(40),0,math.radians(30))
         for L,en in ls: L.energy=en*(1.25 if night else .85)
-        sc.view_settings.exposure=.9 if night else .35; sc.render.filepath=f'{OUT}/world_{n}.png'; bpy.ops.render.render(write_still=True); print('кадр',n,flush=True)
+        sc.view_settings.exposure=.9 if night else .6; sc.render.filepath=f'{OUT}/world_{n}.png'; bpy.ops.render.render(write_still=True); print('кадр',n,flush=True)
 if __name__=='__main__':
     if sys.argv[1:2]==['dump']: dump()
     elif sys.argv[1:2]==['render']: render(sys.argv[2:] or list(VIEWS))

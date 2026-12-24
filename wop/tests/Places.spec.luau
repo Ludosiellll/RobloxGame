@@ -136,7 +136,9 @@ return function(t: any)
 			if next(Props) then
 				t.truthy(m, `нет модели {it.model}`)
 				local s = SIZE[it.kind]
-				t.truthy(m.size.X <= s[1] + 0.9 and (m.size.Z <= s[2] + 0.5 or it.mount == "rug") and m.size.Y <= 9.6, `{it.model} велика: {m.size}`)
+				local back, front, side = m.size.Z / 2 - m.at.Z, m.size.Z / 2 + m.at.Z, m.size.X / 2 + math.abs(m.at.X)
+				t.truthy(it.mount == "rug" or side <= s[1] / 2 + 0.65 and back <= 1.75 and front <= 2.45, `{it.model} не на месте: сзади {back}, спереди {front}, вбок {side}`)
+				t.truthy(m.size.Y <= 9.6, it.model)
 			end
 		end
 	end)

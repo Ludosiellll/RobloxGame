@@ -1,7 +1,8 @@
 --!strict
 -- Ринг для проверок и съёмки: весь клиентский бой на поддельном движке, а вместо сервера — свой ведущий с тем же Fight.
--- r = Ring.new(o); r.fight({ a, b, orders, glitch, seed }) → m; r.run(сек, каждый_кадр)
+-- r = Ring.new(o); r.fight({ a, b, orders, force, seed }) → m; r.run(сек, каждый_кадр)
 local fs = require("@lune/fs") :: any
+local process = require("@lune/process") :: any
 local Fight = require("../src/shared/core/Fight") :: any
 local Recipe = require("../src/shared/Recipe") :: any
 local Stage = require("./Stage") :: any
@@ -16,18 +17,20 @@ local RunService = game:GetService("RunService")
 State.user, State.screen = 1, "fight"
 State.me = { ready = true, ai = "gpd", busy = nil, lang = State.lang }
 local mods, all = {}, { State = State, played = {}, warned = {} }
+all.Play = require("./Fight/Play")
 _G.T = all
 Net.get("Match").OnClientEvent:Connect(function(k, a, b)
 	if k == "stage" then State.stages[a.id] = a elseif k == "close" then State.stages[a] = nil end
 end)
 Net.get("World").OnClientEvent:Connect(function(k, a) if k == "yard" then State.yard = a end end)
-State.sound = function(name) all.played[name] = (all.played[name] or 0) + 1 end
+all.State = State
 for _, name in { "Sound", "Fx", "Camera", "Arena", "FightUi", "Crowd", "Raid" } do
 	local m = require(script.Parent:FindFirstChild(name))
 	all[name] = m
 	if m.start then m.start() end
 	if m.step then table.insert(mods, m) end
 end
+State.sound = function(name) all.played[name] = (all.played[name] or 0) + 1 end
 all.Puppet = require("./Puppet")
 all.Prompt, all.Ui = require("./Prompt"), require("./Ui")
 all.ready = true
@@ -52,14 +55,33 @@ local function ready(r: any)
 	end
 end
 
+local FAKE = [[
+local function fake(info: any): Model
+	local m = Instance.new("Model")
+	for name, d in info.parts do
+		local p = Instance.new("MeshPart")
+		p.Name, p.Size, p.CFrame = name, d.size, FLIP * CFrame.new(d.at)
+		p:SetAttribute("Glb", info.name .. "/" .. name)
+		p.Parent = m
+	end
+	return m
+end
+]]
 function Ring.new(o: any?): any
 	local opt = o or {}
 	local patch: any = {
 		["src/client/Main.client.luau"] = function() return MAIN end,
 		["src/server/Main.server.luau"] = function() return 'require("@game/ReplicatedStorage/Shared/Net").start()' end,
 	}
-	if not fs.isFile(root .. "src/client/Puppet.luau") and opt.puppet then
-		patch["src/client/Puppet.luau"] = function() return fs.readFile(opt.puppet) end
+	if opt.world then -- крыша и базы из запечённых моделей: папка U, как у tools/shots
+		local U = process.env.U
+		patch["src/shared/data/Props.luau"] = function() return fs.readFile(U .. "/props.luau") end
+		patch["src/server/Stock.luau"] = function(text) return (text:gsub("pcall%(InsertService%.LoadAsset, InsertService, info%.id%)", "pcall(fake, info)"):gsub("function Stock%.load%(%)", FAKE .. "function Stock.load()", 1)) end
+		patch["src/server/Main.server.luau"] = function() return 'require("@game/ReplicatedStorage/Shared/Net").start()\nrequire("./World").start()' end
+	end
+	local puppet = opt.puppet or process.env.PUPPET
+	if not fs.isFile(root .. "src/client/Puppet.luau") and puppet then
+		patch["src/client/Puppet.luau"] = function() return fs.readFile(puppet) end
 	end
 	for path, fn in opt.patch or {} do
 		patch[path] = fn
@@ -67,10 +89,21 @@ function Ring.new(o: any?): any
 	local e = Stage.new({ patch = patch, fps = opt.fps or 30 })
 	local c = e:join({ name = "Player", id = 1, touch = opt.touch ~= false, viewport = Data.v2(opt.w or 844, opt.h or 390), locale = opt.locale or "ru-ru", ping = 20, loss = 0, loadTime = 0.1 })
 	local r: any = { e = e, c = c, todo = {}, stages = {}, id = 0, sent = {} }
+	local held: ((...any) -> ())? = nil
+	function r.hold(fn: any) -- письма боя уходят в fn, а не клиенту
+		held = fn
+	end
 	local function tell(channel: string, ...: any)
+		if held then
+			held(channel, ...)
+			return
+		end
 		(e.server:service("ReplicatedStorage").proxy.Net :: any)[channel]:FireAllClients(...)
 	end
-	r.tell = tell
+	r.tell = tell;
+	(e.server:service("ReplicatedStorage").proxy.Net :: any).Do.OnServerEvent:Connect(function(_p: any, ...: any)
+		table.insert(r.sent, { ... })
+	end)
 	function r.at(after: number, fn: () -> ())
 		table.insert(r.todo, { t = e.t + after, fn = fn })
 	end
@@ -91,13 +124,28 @@ function Ring.new(o: any?): any
 	end
 	ready(r)
 
+	function r.button(name: string): any
+		return Stage.button(c, name)
+	end
+	function r.press(name: string)
+		c:click(r.button(name))
+	end
+	-- письмо игрока серверу: последнее с таким именем
+	function r.got(name: string): any
+		for i = #r.sent, 1, -1 do
+			if r.sent[i][1] == name then
+				return r.sent[i][2]
+			end
+		end
+		return nil
+	end
 	-- бой целиком. plan(n, kind, who) → Input или nil (тогда решает бот); glitch — ключ сбоя вместо выпавшего
 	function r.fight(x: any): any
 		r.id += 1
 		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1 })
 		local b = Recipe.new(x.b, { ai = x.aiB or "deep", nick = "Мира", user = 2, seed = (x.seed or 5) + 1, accuracy = 0.5, heat = 0, patches = 2, power = 1 })
-		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, used = { {}, {} } }
-		local s: any = { id = m.id, place = m.place, kind = "duel", state = "born", till = e:serverTime() + 3, round = 1, score = { 0, 0 }, guess = { 0, 0 }, max = 1, best = 1, sides = {} }
+		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, teach = x.teach, used = { {}, {} }, force = x.force }
+		local s: any = { id = m.id, place = m.place, kind = "duel", state = x.state or "born", till = e:serverTime() + 3, round = 1, score = { 0, 0 }, guess = { 0, 0 }, max = 1, best = 1, sides = {} }
 		for i, q in { a, b } do
 			s.sides[i] = { nick = q.nick, ai = q.ai, user = q.user, ready = true, last = q.prompt, bot = false, ghost = false }
 		end
@@ -137,11 +185,6 @@ function Ring.new(o: any?): any
 		end
 		beat = function(at: number)
 			local bt = Fight.beat(F)
-			if x.glitch and bt.glitch then
-				for _, g in bt.glitch do
-					g.key = x.glitch
-				end
-			end
 			tell("Match", "beat", m.id, bt, at)
 			r.at(at - e:serverTime() + bt.close, function()
 				go(at, bt)

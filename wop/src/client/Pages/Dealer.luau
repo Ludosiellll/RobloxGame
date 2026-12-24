@@ -36,8 +36,11 @@ local function draw(P: any)
 		local phrase = if State.lang == "ru" then j.ru else j.en
 		Ui.text(top, 8, 4, w - 24, head - 8, phrase, if w < 126 then 14 else 16, State.color(), "mono", { TextWrapped = true })
 		Ui.text(card, 9, head + 12, w - 15, h - head - 106, if State.lang == "ru" then j.say else j.sayEn, 13, C.ink, "bold", Ui.WRAP)
-		local odds = tr("шанс {n} %", { n = math.floor(s.chance * 100 + 0.5) }) .. (if s.have > 0 then tr(", есть {n}", { n = s.have }) else "")
+		local odds = tr("шанс {n} %", { n = math.floor(s.chance * 100 + 0.5) })
 		Ui.text(card, 9, h - 84, w - 14, 18, odds, Ui.fit(odds, w - 16, 13, "body", 10), C.soft)
+		if s.have > 0 then
+			Ui.text(card, 9, h - 102, w - 14, 18, tr("у тебя {n}", { n = s.have }), 13, C.ink, "bold")
+		end
 		local poor = s.price > me.shadow
 		Ui.button(card, 5, h - 62, w - 10, 57, Ui.num(s.price), "main", function()
 			if poor then

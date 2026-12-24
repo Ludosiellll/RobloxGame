@@ -55,17 +55,19 @@ local function drawPage()
 	local x, top = Ui.top()
 	local bar = math.max(54, top + 6)
 	local title = Ui.text(paper, x, 0, W - x - 230, bar, tr(p.title), 26, C.text, "black", { Name = "Title" })
-	Ui.button(paper, W - 66, 6, 54, 46, "", "plain", Hud.back, { icon = "close", name = "back", size = 20 })
-	local money = Ui.text(paper, W - 236, 0, 158, bar, Ui.num(math.max(0, Gain.shown)), 21, C.text, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = "tokens" })
+	Ui.button(paper, W - 72, 3, 64, 52, "", "plain", Hud.back, { icon = "close", name = "back", size = 20 })
+	local money = Ui.text(paper, W - 242, 0, 158, bar, Ui.num(math.max(0, Gain.shown)), 21, C.text, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = "tokens" })
 	local coin = Ui.icon(paper, 0, bar / 2 - 12, 24, "token", State.color())
 	local function place()
-		coin.Position = UDim2.fromOffset(W - 84 - Ui.measure(money.Text, 21, "black") - 26, bar / 2 - 12)
+		coin.Position = UDim2.fromOffset(W - 90 - Ui.measure(money.Text, 21, "black") - 26, bar / 2 - 12)
 	end
 	place()
 	table.insert(turns, place)
 	Gain.wallets.page = money
-	local w, h = W - 24, H - bar - 12
-	local f = Ui.frame(paper, 12, bar + 4, w, h, nil, nil, { Name = "Body" })
+	-- на большом экране содержимое не прилипает к верху: высота ограничена, остаток — поровну с уклоном вверх
+	local w, room = W - 24, H - bar - 12
+	local h = math.min(room, 390)
+	local f = Ui.frame(paper, 12, bar + 4 + math.floor((room - h) * 0.42), w, h, nil, nil, { Name = "Body" })
 	local P: Page = {
 		f = f, w = w, h = h, arg = Hud.arg,
 		tick = function(fn)

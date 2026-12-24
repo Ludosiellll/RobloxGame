@@ -22,20 +22,21 @@ local function around(n: number, r: number, i: number, more: number?): (number, 
 end
 
 local SCENE: { [string]: Scene } = {
-	fire = function(a, at, u, dur, color) -- столбы огня встают кругом
-		local cols = {}
-		for i = 1, 7 do
-			cols[i] = { a.bit("cyl", V(1, 1, 1), color, M.Neon), a.bit("cyl", V(1, 1, 1), hex("#ffd23c"), M.Neon) }
+	fire = function(a, at, u, dur, color) -- три огненные косы закручиваются вокруг бойца
+		local list, tones = {}, { hex("#ffc21c"), hex("#ff9a1c"), color, hex("#d8321c") }
+		for i = 1, 42 do
+			local h = (i - 1) // 3 / 13
+			list[i] = a.bit("ball", V(1, 1, 1), tones[math.floor(h * 3.4) + 1], M.Neon)
 		end
 		return function(t: number)
-			for i, c in cols do
-				local x, z = around(7, 2.7 * u, i, t * 0.9)
-				local h = Acts.env(t - i * 0.08, dur - 0.1) * (3.4 + math.sin(t * 17 + i * 2) * 0.7) * u
-				for k, b in c do
-					local w = (if k == 1 then 0.75 else 0.4) * u * (1 + math.sin(t * 23 + i) * 0.16)
-					Acts.size(b, V(math.max(0.05, h * (if k == 1 then 1 else 0.72)), w, w))
-					Acts.move(b, at * cf(x, h * (if k == 1 then 0.5 else 0.36), z - 0.6 * u) * turn(0, 0, math.pi / 2))
-				end
+			local up = math.min(1, t / 0.7)
+			for i, b in list do
+				local h = (i - 1) // 3 / 13
+				local k = Acts.env(t - h * 0.5, dur - 0.1 - h * 0.5, 0.2)
+				local x, z = around(3, (2.3 - h * 0.9) * u, i, t * 6 - h * 3.6)
+				local w = (0.62 - h * 0.44 + math.sin(t * 21 + i * 2) * 0.07) * u * k
+				Acts.size(b, V(1, 1, 1) * math.max(0.05, w))
+				Acts.move(b, at * cf(x, (0.25 + h * 4.6 * up) * u, z))
 			end
 		end
 	end,
@@ -63,7 +64,7 @@ local SCENE: { [string]: Scene } = {
 			for i, b in list do
 				local x, z = around(11, 2.5 * u, i)
 				local k = math.clamp((t - i * 0.06) / 0.14, 0, 1) * Acts.env(t, dur, 0.2)
-				local h = (2 + (i * 7 % 5) * 0.5) * u * k
+				local h = (2 + (i * 7 % 5) * 0.5) * (if z > 0.4 * u then 0.36 else 1.25) * u * k -- спереди низкие: бойца видно
 				Acts.size(b, V(0.5 * u, math.max(0.05, h), 0.8 * u))
 				Acts.move(b, at * cf(x, h * 0.42, z) * turn(0, -i / 11 * math.pi * 2 - math.pi / 2, 0) * turn(-0.35, 0, 0))
 			end
@@ -78,12 +79,12 @@ local SCENE: { [string]: Scene } = {
 			for i, b in cloud do
 				local w = (1.5 + (i % 3) * 0.5) * u * Acts.env(t, dur, 0.3)
 				Acts.size(b, V(w, w, w))
-				Acts.move(b, at * cf((i - 4) * 0.8 * u, (5.4 + (i % 2) * 0.35 + math.sin(t * 2 + i) * 0.1) * u, 0))
+				Acts.move(b, at * cf((i - 4) * 0.8 * u, (4.7 + (i % 2) * 0.3 + math.sin(t * 2 + i) * 0.1) * u, 0))
 			end
 			if t > next and t < dur - 0.2 then
 				next = t + 0.24
 				local p = at.Position + V(0, 2.4 * u, 0)
-				Fx.bolt((at * cf(math.sin(t * 40) * 2 * u, 5.2 * u, 0)).Position, p, color, 0.16 * u, 0.16)
+				Fx.bolt((at * cf(math.sin(t * 40) * 2 * u, 4.6 * u, 0)).Position, p, color, 0.16 * u, 0.16)
 				Fx.light(p, color, 3, 12 * u, 0.12)
 				Duel.sound(a.d, "electric", 1 + math.sin(t * 9) * 0.1, 0.6)
 			end
@@ -97,7 +98,7 @@ local SCENE: { [string]: Scene } = {
 		return function(t: number)
 			for i, c in list do
 				local x, z = around(6, 2.4 * u, i, 0.4)
-				local h = math.max(0.06, Acts.env(t - i * 0.07, dur, 0.4) * (2.6 + (i % 3) * 0.7) * u)
+				local h = math.max(0.06, Acts.env(t - i * 0.07, dur, 0.4) * (2.6 + (i % 3) * 0.7) * (if z > 0.4 * u then 0.4 else 1.2) * u)
 				local lean = turn(0, 0, math.sin(t * 3 + i) * 0.12)
 				local base = at * cf(x, 0, z - 0.4 * u) * lean
 				Acts.size(c[1], V(h, 0.26 * u, 0.26 * u))
@@ -119,7 +120,7 @@ local SCENE: { [string]: Scene } = {
 			local k = Acts.env(t, dur, 0.3)
 			for i, c in list do
 				local s = (i - 5) / 4
-				local base = at * cf(0, (2 + k * 1.6) * u, -1.4 * u) * turn(0, 0, -s * 1.25 * k) * cf(0, 2 * u * k, 0) * turn(0, (1 - k) * 8, 0)
+				local base = at * cf(0, (1.2 + k * 0.9) * u, -1.5 * u) * turn(0, 0, -s * 1.25 * k) * cf(0, 1.9 * u * k, 0) * turn(0, (1 - k) * 8, 0)
 				Acts.move(c[1], base)
 				Acts.move(c[2], base * cf(0, 1.05 * u, 0) * turn(0, math.pi / 2, 0))
 				Acts.move(c[3], base * cf(0, -0.85 * u, 0))
@@ -141,7 +142,7 @@ local SCENE: { [string]: Scene } = {
 			Acts.move(rim, at * cf(0, 3.6 * u, -2.5 * u) * turn(0, 0, t))
 			for i, b in arms do
 				local x, z = around(8, 2.3 * u, i, -t)
-				local h = (0.5 + math.abs(math.sin(t * 4 + i)) * 1.6) * u * k + 0.05
+				local h = (0.5 + math.abs(math.sin(t * 4 + i)) * (if z > 0 then 0.5 else 1.8)) * u * k + 0.05
 				Acts.size(b, V(0.3 * u, h, 0.3 * u))
 				Acts.move(b, at * cf(x, h / 2, z) * turn(0, t * 3, math.sin(t * 5 + i) * 0.3))
 			end

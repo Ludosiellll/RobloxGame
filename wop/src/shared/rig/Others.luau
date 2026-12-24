@@ -58,7 +58,7 @@ function Others.thing(B: Build.Builder)
 		Build.put(B, "torso", x[1], x[2], { at = CFrame.new(x[3] or 0, x[4] or 0, x[5] or 0) * CFrame.Angles(rad(x[6] or 0), 0, 0), k = x[7] })
 	end
 	local m = e
-	if e.face then -- пометки предмета: только место глаз и ширина между ними
+	if e.facew then -- пометки предмета: только место глаз и ширина между ними
 		local s = math.clamp((e.facew or 0.44) / 0.42, 0.55, 1.25)
 		local x, y, z = (e.facew or 0.44) / 2, e.face[2], e.face[3]
 		m = { eye = { x, y + 0.05 * s, z, s }, mouth = e.mouthat or { y - 0.01, z - 0.32 * s, s }, top = { 0, top, wide / 0.52 }, face = { y - 0.06, z, s * 1.05 }, ear = { wide * 0.96, 0, z } }
@@ -94,6 +94,7 @@ function Others.serpent(B: Build.Builder)
 	local seg, thick = look.seg or "sn_1", look.thick or 1
 	local r = 0.205 * thick
 	local step = look.step or 0.3
+	B.R.nodes[1].k = 1.2
 	Build.node(B, "hip", "root", V(0, r, look.at or -0.15))
 	if look.snail then
 		Build.node(B, "torso", "hip", V(0, -r, 0))
@@ -117,14 +118,14 @@ function Others.serpent(B: Build.Builder)
 	end
 	local function front(tag: string, x: number, turn: number, k: number)
 		local prev = "hip"
-		for i, a in look.rise or { 52, -30, -34 } do
+		for i, a in look.rise or { 40, -34, -16 } do
 			local name = ({ "torso", "chest", "neck" })[i] .. tag
-			Build.node(B, name, prev, CFrame.new(if i == 1 then x else 0, if i == 1 then 0 else step, 0) * CFrame.Angles(0, if i == 1 then rad(turn) else 0, 0) * CFrame.Angles(rad(a), 0, 0), if i == 1 then k else 1)
+			Build.node(B, name, prev, CFrame.new(if i == 1 then x else 0, if i == 1 then 0 else step * 1.12, 0) * CFrame.Angles(0, if i == 1 then rad(turn) else 0, 0) * CFrame.Angles(rad(a), 0, 0), if i == 1 then k else 1)
 			local t = thick * (1 - (i - 1) * 0.05)
-			Build.put(B, name, seg, "a", { at = UP, k = V(t, t, step / 0.3 * 1.06) })
+			Build.put(B, name, seg, "a", { at = UP, k = V(t, t, step / 0.3 * 1.18) })
 			prev = name
 		end
-		Build.node(B, "head" .. tag, prev, CFrame.new(0, step, 0.04) * CFrame.Angles(rad(look.nod or 12), 0, 0), look.headk or 1.35)
+		Build.node(B, "head" .. tag, prev, CFrame.new(0, step, 0.04) * CFrame.Angles(rad(look.nod or 12), 0, 0), look.headk or 1.5)
 		Build.head(B, "head" .. tag, look.head or "hd_snake", "a")
 	end
 	if look.heads then
@@ -141,7 +142,7 @@ function Others.serpent(B: Build.Builder)
 	if look.limbs ~= false then
 		Build.wires(B, "chest", r * 0.92, 0.14, 0.02, 0.85)
 	end
-	B.R.height, B.R.width = 1.5, 0.9
+	B.R.height, B.R.width = 1.7, 0.9
 end
 
 -- ==== шары, рыбы, осьминоги, насекомые
@@ -157,8 +158,8 @@ function BLOB.fish(B: Build.Builder)
 	Build.put(B, "tail1", look.tailfin or "fi_tail", look.finc or "a", { k = look.tk or 1 })
 	for i, side in { "L", "R" } do
 		local d = if i == 2 then 1 else -1
-		Build.node(B, "wing" .. side, "torso", V(d * w * 0.82, -h * 0.3, 0.05), look.tk or 1)
-		Build.put(B, "wing" .. side, "fi_fin", look.finc or "a", { left = d < 0 })
+		Build.node(B, "fin" .. side, "torso", V(d * w * 0.82, -h * 0.3, 0.05), look.tk or 1)
+		Build.put(B, "fin" .. side, "fi_fin", look.finc or "a", { left = d < 0 })
 	end
 	mounts(B, "torso", h * 0.9, w, l * 0.7, l * 0.6, -h)
 	Build.mount(B, "back", "torso", CFrame.new(0, h * 0.7, -0.1) * CFrame.Angles(rad(70), 0, 0))
@@ -250,7 +251,7 @@ function BLOB.bug(B: Build.Builder)
 				Build.put(B, "wing" .. side, "bf_wing", "a", { left = i == 1 })
 			end
 		else
-			B.look.wingc, B.look.wingc2 = "b", "b"
+			B.look.wingc, B.look.wingc2, B.stuff.t = "t", "t", "wing"
 			Build.wings(B, "torso", 0.1, 0.2, -0.1, "bug", 1.05)
 		end
 	end
@@ -298,11 +299,11 @@ function Others.machine(B: Build.Builder)
 		end
 	end
 	if look.turret then
-		Build.node(B, "turret", "torso", V(0, 0.52, -0.18))
+		Build.node(B, "turret", "torso", V(0, 0.62, -0.18))
 		Build.put(B, "turret", "tk_turret", "a")
 	end
 	if look.boom then
-		Build.node(B, "boom1", "torso", V(0.0, 1.34, 0.3))
+		Build.node(B, "boom1", "torso", V(0.44, 1.3, 0.2))
 		Build.node(B, "boom2", "boom1", V(0, 0.42, 0.7))
 		Build.node(B, "boom3", "boom2", V(0, -0.7, 0.24))
 		for i, name in { "arm_ex_1", "arm_ex_b", "arm_ex_3" } do

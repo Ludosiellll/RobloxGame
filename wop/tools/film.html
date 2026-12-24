@@ -1,0 +1,57 @@
+<!DOCTYPE html><meta charset=utf-8><style>
+@font-face{font-family:m;font-weight:500;src:url(/fonts/Montserrat-Medium.ttf)}@font-face{font-family:m;font-weight:700;src:url(/fonts/Montserrat-Bold.ttf)}@font-face{font-family:m;font-weight:900;src:url(/fonts/Montserrat-Black.ttf)}@font-face{font-family:r;src:url(/fonts/RobotoMono-Regular.ttf)}
+html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas#c,#gui{position:absolute;left:0;top:0}#gui{width:100%;height:100%}#gui div{position:absolute;box-sizing:border-box}</style>
+<canvas id=c></canvas><div id=gui></div>
+<script type=importmap>{"imports":{"three":"/three/three.module.js","three/addons/":"/jsm/"}}</script>
+<script type=module>
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+const css=(c,a=1)=>'rgba('+c.map(v=>Math.round(v*255)).join(',')+','+a.toFixed(3)+')'
+const arr=v=>Array.isArray(v)?v:[],lin=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace)
+const EM={m:1.219,r:1.319}
+const G={Block:new T.BoxGeometry(1,1,1),Ball:new T.SphereGeometry(.5,28,18),Cylinder:new T.CylinderGeometry(.5,.5,1,32).rotateZ(Math.PI/2)}
+G.Wedge=(()=>{const g=new T.BufferGeometry(),v=[[-.5,-.5,-.5],[.5,-.5,-.5],[-.5,-.5,.5],[.5,-.5,.5],[-.5,.5,.5],[.5,.5,.5]],f=[[0,1,3],[0,3,2],[2,3,5],[2,5,4],[0,4,5],[0,5,1],[0,2,4],[1,5,3]];g.setAttribute('position',new T.Float32BufferAttribute(f.flat().flatMap(i=>v[i]),3));g.computeVertexNormals();return g})();G.Ring=new T.TorusGeometry(.46,.04,8,48);const mat4=c=>new T.Matrix4().set(c[3],c[4],c[5],c[0],c[6],c[7],c[8],c[1],c[9],c[10],c[11],c[2],0,0,0,1)
+const files=new Map,loader=new GLTFLoader()
+const file=(root,n)=>{const k=root+'/'+n;if(!files.has(k))files.set(k,loader.loadAsync('/'+k+'.glb').then(g=>{const out={};g.scene.traverse(o=>{if(o.isMesh){const b=new T.Box3().setFromBufferAttribute(o.geometry.attributes.position);out[o.name]={g:o.geometry,m:o.material,b}}});return out}).catch(()=>null));return files.get(k)}
+async function fill(scene,parts,shadow){
+ for(const p of parts){let g=G[p.k]??G.Block,M,fit=null;const see=p.a<.98,neon=p.m==='Neon'
+  const ref=p.glb?['glb',...p.glb.split('/')]:p.mesh&&p.mesh.startsWith('kit:')?['kit',p.mesh.slice(4)]:null
+  if(ref){const f=await file(ref[0],ref[1]),x=f&&(f[ref[2]]??Object.values(f)[0]);if(x){g=x.g;fit=x.b;if(x.m.map&&!neon){M=x.m.clone();M.color=lin([1,1,1])}else if(neon)M=new T.MeshBasicMaterial({vertexColors:!!g.attributes.color,color:lin(p.rgb)});else M=new T.MeshStandardMaterial({color:lin(p.rgb),vertexColors:!!g.attributes.color,roughness:.6})}}
+  M??=neon?new T.MeshBasicMaterial({color:lin(p.rgb)}):new T.MeshStandardMaterial({color:lin(p.rgb),roughness:.75})
+  if(see){M.transparent=true;M.opacity=p.a}
+  const m=new T.Mesh(g,M),x=mat4(p.c);if(fit){const s=fit.getSize(new T.Vector3()),c=fit.getCenter(new T.Vector3());x.scale(new T.Vector3(p.s[0]/(s.x||1),p.s[1]/(s.y||1),p.s[2]/(s.z||1))).multiply(new T.Matrix4().makeTranslation(-c.x,-c.y,-c.z))}else x.scale(new T.Vector3(...p.s))
+  m.matrixAutoUpdate=false;m.matrix.copy(x);m.castShadow=shadow&&!see&&!neon;m.receiveShadow=shadow;m.frustumCulled=false;scene.add(m)}}
+function camera(c,fov,aspect){const k=new T.PerspectiveCamera(fov,aspect,.1,3000);k.matrixAutoUpdate=false;k.matrix.copy(mat4(c));k.matrixWorld.copy(k.matrix);k.matrixWorldInverse.copy(k.matrix).invert();return k}
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replaceAll('\uE002','<svg viewBox="0 0 20 20" style="height:.86em;vertical-align:-.08em;margin-right:.18em"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M10 1.6 17.4 5.8v8.4L10 18.4 2.6 14.2V5.8z"/><path fill="currentColor" d="M7.4 7.4h5.2v5.2H7.4z"/></svg>')
+const across={Left:'flex-start',Right:'flex-end',Center:'center'},down={Top:'flex-start',Bottom:'flex-end',Center:'center'}
+let views=[],sheets={}
+function tint(i){const k=(i.art?'a':'i')+[i.x,i.y,...i.rgb].join();if(!sheets[k]){const c=document.createElement('canvas');c.width=c.height=i.s;const x=c.getContext('2d');x.drawImage(i.art?art:icons,i.x,i.y,i.s,i.s,0,0,i.s,i.s);if(!i.art){x.globalCompositeOperation='multiply';x.fillStyle=css(i.rgb);x.fillRect(0,0,i.s,i.s);x.globalCompositeOperation='destination-in';x.drawImage(icons,i.x,i.y,i.s,i.s,0,0,i.s,i.s)}sheets[k]=c.toDataURL()}return sheets[k]}
+function draw(n,px,py){let s='left:'+(n.x-px)+'px;top:'+(n.y-py)+'px;width:'+n.w+'px;height:'+n.h+'px;z-index:'+(n.z??0)+';'
+ if(n.turn)s+='transform:rotate('+n.turn+'deg);';if(n.clip&&!n.turn)s+='overflow:hidden;';if(n.alpha>0)s+='background:'+css(n.back,n.alpha)+';';if(n.round)s+='border-radius:'+n.round+'px;'
+ const k=n.stroke;if(k)s+=k.border?'box-shadow:0 0 0 '+k.thick+'px '+css(k.color,k.alpha)+';':'-webkit-text-stroke:'+k.thick*2+'px '+css(k.color,k.alpha)+';paint-order:stroke fill;'
+ let inner='';if(n.text!==undefined){const em=EM[n.font]
+  s+='display:flex;justify-content:'+across[n.across]+';align-items:'+down[n.down]+';color:'+css(n.color,n.ink)+';text-align:'+n.across.toLowerCase()+';white-space:'+(n.wrap?'pre-wrap':'pre')+';font-family:'+n.font+';font-weight:'+n.weight+';font-size:'+n.size/em+'px;line-height:'+n.size+'px;'
+  inner='<span style="'+(n.cut&&!n.wrap?'overflow:hidden;text-overflow:ellipsis;max-width:100%':'')+'">'+esc(n.text)+(n.focus?'<i style="border-left:2px solid;margin-left:2px"></i>':'')+'</span>'}
+ if(n.img)s+='background-image:url('+tint(n.img)+');background-size:100% 100%;opacity:'+n.img.a+';'
+ if(n.view){const id='v'+views.length;views.push({id,...n.view,w:n.w,h:n.h});inner+='<canvas id='+id+' style="position:absolute;width:100%;height:100%"></canvas>'}
+ return '<div data-n="'+esc(n.name)+'" style="'+s+'">'+inner+arr(n.children).map(c=>draw(c,n.x,n.y)).join('')+'</div>'}
+const image=u=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(document.createElement('canvas'));i.src=u})
+let icons,art,main,second
+window.show=async d=>{[icons,art]=await Promise.all([image('/ui/icons.png'),image('/ui/art.png')]);await Promise.all(['500 20px m','700 20px m','900 20px m','20px r'].map(f=>document.fonts.load(f,'aЖ')))
+ const [w,h]=d.view,r=main??=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(w,h);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.15
+ const s=new T.Scene();s.background=new T.Color('#5a4a63');s.fog=new T.Fog('#6b5364',90,330);s.add(new T.HemisphereLight(0xb9c6ea,0x8a7060,2.6));const sun=new T.DirectionalLight(0xffb27a,1.6);sun.position.set(-70,60,-80);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:320});sun.shadow.bias=-.0006;sun.shadow.normalBias=.1;s.add(sun)
+ const eye=new T.Vector3(...d.cam.slice(0,3));for(const l of arr(d.lamps).sort((a,b)=>eye.distanceTo(new T.Vector3(...a.p))-eye.distanceTo(new T.Vector3(...b.p))).slice(0,5)){const q=new T.PointLight(lin(l.rgb),l.k*34,l.r*1.6,1.6);q.position.set(...l.p);s.add(q)}
+ if(!window.stillGroup){window.stillGroup=new T.Group;await fill(window.stillGroup,arr(window.still),true)}s.add(window.stillGroup);if(!arr(window.still).length){const f=new T.Mesh(new T.PlaneGeometry(400,400),new T.MeshStandardMaterial({color:'#6d625f',roughness:.9}));f.rotation.x=-Math.PI/2;f.position.y=window.floorY;f.receiveShadow=true;s.add(f)}
+ sun.target.position.copy(eye);sun.position.add(eye);s.add(sun.target);Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45});sun.shadow.camera.updateProjectionMatrix();
+ for(const t of arr(d.strips)){const v=[],c=[];for(let i=1;i<t.points.length;i++){const a=t.points[i-1],b=t.points[i],ka=(i-1)/t.points.length,kb=i/t.points.length;for(const [q,k] of [[a.a,ka],[a.b,ka],[b.b,kb],[a.a,ka],[b.b,kb],[b.a,kb]]){v.push(...q);c.push(...t.rgb,k*.85)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('color',new T.Float32BufferAttribute(c,4));s.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false})))}
+ await fill(s,arr(d.parts),true);r.render(s,camera(d.cam,d.fov,w/h));views=[];const cam=camera(d.cam,d.fov,w/h)
+ let html='';for(const b of arr(d.signs)){const p=new T.Vector3(...b.p).applyMatrix4(cam.matrixWorldInverse);if(p.z>-.5)continue;const k=b.world?h/2/Math.tan(d.fov*Math.PI/360)/-p.z/100:1;p.applyMatrix4(cam.projectionMatrix);html+='<div style="left:'+((p.x+1)/2*w-b.w/2+b.ox*b.w*k)+'px;top:'+((1-p.y)/2*h-b.h/2-b.oy*b.h*k)+'px;width:'+b.w+'px;height:'+b.h+'px;transform:scale('+k+')">'+arr(b.nodes).map(n=>draw(n,b.x??0,b.y??0)).join('')+'</div>'}const N={Front:[0,0,-1],Back:[0,0,1],Left:[-1,0,0],Right:[1,0,0],Top:[0,1,0]};for(const f of arr(d.faces)){const m=mat4(f.c),n=new T.Vector3(...(N[f.face]??N.Back)),half=Math.abs(n.x)>.5?f.s[0]:Math.abs(n.y)>.5?f.s[1]:f.s[2],w3=n.clone().multiplyScalar(half/2).applyMatrix4(m),dir=n.clone().transformDirection(m),to=eye.clone().sub(w3),face=dir.dot(to.clone().normalize());if(face<.12)continue;const p=w3.clone().applyMatrix4(cam.matrixWorldInverse);if(p.z>-.5)continue;const k=h/2/Math.tan(d.fov*Math.PI/360)/-p.z*(Math.abs(n.x)>.5?f.s[2]:f.s[0])/f.w;const up=new T.Vector3(0,1,0).transformDirection(m).transformDirection(cam.matrixWorldInverse);const ang=Math.atan2(up.x,up.y);p.applyMatrix4(cam.projectionMatrix);html+='<div style="left:'+((p.x+1)/2*w-f.w/2)+'px;top:'+((1-p.y)/2*h-f.h/2)+'px;width:'+f.w+'px;height:'+f.h+'px;transform:rotate('+ang+'rad) scale('+k*face+','+k+')">'+arr(f.nodes).map(n=>draw(n,f.x??0,f.y??0)).join('')+'</div>'}for(const b of arr(d.boards)){const p=new T.Vector3(...b.p).applyMatrix4(cam.matrixWorldInverse);if(p.z>0)continue;p.applyMatrix4(cam.projectionMatrix);html+='<div style="left:'+((p.x+1)/2*w-b.w/2+(b.ox??0)*b.w)+'px;top:'+((1-p.y)/2*h-b.h/2-(b.oy??0)*b.h)+'px;width:'+b.w+'px;height:'+b.h+'px">'+arr(b.nodes).map(n=>draw(n,b.x??0,b.y??0)).join('')+'</div>'}
+ html='<div style="inset:0">'+html+'</div>';for(const l of arr(d.layers))html+='<div style="inset:0;z-index:'+l.order+';isolation:isolate">'+arr(l.nodes).map(n=>draw(n,0,0)).join('')+'</div>'
+ // кнопки самого Roblox: круги слева сверху и прыжок
+ if(d.touch)html+='<div style="right:22px;bottom:18px;width:74px;height:74px;border-radius:50%;background:rgba(20,22,24,.35);border:2px solid rgba(255,255,255,.35)"></div>'
+ if(!d.bare)html+='<div style="left:16px;top:11px;width:44px;height:44px;border-radius:50%;background:rgba(18,18,21,.72);z-index:99"></div><div style="left:64px;top:11px;width:44px;height:44px;border-radius:50%;background:rgba(18,18,21,.72);z-index:99"></div>'
+ document.getElementById('gui').innerHTML=html;const q=d.grade??[0,0,0,1,1,1];document.getElementById('c').style.filter='brightness('+Math.max(0,(1+q[0])*(q[3]+q[4]+q[5])/3)+') contrast('+(1+q[1])+') saturate('+(1+q[2])+')'
+ if(views.length){const R=second??=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});for(const v of views){const S=new T.Scene();S.add(new T.AmbientLight(lin(v.ambient),2.6));const q=new T.DirectionalLight(lin(v.light),2.4);q.position.set(.6,1,.9);S.add(q);await fill(S,arr(v.parts),false);R.setPixelRatio(2);R.setSize(v.w,v.h);R.render(S,camera(v.cam,v.fov,v.w/v.h));const c=document.getElementById(v.id);if(c){c.width=v.w*2;c.height=v.h*2;c.getContext('2d').drawImage(R.domElement,0,0)}}}
+}
+window.ready=true
+</script>

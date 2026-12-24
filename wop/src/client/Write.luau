@@ -14,12 +14,18 @@ local clock: { TextLabel } = {}
 local till = 0
 local again: string? = nil -- сервер не принял: вернуть набранное в поле
 
-local function side(f: Frame, x: number, w: number, s: any, mine: boolean)
+local function side(f: Frame, x: number, w: number, s: any, mine: boolean, rung: number?)
 	local more = if mine then {} else Ui.RIGHT
-	Ui.text(f, x, 6, w, 24, if mine then tr("Ты") else s.nick, 18, C.text, "black", more)
+	local name = if mine then tr("Ты") elseif s.bot then tr(s.nick) else s.nick
+	Ui.text(f, x, 6, w, 24, name, Ui.fit(name, w - 2, 18, "black", 12), C.text, "black", more)
 	local ai = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
-	local note = if s.ghost then tr("запись") elseif s.bot then tr("тренировка") else (ai[s.ai] and ai[s.ai].name or "")
+	local note = if s.ghost then tr("запись") elseif s.bot and rung then tr("ступень {n}", { n = rung }) elseif s.bot then tr("тренировка") else (ai[s.ai] and ai[s.ai].name or "")
 	Ui.text(f, x, 28, w, 18, note, 13, State.color(s.ai), "bold", more)
+end
+
+local function instead(whole: string, old: string, new: string): string
+	local i = whole:find(old, 1, true) or 0
+	return if i > 0 then whole:sub(1, i - 1) .. new .. whole:sub(i + #old) else whole
 end
 
 function Write.draw()
@@ -53,7 +59,7 @@ function Write.draw()
 	local f = Ui.plate(root, x, 7, w, 52)
 	f.BackgroundTransparency = 0.1
 	side(f, 14, w * 0.36, me, true)
-	side(f, w - 14 - w * 0.36, w * 0.36, foe, false)
+	side(f, w - 14 - w * 0.36, w * 0.36, foe, false, if s.kind == "story" then s.rung else nil)
 	Ui.text(f, w / 2 - 50, 0, 100, 52, `{s.score[i]} : {s.score[3 - i]}`, 28, C.text, "black", Ui.MIDDLE)
 	if foe.last then
 		-- проигравший видит, на что отвечает: наклейка с чужим промптом
@@ -114,7 +120,7 @@ function Write.draw()
 			if can then
 				Prompt.open({ kind = "swap", title = tr("Вместо «{w}»", { w = word }), words = 1, limit = 30, till = s.till, button = tr("Заменить"), send = function(text)
 					swapped = s.id * 10 + s.round
-					sent = sent:gsub(word, text, 1)
+					sent = instead(sent, word, text)
 					State.go("swap", word, text)
 				end, back = function()
 					shown = ""
@@ -128,6 +134,10 @@ function Write.draw()
 end
 
 function Write.step()
+	local head = if shown ~= "" then Ui.layer("Write", 7) else nil
+	if head and head.Visible == Prompt.high then
+		head.Visible = not Prompt.high -- лист над клавиатурой закрыл бы счёт наполовину
+	end
 	for _, l in clock do
 		local t = math.max(0, math.ceil(till - State.now()))
 		l.Text = `{l:GetAttribute("Text")}  {t}`

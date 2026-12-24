@@ -43,7 +43,7 @@ local function partsOf(top: any): { any }
 				if seen > 0.02 then
 					local size = prop(c, "Size")
 					local shape = if c.desc.name == "Part" then prop(c, "Shape").Name else c.desc.name
-					table.insert(list, { k = shape, s = { size.X, size.Y, size.Z }, c = frame(c.proxy.CFrame), rgb = color(prop(c, "Color")), a = short(seen), m = prop(c, "Material").Name, glb = c.proxy:GetAttribute("Glb"), mesh = if c.desc.name == "MeshPart" then prop(c, "MeshId") else nil })
+					table.insert(list, { k = shape, s = { size.X, size.Y, size.Z }, c = frame(c.proxy.CFrame), rgb = color(prop(c, "Color")), a = short(seen), m = prop(c, "Material").Name, glb = c.proxy:GetAttribute("Glb") or if d.name == "Puppet" then c.name .. "/main" else nil, mesh = if c.desc.name == "MeshPart" then prop(c, "MeshId") else nil })
 				end
 			end
 			walk(c)
@@ -118,7 +118,8 @@ local function shoot(c: any, name: string)
 				if on and on:IsA("BasePart") then
 					local p = on.Position + x.proxy.StudsOffsetWorldSpace
 					local r = Gui.rectOf(x)
-					table.insert(boards, { p = { p.X, p.Y, p.Z }, w = r.w, h = r.h, x = r.x, y = r.y, nodes = layer(x) })
+					local off = prop(x, "SizeOffset")
+					table.insert(boards, { p = { p.X, p.Y, p.Z }, ox = off.X, oy = off.Y, w = r.w, h = r.h, x = r.x, y = r.y, nodes = layer(x) })
 				end
 			elseif x.desc.name == "PointLight" and prop(x, "Enabled") then
 				local p = x.proxy.Parent.Position
@@ -133,9 +134,10 @@ local function shoot(c: any, name: string)
 		if g.desc.name == "ScreenGui" and prop(g, "Enabled") then
 			table.insert(layers, { order = prop(g, "DisplayOrder"), nodes = layer(g) })
 		elseif g.desc.name == "BillboardGui" and prop(g, "Enabled") and g.proxy.Adornee then
-			local p = g.proxy.Adornee.Position
+			local p = g.proxy.Adornee.Position + g.proxy.StudsOffsetWorldSpace
 			local r = Gui.rectOf(g)
-			table.insert(boards, { p = { p.X, p.Y, p.Z }, w = r.w, h = r.h, x = r.x, y = r.y, nodes = layer(g) })
+			local off = prop(g, "SizeOffset")
+					table.insert(boards, { p = { p.X, p.Y, p.Z }, ox = off.X, oy = off.Y, w = r.w, h = r.h, x = r.x, y = r.y, nodes = layer(g) })
 		end
 	end
 	table.sort(layers, function(a: any, b: any): boolean

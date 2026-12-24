@@ -115,6 +115,7 @@ soap>smelly|Мыло победило запах|Soap beats the smell
 cleaner>dirty|Уборка вынесла грязь|Cleaners remove the dirt
 cleaner>slimy|Слизь засосало|Slime got sucked up
 cleaner>furry|Шерсть засосало|Fur got sucked up
+cat>small|Кот поймал мелочь|Cats catch small things
 cleaner>small|Мелочь засосало|Small things get sucked in
 cleaner>cloth|Носок пропал в стирке|Laundry ate the sock
 toilet>paper|Бумагу смыло|Paper gets flushed
@@ -148,7 +149,6 @@ ghost>gun|Пуля проходит сквозь призрака|Bullets pass t
 bones>human|Скелет выпрыгнул из шкафа|Skeleton in the closet
 knight>dragon|Рыцарь идёт на дракона|Knights slay dragons
 knight>royal|Рыцарь берёт замок|Knights storm the throne
-dragon>knight|Дракон запёк рыцаря в латах|Dragons roast armor
 dragon>royal|Дракон украл принцессу|Dragons kidnap royals
 dragon>building|Дракон сжёг деревню|Dragons burn villages
 dragon>rich|Дракон спит на золоте|Dragons hoard gold
@@ -202,7 +202,6 @@ lamp>ghost|Со светом не страшно|The light scares ghosts
 lamp>bug|Мошки летят на лампу|Bugs fly into the lamp
 umbrella>storm|Зонт спасает от дождя|Umbrellas stop the rain
 umbrella>air|Зонт укрыл от тучи|Umbrellas beat clouds
-storm>umbrella|Ветер вывернул зонт|The wind flipped the umbrella
 storm>building|Смерч унёс дом|Tornadoes take houses
 storm>vehicle|Смерч закружил машину|Tornadoes toss cars
 storm>bird|Птицу сдуло|Birds get blown away
@@ -315,6 +314,26 @@ vehicle>small|Машина переехала мелкого|Cars run over small
 vehicle>animal|Зверь застыл в свете фар|Deer in the headlights
 sea>desert|Море затопило пустыню|The sea floods the desert
 sea>flame|Море гасит огонь|The sea drowns the fire
+food>predator|Хищник наелся и уснул|A full predator falls asleep
+food>tech|Крошки забили технику|Crumbs clog the machine
+food>warrior|Воин ушёл обедать|Warriors break for lunch
+food>monster|Чудовище накормили|A fed monster is a calm one
+sweet>human|Сладкое склеило зубы|Candy glues teeth shut
+hotfood>human|Человек обжёг язык|Hot food burns tongues
+hotfood>cold|Горячее растопило холод|Hot food melts the cold
+toy>animal|Зверь заигрался|Animals can't stop playing
+toy>tech|Детальки застряли в шестерёнках|Toy bricks jam the gears
+cloth>light|Ткань закрыла свет|Cloth covers the light
+cloth>horned|Рога запутались в ткани|Horns tangle in cloth
+cloth>bird|Птицу накрыли тканью|A blanket stops birds
+flying>heavy|Тяжёлому не достать летуна|Heavy ones can't reach flyers
+runner>heavy|Быстрый обежал тяжёлого|Fast ones circle heavy ones
+bug>heavy|Тяжёлому не поймать муху|Heavy ones can't swat bugs
+human>gift|Подарок открыли|The present got opened
+furry>gift|Зверь залез в коробку|Boxes belong to pets
+furry>cold|Мех греет в холод|Fur keeps the cold out
+bear>human|Медведь сильнее человека|Bears are stronger than people
+space>animal|В космосе нечем дышать|There is no air in space
 heavy>fragile|Тяжёлое раздавило хрупкое|Heavy crushes fragile
 heavy>small|Тяжёлый наступил на мелкого|Heavy ones step on small ones
 heavy>round|Круглое раздавили|Heavy squashes round

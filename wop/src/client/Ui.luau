@@ -11,7 +11,7 @@ local Widths = require("./Widths")
 local Ui = {}
 local hex = Color3.fromHex
 Ui.C = {
-	plate = hex("#101314"), plate2 = hex("#22282a"), veil = hex("#0c0f10"), line = hex("#3a4244"),
+	plate = hex("#101314"), plate2 = hex("#22282a"), shelf = hex("#4a565c"), veil = hex("#0c0f10"), line = hex("#3a4244"),
 	text = hex("#f6f3ec"), dim = hex("#a7adab"), ink = hex("#15181a"), soft = hex("#5d615e"),
 	paper = hex("#f0e2b4"), label = hex("#f2efe8"), label2 = hex("#d9d5cb"), tape = hex("#dfe3df"),
 	bad = hex("#ff6b57"), good = hex("#7ddc8c"), wood = hex("#a8713f"),
@@ -172,6 +172,17 @@ local function darker(c: Color3, k: number): Color3
 end
 
 -- Клавиша: плоский верх и тёмный нижний край. Нажал — верх садится. main — цвет фракции, plain — тёмная, quiet — без плашки, label — светлая наклейка.
+-- Рамка выбора для геймпада: одна на все кнопки.
+local ring = Instance.new("Frame")
+ring.BackgroundTransparency = 1
+ring.Position, ring.Size = UDim2.fromOffset(-4, -4), UDim2.new(1, 8, 1, 8)
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 11)
+corner.Parent = ring
+local line = Instance.new("UIStroke")
+line.Thickness, line.Color = 3, Color3.fromHex("#f4f1ea")
+line.Parent = ring
+
 function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number, text: string, kind: string, press: () -> (), o: ButtonOptions?): TextButton
 	local more: ButtonOptions = o or {}
 	local off = more.off == true
@@ -182,6 +193,7 @@ function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number
 		Name = more.name or "button", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), Text = "", AutoButtonColor = false,
 		BackgroundColor3 = darker(face, if kind == "main" and not off then 0.62 elseif kind == "label" then 0.7 else 0.55), BackgroundTransparency = if kind == "quiet" then 1 else 0, round = 8,
 	})
+	b.SelectionImageObject = ring
 	local cap = Ui.frame(b, 0, 0, w, h - edge, if kind == "quiet" then nil else face, 8, { Name = "Cap" })
 	local size = more.size or (if h >= 60 then 22 else 17)
 	local tall = h - edge

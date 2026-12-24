@@ -12,6 +12,7 @@ export type Options = { kind: string, title: string, words: number, limit: numbe
 
 local Prompt = {}
 Prompt.shown = false
+Prompt.high = false -- лист поднят клавиатурой к самому верху
 Prompt.draft = "" -- недописанный промпт боя переживает закрытие окна
 
 local layer: Frame? = nil
@@ -194,6 +195,7 @@ end
 
 function Prompt.open(o: Options)
 	Prompt.close()
+	Prompt.high = false
 	open, Prompt.shown = o, true
 	build(o)
 	if sheet then
@@ -224,6 +226,12 @@ function Prompt.step()
 	end
 	if s:GetAttribute("At") ~= want then
 		s:SetAttribute("At", want)
+		-- поднялся к самому верху: слева сверху кнопки Roblox, под листом счёт — отступаем и закрываем
+		local up = want.Y.Offset < 40
+		Prompt.high = up
+		s.BackgroundTransparency = if up then 0 else 0.08
+		local title = s:FindFirstChild("Title") :: TextLabel
+		title.Position = UDim2.fromOffset(if up then math.max(14, Ui.top() - want.X.Offset) else 14, 4)
 		if want ~= home or s.Position.Y.Offset < home.Y.Offset then
 			Ui.tween(s, 0.18, { Position = want })
 		end

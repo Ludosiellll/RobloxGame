@@ -13,8 +13,8 @@ local function draw(P: any)
 	local x = lw + 30
 	local w = P.w - x - 6
 	if n then
-		-- силуэт бойца и часы до утра
-		Portrait.prompt(P.f, n.word, me.ai, 0, 0, lw, P.h, { dark = true })
+		-- кто-то под тканью и часы до утра
+		Portrait.item(P.f, "cloth", 0, 0, lw, P.h, { turn = 0.25 })
 		local ripe = n.till <= State.now()
 		Ui.text(P.f, x, 4, w, 40, if ripe then tr("Доучилась") else tr("Учится до утра"), 30, C.text, "black")
 		local time = Ui.text(P.f, x, 48, w, 70, "", 56, State.color(), "black")

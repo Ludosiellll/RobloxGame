@@ -1,5 +1,6 @@
 --!strict
 -- Двуногие: люди, роботы, скелеты, обезьяны, звери на задних лапах.
+local Animals = require("./Animals")
 local Build = require("./Build")
 
 local Biped = {}
@@ -78,6 +79,7 @@ function Biped.build(B: Build.Builder)
 		Build.put(B, "shin" .. side, s.shin, c.shin or leg, { k = lk, left = left })
 		Build.put(B, "foot" .. side, look.foot or s.foot, foot, { k = s.fk, left = left })
 	end
+	Animals.ears(B)
 	Build.hands(B)
 	local z = if s.torso == "to_fat" then 0.5 elseif s.torso == "to_ape" then 0.42 else 0.34
 	Build.mount(B, "back", "torso", V(0, 0.62, -0.36))

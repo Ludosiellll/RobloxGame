@@ -48,7 +48,7 @@ function Birth.start(d: D, after: number)
 		local ai = Factions[r.ai]
 		local color = Color3.fromHex(if ai then ai.color else "#f2c14e")
 		local thing = Things.make("screen", d.u * 0.86, color)
-		local on = d.cf * CFrame.new(V(s * 5.6, 2.7, -d.cam * 1.7) * d.u) * CFrame.Angles(0, if d.cam > 0 then -s * 0.5 else math.pi + s * 0.5, 0)
+		local on = d.cf * CFrame.new(V(s * 5.5, 2.5, -d.cam * 3) * d.u) * CFrame.Angles(0, if d.cam > 0 then -s * 0.5 else math.pi + s * 0.5, 0)
 		local board = Instance.new("Part")
 		board.Name = "Screen"
 		board.Anchored, board.CanCollide, board.CanQuery, board.CanTouch, board.Transparency, board.CastShadow = true, false, false, false, 1, false
@@ -149,12 +149,12 @@ function Birth.step(d: D, dt: number)
 			if t < x.at then
 				break
 			end
-			gone = k
+			gone = x.word.n
 			local q = (t - x.at) / FLY
 			if q < 1 then
 				if not x.tag then
 					x.from = (h.board.CFrame * CFrame.new(((k - 0.5) / #h.items - 0.5) * 3.4 * d.u, 0.3 * d.u, 0.3 * d.u)).Position
-					x.tag = Words.take(x.word.text, x.from, 0.8 * d.u, State.color((if i == 1 then d.m.a else d.m.b).ai))
+					x.tag = Words.take(x.word.text, x.from, 0.85 * d.u, State.color((if i == 1 then d.m.a else d.m.b).ai))
 					Duel.sound(d, "word", 0.94 + k * 0.05, 0.6)
 				end
 				if x.tag then
@@ -190,7 +190,10 @@ function Birth.step(d: D, dt: number)
 	if t > 2.25 and not b.signs then
 		b.signs = true
 		for k, w in Fight.signs(d.F) do
-			Fx.float(Duel.body(d, w.who, 1.05) + V(0, (k - 1) * 0.4 * d.u, 0), tr(w.text), "title", Fx.color(d.F.who[w.who].el))
+			-- по одной: две длинные строки рядом не помещаются
+			Duel.cue(d, (k - 1) * 0.95, function()
+				Fx.float(Duel.body(d, w.who, 0.98), tr(w.text), "title", Fx.color(d.F.who[w.who].el))
+			end)
 		end
 		Duel.sound(d, "chime", 1, 0.5)
 		for i in d.A do

@@ -34,13 +34,13 @@ local function deck(f: Instance)
 	part(f, "Roof", Vector3.new(size.X, 4, size.Z), CFrame.new(0, -2, 0), "#5b5a5c", M.Concrete)
 	-- рулонное покрытие полосами, дорожка к площадке, пятна и лужи
 	for i = 0, 7 do
-		part(f, "Felt", Vector3.new(23.4, 0.08, size.Z - 3), CFrame.new(-84 + i * 24, 0, 0), if i % 2 == 0 then "#4d4f55" else "#54555a", M.Asphalt).CanCollide = false
+		part(f, "Felt", Vector3.new(23.4, 0.08, size.Z - 3), CFrame.new(-84 + i * 24, 0, 0), if i % 2 == 0 then "#5b5c63" else "#66656a", M.Asphalt).CanCollide = false
 	end
 	for _, z in { -38.5, 38.5 } do
-		part(f, "Path", Vector3.new(150, 0.14, 4.4), CFrame.new(0, 0.02, z), "#7d6a55", M.WoodPlanks).CanCollide = false
+		part(f, "Path", Vector3.new(150, 0.14, 4.4), CFrame.new(0, 0.02, z), "#94795c", M.WoodPlanks).CanCollide = false
 	end
 	for _, x in { -39, 39 } do
-		part(f, "Path", Vector3.new(4.4, 0.14, 73), CFrame.new(x, 0.03, 0), "#7d6a55", M.WoodPlanks).CanCollide = false
+		part(f, "Path", Vector3.new(4.4, 0.14, 73), CFrame.new(x, 0.03, 0), "#94795c", M.WoodPlanks).CanCollide = false
 	end
 	for n, v in { { -52, 24, 11, 7 }, { 55, -20, 13, 8 }, { -30, -36, 8, 5 }, { 24, 36.4, 9, 5 }, { 66, 6, 10, 6 }, { -70, 10, 9, 6 }, { 3, 47, 7, 4 } } do
 		local p = part(f, "Puddle", Vector3.new(0.12, v[3], v[4]), CFrame.new(v[1], 0.03 + n * 0.002, v[2]) * CFrame.Angles(0, rad(n * 40), rad(90)), "#1b2433", M.SmoothPlastic, Enum.PartType.Cylinder)
@@ -102,7 +102,7 @@ local function pad(f: Instance, solid: Solid)
 		local lamp = part(f, "Beam", Vector3.one, CFrame.lookAt(Vector3.new(x, 17, z), Vector3.new(v[1] * 4, 0, v[2] * 4)), "#ffffff", M.SmoothPlastic)
 		lamp.Transparency, lamp.CanCollide = 1, false
 		local s = Instance.new("SpotLight")
-		s.Face, s.Angle, s.Range, s.Brightness, s.Color = Enum.NormalId.Front, 62, 60, 2.6, hex(if n % 2 == 0 then "#ffe3b8" else "#d9e4ff")
+		s.Face, s.Angle, s.Range, s.Brightness, s.Color = Enum.NormalId.Front, 62, 60, 8, hex(if n % 2 == 0 then "#ffe3b8" else "#d9e4ff")
 		s.Shadows = n <= 2 -- две тени на всю крышу
 		s.Parent = lamp
 	end

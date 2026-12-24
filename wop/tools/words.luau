@@ -1,10 +1,11 @@
 --!strict
--- Что словарь понимает: доля узнанных слов на списке tests/Prompts.luau. lune run tools/words.luau [main|fresh [all]] или свой промпт
+-- Что словарь понимает: доля узнанных слов на списке tests/Prompts.luau. lune run tools/words.luau [main|fresh|fresh2 [all]] или свой промпт
 local process = require("@lune/process") :: any
 local t0 = os.clock()
 local Lexicon = require("../src/shared/core/Lexicon")
 local Rules = require("../src/shared/core/Rules")
-local which = if process.args[1] == "fresh" then "Fresh" else "Prompts"
+local FILES = { fresh = "Fresh", fresh2 = "Fresh2" } :: { [string]: string }
+local which = FILES[process.args[1] or ""] or "Prompts"
 local Prompts = (require :: any)("../tests/" .. which) :: { string }
 local load = os.clock() - t0
 
@@ -24,7 +25,7 @@ if process.args[2] == "all" then
 	for _, x in Prompts do
 		show(x)
 	end
-elseif process.args[1] and process.args[1] ~= "fresh" and process.args[1] ~= "main" then
+elseif process.args[1] and not FILES[process.args[1]] and process.args[1] ~= "main" then
 	show(table.concat(process.args, " "))
 	print(Rules.fighter(Lexicon.fromWords(table.concat(process.args, " "))))
 else

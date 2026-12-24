@@ -274,7 +274,7 @@ function Fx.shatter(parts: { BasePart }, words: { string }, p: Vector3, dir: Vec
 		table.insert(shards, { part = part, cf = part.CFrame, v = v, w = V(rnd:NextNumber() - 0.5, rnd:NextNumber() - 0.5, rnd:NextNumber() - 0.5) * 18, floor = floor + math.min(part.Size.X, part.Size.Y, part.Size.Z) * 0.4, left = 5 })
 	end
 	for i, word in words do
-		local t = Words.take(word, p, 0.62 * u, color)
+		local t = Words.take(word, p, 0.72 * u, color)
 		if t then
 			local a = i / #words * math.pi * 2 + 0.5
 			t.gui.AlwaysOnTop = true

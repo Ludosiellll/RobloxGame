@@ -3,16 +3,17 @@
 -- Клип — ключи с кривыми или функция времени; чего нет в ключе, то стоит в стойке семейства.
 local Biped = require("./clips/Biped")
 local Beast = require("./clips/Beast")
+local Birds = require("./clips/Birds")
 local Small = require("./clips/Small")
 
 export type Pose = { [string]: { number } }
 export type Key = { any } -- { время, кривая, { узел = { … } } }
 export type Clip = { len: number, hit: number?, loop: boolean?, hold: boolean?, keys: { Key }?, fn: ((t: number, pose: Pose) -> ())?, mood: { { any } }?, tracks: { [string]: { { any } } }? }
-export type Family = { base: Pose, lag: { [string]: number }, clips: { [string]: Clip } }
+export type Family = { base: Pose, lag: { [string]: number }, clips: { [string]: Clip }, live: ((t: number, pose: any, clip: string) -> ())?, tune: ((pose: any) -> ())? }
 
 local Anim = {}
 local sin, abs, floor = math.sin, math.abs, math.floor
-local FAMILIES: { [string]: Family } = { biped = Biped, beast = Beast, bird = Small.bird, dragon = Small.dragon, serpent = Small.serpent, blob = Small.blob, machine = Small.machine, thing = Small.thing }
+local FAMILIES: { [string]: Family } = { biped = Biped :: any, beast = Beast, bird = Birds.bird, dragon = Birds.dragon, serpent = Small.serpent, blob = Small.blob, machine = Small.machine, thing = Small.thing }
 local BASIC = { "idle", "walk", "run", "tell_hit", "tell_guard", "tell_dodge", "jab", "slam", "bite", "charge", "shoot", "hurt", "hurt_big", "knockdown", "win1", "ko" }
 Anim.basic = BASIC
 -- нет своего клипа — играет ближайший
@@ -50,7 +51,7 @@ local function compile(c: Clip, base: Pose): { [string]: { { any } } }
 	end
 	for _, key in keys do
 		for name, track in tracks do
-			local v = if key.rest then base[name] or { 0, 0, 0 } else (key[3] or {})[name]
+			local v = if (key :: any).rest then base[name] or { 0, 0, 0 } else (key[3] or {})[name]
 			if v then
 				if key[1] <= 0 then
 					track[1][3] = v
@@ -87,7 +88,8 @@ end
 
 -- out переиспользуется: узлы, которых клип не трогает, возвращаются в стойку.
 function Anim.sample(family: string, clip: string, t: number, out: Pose?): Pose
-	local fam, c = resolve(family, clip)
+	local fam, c, played = resolve(family, clip)
+	local raw = t
 	local pose: Pose = out or {}
 	for name, v in pose do
 		local b = fam.base[name]
@@ -135,12 +137,21 @@ function Anim.sample(family: string, clip: string, t: number, out: Pose?): Pose
 			end
 		end
 	end
-	if c.fn then
-		c.fn(t, setmetatable({}, {
+	if c.fn or fam.live or fam.tune then
+		local free = setmetatable({}, {
 			__index = function(_, name)
 				return put(pose, name)
 			end,
-		}) :: any)
+		}) :: any
+		if c.fn then
+			c.fn(t, free)
+		end
+		if fam.tune then
+			fam.tune(free)
+		end
+		if fam.live then -- хвост, уши, щупальца живут всегда
+			fam.live(raw, free, played)
+		end
 	end
 	return pose
 end
@@ -171,7 +182,11 @@ function Anim.mix(a: Pose, b: Pose, k: number, out: Pose?): Pose
 		local w, r = b[name], put(pose, name)
 		for i = 1, 6 do
 			local x = v[i] or 0
-			r[i] = x + ((if w then w[i] or 0 else 0) - x) * k
+			local d = (if w then w[i] or 0 else 0) - x
+			if i <= 3 and (d > 180 or d < -180) then -- полный оборот — то же место
+				d = (d + 180) % 360 - 180
+			end
+			r[i] = x + d * k
 		end
 	end
 	for name, w in b do

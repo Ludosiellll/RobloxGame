@@ -5,8 +5,12 @@ local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 -- what: body тело, kit вещь, mat материал, color цвет, size размер, el стихия, mood характер, count число, unknown незнакомое, none ничего
-export type Word = { text: string, what: string, f: any?, kit: string?, el: string? }
+export type Word = { text: string, n: number, what: string, f: any?, kit: string?, el: string? }
 local Story = {}
+local SMALL: { [string]: boolean } = {}
+for _, w in ("с со в во на из и без под от за к по a an the with in on of and from no"):split(" ") do
+	SMALL[w] = true
+end
 
 local function fresh(was: { string }, now: { string }): string?
 	local had: { [string]: boolean } = {}
@@ -24,8 +28,21 @@ end
 function Story.of(r: Types.Recipe): { Word }
 	local out: { Word } = {}
 	local words = {}
+	local ends: { number } = {} -- сколько слов промпта позади
+	local small, k = "", 0
 	for w in r.prompt:gmatch("%S+") do
-		table.insert(words, w)
+		k += 1
+		if SMALL[w:lower()] and small == "" then
+			small = w .. " " -- «с» летит вместе с «мечом»
+		else
+			table.insert(words, small .. w)
+			table.insert(ends, k)
+			small = ""
+		end
+	end
+	if small ~= "" then
+		table.insert(words, (small:gsub(" $", "")))
+		table.insert(ends, k)
 	end
 	local was: any = nil
 	for i, w in words do
@@ -36,7 +53,7 @@ function Story.of(r: Types.Recipe): { Word }
 			part.hint = nil
 		end
 		local f: any = Recipe.build(part)
-		local x: Word = { text = w, what = "none" }
+		local x: Word = { text = w, n = ends[i], what = "none" }
 		if f.guess and not last then
 			-- тела ещё нет: слово ждёт
 			x.what = "wait"

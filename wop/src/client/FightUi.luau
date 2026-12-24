@@ -24,6 +24,7 @@ local result: { win: number, v: any }? = nil
 local jailed = 0 -- матч, где попытка уже потрачена
 local guessed: { [number]: number } = {} -- раунд × бой → за кого
 local wantAgain = false
+local asked: number? = nil -- до какого времени открыта наша дописка
 
 local function root(): Frame
 	return Ui.layer("Fight", 6)
@@ -32,13 +33,17 @@ local function stage(d: Arena.Duel): any
 	return State.stages[d.id]
 end
 
+local function unask()
+	if asked and Prompt.is("patch", asked) then
+		Prompt.close()
+	end
+	asked = nil
+end
 local function clear()
 	Orders.clear()
 	Panels.close()
 	Bars.clear()
-	if Prompt.is("patch") then
-		Prompt.close()
-	end
+	unask()
 	Ui.clear(root())
 end
 
@@ -76,6 +81,7 @@ local function patch(d: Arena.Duel, b: Types.Beat)
 		if d.beat ~= b or d.phase ~= "patch" then
 			return
 		end
+		asked = till
 		Prompt.open({
 			kind = "patch", title = tr("Допиши промпт"), words = 4, limit = 40, till = till, button = tr("Дописать"),
 			send = function(text: string)
@@ -102,9 +108,7 @@ local function patch(d: Arena.Duel, b: Types.Beat)
 	open()
 	d.fx.away = function()
 		away()
-		if Prompt.is("patch") then
-			Prompt.close()
-		end
+		unask()
 		if Panels.kind == "jail" then
 			Panels.close()
 		end

@@ -20,7 +20,7 @@ type Token = { more: { string }?, w: string, noun: any?, mod: any?, prep: boolea
 local PREP = Text.set("с со в во на из от под with in on of from wearing holding riding has have having using who that which whose carrying inside made un una con de который которая которое которые у about by at")
 local HELD = Text.set("с со with holding wearing carrying has have having using")
 local NOT = Text.set("без without no не not")
-local FILL = Text.set("s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort one 1 headed living alive ever literal один одна одно world мире мира most")
+local FILL = Text.set("s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort битва битвы бой battle one 1 headed living alive ever literal один одна одно world мире мира most")
 
 -- Слова промпта вместе с тем, что они значат
 local function tokens(text: string): ({ Token }, { string }, boolean, boolean)
@@ -390,7 +390,7 @@ function Lexicon.patch(text: string): Patch
 		return out
 	end
 	if item then
-		out.kind = if item.fly then "speed" elseif item.order == "guard" then "shield" elseif item.order then "strike" else "hat"
+		out.kind = if item.fly then "speed" elseif item.order == "guard" and item.id ~= "корон" then "shield" elseif item.order and item.order ~= "guard" then "strike" else "hat"
 	elseif p.main and not p.only and not dual then
 		if out.el and p.main.tags:find("hot flame", 1, true) or p.main.id == "вода" then
 			out.kind = "element"

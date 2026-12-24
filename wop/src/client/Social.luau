@@ -17,6 +17,7 @@ function Social.invite()
 		if Social.can() then
 			local options = Instance.new("ExperienceInviteOptions")
 			options.PromptMessage = State.tr("Позови друга: придумает слова смешнее твоих?")
+			options.LaunchData = `duel={Players.LocalPlayer.UserId}` -- друг попадёт сразу в бой со мной
 			pcall(function()
 				SocialService:PromptGameInvite(Players.LocalPlayer, options)
 			end)

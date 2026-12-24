@@ -53,8 +53,14 @@ local run: { [string]: () -> () } = {
 		table_("условие: кому лучше против обычного", Sim.conds(n))
 	end,
 	even = function() -- одна подгонка поправок тел: печатает новые числа для data/Even.luau
+		Sim.reseed(os.time() * 7 + part)
 		for _, r in Sim.bodies(n, part, parts) do
 			print(string.format("EVEN %s %.0f", (r.name:gsub(" ", "-")), (0.5 - r.v) * 1000))
+		end
+	end,
+	mean = function()
+		for _, r in Sim.mean() do
+			print(string.format("MEAN %s %.5f %s %d", (r.name:gsub(" ", "-")), r.adv, r.star, r.build))
 		end
 	end,
 	time = function()

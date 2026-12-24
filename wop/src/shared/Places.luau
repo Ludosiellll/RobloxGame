@@ -50,7 +50,7 @@ function Places.count(floor: number, kind: string): number
 end
 
 local BACK, LEFT, RIGHT = CFrame.Angles(0, math.pi, 0), CFrame.Angles(0, rad(90), 0), CFrame.Angles(0, rad(-90), 0)
-local GROUND = { compute = { -6.6, -2.4, 1.8, 6 }, power = -10.7, cool = 10.4 } -- всё у задней стены: слева занимает верстак
+local GROUND = { compute = { -6.6, -2.4, 1.8, 6 }, power = -10.4, cool = 10.4 } -- всё у задней стены: слева занимает верстак
 local UPPER = { compute = { -10.2, -6, -1.8, 2.4, 6.6 }, last = 2.2, power = -1.8, cool = -5.4 }
 local DECOR = { 1.8, -2.2, -6 } -- вдоль правой стены
 
@@ -141,7 +141,7 @@ Places.dealers = { -- за вентиляцией, в пустом лифте, �
 	CFrame.new(71, 0, 31) * RIGHT,
 	CFrame.new(-88.5, 0.3, 0) * LEFT,
 	CFrame.new(82, 0, -8) * RIGHT,
-	CFrame.new(-58, 0, 2) * RIGHT,
+	CFrame.new(-59, 0, 13) * RIGHT,
 	CFrame.new(-84, 0, -32) * LEFT,
 	CFrame.new(86, 0, -46) * RIGHT,
 }

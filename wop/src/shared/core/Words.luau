@@ -6,7 +6,7 @@ local Text = require("./Text")
 local Traits = require("../data/Traits")
 
 export type Found = { noun: any?, trait: any?, item: any?, nv: number, tv: number, iv: number, more: { string }? } -- v: насколько слово похоже; more — что ещё значит это имя
-type Entry = { w: string, n: number, latin: boolean, slot: string, e: any, more: { string }? }
+type Entry = { w: string, n: number, latin: boolean, slot: string, e: any, more: { string }?, code: { number }? }
 local Words = {}
 
 local latin, len = Text.latin, Text.len
@@ -231,8 +231,10 @@ function Words.typo(w: string): Found?
 				for _, x in near[first(s) .. n] or {} do
 					-- короткое слово прощаем только за перестановку и двойную букву
 					local v = x.n + (if s == w then 0.5 else 0) + (if x.slot == "noun" then 0.2 else 0)
-					if v > top and (#a > 4 or x.n == 4 and x.latin) and close(a, letters(x.w)) then
-						if #a > 4 or table.concat(a, " "):len() > 0 and Words.shuffle(a, letters(x.w)) then
+					if v > top and (#a > 4 or x.n == 4 and x.latin) then
+						local b = x.code or letters(x.w)
+						x.code = b
+						if close(a, b) and (#a > 4 or Words.shuffle(a, b)) then
 							best, top = x, v
 						end
 					end

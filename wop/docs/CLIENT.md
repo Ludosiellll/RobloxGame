@@ -1,6 +1,6 @@
 # Экран: что кому и как звать
 
-Файлы интерфейса: `client/Main.client, State, Ui, Hud, Guide, Base, Prompt, Portrait, Pages/*`. Файлы боя: `client/Arena, FightUi, Camera, Fx, Sound, Crowd, Raid, Sky, Puppet, Anim, Shapes`.
+Файлы интерфейса: `client/Main.client, State, Ui, Home, Hud, Gain, Guide, Things, Spots, Base, Crate, Body, Mess, Pick, Write, Prompt, Portrait, Talk, Boost, Social, Pages/*`. Файлы боя: `client/Arena, FightUi, Camera, Fx, Sound, Crowd, Raid, Sky, Puppet, Anim, Shapes`.
 
 ## Как подключается бой
 
@@ -93,3 +93,23 @@ Prompt.dock(): number               -- доля экрана снизу, зан�
 Перевод строк боя кладите в `shared/data/en/FightUi.luau`, строк интерфейса — `en/Ui.luau`.
 
 `Portrait.window(parent, recipe, x, y, w, h, opts?)` рисует бойца в рамке — берите для карточки боя.
+
+## Что ещё есть
+
+```lua
+State.week, State.night        -- таблица недели; прилавок торговца
+State.version                  -- растёт с каждым Me, неделей и сменой фазы: пора перерисовать своё
+State.shake: boolean           -- выключатель «Тряска камеры»: в бою уважать обязательно
+State.told("say", текст, значок?)   -- тост сверху (текст уже переведён)
+Prompt.high: boolean           -- лист поднят клавиатурой к верху экрана: своё сверху спрячь
+Gain.reward{ tokens, why? }    -- крупное число и токены в кошелёк (для писем reward зовёт Main)
+Spots.set(ключ, { at, text, icon, press, reach, sub }?)  -- плашка у предмета мира, nil — убрать
+Body.of(model), Body.put(body, at, k?), Body.drop(body)  -- двигать модель со склада целиком
+Talk.about("win"|"lose"|"glitch"|"heat"|"bored"|"part"|"word"|"morning", слово?)  -- повод для реплики ИИ; скажет на базе
+```
+
+`Boost` рисует кнопки «Слово боссу» и «Встать снова», дождь из купленного слова (`State.yard.rain`) и табличку со словом босса (`boss.word`). Слои: голос ИИ 4, база 5, бой 6, запас 7, промпт 8, страницы 10, тосты 20.
+
+## Снимки без Roblox
+
+`tools/shots/all.sh <папка> [touch] [en] [view=1280x720] [ai=deep]` проигрывает сцены из `tools/shots/scenes.luau` настоящими клиентом и сервером и рисует png. Нужны `ROBLOX_TOOLS, THREE, FONTS, GLB` и `U` — рабочая папка с `icons.png` и `art.png` (их делают `tools/icons.mjs` и `tools/art.mjs`). Не успел за минуту — запусти `draw.mjs` ещё раз, дорисует остаток.

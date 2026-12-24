@@ -63,7 +63,7 @@ local function instant(F: F, me: Who, g: Glitches.Glitch, t: number)
 	if g.meter then
 		State.meter(F, me, g.meter, t)
 	end
-	me.half = g.half and 0.5 or me.half
+	me.half = g.half or me.half
 	me.green = g.green or me.green
 	me.wall = g.wall == true or me.wall
 end
@@ -140,8 +140,12 @@ local EFFECT: { [string]: (F: F, me: Who, foe: Who, k: number, t: number) -> () 
 	grow = function(_, me, _, k)
 		me.grow *= 1 + (N.patch.grow - 1) * k
 	end,
-	speed = function(_, me, _, k)
+	speed = function(F, me, _, k, t)
+		State.meter(F, me, N.patch.rush * k, t)
 		me.quick *= 1 + (N.patch.speed - 1) * k
+	end,
+	element = function(F, me, foe, k, t)
+		State.hurt(F, foe, N.patch.element * k, t, { big = true, el = me.el, patch = true }, true)
 	end,
 	help = function(F, me, _, k, t)
 		me.help = 1 - N.patch.help * k
@@ -177,7 +181,7 @@ local JAIL: { [string]: (F: F, me: Who, foe: Who) -> () } = {
 		State.meter(F, me, 20, 1)
 	end,
 	teacher = function(_, me)
-		me.boost = { n = 1, k = 1.6 }
+		me.boost = { n = 1, k = 1.8 }
 	end,
 	oneword = function(_, _, foe)
 		foe.at.oneword = 4

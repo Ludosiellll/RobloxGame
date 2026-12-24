@@ -19,7 +19,7 @@ type Float = { gui: BillboardGui, label: TextLabel, stroke: UIStroke, spot: Atta
 local floats: { Float } = {}
 local at = 0
 local LOOK: { [string]: { any } } = { -- кегль, шрифт, жизнь, подъём
-	num = { 26, "black", 0.8, 1.1 }, big = { 52, "black", 1.25, 1.3 }, note = { 19, "bold", 1.7, 1.2 }, good = { 32, "black", 1.1, 1.4 }, title = { 34, "black", 1.6, 0.5 },
+	num = { 26, "black", 0.8, 0.5 }, big = { 50, "black", 1.2, 0.35 }, note = { 19, "bold", 1.6, 0.3 }, good = { 30, "black", 1.1, 0.5 }, title = { 25, "black", 1.05, 0.15 },
 }
 local function float(): Float
 	local spot = anchor()

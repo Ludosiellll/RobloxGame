@@ -75,13 +75,13 @@ local BASE: { [string]: Look } = {
 	plastic = { key = "vinyl", mat = "SmoothPlastic", refl = 0.02, trans = 0 }, skin = { key = "skin", mat = "SmoothPlastic", refl = 0, trans = 0 }, cloth = { key = "cloth", mat = "Fabric", refl = 0, trans = 0 },
 	fur = { key = "fur", mat = "SmoothPlastic", refl = 0, trans = 0 }, metal = { key = "metal", mat = "Metal", refl = 0.1, trans = 0 }, rubber = { key = "rubber", mat = "Rubber", refl = 0, trans = 0 },
 	glass = { key = "glass", mat = "Glass", refl = 0.12, trans = 0.72 }, neon = { key = "neon", mat = "Neon", refl = 0, trans = 0 }, jelly = { key = "jelly", mat = "Glass", refl = 0.1, trans = 0.18 }, ghost = { key = "ghost", mat = "SmoothPlastic", refl = 0, trans = 0.28 },
-	gloss = { key = "gloss", mat = "SmoothPlastic", refl = 0.06, trans = 0 }, goo = { key = "goo", mat = "Glass", refl = 0.06, trans = 0.06 }, bubble = { key = "bubble", mat = "Glass", refl = 0.2, trans = 0.45 },
+	wing = { key = "wing", mat = "Glass", refl = 0.1, trans = 0.35 }, gloss = { key = "gloss", mat = "SmoothPlastic", refl = 0.06, trans = 0 }, goo = { key = "goo", mat = "Glass", refl = 0.06, trans = 0.06 }, bubble = { key = "bubble", mat = "Glass", refl = 0.2, trans = 0.45 },
 	paint = { key = "paint", mat = "SmoothPlastic", refl = 0.12, trans = 0 }, wood = { key = "wood", mat = "Wood", refl = 0, trans = 0 }, stone = { key = "stone", mat = "Slate", refl = 0, trans = 0 },
 }
 
 Materials.keys = {} :: { string }
 Materials.stems = {} :: { [string]: { string } }
-local BY: { [string]: Look }, STEMS: { { any } } = {}, {}
+local BY: { [string]: Look }, STEMS: { any } = {}, {}
 for _, row in LIST do
 	local look: Look = { key = row[1], mat = row[2], refl = row[3], trans = row[4], color = row[5] or nil, el = row[6] or nil }
 	BY[look.key] = look
@@ -92,7 +92,7 @@ for _, row in LIST do
 	end
 end
 -- длинная основа важнее: «ледян» раньше, чем «лед»
-table.sort(STEMS, function(a, b)
+table.sort(STEMS, function(a: any, b: any)
 	return #a[1] > #b[1]
 end)
 

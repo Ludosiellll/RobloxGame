@@ -24,6 +24,7 @@ local fresh = true -- первый кадр без переезда
 local clock = 0
 local lastKind = ""
 local hidden = false
+local close = false -- кнопок внизу нет: можно подъехать к схватке
 
 local function hide(on: boolean)
 	if hidden == on then
@@ -47,7 +48,7 @@ local function box(tall: boolean): Frame.Box
 	elseif Prompt.shown then
 		return { l = -0.86, r = 0.86, b = math.min(0, -1 + 2 * Prompt.dock()) + 0.04, t = if tall then 0.78 else 0.66 }
 	elseif State.screen == "write" or State.screen == "fight" then
-		return { l = -0.84, r = 0.84, b = math.max(if tall then -0.5 else -0.46, -1 + 2 * Camera.low + 0.03), t = if tall then 0.68 else 0.62 }
+		return { l = -0.84, r = 0.84, b = math.max(if tall then -0.5 elseif close then -0.8 else -0.46, -1 + 2 * Camera.low + 0.03), t = if tall then 0.68 else 0.62 }
 	end
 	return { l = -0.84, r = 0.84, b = -0.7, t = 0.72 }
 end
@@ -75,17 +76,17 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 	lastKind = kind
 	local speed = 3.2
 	if kind == "legend" and s then
-		body(d, s.who, pts, 0.18, 1.25, 0.3)
+		body(d, s.who, pts, 0.12, 1.4, 0.3)
 		local lean = if s.who == 1 then 0.42 else -0.42
 		return pts, side + lean + s.t * 0.1 * (if s.who == 1 then -1 else 1), 0.03, 36, cut, 6
 	elseif kind == "win" and s then
-		body(d, s.who, pts, 0, 1.3, 0.7)
+		body(d, s.who, pts, 0.42, 1.2, 0.3) -- ноги закрыты итогом, поэтому крупно по пояс
 		return pts, side + math.sin(s.t * 0.5) * 0.5 + turn * 0.4, 0.1, 40, false, 2.4
-	elseif kind == "birth" then
+	elseif kind == "birth" and not (d.birth and d.birth.t > 1.7) then
 		for i, a in d.A do
-			local x = a.side * (if tall then 4.4 else 6.2)
+			local x = a.side * (if tall then 4.4 else 5.4)
 			table.insert(pts, (d.cf:PointToWorldSpace(V(x, 0, 0) * d.u)))
-			table.insert(pts, (d.cf:PointToWorldSpace(V(x, 4.5, -d.cam * 1.2) * d.u)))
+			table.insert(pts, (d.cf:PointToWorldSpace(V(x, 4, -d.cam * 1.2) * d.u)))
 		end
 		return pts, side + turn * 0.75 + sway * 0.5, rise, 42, false, 4
 	end
@@ -98,6 +99,11 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 		local from = if s and s.who > 0 then (if s.who == 1 then -0.2 else 0.2) else 0
 		return pts, side + turn + (if tall then 0 else from) + sway * 0.3, rise * 0.75, 37, false, 2.6
 	elseif kind == "glitch" then
+		if s and s.who > 0 and s.t < 1.25 then -- сначала крупно, что с ним случилось
+			local own: { Vector3 } = {}
+			body(d, s.who, own, 0, 1.25, 0.9)
+			return own, side + turn * 0.4 + (if s.who == 1 then 0.25 else -0.25), 0.1, 36, false, 5
+		end
 		return pts, side + turn + sway, rise * 0.7, 36, false, 3.4
 	end
 	return pts, side + turn + sway, rise, 40, false, speed
@@ -134,6 +140,23 @@ local function shoot(cam: Camera, points: { Vector3 }, a: number, e: number, f: 
 	lastDist += (dist - lastDist) * math.min(1, dt * 5)
 end
 
+-- Глубина резкости: сзади мягко, бойцы резкие. На слабых телефонах движок сам её не рисует.
+local lens: DepthOfFieldEffect? = nil
+local function focus(on: boolean, dist: number, span: number)
+	if on and not lens then
+		local x = Instance.new("DepthOfFieldEffect")
+		x.Name, x.NearIntensity, x.FarIntensity = "FightLens", 0, 0.32
+		x.Parent = game:GetService("Lighting")
+		lens = x
+	end
+	if lens then
+		lens.Enabled = on
+		if on and math.abs(lens.FocusDistance - dist) > 0.5 then
+			lens.FocusDistance, lens.InFocusRadius = dist, span
+		end
+	end
+end
+
 local function take(on: boolean)
 	if Camera.busy == on then
 		return
@@ -152,6 +175,7 @@ local function take(on: boolean)
 		end
 	end
 	hide(on)
+	focus(on, 20, 9)
 end
 
 local function calm(): boolean
@@ -192,6 +216,7 @@ function Camera.step(dt: number)
 		if d.cam ~= side then
 			d.cam, fresh = side, true
 		end
+		close = d.phase == "act" or d.phase == "over"
 		local pts, a, e, f, cut, speed = want(d, tall)
 		shoot(cam, pts, a, e, f, cut, speed, tall, dt)
 		rate = d.rate
@@ -218,6 +243,7 @@ function Camera.step(dt: number)
 	tilt += tiltv * h
 	cam.CFrame = now * CFrame.new((now:VectorToObjectSpace(pos))) * CFrame.Angles(0, 0, tilt * 0.06)
 	cam.FieldOfView = fov - math.min(3, vel.Magnitude * 0.12) + (if rate < 0.4 then -1 else 0)
+	focus(d ~= nil, lastDist, 9)
 	cam.Focus = CFrame.new(cam.CFrame.Position + cam.CFrame.LookVector * lastDist)
 end
 
