@@ -302,7 +302,7 @@ return function(t: any)
 				local folder = e.server:service("ServerScriptService").proxy.Server
 				out = e.server:require(folder.Filter, nil)(k.player(e, 5), table.unpack(args, 1, args.n))
 			end)
-			e:run(1)
+			e:run(2)
 			return out
 		end
 		t.eq(filter("злой  кот"), "злой кот")
@@ -313,6 +313,17 @@ return function(t: any)
 		t.eq(filter("!!!"), nil)
 		e.options.filterFails = true
 		t.eq(filter("кот"), nil)
+		t.eq(k.told(c, "toast"), "Проверка слов не ответила. Отправь ещё раз.")
+		-- сбой на долю секунды игрок не замечает
+		e.options.filterFails = nil
+		local asked = 0
+		setmetatable(e.options, { __index = function(_, key: any): any
+			asked += if key == "filterFails" then 1 else 0
+			return key == "filterFails" and asked == 1
+		end })
+		t.eq(filter("кот"), "кот")
+		t.eq(asked, 2)
+		filter("badword")
 		t.eq(k.told(c, "toast"), "Roblox не пропустил этот промпт. Напиши иначе.")
 		k.clean(e)
 	end)

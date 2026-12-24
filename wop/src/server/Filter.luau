@@ -12,21 +12,32 @@ local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 
 local Filter = {}
 
+-- Ответ фильтра; nil — Roblox не ответил и со второй попытки.
 local function ask(player: Player, text: string): string?
-	local ok, out = pcall(function()
-		local result = TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat) :: TextFilterResult
-		return result:GetNonChatStringForBroadcastAsync()
-	end)
-	return if ok and type(out) == "string" then out else nil
+	for try = 1, 2 do
+		local ok, out = pcall(function()
+			local result = TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat) :: TextFilterResult
+			return result:GetNonChatStringForBroadcastAsync()
+		end)
+		if ok and type(out) == "string" then
+			return out
+		elseif try == 1 then
+			task.wait(0.5)
+		end
+	end
+	return nil
 end
 
 local waiting: { [Player]: boolean } = {}
-local function check(player: Player, text: string): string?
+local SILENT = "Проверка слов не ответила. Отправь ещё раз."
+local BANNED = "Roblox не пропустил этот промпт. Напиши иначе."
+-- чистый текст или nil и почему
+local function check(player: Player, text: string): (string?, string?)
 	local out = ask(player, text)
 	if out == text then
-		return text
+		return text, nil
 	elseif not out then
-		return nil
+		return nil, SILENT
 	end
 	-- Модератор съел часть слов: остальное играет, если и без них проходит
 	local rest = {}
@@ -37,10 +48,10 @@ local function check(player: Player, text: string): string?
 	end
 	local left = table.concat(rest, " ")
 	if #Text.words(left) == 0 or ask(player, left) ~= left then
-		return nil
+		return nil, BANNED
 	end
 	Seat.toast(player, "Модератор съел слово. Остальное годится.")
-	return left
+	return left, nil
 end
 
 local function run(player: Player, raw: any, limit: number?, most: number?): string?
@@ -56,10 +67,10 @@ local function run(player: Player, raw: any, limit: number?, most: number?): str
 		return nil -- прошлый промпт ещё проверяется
 	end
 	waiting[player] = true
-	local ok, clean = pcall(check, player, text)
+	local ok, clean, why = pcall(check, player, text)
 	waiting[player] = nil
 	if not ok or not clean then
-		Seat.toast(player, "Roblox не пропустил этот промпт. Напиши иначе.")
+		Seat.toast(player, if ok and why then why else SILENT)
 		return nil
 	end
 	return clean

@@ -9,6 +9,7 @@ local en: { [string]: string } = {
 	["Сохранения Roblox не отвечают: сегодня прогресс не запишется."] = "Roblox saves are not responding: progress from this session won't be kept.",
 	["Промпт пустой: напиши, кого создать."] = "The prompt is empty: write who to create.",
 	["Контекст переполнен, убери слов: {n}"] = "Context is full, words to remove: {n}",
+	["Проверка слов не ответила. Отправь ещё раз."] = "The word check didn't answer. Send it again.",
 	["Roblox не пропустил этот промпт. Напиши иначе."] = "Roblox didn't allow this prompt. Try different words.",
 	["Модератор съел слово. Остальное годится."] = "The Moderator ate a word. The rest is fine.",
 	["Слишком много попыток, подожди минуту."] = "Too many tries, wait a minute.",

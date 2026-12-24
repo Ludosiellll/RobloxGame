@@ -13,7 +13,7 @@ local Recipe = require("@game/ReplicatedStorage/Shared/Recipe") :: any
 local State = require("./State")
 local Talk = require("./Talk")
 
-type Thing = { id: string, body: Body.Body, at: CFrame, born: number, glow: { BasePart }, spin: { part: BasePart, at: CFrame, back: CFrame, axis: Vector3 }?, tier: number, off: boolean, still: boolean }
+type Thing = { id: string, body: Body.Body, at: CFrame, born: number, glow: { BasePart }, spin: { { part: BasePart, at: CFrame, back: CFrame, axis: Vector3 } }, tier: number, off: boolean, still: boolean }
 type Plot = { things: { [string]: Thing }, folder: Folder, guard: any, guardKey: string, prisoner: any, prisonerKey: string, at: CFrame, core: Body.Body?, coreKey: string }
 
 local Base = {}
@@ -35,7 +35,7 @@ local function erect(p: Plot, i: number, slot: string, id: string)
 		at = Places.mount(at, it.mount)
 	end
 	local m = Portrait.thing(id)
-	local t: Thing = { id = id, body = Body.of(m), at = at, born = clock, glow = {}, spin = nil, tier = if it then it.tier else 1, off = false, still = false }
+	local t: Thing = { id = id, body = Body.of(m), at = at, born = clock, glow = {}, spin = {}, tier = if it then it.tier else 1, off = false, still = false }
 	Body.put(t.body, at)
 	for _, x in m:GetDescendants() do
 		if x:IsA("BasePart") then
@@ -43,7 +43,7 @@ local function erect(p: Plot, i: number, slot: string, id: string)
 			if x.Material == Enum.Material.Neon or x.Name:find("glow") then
 				table.insert(t.glow, x)
 			elseif x.Name:find("^spin") then
-				t.spin = { part = x, at = x.CFrame, back = x.PivotOffset, axis = if id == "k_fan" then Vector3.zAxis else Vector3.yAxis }
+				table.insert(t.spin, { part = x, at = x.CFrame, back = x.PivotOffset, axis = if id == "k_fan" or id == "k_ac" then Vector3.zAxis else Vector3.yAxis })
 			end
 		end
 	end
@@ -193,13 +193,15 @@ function Base.step(dt: number)
 			elseif not t.still then
 				t.still = true
 				Body.put(t.body, t.at)
-				if t.spin then
-					t.spin.at = t.spin.part.CFrame * t.spin.back
+				for _, r in t.spin do
+					r.at = r.part.CFrame * r.back
 				end
 			end
-			if t.spin and t.still and not t.off and far < 90 then
-				local a: Vector3 = t.spin.axis * clock * 14
-				t.spin.part.CFrame = t.spin.at * CFrame.Angles(a.X, a.Y, a.Z) * t.spin.back:Inverse()
+			if t.still and not t.off and far < 90 then
+				for _, r in t.spin do
+					local a: Vector3 = r.axis * clock * 14
+					r.part.CFrame = r.at * CFrame.Angles(a.X, a.Y, a.Z) * r.back:Inverse()
+				end
 			end
 			-- огоньки: мерцают вразнобой, без света не горят
 			if blink and far < 110 then

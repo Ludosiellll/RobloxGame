@@ -98,6 +98,8 @@ Real.CaptureService = wrap("CaptureService", {})
 Real.LocalizationService = wrap("LocalizationService", { RobloxLocaleId = "en-us" })
 Real.AnalyticsService = setmetatable({}, { __index = function() return function() end end }) -- в настоящую статистику не пишем
 Real.PolicyService = wrap("PolicyService", { GetPolicyInfoForPlayerAsync = function() return { ArePaidRandomItemsRestricted = false } end })
+-- фильтр отвечает только про живых игроков: здесь пропускает всё
+Real.TextService = wrap("TextService", { FilterStringAsync = function(_, text) task.wait(0.2) return { GetNonChatStringForBroadcastAsync = function() return text end } end })
 Real.MarketplaceService = setmetatable({}, { __index = function(_, k)
 	if k == "GetProductInfoAsync" or k == "GetSubscriptionProductInfoAsync" then return function(_, ...) local m = game:GetService("MarketplaceService") return m[k](m, ...) end end
 	if tostring(k):find("Finished$") then return signal() end
