@@ -11,13 +11,13 @@ export type Recipe = {
 	stars: { [string]: number }?, -- мастерство слов этого промпта: только вид
 	skin: string?, power: number, -- 1 против людей, до 1.2 на лестнице
 	accuracy: number, heat: number, patches: number, -- 0…1, 0…1, сколько карточек дописки
-	seed: number,
+	seed: number, fresh: boolean?, -- fresh: собран в этом раунде
 }
 
 -- place: 0 площадка, 1…8 кольцо у базы. kind: tutorial, story, daily, duel, friend, tour, revenge
 export type Match = {
 	id: number, place: number, kind: string, cond: string?, seed: number, round: number, best: number, score: { number },
-	a: Recipe, b: Recipe, jail: { { key: string, chance: number } }, teach: { [string]: boolean }?, -- teach: какие кнопки уже открыты новичку
+	a: Recipe, b: Recipe, jail: { { key: string, chance: number } }, teach: { [string]: boolean }?, used: any, -- teach: какие кнопки уже открыты новичку
 }
 
 -- Бой идёт тактами. Сервер объявляет такт, ждёт решения сторон, объявляет решение; клиенты по нему сами считают одинаковый итог.
@@ -52,11 +52,12 @@ export type Me = {
 export type Plot = { user: number, nick: string, ai: string?, gen: number, floors: number, slots: { [string]: string }, looks: { [string]: string }, guard: string?, prisoner: string?, fame: number, busy: string? }
 export type Yard = {
 	phase: string, till: number, -- calm, boss, tour, night
-	boss: { key: string, hp: number, max: number, weak: string, round: number, state: string, till: number, fighters: { Recipe } }?,
-	tour: { rule: string, state: string, till: number, round: number, pairs: { { a: string, b: string, win: number? } } }?,
+	boss: { key: string, hp: number, max: number, weak: string, round: number, state: string, till: number, fighters: { Recipe }, name: string?, hits: { any }?, down: { any }?, word: string?, won: boolean?, crew: number?, best: any }?,
+	tour: { rule: string, state: string, till: number, round: number, pairs: { { a: string, b: string, win: number? } }, key: string?, name: string?, text: string?, need: any, names: any, champ: any }?,
+	n: number?, rain: any,
 	dealer: number?, -- номер места торговца
 }
 -- Матч глазами участника и зрителя: chooses — кто уже сдал промпт
-export type Stage = { id: number, place: number, kind: string, cond: string?, state: string, till: number, round: number, score: { number }, sides: { { nick: string, ai: string, user: number, ready: boolean, last: string?, bot: boolean, ghost: boolean } }, guess: { number }, max: number }
+export type Stage = { id: number, place: number, kind: string, cond: string?, state: string, till: number, round: number, score: { number }, sides: { { nick: string, ai: string, user: number, ready: boolean, last: string?, bot: boolean, ghost: boolean, kept: boolean?, again: boolean?, auto: boolean? } }, guess: { number }, max: number, best: number?, rule: string?, rung: number?, win: number? }
 
 return {}

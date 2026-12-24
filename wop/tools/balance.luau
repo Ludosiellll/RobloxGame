@@ -1,7 +1,7 @@
 --!strict
 -- Баланс боя в числах. Каждый бой считается настоящим ядром, играют боты.
 --   lune run tools/balance.luau <что> [сколько боёв] [часть] [частей]
--- что: all | body | answer | ai | glitch | jail | patch | order | words | conds | time | speed
+-- что: all | body | answer | ai | glitch | jail | patch | order | words | conds | time | speed | even
 local process = require("@lune/process") :: any
 local Sim = require("./Sim")
 
@@ -51,6 +51,11 @@ local run: { [string]: () -> () } = {
 	end,
 	conds = function()
 		table_("условие: кому лучше против обычного", Sim.conds(n))
+	end,
+	even = function() -- одна подгонка поправок тел: печатает новые числа для data/Even.luau
+		for _, r in Sim.bodies(n, part, parts) do
+			print(string.format("EVEN %s %.0f", (r.name:gsub(" ", "-")), (0.5 - r.v) * 1000))
+		end
 	end,
 	time = function()
 		local a = Sim.time(math.max(300, n // 4))

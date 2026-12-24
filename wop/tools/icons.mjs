@@ -66,14 +66,14 @@ if (process.argv[3]) { await p.setContent(`<body style="margin:0;background:#222
 await b.close()
 const file = new URL('../src/client/Icons.luau', import.meta.url), old = existsSync(file) ? readFileSync(file, 'utf8') : ''
 const keep = (k) => old.match(new RegExp(`\\t${k} = "([^"]*)"`))?.[1] ?? ''
-const art = ['tokens2', 'night', 'gold', 'album', 'skins', 'scenes', 'starter', 'pile1', 'pile2', 'pile3', 'hurry', 'cloth', 'retry', 'boss', 'rain', 'gift', 'plus']
+const art = 'double night gold album skins scenes starter pile1 pile2 pile3 hurry cloth retry boss rain gift plus'.split(' ') // порядок — как в tools/art.mjs
 writeFileSync(file, `--!strict
 -- Создаёт tools/icons.mjs. Номера картинок ставит загрузка: id — белые значки, artId — цветные картинки товаров.
 return {
 	id = "${keep('id')}", artId = "${keep('artId')}",
-	cell = ${cell}, artCell = 256,
+	cell = ${cell}, artCell = 204,
 	at = { ${names.map((n, i) => `${n} = { ${i % cols}, ${Math.floor(i / cols)} }`).join(', ')} },
-	art = { ${art.map((n, i) => `${n} = { ${i % 4}, ${Math.floor(i / 4)} }`).join(', ')} },
+	art = { ${art.map((n, i) => `${n} = { ${i % 5}, ${Math.floor(i / 5)} }`).join(', ')} },
 }
 `)
 console.log(names.length)

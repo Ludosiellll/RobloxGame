@@ -16,7 +16,7 @@ local Words = require("./Words")
 type Profile = Store.Profile
 local Train = {}
 Train.nightGen = 4 -- с какого поколения ИИ просится учиться ночью
-Train.lastRung = 40 -- вся лестница: дальше «Новая модель»
+Train.lastRung = 48 -- вся лестница: дальше «Новая модель»
 
 local function now(): number
 	return workspace:GetServerTimeNow()

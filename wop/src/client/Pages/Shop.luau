@@ -6,7 +6,7 @@ local State = require("../State")
 local Ui = require("../Ui")
 
 local tr, C = State.tr, Ui.C
-local ART: { [string]: string } = { double = "pile3", nightshift = "night", gold = "gold", album = "album", skins = "skins", finishers = "scenes", starter = "starter", tokens1 = "pile1", tokens2 = "pile2", tokens3 = "tokens2", train10 = "hurry", train60 = "hurry", train480 = "hurry", night2 = "cloth", bossback = "retry", bossword = "boss", rain = "rain", gift = "gift", plus = "plus" }
+local ART: { [string]: string } = { double = "double", nightshift = "night", gold = "gold", album = "album", skins = "skins", finishers = "scenes", starter = "starter", tokens1 = "pile1", tokens2 = "pile2", tokens3 = "pile3", train10 = "hurry", train60 = "hurry", train480 = "hurry", night2 = "cloth", bossback = "retry", bossword = "boss", rain = "rain", gift = "gift", plus = "plus" }
 local scroll = 0
 
 local function draw(P: any)
@@ -36,7 +36,7 @@ local function draw(P: any)
 		local ph = h - 176
 		local card = Ui.sticker(row, (i - 1) * (w + gap), 0, w, h)
 		card.Name = "goods-" .. it.key
-		local hole = Ui.frame(card, 6, 6, w - 12, ph, C.plate2, 4)
+		local hole = Ui.frame(card, 6, 6, w - 12, ph, C.shelf, 4)
 		local side = math.min(ph - 8, w - 30)
 		Ui.picture(hole, (w - 12 - side) / 2, (ph - side) / 2, side, ART[it.key] or "gift")
 		if it.kind ~= "product" then
@@ -46,7 +46,7 @@ local function draw(P: any)
 		end
 		local name = tr(it.name)
 		Ui.text(card, 10, ph + 9, w - 18, 24, name, Ui.fit(name, w - 20, 17, "black", 11), C.ink, "black")
-		Ui.text(card, 10, ph + 33, w - 18, 74, tr(it.about), 12.5, C.soft, "body", Ui.WRAP)
+		Ui.text(card, 10, ph + 33, w - 18, 74, tr(it.about), 13, C.soft, "body", Ui.WRAP)
 		local price = (me.goods[it.key] or { price = it.price }).price
 		local credit = (me.credits or {})[it.key]
 		local mine = credit and (it.key == "rain" or it.key == "bossword") -- оплачено: осталось написать слово

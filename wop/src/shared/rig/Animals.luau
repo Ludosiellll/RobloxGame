@@ -156,7 +156,7 @@ function Animals.bird(B: Build.Builder)
 	Build.mount(B, "body", "torso", Vector3.zero)
 	Build.mount(B, "neck", "neck", V(0, 0.06, 0))
 	Build.mount(B, "waist", "torso", V(0, -0.2, 0))
-	Build.mount(B, "tail", "torso", CFrame.new(s.fan[1], s.fan[2], s.fan[3] * s.bk.Z) * CFrame.Angles(-pitch, 0, 0))
+	Build.mount(B, "tail", "torso", CFrame.new(s.fan[1], s.fan[2], s.fan[3] * s.bk.Z) * CFrame.Angles(rad(28) - pitch, 0, 0))
 	if look.fan ~= false then
 		Build.node(B, "tail1", B.R.mounts.tail.node, B.R.mounts.tail.cf)
 		Build.put(B, "tail1", look.fan or "tl_fan", c.fan or "a", { c = c.fan2 })

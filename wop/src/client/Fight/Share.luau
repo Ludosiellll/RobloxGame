@@ -1,9 +1,12 @@
 --!strict
 -- «Поделиться» и съёмка: снимок или видео средствами Roblox, если они есть на устройстве. Нет — говорим честно.
-local CaptureService = game:GetService("CaptureService") :: any
 local State = require("../State")
 
 local Share = {}
+local CaptureService: any = nil
+pcall(function()
+	CaptureService = game:GetService("CaptureService")
+end)
 local filming = false
 local busy = false
 

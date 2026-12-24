@@ -1,5 +1,5 @@
 --!strict
--- Настройки: звук, музыка, тряска, любимый приказ, смена ИИ, приглашение.
+-- Настройки: звук, тряска, смена ИИ, приглашение.
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Social = require("../Social")
 local State = require("../State")
@@ -44,9 +44,9 @@ local function draw(P: any)
 		end, { name = "ai-" .. key })
 		local cap = b:FindFirstChild("Cap") :: Frame
 		Ui.frame(cap, 0, 0, 8, 41, Color3.fromHex(a.color), 4)
-		Ui.text(cap, 22, 0, 110, 41, a.name, 17, if own then C.ink else C.text, "black")
+		Ui.text(cap, 20, 0, 92, 41, a.name, 17, if own then C.ink else C.text, "black")
 		local plus = tr(a.plus)
-		Ui.text(cap, 134, 0, w - 142, 41, plus, Ui.fit(plus, w - 146, 13, "body", 9), if own then C.ink else C.dim)
+		Ui.text(cap, 114, 0, w - 120, 41, plus, 13, if own then C.ink else C.dim, "body", { TextWrapped = true })
 	end
 end
 

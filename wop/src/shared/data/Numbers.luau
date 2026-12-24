@@ -14,7 +14,7 @@ return {
 	late = 1.5, lateFrom = 6, last = 8, -- множитель урона с шестой стычки, последняя стычка
 	legend = { win = 12, draw = 16, lose = 8, scene = 2.5, again = 1.2 },
 	plus = 3, plusCost = 3, -- вещь, материал и приём: прибавка к одному приказу и её цена в здоровье
-	why = { link = 0.08, el = 0.06, mat = 0.04, cond = 0.04, cap = 0.12, more = 0.25 },
+	why = { link = 0.1, el = 0.07, mat = 0.05, cond = 0.05, cap = 0.15, more = 0.25 },
 	guess = 0.95, guessGlitch = 0.1, -- тело не узнали
 	fresh = 20, short = 10, -- шкала на старте: новое тело, промпт до трёх слов
 	glitch = { base = 0.3, low = 0.15, high = 0.45, bad = 0.6, common = 0.1 },

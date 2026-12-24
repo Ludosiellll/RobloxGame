@@ -55,9 +55,9 @@ local looks: { [string]: any } = {
 	["годзилл"] = { head = "hd_rex", eyes = "eye_slit", eyec = "r", armk = 0.95, neck = 0.34, headk = 1.0, lean = 8, spikes = true },
 	["ящериц"] = { head = "hd_rex", eyes = "eye_slit", eyec = "g", armk = 0.9, neck = 0.3, headk = 1.0, lean = 18 },
 	-- птицы
-	["утк"] = { body = "duck", head = "hd_duck", foot = "bl_web" },
-	["гус"] = { body = "duck", head = "hd_duck", foot = "bl_web" },
-	["кур"] = { body = "bird", head = "hd_chick", has = { "comb" } },
+	["утк"] = { belly = false, body = "duck", head = "hd_duck", foot = "bl_web" },
+	["гус"] = { belly = false, body = "duck", head = "hd_duck", foot = "bl_web" },
+	["кур"] = { belly = false, fan = "tl_fan", c = { fan = "a" }, body = "bird", head = "hd_chick", has = { "comb" } },
 	["пингвин"] = { body = "penguin", head = "hd_peng", foot = "bl_web", wings = "flip", wingc2 = "a", fan = false },
 	["орёл"] = { body = "eagle", head = "hd_eagle", eyec = "y", eyes = "eye_slit", c = { head = "b", neck = "b", thigh = "a", leg = "y" }, wingc2 = "c" },
 	["птиц"] = { body = "bird", head = "hd_crow", wingc2 = "b" },

@@ -114,7 +114,7 @@ local function draw(P: any)
 		end
 		return
 	end
-	if me.rung >= 40 then
+	if me.rung >= 48 then
 		P.title(tr("Вся лестница пройдена"))
 		Ui.text(P.f, 6, 0, lw - 10, 110, tr("Собери новую модель: поколение, уроки и лестница начнутся заново. База, облики и слова останутся, а токенов навсегда будет на 10 % больше."), 18, C.text, "body", Ui.WRAP)
 		Ui.button(P.f, 4, P.h - 76, math.min(lw, 340), 66, tr("Собрать новую модель"), "main", function()

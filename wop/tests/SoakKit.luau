@@ -58,12 +58,7 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 	end
 
 	t.test(`случайная игра: игроков {o.players}, семя {seed}`, function()
-		local e = k.arena({ at = o.at, fps = 10, published = true, patch = { ["src/shared/core/Words.luau"] = function(src: string): string
- local a = [=[r:gsub("^[ое]", "")]=]
- local i, j = src:find(a, 1, true)
- if not i then return src end
- return src:sub(1, i - 1) .. [=[(if first(r) == "о" or first(r) == "е" then r:sub(3) else "")]=] .. src:sub(j + 1)
- end, ["src/shared/data/Ids.luau"] = function()
+		local e = k.arena({ at = o.at, fps = 10, published = true, patch = { ["src/shared/data/Ids.luau"] = function()
 			local s = ""
 			for key, id in IDS do
 				s ..= `{key} = {id}, `

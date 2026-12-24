@@ -13,7 +13,7 @@ local Clash = {}
 
 -- во сколько раз сильнее всё, что делает боец: телосложение, причины, рост, фракция сюда не входит
 local function might(F: F, me: Who): number
-	local k = (100 / me.f.build) * (1 + me.adv) * me.grow * me.power * (if me.f.guess then N.guess else 1)
+	local k = (100 / me.f.build) * (1 + math.max(me.adv, 0)) * me.f.even * me.grow * me.power * (if me.f.guess then N.guess else 1)
 	return k * (if F.clash >= N.lateFrom then N.late else 1)
 end
 
@@ -135,13 +135,8 @@ end
 
 -- проигравший стычку: щадящие состояния смягчают один удар
 local function land(F: F, me: Who, foe: Who, d: number, t: number, v: any, lost: boolean): number
+	local green = if lost and d > 0 then foe.green else 0
 	if lost and d > 0 then
-		if foe.green > 0 then
-			State.heal(F, foe, foe.green, t)
-			State.status(F, foe, "minusminus", false, t)
-			foe.green = 0
-			return 0
-		end
 		for _, key in { "help", "half" } do
 			if (foe :: any)[key] > 0 then
 				d *= (foe :: any)[key];
@@ -154,6 +149,13 @@ local function land(F: F, me: Who, foe: Who, d: number, t: number, v: any, lost:
 	d *= taken(F, foe)
 	if d > 0 then
 		State.hurt(F, foe, d, t, v)
+	end
+	if green > 0 then
+		foe.green = 0
+		State.status(F, foe, "minusminus", false, t + 0.1)
+		if foe.hp > 0 then
+			State.heal(F, foe, green, t + 0.1)
+		end
 	end
 	return d
 end

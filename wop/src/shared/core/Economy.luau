@@ -75,7 +75,7 @@ Economy.guess = 15
 function Economy.fight(kind: string, win: boolean, rung: number?, rate: number?): number
 	local base: number
 	if kind == "story" then
-		base = (50 + 12 * math.clamp(rung or 0, 0, 40)) * (if win then 1 else 0.4)
+		base = (50 + 12 * math.clamp(rung or 0, 0, 48)) * (if win then 1 else 0.4)
 	else
 		base = (FIGHT[kind] or FIGHT.duel)[if win then 1 else 2]
 	end

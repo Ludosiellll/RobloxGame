@@ -51,7 +51,7 @@ local function draw(P: any)
 	local list: { any } = {}
 	local top = Economy.tier(kind, me.base.floors)
 	for _, it in Hardware.list do
-		if it.kind == kind and it.id ~= mine then
+		if it.kind == kind and it.id ~= mine and (kind == "decor" or not mine or it.tier > Hardware.byId[mine].tier) then
 			table.insert(list, it)
 		end
 	end
@@ -96,10 +96,12 @@ local function draw(P: any)
 		card.Name = "item-" .. it.id
 		card.ClipsDescendants = true
 		local ph = h - 172
-		local hole = Ui.frame(card, 6, 6, w - 12, ph, C.plate2, 4)
+		local hole = Ui.frame(card, 6, 6, w - 12, ph, C.shelf, 4)
 		Portrait.item(hole, it.id, 0, 2, w - 12, ph - 4, { dark = locked })
 		local name = tr(it.name)
-		Ui.text(card, 10, ph + 10, w - 16, 24, name, Ui.fit(name, w - 20, 17, "black", 12), C.ink, "black")
+		local fits = Ui.fit(name, w - 20, 17, "black", 14)
+		local two = Ui.measure(name, fits, "black") > w - 20 -- длинное имя — в две строки помельче
+		Ui.text(card, 10, ph + (if two then 6 else 10), w - 16, if two then 32 else 24, name, if two then 14 else fits, C.ink, "black", { TextWrapped = true })
 		local y2 = ph + 36
 		if it.kind == "compute" then
 			line(card, y2, w, "compute", tr("+{n} вычислений", { n = Ui.num(it.tf) }))

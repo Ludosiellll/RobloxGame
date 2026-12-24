@@ -349,7 +349,7 @@ local notElements: { string } = {"ледене","леден","мороже","ц�
 -- Дописка: первое подходящее слово решает, что случится
 local patches: { any } = {
 	{ kind = "shield", stems = { "щит", "защи", "брон", "стен", "купол", "барьер", "доспех", "неуязв", "shield", "armor", "armour", "wall", "protect", "defen", "barrier", "invincib", "block", "bubble" } },
-	{ kind = "heal", stems = { "леч", "вылеч", "исцел", "аптеч", "здоров", "жизн", "хил", "бинт", "еда", "зель", "heal", "hp", "health", "life", "medkit", "bandage", "potion", "revive", "regen", "food", "respawn" } },
+	{ kind = "heal", stems = { "леч", "лечен", "вылеч", "исцел", "аптеч", "здоров", "жизн", "хил", "бинт", "еда", "зель", "heal", "hp", "health", "life", "medkit", "bandage", "potion", "revive", "regen", "food", "respawn" } },
 	{ kind = "speed", stems = { "быстр", "скор", "уско", "турбо", "реактив", "ролик", "крыл", "fast", "speed", "quick", "turbo", "nitro", "wings", "fly", "dash", "teleport", "dodge" } },
 	{ kind = "grow", stems = { "больш", "огромн", "гигант", "вырос", "вырас", "раст", "велик", "сил", "мощ", "big", "giant", "huge", "grow", "strong", "power", "muscle", "titan", "mega", "buff", "rage", "evolve", "boss" } },
 	{ kind = "help", stems = { "клон", "копи", "арми", "друз", "друг", "толп", "рой", "ста", "подмог", "брат", "помощ", "army", "clone", "friend", "help", "backup", "team", "minion", "copy", "copies", "summon", "squad", "swarm", "twin" } },

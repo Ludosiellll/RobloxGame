@@ -144,12 +144,13 @@ local function grudge()
 	if not g or State.now() > g.till then
 		return
 	end
-	local title = tr("Твой «{p}» у {n}", { p = g.p, n = g.nick })
-	local w = math.clamp(Ui.measure(title, 15, "bold") + 24, 190, 300)
-	local f = Ui.plate(home, 12, 66, w, 84)
+	local title = tr("Твой боец в клетке у {n}", { n = g.nick })
+	local w = math.clamp(math.max(Ui.measure(title, 14, "bold"), Ui.measure(g.p, 14, "mono")) + 24, 200, 270)
+	local f = Ui.plate(home, 12, 66, w, 104)
 	f.Name = "Grudge"
-	Ui.text(f, 12, 6, w - 24, 24, title, 15, C.text, "bold")
-	Ui.button(f, 10, 32, w - 20, 44, tr("Отбить"), "plain", press("revenge"), { icon = "cage", name = "revenge" })
+	Ui.text(f, 12, 5, w - 24, 22, title, Ui.fit(title, w - 24, 14, "bold", 11), C.text, "bold")
+	Ui.text(f, 12, 26, w - 24, 22, g.p, Ui.fit(g.p, w - 24, 14, "mono", 11), State.color(), "mono")
+	Ui.button(f, 10, 52, w - 20, 44, tr("Отбить"), "plain", press("revenge"), { icon = "cage", name = "revenge" })
 end
 
 local function rung(): string
