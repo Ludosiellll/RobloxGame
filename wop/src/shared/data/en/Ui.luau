@@ -35,7 +35,7 @@ local en: { [string]: string } = {
 	["Выигранный удар на 4 % сильнее"] = "Winning hits are 4% stronger", ["Сбои случаются чаще"] = "Glitches happen more often",
 	["Раз за матч можно заменить слово после сдачи"] = "Swap one word after sending, once per match", ["Джейлбрейк удаётся на 5 % реже"] = "Jailbreaks work 5% less often",
 	["Обучение на 15 % дешевле, с третьей стычки шкала растёт быстрее"] = "Training is 15% cheaper, meter fills faster from clash 3", ["В первой стычке думает и копит шкалу медленнее"] = "Thinks through clash 1, meter fills slower",
-	["Двойник гасит половину первого проигрыша"] = "A twin takes half of the first lost hit", ["Здоровья на 4 меньше"] = "4 less health",
+	["Двойник смягчает первый проигрыш"] = "A twin softens the first hit you lose", ["Здоровья на 4 меньше"] = "4 less health",
 	["Хорошие сбои чаще плохих"] = "Good glitches come up more often than bad", ["Сбоев больше у обоих"] = "More glitches for both sides",
 
 	-- промпт
