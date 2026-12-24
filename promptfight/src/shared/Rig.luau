@@ -70,10 +70,17 @@ local function cast(p: Piece, from: Vector3, dir: Vector3): number?
 			end
 		else
 			local t1, t2 = (-0.5 - oo) / dd, (0.5 - oo) / dd
-			near, far = math.max(near, math.min(t1, t2)), math.min(far, math.max(t1, t2))
+			if t1 > t2 then
+				t1, t2 = t2, t1
+			end
+			near = if t1 > near then t1 else near
+			far = if t2 < far then t2 else far
 		end
 	end
-	return if near <= far and near > 0 then (near :: any) :: number? else nil
+	if near <= far and near > 0 then
+		return near
+	end
+	return nil
 end
 
 -- Куда крепятся вещи: x, y, z, размер, наклон, к туловищу ли. Места свои у каждого строения.

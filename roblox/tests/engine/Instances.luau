@@ -77,7 +77,7 @@ local function describe(name: string): any
 			secret = flags:find("s") ~= nil,
 			hidden = flags:find("x") ~= nil,
 			deprecated = flags:find("d") ~= nil,
-			replicated = (not flags:find("n") or REPLICATED[prop] == true) and not DERIVED[prop],
+			replicated = (not flags:find("n") or REPLICATED[prop] == true) and (not DERIVED[prop] or desc.isa.GuiObject == true), -- у экрана Position своё, а не из CFrame
 			class = name,
 			where = `{name}.{prop}`,
 		}

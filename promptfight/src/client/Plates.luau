@@ -13,7 +13,7 @@ local function plate(i: number): Plate
 	if not pool[i] then
 		local spot = Instance.new("Attachment")
 		spot.Parent = workspace.Terrain
-		local gui = Ui.make("BillboardGui", nil, { Name = "Plate", Adornee = spot, Size = UDim2.fromOffset(150, 38), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 170, Enabled = false, ResetOnSpawn = false })
+		local gui = Ui.make("BillboardGui", nil, { Name = "Plate", Adornee = spot, Size = UDim2.fromOffset(150, 38), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 100, Enabled = false, ResetOnSpawn = false })
 		local name = Ui.text(gui, 0, 0, 150, 22, "", 16, Ui.C.white, true, { TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false })
 		Ui.make("UIStroke", name, { Color = Ui.C.ink, Thickness = 2 })
 		local back = Ui.frame(gui, 15, 24, 120, 11, Ui.C.ink, 6)

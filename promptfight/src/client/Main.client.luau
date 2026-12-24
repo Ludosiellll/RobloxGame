@@ -387,24 +387,24 @@ local function aim(dt: number)
 		local tallest = 2.6
 		for _, x in own.who do
 			if x.pup then
-				tallest = math.max(tallest, x.pup.height / own.place.unit * 0.62 + 1)
+				tallest = math.max(tallest, x.pup.height / own.place.unit * 0.55 + 0.9)
 			end
 		end
 		if own.F.win then
-			shot = { place = place, x = own.who[own.F.win].x, y = 1.6, half = 3.8, tall = math.max(3, tallest), tilt = 0.26, dock = Hud.dock }
+			shot = { place = place, x = own.who[own.F.win].x, y = 1.6, half = 3.8, tall = math.max(3, tallest), tilt = 0.26, dock = Hud.dock, roof = Hud.roof }
 		else
-			shot = { place = place, x = (a.x + b.x) / 2, y = 1.5, half = math.max(3.8, math.abs(a.x - b.x) / 2 + 2.4), tall = tallest, tilt = 0.3, dock = Hud.dock * 0.8 }
+			shot = { place = place, x = (a.x + b.x) / 2, y = tallest - 1.1, half = math.max(3.8, math.abs(a.x - b.x) / 2 + 2.4), tall = tallest, tilt = 0.3, dock = Hud.dock, roof = Hud.roof }
 		end
 	elseif mode == "work" then
-		shot = { place = place, x = 0, y = -0.3, half = 7.6, tall = 4.3, tilt = 0.86, dock = Hud.dock * 0.6 }
+		shot = { place = place, x = 0, y = 0.4, half = 7.6, tall = 4.4, tilt = 0.8, dock = Hud.dock * 0.6, roof = Hud.roof }
 	elseif mode == "pick" then
-		shot = { place = place, x = 0, y = 2.2, half = 5.4, tall = 3.1, tilt = 0.12, dock = Hud.dock }
+		shot = { place = place, x = 0, y = 2.6, half = 5.4, tall = 3.3, tilt = 0.12, dock = Hud.dock, roof = 0 }
 	elseif mode == "duel" then
-		shot = { place = place, x = 0, y = 2.4, half = 8, tall = 4.2, tilt = 0.24, dock = Hud.dock }
+		shot = { place = place, x = 0, y = 2.4, half = 8, tall = 4.2, tilt = 0.24, dock = Hud.dock, roof = Hud.roof }
 	elseif mode == "gen" then
-		shot = { place = place, x = 0, y = 3, half = 6.4, tall = 4, tilt = 0.16, dock = 0 }
+		shot = { place = place, x = 0, y = 3, half = 6.4, tall = 4, tilt = 0.16, dock = 0, roof = 0 }
 	else
-		shot = { place = place, x = 0, y = 2.9, half = 6.6, tall = 3.6, tilt = 0.12, dock = Hud.dock }
+		shot = { place = place, x = 0, y = 2.9, half = 6.6, tall = 3.5, tilt = 0.12, dock = Hud.dock, roof = Hud.roof * 0.5 }
 	end
 	View.aim(shot, clock, dt)
 end

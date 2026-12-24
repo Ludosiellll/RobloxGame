@@ -23,6 +23,10 @@ local function part(parent: Instance, name: string, size: Vector3, cf: CFrame, c
 	p.Parent = parent
 	return p
 end
+-- Лежачая деталь с надписью сверху: повёрнута так, что вверх смотрит её грань Back. У неё направление текста известно точно, а на Top он лёг бы боком.
+local function flat(parent: Instance, name: string, size: Vector3, cf: CFrame, color: string): Part
+	return part(parent, name, Vector3.new(size.X, size.Z, size.Y), cf * CFrame.Angles(rad(-90), 0, 0), color)
+end
 -- стоячий цилиндр
 local function tube(parent: Instance, name: string, d: number, h: number, at: Vector3, color: string, material: Enum.Material?): Part
 	return part(parent, name, Vector3.new(h, d, d), CFrame.new(at) * CFrame.Angles(0, 0, rad(90)), color, Enum.PartType.Cylinder, material)
@@ -35,7 +39,7 @@ local function write(on: BasePart, face: Enum.NormalId, en: string, ru: string, 
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	g.PixelsPerStud = density
 	g.LightInfluence = 1
-	g.MaxDistance = 400
+	g.MaxDistance = 700
 	local l = Instance.new("TextLabel")
 	l.Name = "Say"
 	l.BackgroundTransparency = 1
@@ -60,10 +64,10 @@ local function keyboard(parent: Instance, place: Places.Place)
 	local keys = Instance.new("Folder")
 	keys.Name = "Keys"
 	for i, k in Places.keys do
-		local p = part(keys, `K{i}`, Vector3.new((k.w - 0.1) * u, 0.62 * u, 1.08 * u), place.at * CFrame.new(k.x * u, -0.31 * u, k.z * u), KEY_COLOR[k.hue])
+		local p = flat(keys, `K{i}`, Vector3.new((k.w - 0.1) * u, 0.62 * u, 1.08 * u), place.at * CFrame.new(k.x * u, -0.31 * u, k.z * u), KEY_COLOR[k.hue])
 		p:SetAttribute("hue", k.hue)
 		if k.ch ~= " " and place.size == 0 then
-			local l = write(p, Enum.NormalId.Top, k.ch, k.ch, if k.hue == "plain" then "#6b5c4f" else "#ffffff", if #k.ch > 1 then 46 else 84, 40)
+			local l = write(p, Enum.NormalId.Back, k.ch, k.ch, if k.hue == "plain" then "#6b5c4f" else "#ffffff", if #k.ch > 1 then 46 else 84, 40)
 			l.TextXAlignment, l.TextYAlignment = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
 			l.Position = UDim2.fromOffset(24, 10)
 			l.TextWrapped = false
@@ -71,11 +75,11 @@ local function keyboard(parent: Instance, place: Places.Place)
 	end
 	keys.Parent = parent
 	if place.size > 0 then -- у маленькой клавиатуры все буквы на одной плёнке: так вчетверо меньше надписей
-		local film = part(parent, "Film", Vector3.new(16 * u, 0.05, 6.2 * u), place.at * CFrame.new(0, 0.03, 0), "#ffffff")
+		local film = flat(parent, "Film", Vector3.new(16 * u, 0.05, 6.2 * u), place.at * CFrame.new(0, 0.03, 0), "#ffffff")
 		film.Transparency = 1
 		film.CanCollide, film.CanQuery, film.CastShadow = false, false, false
 		local g = Instance.new("SurfaceGui")
-		g.Face = Enum.NormalId.Top
+		g.Face = Enum.NormalId.Back
 		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		g.PixelsPerStud = 20
 		g.LightInfluence = 1
@@ -109,7 +113,7 @@ local function laptop(parent: Instance, i: number)
 	local lid = at * CFrame.new(0, -0.5 * u, -3.75 * u) * CFrame.Angles(rad(-10), 0, 0)
 	part(m, "Lid", Vector3.new(17.4 * u, 9.4 * u, 0.36 * u), lid * CFrame.new(0, 4.7 * u, -0.18 * u), "#d9d4c8")
 	local s = part(m, "Screen", Vector3.new(16.6 * u, 8.5 * u, 0.1 * u), lid * CFrame.new(0, 4.75 * u, 0.04 * u), "#232826")
-	s.Material = Enum.Material.Glass
+	s.Material = Enum.Material.SmoothPlastic
 	-- круглый значок на крышке: видно, где чей ноутбук
 	local badge = part(m, "Badge", Vector3.new(0.1 * u, 2.2 * u, 2.2 * u), lid * CFrame.new(0, 4.8 * u, -0.4 * u) * CFrame.Angles(0, rad(90), 0), "#f4efe4", Enum.PartType.Cylinder)
 	badge:SetAttribute("base", i)
@@ -137,7 +141,7 @@ local function centre(parent: Instance)
 	part(m, "Neck", Vector3.new(3 * u, 2.4 * u, 1 * u), at * CFrame.new(0, 0.1 * u, -8.3 * u), "#2d2a2b")
 	part(m, "Foot", Vector3.new(7 * u, 0.3 * u, 3 * u), at * CFrame.new(0, -0.97 * u, -8.2 * u), "#2d2a2b")
 	local s = part(m, "Screen", Vector3.new(16.6 * u, 7.5 * u, 0.1 * u), at * CFrame.new(0, 5.25 * u, -7.18 * u), "#232826")
-	s.Material = Enum.Material.Glass
+	s.Material = Enum.Material.SmoothPlastic
 	local call = part(m, "Call", Vector3.new(4, 4, 4), CFrame.new(0, 3, 3.45 * u + 20), "#ffffff")
 	call.Transparency, call.CanCollide, call.CanQuery = 1, false, false
 	m.Parent = parent
@@ -175,8 +179,9 @@ local function decor(parent: Instance)
 		{ -16, 66, -8, "#a9e0c9", "password:\npassword", "пароль:\nпароль" },
 		{ 100, -96, 20, "#ffe173", "it works.\nDO NOT TOUCH", "работает.\nне трогать" },
 	} :: { { any } } do
-		local p = part(f, "Note", Vector3.new(17, 0.12, 17), CFrame.new(n[1], 0.06, n[2]) * CFrame.Angles(0, rad(n[3]), 0), n[4], nil, Enum.Material.Fabric)
-		write(p, Enum.NormalId.Top, n[5], n[6], "#3a2a20", 46, 22)
+		local p = flat(f, "Note", Vector3.new(17, 0.12, 17), CFrame.new(n[1], 0.06, n[2]) * CFrame.Angles(0, rad(n[3]), 0), n[4])
+		p.Material = Enum.Material.Fabric
+		write(p, Enum.NormalId.Back, n[5], n[6], "#3a2a20", 46, 22)
 	end
 	-- карандаш, книги, телефон, провод
 	local pencil = CFrame.new(20, 1.6, 122) * CFrame.Angles(0, rad(12), 0)
@@ -188,8 +193,8 @@ local function decor(parent: Instance)
 		part(f, "Pages", Vector3.new(b[1] - 2, 5.4, 34.4), cf * CFrame.new(1.4, 0, 0), "#fff6e6")
 	end
 	part(f, "Phone", Vector3.new(18, 1.6, 36), CFrame.new(152, 0.8, 104) * CFrame.Angles(0, rad(-24), 0), "#2b2b33")
-	local screen = part(f, "PhoneScreen", Vector3.new(16, 0.1, 32), CFrame.new(152, 1.66, 104) * CFrame.Angles(0, rad(-24), 0), "#cfe9e0")
-	write(screen, Enum.NormalId.Top, "Mom\n14 missed calls", "Мама\n14 пропущенных", "#2d241d", 40, 18)
+	local screen = flat(f, "PhoneScreen", Vector3.new(16, 0.1, 32), CFrame.new(152, 1.66, 104) * CFrame.Angles(0, rad(-24), 0), "#cfe9e0")
+	write(screen, Enum.NormalId.Back, "Mom\n14 missed calls", "Мама\n14 пропущенных", "#2d241d", 40, 18)
 	for i = 0, 9 do
 		part(f, "Wire", Vector3.new(9, 1.4, 1.4), CFrame.new(-4 - i * 3, 0.7, -46 - i * 8) * CFrame.Angles(0, rad(64 + math.sin(i) * 12), 0), "#2d2a2b", Enum.PartType.Cylinder)
 	end

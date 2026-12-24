@@ -121,6 +121,19 @@ rectOf = function(d: any): any
 		local whole = d.props.IgnoreGuiInset == true or (d.props.ScreenInsets and d.props.ScreenInsets.Name ~= "CoreUISafeInsets")
 		local top = if whole then 0 else Gui.INSET
 		out = { x = 0, y = if whole then 0 else top, w = view.X, h = view.Y - top, scale = scaleOf(d) }
+	elseif d.desc.name == "SurfaceGui" then
+		-- холст на грани детали: столько точек, сколько просит PixelsPerStud
+		local on = d.props.Adornee or d.parent
+		on = if on and on._ then on._ else on
+		local s = if on and on.desc and on.desc.isa.BasePart then prop(on, "Size") else nil
+		local face = prop(d, "Face").Name
+		local k = prop(d, "PixelsPerStud")
+		local w, h = 100, 100
+		if s then
+			w = (if face == "Front" or face == "Back" then s.X else s.Z) * k
+			h = (if face == "Top" or face == "Bottom" then s.X else s.Y) * k
+		end
+		out = { x = 0, y = 0, w = w, h = h, scale = 1 }
 	elseif d.desc.isa.LayerCollector then
 		local size = d.props.Size
 		out = { x = 0, y = 0, w = if size then size.X.Offset + size.X.Scale * 100 else 100, h = if size then size.Y.Offset + size.Y.Scale * 100 else 100, scale = 1 }

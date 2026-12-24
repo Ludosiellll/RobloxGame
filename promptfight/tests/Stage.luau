@@ -5,7 +5,8 @@ local serde = require("@lune/serde") :: any
 
 local Engine = require("../../roblox/tests/engine/Engine") :: any
 local Stage = {}
-Stage.Enum = Engine.Data.Enum
+Stage.Engine = Engine
+Stage.Enum, Stage.Random = Engine.Data.Enum, Engine.Data.Random
 local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Stage%.?l?u?a?u?$", ""))
 
 local files: { [string]: string }? = nil

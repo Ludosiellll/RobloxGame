@@ -87,10 +87,14 @@ function Shapes.make(s: string, size: Vector3, color: Color3, glow: boolean, par
 			local p = plain("Part", turned, CFrame.identity, color, parent);
 			(p :: Part).Shape = Enum.PartType.Cylinder
 			out[1] = { part = p, at = CFrame.Angles(0, 0, math.pi / 2), size = turned }
-		else -- овальный: цилиндр сеткой стоит вдоль Y
-			local p = plain("Part", size, CFrame.identity, color, parent)
-			Instance.new("CylinderMesh").Parent = p
-			out[1] = { part = p, at = CFrame.identity, size = size }
+		else -- овальный: сетка стоит вдоль Y и берёт меньшую сторону, до овала её тянет Scale
+			local d = math.min(size.X, size.Z)
+			local round = Vector3.new(d, size.Y, d)
+			local p = plain("Part", round, CFrame.identity, color, parent)
+			local m = Instance.new("CylinderMesh")
+			m.Scale = Vector3.new(size.X / d, 1, size.Z / d)
+			m.Parent = p
+			out[1] = { part = p, at = CFrame.identity, size = round }
 		end
 	elseif Shapes.meshes then
 		local p = plain("Part", size, CFrame.identity, color, parent)

@@ -123,7 +123,7 @@ local function tag(b: Base, i: number, v: any)
 		if not on then
 			return
 		end
-		local g = Ui.make("BillboardGui", nil, { Name = "Tag", Adornee = on, Size = UDim2.fromOffset(230, 54), StudsOffsetWorldSpace = Vector3.new(0, 14, 0), LightInfluence = 0, MaxDistance = 260, ResetOnSpawn = false })
+		local g = Ui.make("BillboardGui", nil, { Name = "Tag", Adornee = on, Size = UDim2.fromOffset(230, 54), StudsOffsetWorldSpace = Vector3.new(0, 14, 0), LightInfluence = 0, MaxDistance = 150, ResetOnSpawn = false })
 		local back = Ui.make("Frame", g, { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.C.paper, round = 14 })
 		Ui.text(back, 10, 4, 210, 26, "", 20, Ui.C.ink, true, { Name = "Nick", TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false })
 		Ui.text(back, 10, 29, 210, 20, "", 15, Ui.C.soft, false, { Name = "Info", TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false })

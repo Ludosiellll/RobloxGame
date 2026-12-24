@@ -60,11 +60,11 @@ end
 GG.CreatorId = function()
 	return 1
 end
-GG.PrivateServerId = function()
-	return ""
+GG.PrivateServerId = function(d: any)
+	return if d.world.engine.options.owner then "mock-private" else ""
 end
-GG.PrivateServerOwnerId = function()
-	return 0
+GG.PrivateServerOwnerId = function(d: any)
+	return d.world.engine.options.owner or 0
 end
 GG.Workspace = function(d: any)
 	return d.world.workspace

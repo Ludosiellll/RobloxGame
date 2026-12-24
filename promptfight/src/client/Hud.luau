@@ -21,6 +21,7 @@ local Hud = {}
 -- что делают кнопки, решает Main
 Hud.on = {} :: { [string]: (...any) -> () }
 Hud.dock = 0 -- доля экрана под нижней карточкой
+Hud.roof = 0 -- и под верхней полосой
 Hud.result = nil :: any
 Hud.duel = nil :: any
 Hud.work = function(): any
@@ -46,7 +47,7 @@ end
 
 local function measure()
 	local s = gui.AbsoluteSize
-	local k = math.clamp(math.min(s.X / 1000, s.Y / 500), 0.6, 1.4)
+	local k = math.clamp(math.min(s.X / 1000, s.Y / 420), 0.6, 1.4)
 	scale.Scale = k
 	W, H = s.X / k, s.Y / k
 	root.Size = UDim2.fromOffset(W, H)
@@ -167,14 +168,14 @@ local function upgrades(f: Frame, y: number)
 	for i, line in LINES do
 		local u, l = Numbers.upgrades[line], me.up[line]
 		local cost = u.cost[l + 2]
-		local can = cost and me.coins >= cost
+		local can = cost ~= nil and me.coins >= cost
 		local more = if line == "context" and me.ai == "claw" then 2 else 0
 		local b = Ui.button(f, 18 + (i - 1) * (w + 8), y, w, 66, "", if can then C.mint else C.sand, C.ink, on("up", line))
 		b.Name = "up-" .. line
 		b.Active, b.AutoButtonColor = can, can
 		Ui.text(b, 10, 4, w - 20, 22, tr(u.name), 17, C.ink, true, { TextWrapped = false })
 		local now = u.val[l + 1] + more
-		Ui.text(b, 10, 25, w - 20, 17, tr(u.what), 12, C.soft, false, { TextWrapped = false })
+		Ui.text(b, 10, 25, w - 20, 17, tr(u.what), 13, C.soft, false, { TextWrapped = false })
 		Ui.text(b, 10, 42, w * 0.5, 20, if cost then `{comma(now)} → {comma(u.val[l + 2] + more)}` else comma(now), 16, C.ink, true, { TextWrapped = false })
 		Ui.text(b, w * 0.4, 42, w * 0.6 - 10, 20, if cost then coins(cost) else tr("максимум"), 14, if can then C.teal else C.soft, true, { TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
 	end
@@ -195,7 +196,7 @@ local function lab()
 		local prompt = tr(r.prompt)
 		local hidden = Text.words(prompt)
 		Ui.text(f, 20, 8, w - 40, 32, tr("Соперник {n}: {nick}", { n = me.rung + 1, nick = r.nick }), 19, C.ink, true, { TextWrapped = false })
-		local about = if me.seen == me.rung then tr("Его промпт: «{p}»", { p = prompt }) else tr("Его ИИ {ai}, в промпте {n} слов: «{p} …»", { ai = Numbers.ais[r.ai].name, n = #hidden, p = hidden[1] })
+		local about = if me.seen == me.rung then tr("Его промпт: «{p}»", { p = prompt }) else tr("Его ИИ {ai}, слов в промпте: {n}, первое «{p}»", { ai = Numbers.ais[r.ai].name, n = #hidden, p = hidden[1] })
 		Ui.text(f, w * 0.4, 8, w * 0.6 - 20, 32, about, 16, C.soft, true, { TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
 	end
 	promptBox(f, 42, tr("Например: ") .. tr(TIPS[me.fights % #TIPS + 1]), tr("Создать"), "make", function()
@@ -612,6 +613,7 @@ function Hud.step()
 		lift = up
 		card.Position = UDim2.fromOffset(card.Position.X.Offset, H - card.Size.Y.Offset - 10 - up)
 	end
+	Hud.roof = if State.mode == "fight" or State.mode == "duel" then 78 / H elseif State.mode == "work" then 58 / H elseif State.mode == "pick" then 0 else 48 / H
 	Hud.dock = if card then (card.Size.Y.Offset + 14) / H else 0
 end
 

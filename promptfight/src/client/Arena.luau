@@ -32,7 +32,7 @@ local function point(s: Show, x: number, y: number, z: number): Vector3
 end
 local function top(s: Show, i: number): Vector3
 	local a = s.who[i]
-	return point(s, a.x, 0, a.z) + Vector3.new(0, (if a.pup then a.pup.height else 2.4 * s.place.unit) + 0.4 * s.place.unit, 0)
+	return point(s, a.x, 0, a.z) + Vector3.new(0, (if a.pup then a.pup.height else 2.4 * s.place.unit) * 0.86, 0)
 end
 
 local function actor(f: Rules.Fighter, i: number): Actor

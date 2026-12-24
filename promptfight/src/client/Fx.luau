@@ -124,7 +124,7 @@ for i = 1, 26 do
 	local spot = Instance.new("Attachment")
 	spot.Name = "Word"
 	spot.Parent = workspace.Terrain
-	local gui = Ui.make("BillboardGui", nil, { Name = "Word", Adornee = spot, Size = UDim2.fromOffset(260, 50), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, MaxDistance = 320, ResetOnSpawn = false })
+	local gui = Ui.make("BillboardGui", nil, { Name = "Word", Adornee = spot, Size = UDim2.fromOffset(260, 50), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, MaxDistance = 100, ResetOnSpawn = false })
 	local label = Ui.text(gui, 0, 0, 260, 50, "", 30, Ui.C.white, true, { TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, TextWrapped = false })
 	Ui.make("UIStroke", label, { Color = Ui.C.ink, Thickness = 3 })
 	gui.Parent = folder
@@ -259,7 +259,7 @@ local function stepKeys(dt: number)
 			c.d = 0
 			moving[c] = nil
 		end
-		Shapes.move(c.part, c.at * CFrame.new(0, -c.d * c.unit, 0))
+		Shapes.move(c.part, c.at * CFrame.new(0, 0, -c.d * c.unit))
 	end
 end
 

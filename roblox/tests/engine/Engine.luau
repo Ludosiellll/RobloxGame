@@ -15,6 +15,8 @@ Engine.__index = Engine
 Engine.Data = Data
 Engine.Instances = Instances
 Engine.Project = Project
+Engine.Scheduler = Scheduler :: any
+Engine.Scheduler = Scheduler
 
 local setmetatable: any = setmetatable
 local Client: any = {}
