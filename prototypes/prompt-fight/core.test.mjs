@@ -24,3 +24,8 @@ test('chatGPD и Clawde равны в среднем; один вид слова
 })
 test('бой кончается при любых сочетаниях приёмов', () => { const K = ['melee', 'slam', 'shot', 'beam', 'swarm', 'shield', 'heal']; for (const a of K) for (const b of K) for (const c of K) for (let s = 0; s < 3; s++) { const F = run(normalize({ attacks: [{ kind: a }, { kind: b }] }), normalize({ attacks: [{ kind: c }] }), { seed: s * 7 }); assert.ok(F.over, a + b + c) } })
 test('после поражения побеждённый больше ничего не делает', () => { for (let i = 0; i < 200; i++) { const F = createFight(normalize(fromWords('кот')), normalize(fromWords(RIVALS[i % 9].prompt)), { seed: i }), all = []; while (!F.over) all.push(...step(F, 1 / 60)); all.push(...F.ev); const k = all.findIndex(e => e.t === 'ko'); assert.ok(k >= 0); assert.equal(all.slice(k + 1).filter(e => e.who !== F.over.win).length, 0) } })
+test('слово не решает бой заранее: у большинства пар шанс есть у обоих', () => {
+  let open = 0, n = 0, strong = [0, 0]; for (let i = 0; i < NOUNS.length; i++) for (let j = i + 1; j < NOUNS.length; j++) { let w = 0; for (let s = 0; s < 16; s++) w += run(normalize(NOUNS[i][1]), normalize(NOUNS[j][1]), { seed: s * 131 + i * 17 + j, aiB: 'gpd' }).over.win === 0; n++; if (w >= 2 && w <= 14) open++ }
+  for (let s = 0; s < 200; s++) { const k = { plan: 'beast', attacks: [{ kind: 'melee' }, { kind: 'shot' }] }, F = run(normalize({ ...k, element: 'water' }), normalize({ ...k, element: 'fire' }), { seed: s, aiB: 'gpd' }); strong[F.over.win]++ }
+  console.log('открытых пар', (open / n).toFixed(2), 'вода против огня', strong.join(':')); assert.ok(open / n > .6); assert.ok(strong[0] > 130)
+})

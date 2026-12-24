@@ -10,7 +10,7 @@ export const ELEMENTS = {
   nature: ['природа', '#59b83c'], metal: ['металл', '#aab4bd'], dark: ['тьма', '#5b3f86'], light: ['свет', '#fff3a8'], poison: ['яд', '#a4d11f'], wind: ['ветер', '#cfe9e4'],
 }
 const STRONG = { fire: ['nature', 'ice', 'metal'], water: ['fire', 'metal'], ice: ['nature', 'wind', 'water'], electric: ['water', 'metal'], nature: ['water', 'electric'], metal: ['ice', 'light'], dark: ['light', 'normal'], light: ['dark', 'poison'], poison: ['nature', 'normal'], wind: ['fire', 'poison'] }
-export const against = (a, b) => STRONG[a]?.includes(b) ? 1.3 : STRONG[b]?.includes(a) ? 0.8 : 1
+export const against = (a, b) => STRONG[a]?.includes(b) ? 1.2 : STRONG[b]?.includes(a) ? 0.87 : 1
 
 // Прокачка своей ИИ. Каждая линия видна в бойце, а не только в числе.
 export const UPGRADES = {
@@ -33,8 +33,8 @@ const v3 = (a, d, lo, hi) => [0, 1, 2].map(i => clamp(num(a?.[i], d[i]), lo, hi)
 export function normalize(raw, { size = 0, name = 'Боец' } = {}) {
   raw = raw && typeof raw === 'object' ? raw : {}
   const st = raw.stats || {}, keys = ['hp', 'power', 'speed', 'armor']
-  let s = keys.map(k => clamp(num(st[k], 5), 1, 10)); const sum = s.reduce((a, b) => a + b), k = BUDGET[size] / sum
-  s = s.map(v => clamp(v * k, 1, 10))
+  let s = keys.map(k => clamp(num(st[k], 5), 1, 10)); const sum = s.reduce((a, b) => a + b), k = BUDGET[size] / sum, mean = BUDGET[size] / 4
+  s = s.map(v => clamp(mean + (v * k - mean) * .7, 1, 10))   // крайности сглажены: слово помогает, но не решает бой
   const element = ELEMENTS[raw.element] ? raw.element : 'normal'
   const colors = [0, 1, 2].map(i => HEX.test(raw.colors?.[i]) ? raw.colors[i] : [ELEMENTS[element][1], '#fff6e6', '#2b2b33'][i])
   const extra = (Array.isArray(raw.extra) ? raw.extra : []).filter(e => e && SHAPES.includes(e.s)).slice(0, UPGRADES.size.val[size]).map(e => ({
@@ -63,7 +63,7 @@ export function hallucinate(f, ai, up, r) {
 // ——— бой ———
 export function createFight(a, b, { seed = 1, aiA = 'gpd', aiB = 'claw', patches = 1 } = {}) {
   const r = rng(seed), mk = (f, i, ai) => ({ f, i, ai, x: i ? 4.6 : -4.6, z: 0, y: 0, hpMax: 115 + f.stats.hp * 13, hp: 115 + f.stats.hp * 13, shield: 0, el: f.element, power: f.stats.power, speed: f.stats.speed, armor: f.stats.armor,
-    boost: 1 + (ai === 'gpd' ? .04 : 0) + f.edge * .08, state: 'idle', t: ai === 'claw' ? 1.3 : .9, cd: [0, 0, 0], atk: null, side: r() < .5 ? 1 : -1, grow: 1, patches: i ? 1 : patches, minis: [] })
+    boost: 1 + (ai === 'gpd' ? .04 : 0) + f.edge * .08 + (r() - .5) * .3, state: 'idle', t: ai === 'claw' ? 1.3 : .9, cd: [0, 0, 0], atk: null, side: r() < .5 ? 1 : -1, grow: 1, patches: i ? 1 : patches, minis: [] })
   return { r, t: 0, who: [mk(a, 0, aiA), mk(b, 1, aiB)], shots: [], ev: [], over: null, id: 0 }
 }
 const RANGE = { melee: 3, slam: 3.4, shot: 7, beam: 6, swarm: 8, shield: 99, heal: 99 }; export const BASE = { melee: 14.4, slam: 15.6, shot: 8.7, beam: 13.7, swarm: 4.9 }; const CD = { melee: 1.5, slam: 4, shot: 2, beam: 3.4, swarm: 5.5, shield: 8, heal: 9 }
@@ -72,10 +72,10 @@ function hurt(F, from, to, base, el) {
   if (F.over || to.hp <= 0) return
   const m = against(el, to.el), late = 1 + Math.max(0, F.t - 26) * .07
   const many = from.f.attacks.filter(a => !['shield', 'heal'].includes(a.kind)).length
-  let d = base * [1, 1.35, 1, .86][many] * (.62 + from.power * .075) * from.boost * m * (1 - to.armor * .056) * late * (.88 + F.r() * .24)
+  let d = base * [1, 1.35, 1, .86][many] * (.62 + from.power * .075) * from.boost * m * (1 - to.armor * .056) * late * (.88 + F.r() * .24) * (from.hp < from.hpMax * .35 && from.hp < to.hp ? 1.3 : 1), crit = F.r() < .13; if (crit) d *= 1.9
   if (to.shield > 0) { const eat = Math.min(to.shield, d); to.shield -= eat; d -= eat; if (to.shield <= 0) push(F, 'break', { who: to.i }) }
   d = Math.round(d); to.hp = Math.max(0, to.hp - d)
-  push(F, 'hit', { who: to.i, d, el, m, x: to.x, z: to.z, y: to.y })
+  push(F, 'hit', { who: to.i, d, el, m, crit, x: to.x, z: to.z, y: to.y })
   if (to.hp <= 0) { F.over = { win: from.i }; push(F, 'ko', { who: to.i }) }
 }
 function fire(F, me, foe, atk) {

@@ -19,7 +19,7 @@ export function makeStage(canvas) {
     let x = -13 * KW / 2; L.forEach((ch, i) => { const w = widths[i] * KW, acc = ch === 'esc' || ch === '⏎', warm = /⌫|⇧|ctrl|alt|fn|\\/.test(ch), c = acc ? '#ef5b3a' : warm ? '#7fbfae' : '#fffaf0'
       const k = new THREE.Mesh(new RoundedBoxGeometry(w - .1, .62, 1.08, 3, .14), mat(c, { roughness: .6 })); k.position.set(x + w / 2, -.31, (ri - 2) * 1.18); k.castShadow = k.receiveShadow = true; sc.add(k)
       if (ch.trim()) { const t = tex(96, 96, (g) => { g.font = `700 ${ch.length > 1 ? 30 : 46}px Rubik, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = acc || warm ? 'rgba(255,255,255,.95)' : 'rgba(70,58,48,.62)'; g.fillText(ch, 10, 10) }), p = new THREE.Mesh(new THREE.PlaneGeometry(.8, .8), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .7, depthWrite: false })); p.rotation.x = -Math.PI / 2; p.position.set(-(w - .1) / 2 + .47, .313, -.05); p.receiveShadow = true; k.add(p) }
-      keys.push({ m: k, x: x + w / 2, z: (ri - 2) * 1.18, w: w / 2, d: 0 }); x += w }) })
+      keys.push({ m: k, x: x + w / 2, z: (ri - 2) * 1.18, w: w / 2, d: 0, ch }); x += w }) })
   // монитор
   const scr = document.createElement('canvas'); scr.width = 1280; scr.height = 560; const st = new THREE.CanvasTexture(scr); st.colorSpace = THREE.SRGBColorSpace; st.anisotropy = 8
   mk(17.4, 8.4, .8, .35, '#2d2a2b', 0, 4.9, -7.4); mk(3, 1.6, 1.2, .2, '#2d2a2b', 0, .1, -8.1); mk(7, .3, 3, .14, '#2d2a2b', 0, -.98, -8)
@@ -39,5 +39,5 @@ export function makeStage(canvas) {
   const tickKeys = dt => { for (const k of keys) { k.d += ((k.to || 0) - k.d) * Math.min(1, dt * 18); k.to = Math.max(0, (k.to || 0) - dt * 2.4); k.m.position.y = -.31 - k.d } }
   const screen = fn => { const g = scr.getContext('2d'); fn(g, 1280, 560); st.needsUpdate = true }
   const size = () => { const w = innerWidth, h = innerHeight; ren.setPixelRatio(Math.min(devicePixelRatio, w < 700 ? 1.75 : 1.75)); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() }; addEventListener('resize', size); size()
-  return { ren, sc, cam, burst, tickParts, pressAt, tickKeys, screen, keys, tex }
+  return { ren, sc, cam, burst, tickParts, pressAt, tickKeys, screen, keys, tex, size }
 }
