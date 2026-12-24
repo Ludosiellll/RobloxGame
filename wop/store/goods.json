@@ -1,0 +1,20 @@
+[
+ {"key":"double","kind":"pass","price":249,"name":"Double Tokens","desc":"Every token you earn, twice. Forever. Works on fights, chores and your data center."},
+ {"key":"nightshift","kind":"pass","price":199,"name":"Night Shift","desc":"Your data center keeps saving tokens for 10 hours instead of 2, and training runs twice as fast while you are away."},
+ {"key":"gold","kind":"pass","price":399,"name":"Golden Container","desc":"Gold plating for your whole base, a golden name and a spot on the VIP deck. Looks only, no extra power."},
+ {"key":"album","kind":"pass","price":99,"name":"Big Album","desc":"Keep 60 fighters instead of 20 and put three guards at your base."},
+ {"key":"skins","kind":"pass","price":149,"name":"AI Skins","desc":"Extra bodies for your AI core. Looks only, no extra power."},
+ {"key":"finishers","kind":"pass","price":129,"name":"Victory Scenes","desc":"New ways to celebrate a win that the whole yard can see. Looks only."},
+ {"key":"starter","kind":"product","price":59,"name":"Starter Pack","desc":"600 tokens, a neon sign and a coat for your guard. One per player."},
+ {"key":"tokens1","kind":"product","price":49,"name":"1,200 Tokens","desc":"A pocket of tokens for your data center."},
+ {"key":"tokens2","kind":"product","price":199,"name":"6,500 Tokens","desc":"A box of tokens for your data center."},
+ {"key":"tokens3","kind":"product","price":699,"name":"30,000 Tokens","desc":"A pallet of tokens for your data center."},
+ {"key":"train10","kind":"product","price":19,"name":"Finish 10 Minutes of Training","desc":"Skips up to 10 minutes of training."},
+ {"key":"train60","kind":"product","price":39,"name":"Finish 1 Hour of Training","desc":"Skips up to 1 hour of training."},
+ {"key":"train480","kind":"product","price":99,"name":"Finish 8 Hours of Training","desc":"Skips up to 8 hours of training."},
+ {"key":"night2","kind":"product","price":49,"name":"Second Night Fighter","desc":"Your AI learns two words tonight instead of one."},
+ {"key":"bossback","kind":"product","price":29,"name":"Back to the Boss","desc":"Stand up again in this boss fight with one more prompt."},
+ {"key":"bossword","kind":"product","price":45,"name":"My Word on the Boss","desc":"The yard boss wears a word you choose until the end of this fight. The word goes through the Roblox text filter."},
+ {"key":"rain","kind":"product","price":99,"name":"Rain of My Word","desc":"Your word falls on the whole yard for a minute. The word goes through the Roblox text filter."},
+ {"key":"gift","kind":"product","price":149,"name":"Gift to the Yard","desc":"Double tokens for everyone on the server for 30 minutes. Your name goes on the big screen."}
+]
