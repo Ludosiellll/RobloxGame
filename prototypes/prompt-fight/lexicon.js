@@ -1,0 +1,59 @@
+// Словарь: работает без ИИ. На Roblox он же — запас, если модель не ответила вовремя.
+import { elementOf, ELEMENTS, rng } from './core.js'
+const P = (s, at, size, c, rot, on, glow) => ({ s, at, size, c, rot, on, glow })
+const A = (name, kind, element) => ({ name, kind, element })
+const horns = c => [P('cone', [.3, .5, 0], [.2, .55, .2], c, [0, 0, -24], 'head'), P('cone', [-.3, .5, 0], [.2, .55, .2], c, [0, 0, 24], 'head')]
+const ears = c => [P('cone', [.3, .5, 0], [.3, .42, .16], c, [0, 0, -12], 'head'), P('cone', [-.3, .5, 0], [.3, .42, .16], c, [0, 0, 12], 'head')]
+const box = (w, h, d, c, y = .5 + h / 2) => P('box', [0, y, 0], [w, h, d], c)
+export const NOUNS = [
+  [/дракон|dragon/, { name: 'Дракон', plan: 'dragon', fly: 1, element: 'fire', colors: ['#c8402c', '#ffc36b', '#4a1a1a'], stats: { hp: 6, power: 8, speed: 5, armor: 5 }, attacks: [A('огненный выдох', 'beam', 'fire'), A('когти', 'melee'), A('удар с неба', 'slam')], extra: horns('#ffe2b0') }],
+  [/кот|кош|cat\b/, { name: 'Кот', plan: 'beast', colors: ['#f29a3f', '#fff1dc', '#3a2a20'], stats: { hp: 4, power: 6, speed: 9, armor: 3 }, attacks: [A('когти', 'melee'), A('прыжок со шкафа', 'slam'), A('клубок', 'shot')], extra: ears('#f29a3f') }],
+  [/собак|п[её]с|щен|dog/, { name: 'Пёс', plan: 'beast', colors: ['#a86b3c', '#f6e3c5', '#2d1f18'], stats: { hp: 6, power: 6, speed: 7, armor: 4 }, attacks: [A('укус', 'melee'), A('громкий лай', 'beam')], extra: [P('box', [.48, .1, 0], [.14, .55, .34], '#6f4224', [0, 0, 10], 'head'), P('box', [-.48, .1, 0], [.14, .55, .34], '#6f4224', [0, 0, -10], 'head')] }],
+  [/утк|гус|кур|пингв|duck|goose/, { name: 'Утка', plan: 'bird', colors: ['#ffd23c', '#ff8a24', '#2b2b33'], element: 'water', stats: { hp: 5, power: 5, speed: 6, armor: 4 }, attacks: [A('кря', 'beam'), A('клюв', 'melee'), A('утята', 'swarm')] }],
+  [/ор[её]л|птиц|сов|феникс|bird|eagle/, { name: 'Птица', plan: 'bird', fly: 1, element: 'wind', colors: ['#7a4f33', '#fff3da', '#ffb02e'], stats: { hp: 4, power: 7, speed: 9, armor: 2 }, attacks: [A('пике', 'slam'), A('перья', 'shot')] }],
+  [/зме|червь|червяк|питон|snake/, { name: 'Змей', plan: 'serpent', element: 'poison', colors: ['#5aa53a', '#e6f29a', '#20301a'], stats: { hp: 5, power: 7, speed: 7, armor: 3 }, attacks: [A('ядовитый плевок', 'shot', 'poison'), A('бросок', 'melee')] }],
+  [/кракен|осьминог|kraken|octop/, { name: 'Кракен', plan: 'blob', element: 'water', colors: ['#7b3fa0', '#f7a8c4', '#241233'], stats: { hp: 8, power: 6, speed: 3, armor: 4 }, attacks: [A('щупальца', 'melee', 'water'), A('чернила', 'shot', 'dark'), A('волна', 'slam', 'water')], extra: [0, 1, 2, 3, 4, 5].map(i => P('cone', [Math.cos(i * 1.05) * 1.05, .3, Math.sin(i * 1.05) * 1.05], [.36, 1.1, .36], '#8f4fb8', [Math.sin(i * 1.05) * -105, 0, Math.cos(i * 1.05) * 105])) }],
+  [/слиз|slime|желе/, { name: 'Слизень', plan: 'blob', element: 'poison', colors: ['#8fd52c', '#d9ff8a', '#26380c'], stats: { hp: 9, power: 4, speed: 4, armor: 4 }, attacks: [A('липкий прыжок', 'slam'), A('брызги', 'shot'), A('деление', 'swarm')] }],
+  [/рыцар|knight/, { name: 'Рыцарь', plan: 'biped', element: 'metal', colors: ['#aab4bd', '#6c7781', '#c43a35'], stats: { hp: 5, power: 6, speed: 4, armor: 7 }, attacks: [A('меч', 'melee', 'metal'), A('щит', 'shield')], extra: [P('box', [.95, 1.25, .75], [.1, 1.5, .2], '#e8eef2', [68, 0, 0]), P('box', [-.95, 1.15, .5], [.7, .9, .12], '#c43a35'), P('cone', [0, .75, -.1], [.2, .6, .4], '#c43a35', [-20, 0, 0], 'head')] }],
+  [/робот|терминат|robot|mech/, { name: 'Робот', plan: 'biped', element: 'metal', colors: ['#d8dde0', '#ff7a2f', '#2b2f36'], stats: { hp: 6, power: 7, speed: 4, armor: 7 }, attacks: [A('лазер из глаз', 'beam', 'electric'), A('кулак-ракета', 'shot', 'metal'), A('перезагрузка с прыжком', 'slam', 'metal')], extra: [P('cyl', [0, .7, 0], [.06, .5, .06], '#2b2f36', 0, 'head'), P('ball', [0, 1, 0], [.18, .18, .18], '#ff4a2f', 0, 'head', 1), P('box', [0, 1.35, .46], [.5, .32, .1], '#ffd62e', 0, 'body', 1)] }],
+  [/ниндз|воин|самура|ninja|солдат/, { name: 'Ниндзя', plan: 'biped', element: 'dark', colors: ['#2c3140', '#d23b3b', '#f0c9a0'], stats: { hp: 4, power: 7, speed: 10, armor: 2 }, attacks: [A('сюрикен', 'shot', 'metal'), A('удар из тени', 'melee', 'dark')], extra: [P('box', [0, .12, 0], [.98, .18, .94], '#d23b3b', 0, 'head')] }],
+  [/маг|волшеб|колдун|wizard/, { name: 'Маг', plan: 'biped', element: 'light', colors: ['#3f56b5', '#f2c230', '#f0c9a0'], stats: { hp: 4, power: 9, speed: 5, armor: 2 }, attacks: [A('шар света', 'shot', 'light'), A('луч', 'beam', 'electric'), A('исцеление', 'heal')], extra: [P('cyl', [0, .48, 0], [1.3, .08, 1.3], '#3f56b5', 0, 'head'), P('cone', [0, .95, 0], [.8, 1, .8], '#3f56b5', [-8, 0, 0], 'head')] }],
+  [/холодильник|fridge/, { name: 'Холодильник', plan: 'thing', element: 'ice', colors: ['#eef3f2', '#cfd8d8', '#3b4a50'], stats: { hp: 9, power: 6, speed: 2, armor: 8 }, attacks: [A('мороз из дверцы', 'beam', 'ice'), A('упасть сверху', 'slam'), A('замороженные пельмени', 'swarm', 'ice')], extra: [box(1.5, 2.2, 1.1, '#eef3f2'), P('box', [0, 1.95, .57], [1.46, .05, .04], '#9fb0b2'), P('box', [.58, 1.35, .62], [.08, .7, .1], '#7c8a8d'), P('box', [.58, 2.3, .62], [.08, .4, .1], '#7c8a8d')] }],
+  [/тостер|toaster/, { name: 'Тостер', plan: 'thing', element: 'fire', colors: ['#e2533a', '#d9dfe0', '#2b2b33'], stats: { hp: 5, power: 7, speed: 5, armor: 7 }, attacks: [A('горячий тост', 'shot', 'fire'), A('короткое замыкание', 'beam', 'electric'), A('крошки', 'swarm')], extra: [box(1.8, 1.2, 1, '#e2533a'), P('box', [0, 1.72, 0], [1.4, .1, .5], '#33383b'), P('box', [-.25, 1.95, .1], [.7, .7, .12], '#d79a52'), P('box', [.3, 1.85, -.12], [.7, .7, .12], '#c98a44'), P('box', [.98, 1.2, 0], [.18, .14, .34], '#2b2b33')] }],
+  [/кактус|cactus/, { name: 'Кактус', plan: 'thing', element: 'nature', colors: ['#4f9a45', '#f47fa5', '#1d3a1e'], stats: { hp: 7, power: 6, speed: 3, armor: 6 }, attacks: [A('иголки', 'shot', 'nature'), A('объятия', 'melee', 'nature')], extra: [P('cyl', [0, 1.5, 0], [1, 2.1, 1], '#4f9a45'), P('ball', [0, 2.55, 0], [1, .7, 1], '#4f9a45'), P('cyl', [.85, 1.5, 0], [.35, .8, .35], '#4f9a45', [0, 0, -50]), P('cyl', [1.1, 2, 0], [.35, .8, .35], '#4f9a45'), P('cyl', [-.85, 1.7, 0], [.35, .8, .35], '#4f9a45', [0, 0, 50]), P('ball', [0, 2.95, 0], [.45, .3, .45], '#f47fa5')] }],
+  [/пицц|pizza/, { name: 'Пицца', plan: 'thing', element: 'fire', colors: ['#f2b84b', '#d8452f', '#5a2a14'], stats: { hp: 6, power: 6, speed: 7, armor: 3 }, attacks: [A('горячий сыр', 'beam', 'fire'), A('колбаса', 'shot'), A('шлепок тестом', 'slam')], extra: [P('cyl', [0, 1.7, 0], [2.3, .24, 2.3], '#d99a4a', [90, 0, 0]), P('cyl', [0, 1.7, .08], [2, .2, 2], '#f7cf5e', [90, 0, 0]), ...[[.5, 2.2], [-.5, 2.1], [-.6, 1.3], [.6, 1.25]].map(([x, y]) => P('cyl', [x, y, .2], [.42, .08, .42], '#c93a28', [90, 0, 0]))] }],
+  [/банан|banana/, { name: 'Банан', plan: 'thing', colors: ['#ffd93b', '#8a6a1f', '#3a2c10'], stats: { hp: 5, power: 5, speed: 8, armor: 3 }, attacks: [A('кожура', 'shot'), A('бумеранг', 'melee')], extra: [P('cyl', [0, 1.3, 0], [.8, 1.1, .8], '#ffd93b'), P('cone', [.15, 2.2, 0], [.75, .9, .75], '#ffd93b', [0, 0, -14]), P('cyl', [.3, 2.7, 0], [.18, .3, .18], '#8a6a1f', [0, 0, -14])] }],
+  [/торнад|ураган|tornado/, { name: 'Торнадо', plan: 'thing', fly: 1, element: 'wind', colors: ['#b9cfd2', '#e9f2f1', '#4a5a5e'], stats: { hp: 6, power: 7, speed: 8, armor: 3 }, attacks: [A('закрутить', 'slam', 'wind'), A('летящая корова', 'shot')], extra: [.5, .95, 1.4, 1.85, 2.3].map((y, i) => P('ring', [Math.sin(i * 1.4) * .12, y, 0], [.8 + i * .36, .8 + i * .36, 1.2], i % 2 ? '#e9f2f1' : '#b9cfd2', [90, 0, 0])).concat(P('cone', [0, 1.35, 0], [1.5, 2, 1.5], '#a9c1c5', [180, 0, 0])) }],
+  [/танк|машин|грузовик|поезд|tank|car\b|truck/, { name: 'Машина', plan: 'machine', element: 'metal', colors: ['#5f7a3a', '#8fa85c', '#2a2f24'], stats: { hp: 7, power: 8, speed: 4, armor: 8 }, attacks: [A('пушка', 'shot', 'fire'), A('таран', 'melee', 'metal')], extra: [P('cyl', [0, 1.75, 0], [1.1, .5, 1.1], '#6e8b44'), P('cyl', [0, 1.8, 1], [.24, 1.5, .24], '#3e4d28', [90, 0, 0])] }],
+  [/мельниц|фонар|кружк|чайник|teapot|mug/, { name: 'Чайник', plan: 'thing', element: 'water', colors: ['#3e8fb0', '#f7f0e0', '#20333c'], stats: { hp: 6, power: 6, speed: 5, armor: 6 }, attacks: [A('кипяток', 'beam', 'water'), A('крышка', 'shot'), A('чаепитие', 'heal')], extra: [P('ball', [0, 1.4, 0], [1.8, 1.6, 1.6], '#3e8fb0'), P('cone', [1.05, 1.6, 0], [.4, 1, .4], '#3e8fb0', [0, 0, -50]), P('ring', [-1, 1.4, 0], [.9, 1, .6], '#f7f0e0'), P('cyl', [0, 2.2, 0], [.9, .14, .9], '#f7f0e0'), P('ball', [0, 2.38, 0], [.24, .24, .24], '#f7f0e0')] }],
+  [/голем|великан|огр|тролл|горилл|обезьян|golem|gorilla/, { name: 'Голем', plan: 'biped', scale: 1.3, colors: ['#8b8273', '#6b6255', '#ffb347'], stats: { hp: 9, power: 8, speed: 2, armor: 7 }, attacks: [A('каменный кулак', 'melee'), A('землетрясение', 'slam')], extra: [P('box', [.7, 2, 0], [.8, .5, .8], '#786f61'), P('box', [-.7, 2, 0], [.8, .5, .8], '#786f61')] }],
+  [/единорог|лошад|кон[ьяё]|волк|лев|тигр|медвед|unicorn|horse|wolf|lion|bear/, { name: 'Зверь', plan: 'beast', scale: 1.15, colors: ['#8c7a68', '#e9dcc7', '#2a221c'], stats: { hp: 7, power: 7, speed: 7, armor: 4 }, attacks: [A('рывок', 'melee'), A('рёв', 'beam')], extra: ears('#8c7a68') }],
+]
+export function fromWords(text, foeEl) {
+  const t = String(text).toLowerCase(), hit = NOUNS.find(([re]) => re.test(t)), el = elementOf(t); let f
+  if (hit) f = structuredClone(hit[1]); else {
+    let h = 7; for (const ch of t) h = h * 31 + ch.charCodeAt(0) | 0; const r = rng(h), pick = a => a[Math.floor(r() * a.length)]
+    f = { name: text.trim().slice(0, 24) || 'Нечто', plan: pick(['blob', 'biped', 'beast', 'serpent']), colors: [pick(['#d9573f', '#3f9b8e', '#e0a83a', '#7d5bb0', '#4d86d1']), '#fff1da', '#2b2b33'], stats: { hp: 3 + r() * 6, power: 3 + r() * 6, speed: 3 + r() * 6, armor: 3 + r() * 6 }, attacks: [A('бодание', 'melee'), A(pick(['плевок', 'камень']), 'shot')], extra: r() < .5 ? horns('#fff1da') : ears('#fff1da'), guess: true }
+  }
+  if (el) { f.element = el; f.attacks = f.attacks.map((a, i) => i ? a : { ...a, element: el }); if (hit && !hit[1].element) f.colors[1] = ELEMENTS[el][1]; else if (hit && hit[1].element !== el) f.colors[0] = ELEMENTS[el][1] }
+  if (/гигант|огромн|больш|мега|giant|huge/.test(t)) { f.scale = 1.4; f.stats.hp += 3; f.stats.speed -= 1 }
+  if (/маленьк|мини|крош|tiny/.test(t)) { f.scale = .75; f.stats.speed += 3 }
+  if (/быстр|fast/.test(t)) f.stats.speed += 3
+  if (/брон|желез|armor/.test(t)) f.stats.armor += 3
+  if (/крыл|лета/.test(t)) f.fly = 1
+  f.extra ||= []; if (/меч/.test(t)) f.extra.push(P('box', [1, 1.2, .8], [.1, 1.6, .22], '#e8eef2', [65, 0, 0]))
+  if (/корон|корол/.test(t)) f.extra.push(P('ring', [0, .55, 0], [.7, .7, 1], '#ffcf33', [90, 0, 0], 'head'))
+  if (hit) f.name = text.trim().slice(0, 26)
+  return f
+}
+export const RIVALS = [
+  { nick: 'kirill_top4', ai: 'gpd', prompt: 'злая гигантская утка', lvl: 0, patch: 'щит' },
+  { nick: 'mashka.exe', ai: 'claw', prompt: 'голодный холодильник', lvl: 0, patch: 'лечение' },
+  { nick: 'NoobSlayer', ai: 'gpd', prompt: 'рыцарь с мечом', lvl: 0, patch: 'быстрее' },
+  { nick: 'taco_dima', ai: 'claw', prompt: 'тостер стреляет горящим хлебом', lvl: 1, patch: 'больше' },
+  { nick: 'x_vika_x', ai: 'gpd', prompt: 'ядовитый слизень король', lvl: 1, patch: 'армия' },
+  { nick: 'senior_pomidor', ai: 'claw', prompt: 'железный кактус в броне', lvl: 2, patch: 'бомба' },
+  { nick: 'GPU_grandma', ai: 'gpd', prompt: 'торнадо из летающих коров', lvl: 2, patch: 'лечение' },
+  { nick: 'prompt_lord', ai: 'claw', prompt: 'огромный кракен', lvl: 3, patch: 'щит' },
+  { nick: 'AGI_already', ai: 'gpd', prompt: 'огненный дракон с крыльями и короной', lvl: 4, patch: 'ракета' },
+]

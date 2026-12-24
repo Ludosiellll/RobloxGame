@@ -1,0 +1,16 @@
+// Снимки и прогон в настоящем браузере: node shot.cjs <папка> [ширина высота]
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path')
+const out = process.argv[2], view = { width: +process.argv[3] || 1200, height: +process.argv[4] || 760 }, tag = view.width + '', list = (process.argv[5] || 'огненный дракон').split('|'), fake = process.env.FAKE
+;(async () => {
+  const T3 = process.env.THREE_DIR; const srv = http.createServer((q, r) => fs.readFile(path.join(__dirname, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]), (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': q.url.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b) })).listen(0)
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: view, isMobile: view.width < 600, hasTouch: view.width < 600 })
+  p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text())) console.log('[' + m.type() + ']', m.text().slice(0, 300)) }); p.on('pageerror', e => console.log('[pageerror]', e.stack.slice(0, 700)))
+  if (T3) await p.route('**/npm/three@0.170.0/**', r => r.fulfill({ path: path.join(T3, new URL(r.request().url()).pathname.replace(/^.*three@0\.170\.0\//, '')), contentType: 'text/javascript' }))
+  if (fake) await p.addInitScript(raws => { let i = 0; const s = () => {}; s.json = async (q, o) => { const v = raws[i++ % raws.length]; o.onText?.({ text: JSON.stringify(v) }); await new Promise(r => setTimeout(r, 300)); return v }; window.claude = { use: async () => s } }, JSON.parse(fs.readFileSync(fake)))
+  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.GAME?.ready, null, { timeout: 40000 })
+  const ff = s => p.evaluate(s => { GAME.noRender = true; for (let i = 0; i < s * 24; i++) GAME.tick(1 / 24) }, s), snap = async n => { await p.evaluate(() => new Promise(r => { GAME.noRender = false; requestAnimationFrame(() => requestAnimationFrame(() => { GAME.noRender = true; r() })) })); await p.screenshot({ path: `${out}/${tag}-${n}.png` }) }
+  await ff(3); await snap('1pick'); await p.click(process.env.AI === 'claw' ? '#ai-claw' : '#ai-gpd'); await ff(2.5); await snap('2lab')
+  let i = 0; for (const t of list) { i++; await p.fill('#p', t); await p.click('#make'); await p.waitForFunction(() => GAME.phase === 'fight', null, { timeout: 20000 }); await ff(2.2); await snap(`3intro${i}`); await ff(3.2); await snap(`4fight${i}`)
+    if (i === 1) { await p.fill('#pp', 'ледяной щит'); await p.click('#pform button'); await ff(.5); await snap('5patch') } for (let k = 0; k < 70; k++) { if (await p.evaluate(() => GAME.phase !== 'fight')) break; await ff(1); await p.waitForTimeout(20) } await p.waitForFunction(() => GAME.phase === 'res', null, { timeout: 9000 }); await ff(1.2); await snap(`6res${i}`); console.log(t, '→', await p.evaluate(() => [document.querySelector('#res h1').textContent, GAME.fight().t.toFixed(1) + ' с', GAME.mine.glitches.join('/')].join(' | '))); await p.click('#next') }
+  await ff(1); await snap('7lab2'); await b.close(); srv.close()
+})().catch(e => { console.error(e); process.exit(1) })

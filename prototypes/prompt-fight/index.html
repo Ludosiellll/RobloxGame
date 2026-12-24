@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Бой промптов</title>
+<meta name="claude:search" content="Проба игры: игрок выбирает свою ИИ, chatGPD или Clawde, пишет промпт, и из него собирается игрушечный боец, который дерётся с бойцом соперника на огромной клавиатуре. За бои дают токены на прокачку контекста, параметров, обучения и видеокарт. 3D, для компьютера и телефона.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--paper:#fffaf0;--ink:#2d241d;--soft:#7a6858;--red:#e4492b;--teal:#1f7d74;--line:#e6d9c3}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;overflow:hidden;background:#e9b872;color:var(--ink);font:500 16px/1.35 Rubik,system-ui,sans-serif;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#ui>section{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));max-width:880px;margin:auto}
+.card{background:var(--paper);border-radius:22px;padding:16px}
+.go{background:var(--red);color:#fff;font-weight:700;border-radius:14px;min-height:48px;padding:0 22px}.go:disabled{background:#d8c9b2;color:#7a6858;cursor:default}.plain{background:#efe4cf;border-radius:12px;min-height:44px;padding:0 14px;font-weight:700}
+h1{font-weight:900;font-size:clamp(25px,5vw,38px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+#pick .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}#pick button{text-align:left;padding:16px 18px;border-radius:18px;color:#fff;display:grid;gap:5px;align-content:start}#pick button b{font-weight:900;font-size:25px;line-height:1}#pick .gpd{background:#23794a}#pick .claw{background:#a93f2c}#pick small{font-size:14px;line-height:1.3}
+#lab .foe{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}#lab .foe b{font-weight:700}.foe span{color:var(--soft)}
+#lab form{display:grid;grid-template-columns:1fr auto;gap:10px}textarea{width:100%;resize:none;border:2px solid var(--line);border-radius:14px;padding:11px 14px;background:#fff;height:52px;font-size:18px;line-height:1.35}textarea:focus{border-color:var(--teal);outline:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.hint{margin:8px 0 12px;color:var(--soft);font-size:14px;justify-content:space-between}.over{color:var(--red);font-weight:700}
+.ups{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.ups button{background:#f3e8d3;border-radius:14px;padding:10px 12px;text-align:left;font-size:14px;line-height:1.25;display:grid;gap:3px;align-content:start}.ups b{font-size:15px;font-weight:700}.ups i{font-style:normal;color:var(--soft)}.ups .can{background:#cfe9e0}.ups button:disabled{cursor:default}.ups em{font-style:normal;font-weight:700}
+#top{position:fixed;inset:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) auto max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,8vw,120px)}#top div.f{background:var(--paper);border-radius:16px;padding:9px 13px}#top .f:last-child{text-align:right}#top b{font-weight:900;font-size:clamp(15px,2.2vw,21px);line-height:1.1;display:block}#top small{color:var(--soft);font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar{height:14px;border-radius:7px;background:#e3d5bc;overflow:hidden;margin:6px 0 4px;position:relative}.bar i{position:absolute;inset:0;background:var(--teal);transform-origin:left;border-radius:7px}.f:last-child .bar i{background:var(--red);transform-origin:right}.bar u{position:absolute;inset:0 0 60%;background:#62b7ff;transform-origin:left}.f:last-child .bar u{transform-origin:right}
+#coin{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;gap:8px}#coin span,#coin button{background:var(--paper);border-radius:12px;padding:0 13px;font-weight:700;min-height:44px;display:grid;place-items:center}
+#fight form{display:grid;grid-template-columns:1fr auto;gap:8px}#fight input{border:2px solid var(--line);border-radius:14px;background:#fff;padding:0 14px;min-height:48px;font-size:17px}#fight .row{margin-top:8px}
+#gen p{margin:0 0 10px}#res h1{margin-bottom:6px}#res p{margin:4px 0}#res .row{margin-top:12px}
+.dmg{position:fixed;left:0;top:0;font-weight:900;font-size:30px;color:#fff;text-shadow:0 0 1px var(--ink),2px 2px 0 var(--ink),-2px 2px 0 var(--ink),2px -2px 0 var(--ink),-2px -2px 0 var(--ink),0 3px 0 var(--ink),0 -3px 0 var(--ink),3px 0 0 var(--ink),-3px 0 0 var(--ink),0 5px 0 var(--ink);pointer-events:none;white-space:nowrap}.dmg.big{font-size:42px;color:#ffd23c}.dmg.word{font-size:21px}
+.say{position:fixed;left:0;top:0;background:var(--paper);border-radius:14px;padding:8px 13px;max-width:min(260px,44vw);font-size:15px;pointer-events:none;text-align:center}
+@media(max-width:640px){.card{padding:13px;border-radius:18px}.ups{grid-template-columns:1fr 1fr}.ups .what{display:none}.ups button{padding:8px 11px}#lab form{grid-template-columns:1fr}#lab textarea{height:50px}#pick button{padding:13px}#pick button b{font-size:21px}#pick small{font-size:13.5px}#pick .more{display:none}.dmg{font-size:24px}.dmg.big{font-size:32px}.dmg.word{font-size:17px}}
+@media(max-height:480px){.ups .what,.hint .eg{display:none}#lab .ups{grid-template-columns:repeat(4,1fr)}.card{padding:10px 12px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="c" aria-label="Стол с клавиатурой, на которой дерутся бойцы"></canvas>
+<div id="ui">
+<p id="oops" class="card" style="position:fixed;inset:20px 20px auto" hidden></p>
+<div id="coin" hidden><span id="money"></span><button id="snd">Звук</button></div>
+<div id="top" hidden></div>
+<section id="pick" class="card" hidden><h1>Ты вайбкодер. Выбери свою ИИ</h1><div class="two" id="ais"></div></section>
+<section id="lab" class="card" hidden><div class="foe" id="foe"></div>
+<form id="form"><textarea id="p" aria-label="Промпт" maxlength="160" autocomplete="off" enterkeyhint="go"></textarea><button class="go" id="make">Создать бойца</button></form>
+<div class="row hint"><span id="cnt"></span><span class="eg" id="mode"></span></div><div class="ups" id="ups"></div></section>
+<section id="gen" class="card" hidden><p id="gtext"></p><button class="plain" id="skip">Не ждать, собрать из словаря</button></section>
+<section id="fight" hidden><form id="pform"><input id="pp" aria-label="Дописать промпт" maxlength="60" autocomplete="off"><button class="go">Дописать</button></form><div class="row" id="chips"></div></section>
+<section id="res" class="card" hidden></section>
+</div>
+<script type="module" src="main.js"></script>
+</body></html>
