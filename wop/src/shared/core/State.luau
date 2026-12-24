@@ -19,7 +19,8 @@ export type Who = {
 export type F = {
 	m: Types.Match, r: () -> number, who: { Who }, why: { Reason }, n: number, clash: number, kind: string, t: number,
 	tell: { Order }, ask: { Types.Tell }, draws: { { key: string, who: number } }, glitchDone: boolean, twistDone: boolean, call: Order?, blind: boolean,
-	win: number?, save: any, ev: { Types.Event }, beat: Types.Beat?,
+	win: number?, save: any, mind: any, -- mind: что сильный бот запомнил о привычках врага; на бой не влияет
+	 ev: { Types.Event }, beat: Types.Beat?,
 }
 
 local State = {}

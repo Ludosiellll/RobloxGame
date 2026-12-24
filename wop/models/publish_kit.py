@@ -1,7 +1,7 @@
 """Набор деталей в игру: kit/*.glb (+ kit/*.json с пометками) → Roblox → ../src/shared/data/Kit.luau.
 Грузит только новое и изменённое (по хэшу файла), номера помнит в ids.json. Запуск: python3 publish_kit.py [часть имени | тела]; «тела» — всё, кроме снаряжения и предметов
 Место и размер детали берутся из самого glb, поэтому json нужен только для пометок (on, face, facew, arm, leg и любых других)."""
-import sys,os,json,glob,struct,hashlib,re
+import sys,os,json,glob,struct,hashlib,re,time
 from concurrent.futures import ThreadPoolExecutor,as_completed
 H=os.path.dirname(os.path.abspath(__file__)); sys.path[:0]=[H,H+'/../tools']
 IDS,OUT=H+'/ids.json',H+'/../src/shared/data/Kit.luau'
@@ -15,17 +15,19 @@ def bounds(p):
             a=g['accessors'][q['attributes']['POSITION']]; tris+=g['accessors'][q['indices']]['count']//3
             lo=[min(lo[i],a['min'][i]+t[i]) for i in range(3)]; hi=[max(hi[i],a['max'][i]+t[i]) for i in range(3)]
     return lo,hi,tris
-def meshes(assets):
+def meshes(assets,each=lambda r:None):
     """asset модели → id сетки: спрашиваем настоящий сервер пачками."""
     import cloud,io,contextlib
     out={}
     for i in range(0,len(assets),30):
         s='local I=game:GetService("InsertService") for _,id in {'+','.join(map(str,assets[i:i+30]))+'} do local ok,m=pcall(I.LoadAsset,I,id) if ok then local p=m:FindFirstChildWhichIsA("MeshPart",true) print("KIT",id,p and p.MeshId or "нет",p and tostring(p.MeshSize)) m:Destroy() else print("KIT",id,"ошибка",m) end end'
-        f=io.StringIO()
-        with contextlib.redirect_stdout(f): cloud.run(s,'120s',150)
-        r=dict(re.findall(r'KIT (\d+) \D*?(\d{6,})',f.getvalue()))
-        if not r: print(f.getvalue()[:800])
-        out.update(r)
+        for wait in(0,20,40,60): # сервер один на всех: занят — ждём и повторяем
+            time.sleep(wait); f=io.StringIO()
+            with contextlib.redirect_stdout(f): cloud.run(s,'120s',150)
+            r=dict(re.findall(r'KIT (\d+) \D*?(\d{6,})',f.getvalue()))
+            if r: break
+        else: print('сервер не ответил:',f.getvalue().strip()[:200])
+        out.update(r); each(r); time.sleep(3)
     return out
 def lua(v):
     if isinstance(v,bool): return str(v).lower()
@@ -82,11 +84,13 @@ def main(part=''):
             else: print('не загрузилось',n,str(r)[:300])
     ids=load(); need=[n for n,e in ids.items() if e.get('asset') and not e.get('mesh')]
     if need:
-        got=meshes([ids[n]['asset'] for n in need]); ids=load()
-        for n in need:
-            if got.get(ids[n]['asset']): ids[n]['mesh']=got[ids[n]['asset']]
-            else: print('нет сетки',n)
-        save(ids)
+        def keep(r): # номера пишем сразу: оборвалось — продолжим отсюда
+            ids=load()
+            for n,e in ids.items():
+                if e.get('asset') in r: e['mesh']=r[e['asset']]
+            save(ids)
+        meshes([ids[n]['asset'] for n in need],keep); ids=load(); left=[n for n in need if not ids[n].get('mesh')]
+        if left: print('без сетки осталось',len(left),*left[:20])
     write(ids)
 if __name__=='__main__':
     if sys.argv[1:]==['write']: write(load()) # только пересобрать Kit.luau, без сети

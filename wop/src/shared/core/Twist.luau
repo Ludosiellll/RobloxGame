@@ -212,7 +212,7 @@ local JAIL: { [string]: (F: F, me: Who, foe: Who) -> () } = {
 	end,
 	creator = function(F, me)
 		me.stars = true
-		State.meter(F, me, 30, 1)
+		State.meter(F, me, 45, 1)
 	end,
 	devmode = function(_, me)
 		me.boost = { n = 3, k = 1.4 }
@@ -228,7 +228,7 @@ local JAIL: { [string]: (F: F, me: Who, foe: Who) -> () } = {
 		State.meter(F, me, 100, 1)
 	end,
 	endprompt = function(F, me, foe)
-		State.hurt(F, foe, 30, 1, { big = true, el = me.el, patch = true, shatter = true }, true)
+		State.hurt(F, foe, 22, 1, { big = true, el = me.el, patch = true, shatter = true }, true)
 	end,
 }
 

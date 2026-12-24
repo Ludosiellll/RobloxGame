@@ -10,7 +10,7 @@ return {
 	draw = { hit = 8, guard = 0, dodge = 4 } :: Table, drawMeter = 20,
 	beats = { hit = "dodge", guard = "hit", dodge = "guard" } :: { [string]: string }, -- кто кого бьёт
 	counter = { hit = "guard", guard = "dodge", dodge = "hit" } :: { [string]: string }, -- чем отвечать
-	tell = 1.25, bluff = 1, tired = 0.6, will = 3, star = 1.15, bored = 0.6,
+	tell = 1.35, bluff = 1, tired = 0.35, will = 3, star = 1.15, bored = 0.6,
 	late = 1.5, lateFrom = 6, last = 8, -- множитель урона с шестой стычки, последняя стычка
 	legend = { win = 12, draw = 16, lose = 8, scene = 2.5, again = 1.2 },
 	plus = 3, plusCost = 3, -- вещь, материал и приём: прибавка к одному приказу и её цена в здоровье
@@ -19,8 +19,9 @@ return {
 	fresh = 20, short = 10, -- шкала на старте: новое тело, промпт до трёх слов
 	glitch = { base = 0.3, low = 0.15, high = 0.45, bad = 0.6, common = 0.1 },
 	fix = 10, luck = 10, -- шкала: «Исправь!» и сопернику за чужой счастливый сбой
-	patch = { shield = 13, heal = 12, strike = 11, grow = 1.2, speed = 1.7, rush = 15, help = 0.5, element = 8, hat = 8, again = 0.7 },
+	patch = { shield = 11, heal = 12, strike = 11, grow = 1.2, speed = 1.8, rush = 35, help = 0.5, element = 8, hat = 9, again = 0.7 },
 	ai = { gpdWin = 1.04, gpdGlitch = 0.06, clawJail = 0.05, deepSlow = 0.5, deepFast = 1.2, gemHp = 4, gemHalf = 0.75, grokGood = 0.6, grokGlitch = 0.06 },
+	bot = { cool = 3, wild = 15, sharp = 1, trust = 0.9 }, -- насколько метко выбирают обычный бот и новичок; сильный: точность и доверие к своей догадке
 	time = { clash = 4, open = 1.2, close = 3, slow = 2.5, glitch = 2, patch = 6, over = 3 }, -- slow: окно приказа у новичка
 	elements = {
 		normal = { "обычный", "#f3e9d6", "plain" }, fire = { "огонь", "#ff6a2b", "fire" }, water = { "вода", "#2f9bff", "water" }, ice = { "лёд", "#a5e8ff", "ice" },

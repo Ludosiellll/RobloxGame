@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local Arena = require("./Arena")
+local Duel = require("./Fight/Duel")
 local Frame = require("./Fight/Frame")
 local Fx = require("./Fx")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
@@ -65,11 +66,16 @@ local function body(d: Arena.Duel, i: number, out: { Vector3 }, low: number, hig
 	end
 end
 
+-- куда повёрнуто поле боя: у баз напротив оно стоит наоборот
+local function heading(cf: CFrame): number
+	return math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
+end
+
 local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number, number, boolean, number)
 	local pts: { Vector3 } = {}
 	local s = d.shot
 	local kind = if s then s.kind else "wide"
-	local side = if d.cam > 0 then 0 else math.pi
+	local side = heading(d.cf) + (if d.cam > 0 then 0 else math.pi)
 	local sway = math.sin(clock * 0.23) * 0.16
 	-- высокий кадр: камера уходит вбок и смотрит вдоль линии боя, иначе бойцы мельчают
 	local turn = if tall then 0.92 * (if d.mine == 2 then -1 else 1) else 0
@@ -159,6 +165,27 @@ local function focus(on: boolean, dist: number, span: number)
 	end
 end
 
+-- У ринга базы нет канатов со стороны дома. Пока снимаем, разворачиваем его у себя открытой стороной к камере.
+local swung: Model? = nil
+local function swing(place: number)
+	if swung then
+		swung:PivotTo(swung:GetPivot() * CFrame.Angles(0, math.pi, 0))
+		swung = nil
+	end
+	local world = place > 0 and Workspace:FindFirstChild("World")
+	if world then
+		local at = Places.ring(place)
+		for _, m in world:GetDescendants() do
+			if m.Name == "ring" and m:IsA("Model") and (m:GetPivot().Position - at.Position).Magnitude < 3 then
+				m:PivotTo(m:GetPivot() * CFrame.Angles(0, math.pi, 0))
+				swung = m
+				break
+			end
+		end
+	end
+end
+local spun = 0 -- у какого места развёрнут ринг
+
 local lit = 0 -- с какой стороны горит свет ринга
 local function take(on: boolean)
 	if Camera.busy == on then
@@ -181,6 +208,8 @@ local function take(on: boolean)
 	focus(on, 20, 9)
 	if not on then
 		lit = 0
+		swing(0)
+		spun = 0
 		Fx.studio(nil, 1, 1)
 	end
 end
@@ -242,13 +271,18 @@ function Camera.step(dt: number)
 	else
 		-- первый раунд пишем: на пустом кольце ждёт место боя
 		local s = State.own()
-		local ring, u = Places.ring(if s then s.place else 0), Places.unit(if s then s.place else 0)
+		local ring, u = Duel.stage(if s then s.place else 0), Places.unit(if s then s.place else 0)
 		local pts = {}
 		for _, x in { -4.4, 4.4 } do
 			table.insert(pts, (ring * V(x * u, 0, 0)))
 			table.insert(pts, (ring * V(x * u, 3.6 * u, 0)))
 		end
-		shoot(cam, pts, math.sin(clock * 0.2) * 0.3 + (if tall then 0.9 else 0), 0.2, 42, false, 2, tall, dt)
+		shoot(cam, pts, heading(ring) + math.sin(clock * 0.2) * 0.3 + (if tall then 0.9 else 0), 0.2, 42, false, 2, tall, dt)
+	end
+	local place = if d then d.place elseif raid then 0 else (State.own() or { place = 0 } :: any).place
+	if place ~= spun then
+		spun = place
+		swing(place)
 	end
 	-- пружина: удар толкнул, камера вернулась
 	local h = math.min(dt, 0.033)

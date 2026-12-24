@@ -34,7 +34,7 @@ function Fight.new(m: Types.Match): F
 	end
 	local F: F = {
 		m = m, r = r, who = { mk(1, m.a), mk(2, m.b) }, why = {}, n = 0, clash = 0, kind = "clash", t = 0, tell = { "hit", "hit" }, ask = {}, draws = {},
-		glitchDone = not open(m, "glitch"), twistDone = not (open(m, "patch") or open(m, "jail")), blind = false, ev = {},
+		glitchDone = not open(m, "glitch"), twistDone = not (open(m, "patch") or open(m, "jail")), blind = false, mind = {}, ev = {},
 	}
 	Twist.weigh(F)
 	return F

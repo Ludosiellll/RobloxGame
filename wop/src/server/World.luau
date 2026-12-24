@@ -13,7 +13,7 @@ local rad, hex = math.rad, Color3.fromHex
 local W, H, D = Places.FLOOR.X, Places.FLOOR.Y, Places.FLOOR.Z
 local PAINT = { "teal", "rust", "navy", "teal", "navy", "rust", "teal", "rust" } -- у соседей разный цвет
 
-type Site = { folder: Folder, floors: number, paint: string, levels: { Folder }, top: Folder?, sign: TextLabel?, sub: TextLabel?, key: string }
+type Site = { folder: Folder, floors: number, paint: string, levels: { Folder }, top: Folder?, sign: TextLabel?, sub: TextLabel?, main: TextLabel?, key: string }
 local sites: { [number]: Site } = {}
 local root = Instance.new("Folder")
 root.Name = "World"
@@ -89,7 +89,7 @@ local function level(site: Site, plot: CFrame, n: number): Folder
 	put(wall, CFrame.new(W / 2 - 0.35, 0.4, -4) * SIDE:Inverse(), { stretch = Vector3.new(8 / 8.667, 1, 1) })
 	put(wall, CFrame.new(W / 2 - 0.35, 0.4, if n == 1 then 4 else 1.8) * SIDE:Inverse(), { stretch = Vector3.new((if n == 1 then 8 else 3.6) / 8.667, 1, 1) })
 	put("b_lamp", CFrame.new(0, H - 1.6, 1.5))
-	lamp(f, at * CFrame.new(-4, H - 3.4, -0.5), "#ffbe78", 4.2, 27)
+	lamp(f, at * CFrame.new(-4, H - 3.4, -0.5), "#ffd3a0", 4.4, 27)
 	solid(f, "Slab", Vector3.new(W, 0.5, D), at * CFrame.new(0, -0.25, 0))
 	solid(f, "Back", Vector3.new(W, H, 0.6), at * CFrame.new(0, H / 2, D / 2 - 0.3))
 	solid(f, "Left", Vector3.new(0.6, H, D), at * CFrame.new(-W / 2 + 0.3, H / 2, 0))
@@ -97,7 +97,12 @@ local function level(site: Site, plot: CFrame, n: number): Folder
 	if n == 1 then
 		put("b_door_" .. site.paint, CFrame.new(-W / 2 - 0.45, 0, -D / 2 + 3.4) * SIDE:Inverse())
 		put("b_door_" .. site.paint, CFrame.new(W / 2 + 2.3, 0, -D / 2 - 1.6) * CFrame.Angles(0, rad(-148), 0))
-		put("desk", Places.desk())
+		put("desk", Places.desk(), { done = function(m: Model)
+			local s = m:FindFirstChild("screen_main")
+			if s and s:IsA("BasePart") then
+				site.main, site.key = text(s, "Ai", 0.18, 0.64, 60, hex("#8fd8cf")), "" -- имя ИИ на главном мониторе
+			end
+		end })
 		solid(f, "Desk", Vector3.new(2.7, 3.2, 8.9), at * Places.desk() * CFrame.new(0, 1.6, 0) * SIDE)
 		put("noteboard", Places.spot("board"))
 		for _, name in { "terminal", "chest", "cage" } do
@@ -162,7 +167,7 @@ local function shape(i: number, floors: number, paint: string)
 		s = nil
 	end
 	if not s then
-		local new: Site = { folder = folder(`Base{i}`, root), floors = 0, paint = paint, levels = {}, top = nil, sign = nil, sub = nil, key = "" }
+		local new: Site = { folder = folder(`Base{i}`, root), floors = 0, paint = paint, levels = {}, top = nil, sign = nil, sub = nil, main = nil, key = "" }
 		s = new
 		sites[i] = new
 	end
@@ -210,6 +215,9 @@ function World.step()
 			local f = v and v.ai and Factions[v.ai]
 			s.sub.Text = if v then `{if f then f.name else "???"}  GEN {v.gen}` else ""
 			s.sub.TextColor3 = if f then hex(f.color) else hex("#8fd8cf")
+			if s.main then
+				s.main.Text, s.main.TextColor3 = if f then f.name else ">_", s.sub.TextColor3
+			end
 		end
 	end
 end

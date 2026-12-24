@@ -102,7 +102,7 @@ local function pad(f: Instance, solid: Solid)
 		local lamp = part(f, "Beam", Vector3.one, CFrame.lookAt(Vector3.new(x, 17, z), Vector3.new(v[1] * 4, 0, v[2] * 4)), "#ffffff", M.SmoothPlastic)
 		lamp.Transparency, lamp.CanCollide = 1, false
 		local s = Instance.new("SpotLight")
-		s.Face, s.Angle, s.Range, s.Brightness, s.Color = Enum.NormalId.Front, 62, 60, 8, hex(if n % 2 == 0 then "#ffe3b8" else "#d9e4ff")
+		s.Face, s.Angle, s.Range, s.Brightness, s.Color = Enum.NormalId.Front, 62, 60, 13, hex(if n % 2 == 0 then "#ffe3b8" else "#d9e4ff")
 		s.Shadows = n <= 2 -- две тени на всю крышу
 		s.Parent = lamp
 	end
@@ -160,7 +160,7 @@ local function things(f: Instance, solid: Solid, lamp: Lamp, text: Text)
 		Stock.put("vent", yaw(v[1], 0, v[2], v[3]), f)
 		solid(f, "Vent", Vector3.new(9, 7, 7), CFrame.new(v[1], 3.5, v[2]))
 	end
-	for _, v in { { 60, 30, 0 }, { 64, -34, 0 }, { -60, -30, 90 }, { -92, 22, 90 } } do
+	for _, v in { { 60, 12, 0 }, { 64, -34, 0 }, { -60, -30, 90 }, { -92, 22, 90 } } do
 		Stock.put("duct", yaw(v[1], 0, v[2], v[3]), f)
 		solid(f, "Duct", if v[3] == 0 then Vector3.new(12, 3.6, 2.4) else Vector3.new(2.4, 3.6, 12), CFrame.new(v[1], 1.8, v[2]))
 	end
@@ -172,7 +172,7 @@ local function things(f: Instance, solid: Solid, lamp: Lamp, text: Text)
 		Stock.put("antenna", yaw(v[1], 0, v[2], v[3]), f, { scale = v[4] })
 	end
 	Stock.put("laundry", yaw(-70, 0, -24, 65), f)
-	Stock.put("laundry", yaw(62, 0, 24, -20), f)
+	Stock.put("laundry", yaw(59, 0, 19, -12), f)
 	Stock.put("hatch", yaw(-64, 0, 26, 90), f)
 	solid(f, "Hatch", Vector3.new(5, 1.4, 5), CFrame.new(-64, 0.7, 26))
 	for _, v in { { -78, -12, 20 }, { -77.6, -12.3, 28, 0.55 }, { 79, 12, -30 }, { 40, 78, 10 }, { -40.5, -79, 80 }, { 0, 80, 4 }, { 0.3, 80, -8, 0.55 } } do
@@ -195,7 +195,7 @@ local function things(f: Instance, solid: Solid, lamp: Lamp, text: Text)
 		end
 	end
 	-- жители: кладовщик у груза возле лифта, Модератор сторожит площадку
-	for name, at in { npc_clerk = face(-70, -13, -40, 0), npc_moderator = face(-34, 7, 0, 0) } :: { [string]: CFrame } do
+	for name, at in { npc_clerk = face(-70, -13, -40, 0), npc_moderator = face(-43, 7, 0, 0) } :: { [string]: CFrame } do
 		Stock.put(name, at, f, { done = function(m: Model)
 			local s = m:FindFirstChild("screen_price")
 			if s and s:IsA("BasePart") then
@@ -219,18 +219,20 @@ end
 local function string_(f: Instance, a: Vector3, b: Vector3)
 	Stock.put("garland", CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, rad(90), 0), f, { stretch = Vector3.new((b - a).Magnitude / 24, 1, 1) })
 end
-local function garlands(f: Instance)
+local function garlands(f: Instance, lamp: Lamp)
 	for _, z in { -37, 37 } do
 		for _, x in { -13.3, 13.3 } do
 			Stock.put("pole", CFrame.new(x, 0, z), f)
+			lamp(f, CFrame.new(x, 10.4, z), "#ffbf7a", 3.2, 34)
 		end
 		local dots = { -39.5, -13.3, 13.3, 39.5 }
 		for n = 1, 3 do
 			string_(f, Vector3.new(dots[n], 12.8, z), Vector3.new(dots[n + 1], 12.8, z))
 		end
 		for _, s in { -1, 1 } do
-			string_(f, Vector3.new(s * 39.5, 13, z), Vector3.new(s * 70, 12, z * 1.62))
-			string_(f, Vector3.new(s * 13.3, 12.8, z), Vector3.new(s * 32, 11.5, z * 1.62))
+			local edge = if z > 0 then 60 else -60 -- к углам контейнеров, мимо вывесок
+			string_(f, Vector3.new(s * 39.5, 13, z), Vector3.new(s * 47, 11.3, edge))
+			string_(f, Vector3.new(s * 13.3, 12.8, z), Vector3.new(s * 7, 11.3, edge))
 		end
 	end
 end
@@ -267,6 +269,9 @@ local function city(f: Instance)
 	-- второй план выше, третий — общий силуэт
 	for i = 0, 13 do
 		local a = rad(i * 360 / 14 + 9)
+		if i == 8 then -- просвет, через который смотрит глаз
+			continue
+		end
 		house(({ "city_c", "city_a", "city_c", "city_b" })[i % 4 + 1], math.cos(a) * 320, math.sin(a) * 320, 1.35 + (i * 37 % 10) * 0.05)
 	end
 	for i = 0, 11 do
@@ -276,7 +281,7 @@ local function city(f: Instance)
 	house("crane", 236, 214, 1)
 	house("crane", -250, -190, 1.15)
 	-- ЕДИНАЯ: башня с красным глазом видна из каждой базы через площадку
-	Stock.put("tower_one", face(-400, -330, 0, 0) + Vector3.new(0, DOWN, 0), f, { scale = 1.15, shadow = false, done = function(m: Model)
+	Stock.put("tower_one", face(-332, -262, 0, 0) + Vector3.new(0, DOWN, 0), f, { scale = 1.3, shadow = false, done = function(m: Model)
 		m.Name = "TheOne"
 		m:AddTag("TheOne")
 	end })
@@ -288,7 +293,7 @@ function Roof.build(f: Instance, solid: Solid, lamp: Lamp, text: Text)
 	pad(f, solid)
 	screens(f, solid, text)
 	things(f, solid, lamp, text)
-	garlands(f)
+	garlands(f, lamp)
 	local town = Instance.new("Folder")
 	town.Name = "City"
 	town.Parent = f

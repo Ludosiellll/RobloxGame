@@ -24,7 +24,7 @@ def dump():
 # ---------- снимок: оси игры (x,y,z) -> Blender (x,-z,y)
 VIEWS={ # откуда, куда, угол, ночь
  'over':((-10,95,150),(0,0,0),62,0),'base':((-20,5.4,31),(-20,4.4,62),70,0),'yard':((62,6,50),(-12,5,-6),70,0),'arena':((-6,4.6,24.5),(4,5,-30),72,0),
- 'inside':((-14.5,6.0,53.5),(-27,3.4,64),72,0),'lift':((-76,5.6,2),(20,8,-4),70,0),'night':((-30,7,40),(20,9,-30),70,1),'dealer':((58,5,31),(74,3.6,31),62,1),'vista':((20,6,40),(-60,20,-60),70,0),'tall':((16,5,-34),(66,24,-66),72,0),'towers':((10,30,60),(-260,30,-220),60,1)}
+ 'inside':((-14.5,6.0,53.5),(-27,3.4,64),72,0),'lift':((-76,5.6,2),(20,8,-4),70,0),'night':((-30,7,40),(20,9,-30),70,1),'dealer':((57,5,33),(72,4.4,31),62,1),'vista':((20,6,40),(-60,20,-60),70,0),'tall':((16,5,-34),(66,24,-66),72,0),'towers':((30,5,22),(-200,75,-158),62,0),'clerk':((-56,5,-5),(-72,4,-14),60,0)}
 def render(names,w=960,h=540,spp=28):
     sys.path.insert(0,H); import bpy,numpy as np; from mathutils import Matrix,Vector
     import publish_props as pp
@@ -33,7 +33,7 @@ def render(names,w=960,h=540,spp=28):
     lin=lambda c:tuple((x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4) for x in (int(c[i:i+2],16)/255 for i in(0,2,4)))
     fogs=[]
     def fog(nt,sh,out): # дымка: дальше — ближе к цвету неба
-        n,l=nt.nodes,nt.links; cd=n.new('ShaderNodeCameraData'); m1=n.new('ShaderNodeMath'); m1.operation='MULTIPLY'; m1.inputs[1].default_value=-1/520; l.new(cd.outputs['View Distance'],m1.inputs[0]); m2=n.new('ShaderNodeMath'); m2.operation='EXPONENT'; l.new(m1.outputs[0],m2.inputs[0]); m3=n.new('ShaderNodeMath'); m3.operation='SUBTRACT'; m3.inputs[0].default_value=1; l.new(m2.outputs[0],m3.inputs[1])
+        n,l=nt.nodes,nt.links; cd=n.new('ShaderNodeCameraData'); m1=n.new('ShaderNodeMath'); m1.operation='MULTIPLY'; m1.inputs[1].default_value=-1/900; l.new(cd.outputs['View Distance'],m1.inputs[0]); m2=n.new('ShaderNodeMath'); m2.operation='EXPONENT'; l.new(m1.outputs[0],m2.inputs[0]); m3=n.new('ShaderNodeMath'); m3.operation='SUBTRACT'; m3.inputs[0].default_value=1; l.new(m2.outputs[0],m3.inputs[1])
         e=n.new('ShaderNodeEmission'); fogs.append(e); mx=n.new('ShaderNodeMixShader'); l.new(m3.outputs[0],mx.inputs[0]); l.new(sh,mx.inputs[1]); l.new(e.outputs[0],mx.inputs[2]); l.new(mx.outputs[0],out.inputs[0])
     mats={}
     def flat(col,mat,tr,refl):
@@ -99,10 +99,10 @@ def render(names,w=960,h=540,spp=28):
         a,b,fov,night=VIEWS[n]; co.location=P(a); co.rotation_euler=(P(b)-P(a)).to_track_quat('-Z','Y').to_euler(); cam.angle=math.radians(fov)
         cs=[('#121833',.1),('#1c2750',.2),('#0f1734',.36),('#060a1c',.8)] if night else [('#6a4a52',.1),('#e08a5c',.2),('#8a6f98',.36),('#2c4a86',.8)]
         for i,(c,p) in enumerate(cs): e[i].color=lin(c[1:])+(1,); e[i].position=p
-        bg.inputs[1].default_value=.55 if night else .8; fc=lin('2a3462' if night else 'a5747c')
+        bg.inputs[1].default_value=1.5 if night else .9; fc=lin('2a3462' if night else 'a5747c')
         for q in fogs: q.inputs[0].default_value=fc+(1,); q.inputs[1].default_value=.35 if night else .75
         sun.energy=.35 if night else 2.2; sun.color=lin('9db4ff' if night else 'ffb27a'); so.rotation_euler=(math.radians(74),0,math.radians(-62)) if not night else (math.radians(40),0,math.radians(30))
-        for L,en in ls: L.energy=en*(1.25 if night else .85)
+        for L,en in ls: L.energy=en*(1.25 if night else .9)
         sc.view_settings.exposure=.9 if night else .6; sc.render.filepath=f'{OUT}/world_{n}.png'; bpy.ops.render.render(write_still=True); print('кадр',n,flush=True)
 if __name__=='__main__':
     if sys.argv[1:2]==['dump']: dump()

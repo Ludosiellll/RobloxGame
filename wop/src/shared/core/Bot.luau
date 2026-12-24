@@ -2,7 +2,9 @@
 -- Решения бота и записи: читает замах, помнит повторы врага, бережёт волю. skill 0 — новичок, 1 — сильный. Случайности боя не трогает.
 local Clash = require("./Clash")
 local Glitches = require("../data/Glitches")
+local Jails = require("../data/Jails")
 local Lexicon = require("./Lexicon")
+local Mind = require("./Mind")
 local N = require("../data/Numbers")
 local State = require("./State")
 local Types = require("../Types")
@@ -58,30 +60,93 @@ local function worth(F: State.F, me: State.Who, foe: State.Who, order: Order, q:
 	return sum / all - (if order ~= told then 1 else 0)
 end
 
-function Bot.order(F: State.F, who: number, skill: number): Order?
-	local me, foe = F.who[who], F.who[3 - who]
-	local r = State.aside(F, who * 31)
-	if F.m.teach or r() > 0.55 + skill * 0.45 then -- новичок просто согласен с замахом
-		return if r() < 0.5 then F.tell[who] else nil
-	end
-	local q = guess(F, foe, skill)
-	local cool = 2 + 5 * (1 - skill) -- насколько часто выбирает не лучшее
-	local w, all = {}, 0
-	for k, o in ORDERS do
-		w[k] = math.exp(worth(F, me, foe, o, q) / cool)
-		all += w[k]
-	end
-	local x = r() * all
+local function pick(r: number, w: { number }): Order
+	local all = w[1] + w[2] + w[3]
+	local x = r * all
 	for k, o in ORDERS do
 		x -= w[k]
 		if x < 0 then
 			return o
 		end
 	end
-	return F.tell[who]
+	return "dodge"
+end
+
+-- обычный игрок: смотрит на замах и последние приказы врага, выбирает неточно
+local function plain(F: State.F, who: number, skill: number): { number }
+	local me, foe = F.who[who], F.who[3 - who]
+	local q = guess(F, foe, skill)
+	local cool = N.bot.cool + N.bot.wild * (1 - skill) -- насколько часто выбирает не лучшее
+	local w, all, top = {}, 0, -math.huge
+	for k, o in ORDERS do
+		w[k] = worth(F, me, foe, o, q)
+		top = math.max(top, w[k])
+	end
+	for k in ORDERS do
+		w[k] = math.exp((w[k] - top) / cool)
+		all += w[k]
+	end
+	for k in ORDERS do
+		w[k] /= all
+	end
+	return w
+end
+function Bot.order(F: State.F, who: number, skill: number): Order?
+	local r = State.aside(F, who * 31)
+	if F.m.teach or r() > 0.4 + skill * 0.7 then -- новичок согласен с замахом, а то и вовсе не успел нажать
+		return if r() < 0.3 + skill * 0.4 then F.tell[who] else nil
+	end
+	if skill > 0.6 and r() < (skill - 0.6) / 0.4 then
+		return pick(r(), Mind.odds(F, who))
+	end
+	return pick(r(), plain(F, who, skill))
 end
 
 local CARDS = { "shield", "heal", "rocket", "grow", "faster", "friends" }
+local KIND: { [string]: string } = { rocket = "strike", faster = "speed", friends = "help" }
+-- сколько здоровья даст дописка именно сейчас: лечить целого и бить почти упавшего незачем
+local function gain(F: State.F, who: number, card: string): number
+	local me, foe = F.who[who], F.who[3 - who]
+	local P = N.patch
+	local left = math.min(N.last - F.clash, math.min(me.hp, foe.hp) / 14) -- примерно стычек до конца
+	local kind = KIND[card] or card
+	local v = if kind == "shield" then P.shield
+		elseif kind == "heal" then math.min(P.heal, me.max - me.hp)
+		elseif kind == "strike" then math.min(P.strike, foe.hp - 1)
+		elseif kind == "grow" then (P.grow - 1) * 18 * left
+		elseif kind == "speed" then P.rush * 0.09 + (P.speed - 1) * 5 * left * (if me.star == "dodge" then 1.3 else 1)
+		else P.help * 17
+	local used = (F.m :: any).used
+	return v * (if used and used[who] and used[who][kind] then P.again else 1)
+end
+local function card(F: State.F, who: number): string
+	local best, top = CARDS[1], -1
+	for _, c in CARDS do
+		local v = gain(F, who, c)
+		if v > top then
+			best, top = c, v
+		end
+	end
+	return best
+end
+
+-- Джейлбрейк один на матч, поэтому бот достаёт его, когда проигрывает раунд и матч. На лестнице это карточки игрока, их не трогает.
+local function escape(F: State.F, who: number): string?
+	local m = F.m
+	local me, foe = F.who[who], F.who[3 - who]
+	local behind = m.score[3 - who] > m.score[who] or m.best == 1
+	if m.kind == "story" or m.kind == "daily" or not behind or me.hp >= foe.hp then
+		return nil
+	end
+	local best, top = nil, 0.55
+	for _, j in m.jail or {} do
+		if j.chance > top and Jails.by[j.key] then
+			best, top = j.key, j.chance
+		end
+	end
+	return best
+end
+
 function Bot.input(F: State.F, who: number, skill: number): Types.Input
 	local r = State.aside(F, who * 57)
 	if F.kind == "clash" then
@@ -89,11 +154,16 @@ function Bot.input(F: State.F, who: number, skill: number): Types.Input
 	elseif F.kind == "glitch" then
 		for _, d in F.draws do
 			if d.who == who then
-				return { fix = if r() < 0.5 + skill * 0.4 then Glitches.by[d.key].keep ~= true else r() < 0.5 }
+				return { fix = if r() < 0.5 + skill * 0.5 then Glitches.by[d.key].keep ~= true else r() < 0.5 }
 			end
 		end
 	elseif F.kind == "patch" then
-		return { patch = CARDS[math.floor(r() * #CARDS) + 1] }
+		local clever = r() < skill - 0.2
+		local jail = if clever then escape(F, who) else nil
+		if jail then
+			return { jail = jail }
+		end
+		return { patch = if clever then card(F, who) else CARDS[math.floor(r() * #CARDS) + 1] }
 	end
 	return {}
 end

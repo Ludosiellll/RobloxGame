@@ -145,19 +145,21 @@ return function(t: any)
 		clean(r)
 	end)
 	t.test("свой боец всегда слева, у второго игрока тоже", function()
+		for _, q in { { 1, 1 }, { 2, 1 }, { 1, 6 }, { 2, 6 }, { 1, 0 }, { 2, 0 } } do
 		local r = Ring.new()
-		r.client().State.user = 2
-		r.fight({ a = "кот", b = "робот" })
+		r.client().State.user = q[1]
+		r.fight({ a = "кот", b = "робот", place = q[2] })
 		r.run(5)
 		local cam = r.c.world.workspace.proxy.CurrentCamera
 		local d = r.client().Arena.mine()
-		t.eq(d.mine, 2)
+		t.eq(d.mine, q[1])
 		local x = {}
 		for i = 1, 2 do
 			x[i] = cam:WorldToViewportPoint(r.client().Puppet.at(d.A[i].P, "chest").Position).X
 		end
-		t.truthy(x[2] < x[1], `{x[1]} {x[2]}`)
+		t.truthy(x[q[1]] < x[3 - q[1]], `игрок {q[1]}, место {q[2]}: {x[1]} {x[2]}`)
 		clean(r)
+		end
 	end)
 	t.test("каждая строка боя переведена", function()
 		local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/FightUi%.spec%.?l?u?a?u?$", ""))

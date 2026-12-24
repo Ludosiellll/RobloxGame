@@ -17,7 +17,7 @@ local RunService = game:GetService("RunService")
 State.user, State.screen = 1, "fight"
 State.me = { ready = true, ai = "gpd", busy = nil, lang = State.lang }
 local mods, all = {}, { State = State, played = {}, warned = {} }
-all.Play = require("./Fight/Play")
+all.Play, all.Places = require("./Fight/Play"), require("@game/ReplicatedStorage/Shared/Places")
 _G.T = all
 Net.get("Match").OnClientEvent:Connect(function(k, a, b)
 	if k == "stage" then State.stages[a.id] = a elseif k == "close" then State.stages[a] = nil end

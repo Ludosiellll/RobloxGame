@@ -89,19 +89,21 @@ local function make()
 	end
 end
 
--- Рассадка. У ринга базы — дугой за дальним краем от камеры, у площадки — по трибунам.
-local function sit(place: number, cam: number)
-	local ring = Places.ring(place)
+-- Рассадка. У ринга базы — буквой П: за дальним от камеры краем и по бокам, у площадки — по трибунам.
+local function sit(place: number, ring: CFrame, cam: number)
 	for i, f in fans do
 		if place == 0 then
 			f.home = Places.seat((i * 7) % Places.SEATS)
 			f.k = f.k
 		else
-			local row = (i - 1) // 11
-			local n = (i - 1) % 11
-			local x = (n - 5) * 2.5 + (row % 2) * 1.2
-			local z = -cam * (11.5 + row * 2.4 - math.abs(n - 5) * 0.12)
-			f.home = if row <= 1 then ring * CFrame.new(x, -0.2, z) * CFrame.Angles(0, if cam > 0 then 0 else math.pi, 0) else Pool.AWAY
+			local face = ring * CFrame.Angles(0, if cam > 0 then 0 else math.pi, 0)
+			if i <= 11 then
+				f.home = face * CFrame.new((i - 6) * 2.3, -0.2, -11.2 + math.abs(i - 6) * 0.1)
+			else
+				local n = i - 12
+				local side, row, step = n % 2 * 2 - 1, n // 12, n % 12 // 2 -- по шесть вдоль бока, второй ряд только на сильных устройствах
+				f.home = if row < 2 then face * CFrame.new(side * (15.4 + row * 2.3), -0.2, -8 + step * 2.6 + row * 1.2) * CFrame.Angles(0, -side * 1.35, 0) else Pool.AWAY
+			end
 		end
 		f.away = false
 	end
@@ -212,7 +214,7 @@ function Crowd.step(dt: number)
 				f.home, f.away = Pool.AWAY, false
 			end
 		else
-			sit(if d then d.place else 0, if d then d.cam else 1)
+			sit(if d then d.place else 0, if d then d.cf else Places.ring(0), if d then d.cam else 1)
 		end
 	end
 	mood = math.max(0, mood - dt * 0.8)

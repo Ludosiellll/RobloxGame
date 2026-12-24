@@ -55,7 +55,7 @@ end
 ---------------------------------------------------------------- подвижные вещи
 type Spin = { part: BasePart, foot: CFrame, kind: string, rate: number, seed: number }
 local spins: { [BasePart]: Spin } = {}
-local stalls: { { model: Model, n: number, lamp: PointLight, text: TextLabel? } } = {}
+local stalls: { { model: Model, n: number, lamp: PointLight, warm: PointLight, text: TextLabel? } } = {}
 local boards: { { title: TextLabel, sub: TextLabel } } = {}
 local eye: Spin? = nil
 local shown = -1 -- у чьей лавки стоят; -1: пересчитать
@@ -122,7 +122,13 @@ local function stall(m: Instance)
 	local lamp = Instance.new("PointLight")
 	lamp.Color, lamp.Range, lamp.Brightness, lamp.Enabled, lamp.Shadows = hex("#4dff96"), 17, 2.4, false, false
 	lamp.Parent = s
-	table.insert(stalls, { model = m, n = near(m:GetPivot().Position), lamp = lamp, text = label(s, "Text", 0.1, 0.8, "#5dffa6", 90) })
+	local hang = Instance.new("Attachment") -- тёплый фонарь над прилавком: видно товар и лица
+	hang.Parent = s
+	hang.WorldPosition = (m:GetPivot() * CFrame.new(0, 6.6, 4)).Position
+	local warm = Instance.new("PointLight")
+	warm.Color, warm.Range, warm.Brightness, warm.Enabled, warm.Shadows = hex("#ffc27d"), 18, 3, false, false
+	warm.Parent = hang
+	table.insert(stalls, { model = m, n = near(m:GetPivot().Position), lamp = lamp, warm = warm, text = label(s, "Text", 0.1, 0.8, "#5dffa6", 90) })
 	shown = -1
 end
 local function board(s: Instance)
@@ -156,7 +162,7 @@ local function dealer(n: number)
 	local at = Places.dealers[n]
 	for _, s in stalls do
 		local on = s.n == n
-		s.lamp.Enabled = on
+		s.lamp.Enabled, s.warm.Enabled = on, on
 		if s.text then
 			s.text.Text = State.tr(if on then "ТЕНИ? ЗАХОДИ" else "ЗАКРЫТО")
 			s.text.TextColor3 = hex(if on then "#5dffa6" else "#39443e")

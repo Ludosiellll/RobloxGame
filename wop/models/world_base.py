@@ -47,7 +47,7 @@ def b_frame(g):
     box(W-1,.5,.42,m,(0,-y1+.3,-.0),par=g,bev=0); box(W-1,.5,.42,m,(0,y1-.3,.0),par=g,bev=0)
     for i in range(5): box(W-1,.32,.42,m,(0,-y1+2.7+i*2.65,H-.78),par=g,bev=0)
     for s in(-1,1): box(.34,.34,2.9,m,(s*(x1-1.3),-y1+.3,H-1.6),(0,s*.785,0),g,bev=0)
-@model(1024,scale=1,ao=1.2)
+@model(1024,scale=1,ao=1.2,minbev=1)
 def b_floor(g):
     w=wood('#5a4029','#9c7850',axis=1,rough=.6,scale=.28); n=11; W=13.0
     for i in range(n): u=W/n; box(u-.035,16,.3,w,(-W/2+u*(i+.5),0,-.15),par=g,bev=.02); [cyl(.06,.02,P()['dark'],(-W/2+u*(i+.5)+s*.35,y,0),par=g,n=6,bev=0) for s in(-1,1) for y in(-7.6,-2.5,2.6,7.6)]
@@ -90,7 +90,7 @@ def b_sign(g):
     for i in range(19): x=-7.2+i*.8; [ball(.13,b,(x,-.28,z),g,n=6) for z in(.18,2.72)]
     for x in(-5.5,5.5): box(.2,.2,2.2,m,(x,.5,.5),(.6,0,0),g,bev=0)
 # ---------- верстак (метры)
-@model(1024,ao=.5)
+@model(1024,ao=.5,minbev=.011,curve=0)
 def desk(g):
     p=P(); q=empty((0,0,0),(0,0,0),g); bench(q,2.42,.74,.86); z=.862; fr=p['dark']
     # полка для ядер

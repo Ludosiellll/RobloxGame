@@ -21,19 +21,27 @@ export type Duel = {
 local Duel = {}
 Duel.on = function(_d: Duel, _k: string, _who: number, _v: any) end -- слушатель: кнопки, толпа
 
+-- Оси боя у этого игрока. У базы в 13 стадах за кольцом стоит контейнер, поэтому снимаем с открытой стороны, от середины крыши:
+-- свой боец первый — разворачиваем поле, второй — камера и так смотрит оттуда (d.cam = -1).
+function Duel.stage(place: number, mine: number?): CFrame
+	local cf = Places.ring(place)
+	return if place > 0 and mine ~= 2 then cf * CFrame.Angles(0, math.pi, 0) else cf
+end
+
 function Duel.new(m: Types.Match, side: number?): Duel
 	local folder = Instance.new("Folder")
 	folder.Name = `Duel{m.id}`
 	folder.Parent = workspace
 	local F = Fight.new(m)
-	local cf, u = Places.ring(m.place), Places.unit(m.place)
+	local mine = if m.a.user == State.user and not m.a.ghost then 1 elseif m.b.user == State.user and not m.b.ghost then 2 else nil
+	local cf, u = Duel.stage(m.place, mine), Places.unit(m.place)
 	local ring = { cf = cf, u = u, folder = folder }
 	local function bar(i: number): Bar
 		local w = F.who[i]
 		return { hp = w.hp, max = w.max, meter = w.meter, will = w.will, el = w.el, star = w.star }
 	end
 	local d: Duel = {
-		id = m.id, m = m, F = F, place = m.place, cf = cf, u = u, folder = folder, mine = if m.a.user == State.user and not m.a.ghost then 1 elseif m.b.user == State.user and not m.b.ghost then 2 else nil,
+		id = m.id, m = m, F = F, place = m.place, cf = cf, u = u, folder = folder, mine = mine,
 		A = { Actor.new(1, F.who[1].f, ring), Actor.new(2, F.who[2].f, ring) }, hud = { bar(1), bar(2) },
 		t = 0, rate = 1, stop = 0, slow = nil, cues = {}, busy = 0, phase = "birth", n = 0, beat = nil, beatAt = 0, from = 0, gone = 0, theta = 0, home = 2.6, cam = side or 1, near = true, skip = 0,
 		shot = nil, kick = Vector3.zero, shake = 0, pending = { {}, {} }, pick = m.seed % 97, tellShown = 0, birth = nil, order = nil, last = false,

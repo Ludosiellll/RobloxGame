@@ -2,7 +2,7 @@
   "name": "WarOfPrompts",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Shared": { "$path": "src/shared" } },
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Shared": { "$path": "src/shared" }, "Kit": { "$path": "assets/Kit.rbxmx" } },
     "ServerScriptService": { "$className": "ServerScriptService", "Server": { "$path": "src/server" } },
     "StarterPlayer": {
       "$className": "StarterPlayer",

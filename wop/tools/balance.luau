@@ -1,7 +1,7 @@
 --!strict
 -- Баланс боя в числах. Каждый бой считается настоящим ядром, играют боты.
 --   lune run tools/balance.luau <что> [сколько боёв] [часть] [частей]
--- что: all | body | answer | ai | glitch | jail | patch | order | words | conds | time | speed | even
+-- что: all | body | answer | ai | glitch | jail | patch | mind | order | words | conds | time | speed | even
 local process = require("@lune/process") :: any
 local Sim = require("./Sim")
 
@@ -43,6 +43,9 @@ local run: { [string]: () -> () } = {
 	patch = function()
 		table_("дописка против случайной", Sim.patches(n))
 	end,
+	mind = function()
+		table_("ум", Sim.minds(n))
+	end,
 	order = function()
 		table_("одна манера против смешанной", Sim.styles(n))
 	end,
@@ -73,7 +76,7 @@ local run: { [string]: () -> () } = {
 	end,
 }
 if what == "all" then
-	for _, k in { "time", "ai", "order", "answer", "words", "patch", "glitch", "jail", "conds", "body", "speed" } do
+	for _, k in { "time", "ai", "mind", "order", "answer", "words", "patch", "glitch", "jail", "conds", "body", "speed" } do
 		run[k]()
 	end
 else

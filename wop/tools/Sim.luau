@@ -34,7 +34,7 @@ local function seed(): number
 	return math.floor(rnd() * 2 ^ 31)
 end
 
-export type Options = { cond: string?, more: any?, setup: ((F: any) -> ())?, play: ((F: any, who: number) -> any)?, skill: number? }
+export type Options = { cond: string?, more: any?, setup: ((F: any) -> ())?, play: ((F: any, who: number) -> any)?, foe: ((F: any, who: number) -> any)?, skill: number? }
 local function fight(a: any, b: any, o: Options?): any
 	local x: any = o or {}
 	local m: any = { id = 1, place = 0, kind = "duel", cond = x.cond, seed = seed(), round = 1, best = 3, score = { 0, 0 }, a = a, b = b, jail = {} }
@@ -54,6 +54,9 @@ local function fight(a: any, b: any, o: Options?): any
 		local input = { Fight.bot(F, 1, skill), Fight.bot(F, 2, skill) }
 		if x.play then
 			input[1] = x.play(F, 1) or input[1]
+		end
+		if x.foe then
+			input[2] = x.foe(F, 2)
 		end
 		Fight.go(F, input)
 	end
@@ -183,6 +186,25 @@ function Sim.patches(n: number): { Row }
 		table.insert(out, { name = text, v = rate(n, function()
 			return body(), body(), { play = function(F: any)
 				return if F.kind == "patch" then { patch = text } else nil
+			end }
+		end) })
+	end
+	return out
+end
+
+-- Лестница ума: первый против второго при случайных промптах. nil — жмёт наугад
+function Sim.minds(n: number): { Row }
+	local order = { "hit", "guard", "dodge" }
+	local out = {}
+	for _, x in { { "умный против обычного", 1, 0.6 }, { "умный против случайного", 1, nil }, { "обычный против новичка", 0.6, 0.2 }, { "обычный против случайного", 0.6, nil }, { "умный против умного", 1, 1 }, { "0,8 против обычного", 0.8, 0.6 }, { "0,4 против новичка", 0.4, 0.2 } } :: { any } do
+		table.insert(out, { name = x[1], v = rate(n, function()
+			return body(), body(), { skill = x[2], foe = function(F: any, who: number)
+				if x[3] then
+					return Fight.bot(F, who, x[3])
+				elseif F.kind == "clash" then
+					return { order = order[math.floor(rnd() * 3) + 1] }
+				end
+				return Fight.bot(F, who, 0)
 			end }
 		end) })
 	end

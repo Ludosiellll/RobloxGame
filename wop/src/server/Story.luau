@@ -73,9 +73,9 @@ function Story.mirror(p: Store.Profile, spare: { string }): { string }
 	return out
 end
 
--- С 0,4 бот запоминает привычки (core/Bot) и наказывает за одну и ту же кнопку. Первая половина лестницы до этого не доходит. k 0…1
+-- Лестница трудна умом бота, а не силой: до 0,6 — обычный игрок, который всё лучше читает замахи; выше всё чаще думает как сильный (core/Mind). k 0…1
 function Story.skill(k: number): number
-	return if k < 0.5 then 0.05 + 0.6 * k else 0.7 * k
+	return 0.05 + 0.95 * k
 end
 
 local function climb(player: Player, seat: Seat.Seat, p: Store.Profile)
@@ -88,7 +88,7 @@ local function climb(player: Player, seat: Seat.Seat, p: Store.Profile)
 	local rung = p.rung
 	Match.begin({
 		kind = "story", place = seat.plot, rung = r.n, teach = Bout.teach(p.fights), jail = Night.own(player), own = true, best = if p.fights < 3 then 1 else 2,
-		sides = { Queue.me(player), { nick = r.nick, ai = r.ai, bot = true, prompts = prompts, power = 0.85 + 0.35 * k, skill = Story.skill(k) } },
+		sides = { Queue.me(player), { nick = r.nick, ai = r.ai, bot = true, prompts = prompts, power = math.min(1, 0.85 + 0.45 * k), skill = Story.skill(k) } },
 		over = function(_, _, won)
 			if not won or p.rung ~= rung or rung >= #Ladder.rungs then -- лестница пройдена: дальше бои только за токены
 				return nil

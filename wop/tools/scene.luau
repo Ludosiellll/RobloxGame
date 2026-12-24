@@ -52,6 +52,15 @@ for i = 1, Places.PLOTS do
 	end
 end
 stand("npc_cash", Places.dealers[1] * CFrame.new(5, 0, 0.6))
+-- то, что в игре зажигает client/Sky
+for _, v in { { "#4dff96", 2.4, 17, CFrame.new(-2, 4.4, 1.4) }, { "#ffc27d", 3, 18, CFrame.new(0, 6.6, 4) } } do
+	local p = Instance.new("Part")
+	p.Transparency, p.Anchored, p.CFrame = 1, true, Places.dealers[1] * v[4]
+	local l = Instance.new("PointLight")
+	l.Color, l.Brightness, l.Range = Color3.fromHex(v[1]), v[2], v[3]
+	l.Parent = p
+	p.Parent = things
+end
 stand("npc_granny", Places.dealers[1] * CFrame.new(-5.6, 0, 1.2))
 stand("drone", Places.plot(1) * Places.spot("drop") * CFrame.new(0, 14, 0))
 stand("box", Places.plot(1) * Places.spot("drop"))

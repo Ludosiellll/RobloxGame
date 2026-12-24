@@ -90,9 +90,27 @@ return function(t: any)
 			r.run(30)
 			t.eq(Stage.errors(r.e), "")
 			r.tell("World", "yard", { phase = "calm", till = 0 })
-			r.run(1)
+			r.run(6) -- обломки босса лежат пять секунд
 			t.eq(#r.c.world.workspace.proxy.Raid:GetDescendants(), 0)
 			t.eq(Stage.errors(r.e), "")
+		end
+	end)
+	t.test("у любой базы камера снимает с открытой стороны, а не из контейнера", function()
+		for _, view in { { 844, 390 }, { 390, 844 } } do
+			for _, place in { 1, 6 } do
+				for user = 1, 2 do
+					local r = Ring.new({ fps = 20, w = view[1], h = view[2] })
+					r.client().State.user = user
+					r.fight({ a = "великан в короне", b = "кот", place = place })
+					local plot, worst = r.client().Places.plot(place), -math.huge
+					r.run(45, function()
+						if r.e.t % 0.5 < 0.05 and r.client().Arena.mine() then
+							worst = math.max(worst, plot:PointToObjectSpace(r.c.world.workspace.proxy.CurrentCamera.CFrame.Position).Z)
+						end
+					end)
+					t.truthy(worst < -9, `{view[1]} база {place} игрок {user}: {worst}`)
+				end
+			end
 		end
 	end)
 end
