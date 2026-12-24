@@ -49,8 +49,20 @@ return function(t: any)
 		end
 	end)
 
+	t.test("у каждого товара свой номер Roblox", function()
+		local ids, seen = require("../src/shared/data/Ids") :: any, {}
+		local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Shop%.spec%.?l?u?a?u?$", ""))
+		for _, x in serde.decode("json", fs.readFile(root .. "store/goods.json")) do
+			t.truthy(ids[x.key], x.key)
+			t.eq(seen[ids[x.key]], nil, x.key)
+			seen[ids[x.key]] = true
+		end
+	end)
+
 	t.test("нет номера — нет товара", function()
-		local e = k.server()
+		local e = k.server({ patch = { ["src/shared/data/Ids.luau"] = function()
+			return "return {}"
+		end } })
 		local c = k.enter(e, { id = 5 })
 		t.eq(c.me.goods, {})
 		k.act(c, "shop", "double")

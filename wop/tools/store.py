@@ -1,5 +1,5 @@
 """Заводит пропуска и товары War of Prompts и картинки к ним; повторный запуск ничего не дублирует.
-python3 tools/store.py goods           создать или обновить всё из store/goods.json, записать store/ids.json
+python3 tools/store.py goods [on]      создать или обновить всё из store/goods.json, записать store/ids.json; без on — снято с продажи
 python3 tools/store.py icon a.png      значок игры
 python3 tools/store.py thumbs a.png …  обложки страницы и главной
 python3 tools/store.py about           название и описание из store/about.json"""
@@ -24,12 +24,12 @@ def listall(kind):
         for g in j.get("gamePasses") or j.get("developerProducts") or []: out[g["name"]]=g.get("gamePassId") or g.get("productId")
         tok=j.get("nextPageToken")
         if not tok: return out
-def goods():
+def goods(sale="off"):
     G=json.load(open(R+"/store/goods.json")); f=R+"/store/ids.json"; ids=json.load(open(f)) if os.path.exists(f) else {}
     have={k:listall(k) for k in("pass","product")}
     for g in G:
         base=f"game-passes/v1/universes/{U}/game-passes" if g["kind"]=="pass" else f"developer-products/v2/universes/{U}/developer-products"
-        img=f"{R}/store/img/{g['key']}.png"; form=[["--form-string",f"name={g['name']}"],["--form-string",f"description={g['desc']}"],["--form-string","isForSale=true"],["--form-string",f"price={g['price']}"]]
+        img=f"{R}/store/img/{g['key']}.png"; form=[["--form-string",f"name={g['name']}"],["--form-string",f"description={g['desc']}"],["--form-string",f"isForSale={str(sale=='on').lower()}"],["--form-string",f"price={g['price']}"]]
         if os.path.exists(img): form.append(["-F",f"imageFile=@{img};type=image/png"])
         i=ids.get(g["key"]) or have[g["kind"]].get(g["name"])
         if i: ok,j=call("PATCH",f"{base}/{i}",*form)
