@@ -54,8 +54,8 @@ local function deck(f: Instance)
 		for i = 0, 10 do
 			Stock.put("parapet", yaw(s * (size.X / 2 - 0.8), 0, -80 + i * 16, s * -90), f, { shadow = false })
 		end
-		part(f, "Edge", Vector3.new(size.X, 30, 1), CFrame.new(0, 15, s * (size.Z / 2 - 0.4)), "#ffffff", M.SmoothPlastic).Transparency = 1
-		part(f, "Edge", Vector3.new(1, 30, size.Z), CFrame.new(s * (size.X / 2 - 0.4), 15, 0), "#ffffff", M.SmoothPlastic).Transparency = 1
+		part(f, "Edge", Vector3.new(size.X, 120, 1), CFrame.new(0, 60, s * (size.Z / 2 - 0.4)), "#ffffff", M.SmoothPlastic).Transparency = 1
+		part(f, "Edge", Vector3.new(1, 120, size.Z), CFrame.new(s * (size.X / 2 - 0.4), 60, 0), "#ffffff", M.SmoothPlastic).Transparency = 1
 	end
 end
 
@@ -146,6 +146,7 @@ local function things(f: Instance, solid: Solid, lamp: Lamp, text: Text)
 	end
 	solid(f, "LiftBack", Vector3.new(1, 13, 7), CFrame.new(-94, 6.5, 0))
 	lamp(f, CFrame.new(-88, 8, 0), "#dff0ff", 1.2, 16)
+	lamp(f, CFrame.new(-79, 11, 1), "#ffca8a", 3, 24)
 	Stock.put("yardsign", yaw(89, 0, 0, -90), f, { done = function(m: Model)
 		local s = m:FindFirstChild("screen_name")
 		if s and s:IsA("BasePart") then
