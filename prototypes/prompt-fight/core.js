@@ -1,6 +1,7 @@
 import { KIT } from './words.js'
 // Правила боя промптов. Без графики: то же самое потом переносится в Roblox.
 export const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+export const hyp = (x, y) => Math.sqrt(x * x + y * y)   // не hypot: на Roblox должно выйти то же число до последнего знака
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), num = (v, d) => Number.isFinite(+v) && v !== null && v !== '' ? +v : d
 
 export const PLANS = ['beast', 'dragon', 'biped', 'bird', 'serpent', 'blob', 'machine', 'thing']
@@ -10,7 +11,7 @@ export const ELEMENTS = {
   normal: ['обычный', '#f3e9d6'], fire: ['огонь', '#ff6a2b'], water: ['вода', '#2f9bff'], ice: ['лёд', '#a5e8ff'], electric: ['молния', '#ffd62e'],
   nature: ['природа', '#59b83c'], metal: ['металл', '#aab4bd'], dark: ['тьма', '#5b3f86'], light: ['свет', '#fff3a8'], poison: ['яд', '#a4d11f'], wind: ['ветер', '#cfe9e4'],
 }
-const STRONG = { fire: ['nature', 'ice', 'metal'], water: ['fire', 'metal'], ice: ['nature', 'wind', 'water'], electric: ['water', 'metal'], nature: ['water', 'electric'], metal: ['ice', 'light'], dark: ['light', 'normal'], light: ['dark', 'poison'], poison: ['nature', 'normal'], wind: ['fire', 'poison'] }
+export const STRONG = { fire: ['nature', 'ice', 'metal'], water: ['fire', 'metal'], ice: ['nature', 'wind', 'water'], electric: ['water', 'metal'], nature: ['water', 'electric'], metal: ['ice', 'light'], dark: ['light', 'normal'], light: ['dark', 'poison'], poison: ['nature', 'normal'], wind: ['fire', 'poison'] }
 export const against = (a, b) => STRONG[a]?.includes(b) ? 1.2 : STRONG[b]?.includes(a) ? 0.87 : 1
 
 // Прокачка своей ИИ. Каждая линия видна в бойце, а не только в числе.
@@ -52,9 +53,9 @@ export function normalize(raw, { size = 0, name = 'Боец' } = {}) {
     stats: Object.fromEntries(keys.map((key, i) => [key, s[i]])), attacks: attacks.slice(0, 3), line: String(raw.line || '').slice(0, 70), edge: clamp(Math.round(num(raw.edge, 0)), -2, 2), tune: clamp(num(raw.tune, 0), -.4, .5), why: String(raw.why || '').slice(0, 90), glitches: [] }
 }
 
-const GLITCHES = [
+export const GLITCHES = [
   ['вместо головы дорожный конус', f => { f.headless = 'cone' }], ['вместо головы тостер', f => { f.headless = 'toaster' }],
-  ['лишняя нога на спине', f => { f.extra.push({ s: 'cyl', on: 'body', at: [.1, 2.05, -.2], size: [.24, .9, .24], rot: [0, 0, 12], c: f.colors[0] }, { s: 'box', on: 'body', at: [.0, 2.5, -.1], size: [.3, .16, .46], rot: [0, 0, 12], c: f.colors[1] }) }],
+  ['лишняя нога на спине', f => { f.extra.push({ s: 'cyl', on: 'body', at: [.1, 2.05, -.2], size: [.24, .9, .24], rot: [0, 0, 12], c: f.colors[0], glow: false }, { s: 'box', on: 'body', at: [.0, 2.5, -.1], size: [.3, .16, .46], rot: [0, 0, 12], c: f.colors[1], glow: false }) }],
   ['глаза смотрят в разные стороны', f => { f.derp = true }], ['голова перевёрнута', f => { f.flip = true }],
   ['три глаза', f => { f.eyes = 3 }], ['половина бойца розовая', f => { f.colors = [f.colors[0], '#ff8fc0', '#ff8fc0'] }],
   ['ноги разной длины', f => { f.limp = true }], ['крошечная голова', f => { f.headScale = .5 }], ['огромная голова', f => { f.headScale = 1.6 }],
@@ -85,8 +86,8 @@ function hurt(F, from, to, base, el) {
 }
 function fire(F, me, foe, atk) {
   const p = BASE[atk.kind]; push(F, 'act', { who: me.i, atk })
-  if (atk.kind === 'melee') { if (Math.hypot(foe.x - me.x, foe.z - me.z) < 4) { hurt(F, me, foe, p, atk.el); foe.x += Math.sign(foe.x - me.x || 1) * .7 } }
-  else if (atk.kind === 'slam') { if (Math.hypot(foe.x - me.x, foe.z - me.z) < 4.6) { hurt(F, me, foe, p, atk.el); foe.x += Math.sign(foe.x - me.x || 1) * 1.2 } }
+  if (atk.kind === 'melee') { if (hyp(foe.x - me.x, foe.z - me.z) < 4) { hurt(F, me, foe, p, atk.el); foe.x += Math.sign(foe.x - me.x || 1) * .7 } }
+  else if (atk.kind === 'slam') { if (hyp(foe.x - me.x, foe.z - me.z) < 4.6) { hurt(F, me, foe, p, atk.el); foe.x += Math.sign(foe.x - me.x || 1) * 1.2 } }
   else if (atk.kind === 'beam') { if (Math.abs(foe.z - me.z) < 2.4) hurt(F, me, foe, p, atk.el) }
   else if (atk.kind === 'shot') F.shots.push({ id: ++F.id, from: me.i, x: me.x, z: me.z, y: 1.3, vx: Math.sign(foe.x - me.x) * 9, vz: (foe.z - me.z) / Math.max(.3, Math.abs(foe.x - me.x) / 9), el: atk.el, p, life: 1.6 })
   else if (atk.kind === 'swarm') for (let k = 0; k < 4; k++) F.shots.push({ id: ++F.id, mini: true, from: me.i, x: me.x, z: me.z + (k - 1.5) * .8, y: .3, vx: 0, vz: 0, sp: 2.6 + F.r() * 1.4, el: atk.el, p, life: 5 })
@@ -98,7 +99,7 @@ export function step(F, dt) {
   F.t += dt
   for (const me of F.who) {
     if (F.over) break
-    const foe = F.who[1 - me.i], dx = foe.x - me.x, dz = foe.z - me.z, dist = Math.hypot(dx, dz); me.t -= dt; me.cd = me.cd.map(c => c - dt)
+    const foe = F.who[1 - me.i], dx = foe.x - me.x, dz = foe.z - me.z, dist = hyp(dx, dz); me.t -= dt; me.cd = me.cd.map(c => c - dt)
     if (me.state === 'wind') { if (me.t <= 0) { fire(F, me, foe, me.atk); me.state = 'rest'; me.t = .55 - me.speed * .025 } continue }
     if (me.t > 0) continue
     const ready = me.f.attacks.map((a, k) => ({ a, k })).filter(({ a, k }) => me.cd[k] <= 0 && !(a.kind === 'heal' && me.hp > me.hpMax * .75) && !(a.kind === 'shield' && me.shield > 0))
@@ -112,15 +113,15 @@ export function step(F, dt) {
   for (const m of F.who) { m.x = clamp(m.x, -6.2, 6.2); m.z = clamp(m.z, -1.9, 1.9) }
   for (const s of F.shots) {
     const foe = F.who[1 - s.from]; s.life -= dt
-    if (s.mini) { const dx = foe.x - s.x, dz = foe.z - s.z, d = Math.hypot(dx, dz) || 1; s.vx = dx / d * s.sp; s.vz = dz / d * s.sp }
+    if (s.mini) { const dx = foe.x - s.x, dz = foe.z - s.z, d = hyp(dx, dz) || 1; s.vx = dx / d * s.sp; s.vz = dz / d * s.sp }
     else s.vz += clamp((foe.z - s.z) * 9 - s.vz * 2, -14, 14) * dt   // снаряд немного доворачивает
     s.x += s.vx * dt; s.z += s.vz * dt
-    if (Math.hypot(foe.x - s.x, foe.z - s.z) < (s.mini ? .8 : 1.1)) { s.life = 0; s.hit = true; hurt(F, F.who[s.from], foe, s.p, s.el) }
+    if (hyp(foe.x - s.x, foe.z - s.z) < (s.mini ? .8 : 1.1)) { s.life = 0; s.hit = true; hurt(F, F.who[s.from], foe, s.p, s.el) }
   }
   F.shots = F.shots.filter(s => s.life > 0)
   return F.ev.splice(0)
 }
-const PATCH = [
+export const PATCH = [
   ['щит,защи,брон,стен,купол,shield,armor,wall', 'щит', (F, me) => { me.shield += 45 }],
   ['леч,вылеч,исцел,аптеч,здоров,жизн,бинт,heal,hp', 'лечение', (F, me) => { me.hp = Math.min(me.hpMax, me.hp + me.hpMax * .22) }],
   ['быстр,скор,уско,турбо,реактив,fast,speed,faster', 'скорость', (F, me) => { me.speed = Math.min(14, me.speed + 4) }],
@@ -128,8 +129,8 @@ const PATCH = [
   ['клон,копи,арми,друз,друг,толп,рой,ста,army,clone,friends', 'подмога', (F, me, foe) => fire(F, me, foe, { name: 'подмога', kind: 'swarm', el: me.el })],
   ['бомб,ракет,взрыв,взорв,меч,лазер,пушк,пулем,молот,топор,метеор,удар,bomb,laser,sword,gun,punch,rocket', 'удар', (F, me, foe) => { push(F, 'act', { who: me.i, atk: { name: 'внезапный удар', kind: 'beam', el: me.el } }); hurt(F, me, foe, 24, me.el) }],
 ].map(([k, ...v]) => [k.split(','), ...v])
-const EWORDS = Object.entries({ fire: 'огн,огон,пламен,пламя,горя,горящ,лав,раскал,fire,lava,flam,burn', ice: 'лед,ледян,снег,снеж,мороз,холодн,замерз,замороз,ice,icy,snow,frozen,frost', electric: 'молни,электр,ток,током,гроз,electr,thunder,lightning', water: 'вод,водян,морск,море,дожд,волн,мокр,water,sea,wet', nature: 'трав,дерев,лес,цвет,раст,plant,forest,nature', metal: 'металл,желез,сталь,стальн,титан,metal,iron,steel', dark: 'тьм,темн,тень,тенев,мрач,зомб,призрачн,проклят,dark,shadow,ghost,cursed', light: 'свет,солн,ангел,свят,радуж,сия,light,sun,holy,rainbow', poison: 'яд,ядов,токс,слиз,кисл,poison,toxic,acid', wind: 'ветер,ветр,торнад,ураган,воздуш,буря,wind,tornado,storm' }).map(([k, v]) => [k, v.split(',')])
-const NOT_EL = ['ледене', 'леден', 'мороже', 'цветн', 'лесорол', 'водите', 'водо', 'лавк', 'токар', 'гроз-', 'растол', 'icecream', 'светоф']
+export const EWORDS = Object.entries({ fire: 'огн,огон,пламен,пламя,горя,горящ,лав,раскал,fire,lava,flam,burn', ice: 'лед,ледян,снег,снеж,мороз,холодн,замерз,замороз,ice,icy,snow,frozen,frost', electric: 'молни,электр,ток,током,гроз,electr,thunder,lightning', water: 'вод,водян,морск,море,дожд,волн,мокр,water,sea,wet', nature: 'трав,дерев,лес,цвет,раст,plant,forest,nature', metal: 'металл,желез,сталь,стальн,титан,metal,iron,steel', dark: 'тьм,темн,тень,тенев,мрач,зомб,призрачн,проклят,dark,shadow,ghost,cursed', light: 'свет,солн,ангел,свят,радуж,сия,light,sun,holy,rainbow', poison: 'яд,ядов,токс,слиз,кисл,poison,toxic,acid', wind: 'ветер,ветр,торнад,ураган,воздуш,буря,wind,tornado,storm' }).map(([k, v]) => [k, v.split(',')])
+export const NOT_EL = ['ледене', 'леден', 'мороже', 'цветн', 'лесорол', 'водите', 'водо', 'лавк', 'токар', 'гроз-', 'растол', 'icecream', 'светоф']
 export const tokens = s => String(s).toLowerCase().replaceAll('ё', 'е').split(/[^a-zа-я0-9]+/).filter(Boolean)
 const starts = (w, list) => list.some(k => w.startsWith(k))
 export const wordElement = w => starts(w, NOT_EL) ? null : EWORDS.find(([, l]) => l.some(k => k.length < 4 ? w === k || w.startsWith(k) && w.length <= k.length + 5 && !(k === 'лав' && w.length < 4) : w.startsWith(k)))?.[0] || null

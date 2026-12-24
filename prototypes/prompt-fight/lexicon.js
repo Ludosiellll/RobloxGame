@@ -19,7 +19,7 @@ function near(a, b) {   // отличаются не больше чем на о
   return d + (a.length - i) + (b.length - j) <= 1
 }
 function typo(w) { let best = null, len = 0; if (w.length < 5) return null; for (const x of W) { const s = x.s[0]; if (x.s[1] || s.length < 5 || s.length <= len || latin(s) !== latin(w)) continue; for (let n = s.length - 1; n <= s.length + 1; n++) if (n <= w.length && END.has(w.slice(n)) && near(w.slice(0, n), s)) { best = x.e; len = s.length; break } } return best }
-const PREP = new Set('с со в во на из из-под with in on of from wearing holding riding'.split(' ')), NOT = new Set(['без', 'without', 'no', 'не'])
+const PREP = new Set('с со в во на из with in on of from wearing holding riding'.split(' ')), NOT = new Set(['без', 'without', 'no', 'не'])
 const FREE = new Set('с со в во на и из к от для без а но у о за под над the a an of and with in on to'.split(' '))
 export function parse(text) {
   const ws = tokens(text), out = { main: null, second: null, items: [], traits: [], el: null, en: ws.length > 0 && ws.every(latin), known: 0, typo: false }; let prep = false, was = false, skip = false, lead = null
