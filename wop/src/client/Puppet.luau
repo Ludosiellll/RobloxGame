@@ -346,8 +346,9 @@ function Puppet.flush()
 end
 
 -- Точка крепления (hand, top, back…) или узел (torso, head…) в мире.
+local PAIR: { [string]: string } = { hands = "hand", shoulder = "shoulderR", feet = "footR", ear = "earR" }
 function Puppet.at(P: Puppet, name: string): CFrame
-	local m, node = P.rig.mounts[name], P.rig.index[name]
+	local m, node = P.rig.mounts[PAIR[name] or name], P.rig.index[name]
 	local cf = if m then P.F[m.node] * m.cf elseif node then P.F[node] else P.F[P.rig.index.torso or P.rig.index.hip or 1]
 	local u = P.unit * P.k
 	return P.at0 * (CFrame.new(cf.Position * u) * cf.Rotation)

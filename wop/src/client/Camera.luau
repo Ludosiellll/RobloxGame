@@ -184,7 +184,7 @@ local function swing(place: number)
 		end
 	end
 end
-local spun = 0 -- у какого места развёрнут ринг
+local spun = -1 -- у какого места развёрнут ринг
 
 local lit = 0 -- с какой стороны горит свет ринга
 local function take(on: boolean)
@@ -209,7 +209,7 @@ local function take(on: boolean)
 	if not on then
 		lit = 0
 		swing(0)
-		spun = 0
+		spun = -1
 		Fx.studio(nil, 1, 1)
 	end
 end
@@ -242,6 +242,12 @@ function Camera.step(dt: number)
 	local size = cam.ViewportSize
 	local tall = size.Y > size.X or Camera.film
 	local rate = 1
+	local place = if d then d.place elseif raid then 0 else (State.own() or { place = 0 } :: any).place
+	if place ~= spun then
+		spun = place
+		swing(place)
+		fresh = true -- другое место: склейка, а не полёт через крышу
+	end
 	if Camera.raid and raid then
 		if lit ~= 9 then
 			lit = 9
@@ -278,11 +284,6 @@ function Camera.step(dt: number)
 			table.insert(pts, (ring * V(x * u, 3.6 * u, 0)))
 		end
 		shoot(cam, pts, heading(ring) + math.sin(clock * 0.2) * 0.3 + (if tall then 0.9 else 0), 0.2, 42, false, 2, tall, dt)
-	end
-	local place = if d then d.place elseif raid then 0 else (State.own() or { place = 0 } :: any).place
-	if place ~= spun then
-		spun = place
-		swing(place)
 	end
 	-- пружина: удар толкнул, камера вернулась
 	local h = math.min(dt, 0.033)

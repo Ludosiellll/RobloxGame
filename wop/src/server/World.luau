@@ -13,7 +13,7 @@ local rad, hex = math.rad, Color3.fromHex
 local W, H, D = Places.FLOOR.X, Places.FLOOR.Y, Places.FLOOR.Z
 local PAINT = { "teal", "rust", "navy", "teal", "navy", "rust", "teal", "rust" } -- у соседей разный цвет
 
-type Site = { folder: Folder, floors: number, paint: string, levels: { Folder }, top: Folder?, sign: TextLabel?, sub: TextLabel?, main: TextLabel?, key: string }
+type Site = { folder: Folder, floors: number, paint: string, levels: { Folder }, top: Folder?, sign: TextLabel?, sub: TextLabel?, main: TextLabel?, term: TextLabel?, key: string }
 local sites: { [number]: Site } = {}
 local root = Instance.new("Folder")
 root.Name = "World"
@@ -105,7 +105,13 @@ local function level(site: Site, plot: CFrame, n: number): Folder
 		end })
 		solid(f, "Desk", Vector3.new(2.7, 3.2, 8.9), at * Places.desk() * CFrame.new(0, 1.6, 0) * SIDE)
 		put("noteboard", Places.spot("board"))
-		for _, name in { "terminal", "chest", "cage" } do
+		put("terminal", Places.spot("terminal"), { done = function(m: Model)
+			local s = m:FindFirstChild("screen_main")
+			if s and s:IsA("BasePart") then
+				site.term, site.key = text(s, "Floors", 0.2, 0.6, 60, hex("#ffcf5a")), "" -- какой этаж уже стоит
+			end
+		end })
+		for _, name in { "chest", "cage" } do
 			put(name, Places.spot(name))
 		end
 		solid(f, "Terminal", Vector3.new(3, 6, 2.2), at * Places.spot("terminal") * CFrame.new(0, 3, 0))
@@ -167,7 +173,7 @@ local function shape(i: number, floors: number, paint: string)
 		s = nil
 	end
 	if not s then
-		local new: Site = { folder = folder(`Base{i}`, root), floors = 0, paint = paint, levels = {}, top = nil, sign = nil, sub = nil, main = nil, key = "" }
+		local new: Site = { folder = folder(`Base{i}`, root), floors = 0, paint = paint, levels = {}, top = nil, sign = nil, sub = nil, main = nil, term = nil, key = "" }
 		s = new
 		sites[i] = new
 	end
@@ -207,7 +213,7 @@ function World.step()
 		local v = seat and seat.sent
 		shape(i, if v then math.clamp(v.floors, 1, Places.FLOORS) else 1, if v and v.looks.base == "gold" then "gold" else PAINT[i])
 		local s = sites[i]
-		local key = if v then `{v.nick}|{v.gen}|{v.ai}|{v.looks.name}` else "free"
+		local key = if v then `{v.nick}|{v.gen}|{v.ai}|{v.looks.name}|{v.floors}` else "free"
 		if s.sign and s.sub and s.key ~= key then
 			s.key = key
 			s.sign.Text = if v then v.nick else ">_"
@@ -215,6 +221,9 @@ function World.step()
 			local f = v and v.ai and Factions[v.ai]
 			s.sub.Text = if v then `{if f then f.name else "???"}  GEN {v.gen}` else ""
 			s.sub.TextColor3 = if f then hex(f.color) else hex("#8fd8cf")
+			if s.term then
+				s.term.Text = `LV {s.floors}`
+			end
 			if s.main then
 				s.main.Text, s.main.TextColor3 = if f then f.name else ">_", s.sub.TextColor3
 			end

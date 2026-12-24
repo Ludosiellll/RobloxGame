@@ -6,14 +6,14 @@ def feather(c,a,ang,l,w,t=1.,thin=.035,k=.012): # перо от точки a п�
     d=(sin(R(ang)),0,-cos(R(ang))); return c.ball((a[0]+d[0]*l*.5,a[1],a[2]+d[2]*l*.5),(w,thin,l*.56),t,rot=(0,-R(ang),0),k=k)
 @part(pair=1)
 def wg_arm():
-    a=Clay(.02,900).path([(0,0,0),(.32,-.01,.07),(.62,0,.03)],[.12,.1,.075],k=.03)
+    a=Clay(.02,360).path([(0,0,0),(.32,-.01,.07),(.62,0,.03)],[.12,.1,.075],k=.03)
     for i in range(5): feather(a,(.08+i*.125,.0,.02),2+i*6,.36,.085,k=.02)
-    b=Clay(.019,900)
+    b=Clay(.019,400)
     for i in range(5): feather(b,(.05+i*.125,.045,0),4+i*6,.62-.02*i,.09,.86)
     return [a,b]
 @part(pair=1)
 def wg_tip():
-    a=Clay(.019,1300)
+    a=Clay(.019,640)
     for i in range(6): feather(a,(.02+i*.055,.03-.008*i,.02),32+i*13,.62+.05*i,.085,1-.05*(i%2))
     return [a.cap((0,0,.02),(.3,0,.07),.075,.05,k=.03)]
 def membrane(pts,at,t,depth=.035,tris=700): return Clay(.019,tris).slab(pts,at,depth,.015,t,k=.02)

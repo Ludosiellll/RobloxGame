@@ -4,7 +4,7 @@ import json,math,os,re,sys
 H=os.path.dirname(os.path.abspath(__file__)); W=H+'/..'; OUT=os.environ.get('WOP_OUT','/tmp/claude-0/s/824812745451/scratchpad/blender/out'); DUMP=OUT+'/scene.json'
 def bundle():
     src={'Places':'shared/Places','Props':'shared/data/Props','Factions':'shared/data/Factions','Hardware':'shared/data/Hardware','Stock':'server/Stock','Roof':'server/Roof','World':'server/World'}
-    L=['local mods,done={},{}','local function need(n) if done[n]==nil then done[n]=mods[n]() end return done[n] end','mods.Seat=function() return {at=function() return nil end} end']
+    L=['local mods,done={},{}','local function need(n) if done[n]==nil then done[n]=mods[n]() end return done[n] end','mods.Seat=function() local S={sent={}} S.at=function(i) local v=S.sent[i] return v and {sent=v} end return S end']
     for n,f in src.items():
         s=open(f'{W}/src/{f}.luau').read(); s=re.sub(r'require\("[^"]*?([A-Za-z]+)"\)',r'need("\1")',s); L.append(f'mods.{n}=function()\n{s}\nend')
     return '\n'.join(L)+'\n'+open(W+'/tools/scene.luau').read()
@@ -24,7 +24,7 @@ def dump():
 # ---------- снимок: оси игры (x,y,z) -> Blender (x,-z,y)
 VIEWS={ # откуда, куда, угол, ночь
  'over':((-10,95,150),(0,0,0),62,0),'base':((-20,5.4,31),(-20,4.4,62),70,0),'yard':((62,6,50),(-12,5,-6),70,0),'arena':((-6,4.6,24.5),(4,5,-30),72,0),
- 'inside':((-14.5,6.0,53.5),(-27,3.4,64),72,0),'lift':((-73,5.6,5),(20,9,-4),70,0),'gate':((-48,7,14),(-90,6,-4),64,0),'night':((-30,7,40),(20,9,-30),70,1),'dealer':((57,5,33),(72,4.4,31),62,1),'vista':((20,6,40),(-60,20,-60),70,0),'tall':((16,5,-34),(66,24,-66),72,0),'towers':((30,7.5,26),(-200,78,-158),62,0),'clerk':((-56,5,-5),(-72,4,-14),60,0)}
+ 'inside':((-14.5,6.0,53.5),(-27,3.4,64),72,0),'lift':((-73,5.6,5),(20,9,-4),70,0),'gate':((-63,6,11),(-86,5.5,-3),70,0),'night':((-30,7,40),(20,9,-30),70,1),'dealer':((57,5,33),(72,4.4,31),62,1),'vista':((20,6,40),(-60,20,-60),70,0),'tall':((16,5,-34),(66,24,-66),72,0),'towers':((30,7.5,26),(-200,78,-158),62,0),'clerk':((-56,5,-5),(-72,4,-14),60,0)}
 def render(names,w=960,h=540,spp=28):
     sys.path.insert(0,H); import bpy,numpy as np; from mathutils import Matrix,Vector
     import publish_props as pp
@@ -83,7 +83,7 @@ def render(names,w=960,h=540,spp=28):
             sc.collection.objects.link(o)
         if len(d)>9 and d[9]: lights.append((d[9],M))
         if len(d)>10 and d[10]:
-            cu=bpy.data.curves.new('t','FONT'); cu.body={'Label':'ИМЯ ИГРОКА'}.get(d[10][0],d[10][0]) or ' '; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.size=min(sz[1]*.62,sz[0]*1.45/max(1,len(cu.body))); cu.materials.append(flat(d[10][1],'Neon',0,0)); o=bpy.data.objects.new('t',cu); o.matrix_world=C@M@Matrix.Translation((0,0,-.06-sz[2]/2))@Matrix.Rotation(math.pi,4,'Y'); sc.collection.objects.link(o)
+            cu=bpy.data.curves.new('t','FONT'); cu.body=d[10][0] or ' '; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.size=min(sz[1]*.62,sz[0]*1.45/max(1,len(cu.body))); cu.materials.append(flat(d[10][1],'Neon',0,0)); o=bpy.data.objects.new('t',cu); o.matrix_world=C@M@Matrix.Translation((0,0,-.06-sz[2]/2))@Matrix.Rotation(math.pi,4,'Y'); sc.collection.objects.link(o)
     if miss: print('нет частей',sorted(miss)[:12])
     sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=spp; sc.cycles.use_denoising=True; sc.cycles.max_bounces=4; sc.cycles.diffuse_bounces=2; sc.cycles.transparent_max_bounces=8; sc.render.resolution_x,sc.render.resolution_y=w,h; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - Medium High Contrast'; sc.render.use_persistent_data=True; sc.cycles.use_light_tree=True
     wd=bpy.data.worlds.new('w'); sc.world=wd; wd.use_nodes=True; nt=wd.node_tree; bg=nt.nodes['Background']; tc=nt.nodes.new('ShaderNodeTexCoord'); sx=nt.nodes.new('ShaderNodeSeparateXYZ'); rp=nt.nodes.new('ShaderNodeValToRGB'); mr=nt.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value=-.15; mr.inputs[2].default_value=1; nt.links.new(tc.outputs['Generated'],sx.inputs[0]); nt.links.new(sx.outputs[2],mr.inputs[0]); nt.links.new(mr.outputs[0],rp.inputs[0]); nt.links.new(rp.outputs[0],bg.inputs[0]); e=rp.color_ramp.elements

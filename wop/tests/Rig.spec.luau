@@ -102,6 +102,76 @@ return function(t)
 		end
 	end)
 
+	t.test("перья не уходят в пол ни в одном клипе", function()
+		local Anim = Rigs.load("src/client/Anim")
+		for _, id in { "орёл", "утк", "павлин", "сов", "летуч-мыш", "страус", "феникс", "дракон" } do
+			local R = Rig.build(Rigs.fighter(Nouns, id))
+			for _, clip in { "idle", "walk", "tell_hit", "tell_guard", "jab", "slam", "guard", "stun", "lose", "win1" } do
+				local len = Anim.info(R.family, clip).len
+				for n = 0, 8 do
+					local F = Rig.pose(R, Anim.sample(R.family, clip, len * n / 8))
+					for _, w in R.wings do
+						for _, s in w.spots do
+							local y = (F[s[1]] * s[2]).Y
+							t.truthy(y > -0.02, `{id} {clip} {n}: {y}`)
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	t.test("любая вещь видна на любом теле и не повторяется", function()
+		local Kits, Gear = Rigs.load("src/shared/data/Kits"), Rigs.load("src/shared/rig/Gear")
+		local names = {}
+		for name in Kits do
+			table.insert(names, name)
+		end
+		t.truthy(#names > 140, `вещей {#names}`)
+		local function meshes(name: string): { [string]: boolean }
+			local out = {}
+			for _, m in Kits[name].mesh do
+				out[m.n] = true
+			end
+			return out
+		end
+		local function check(id: string, kit: { string })
+			local f = Rigs.fighter(Nouns, id)
+			f.kit = kit
+			local R = Rig.build(f)
+			local seen, count = {}, {}
+			for _, p in R.pieces do
+				count[p.part] = (count[p.part] or 0) + 1
+				if p.tag == "gear" then
+					local at = `{p.part} {p.node} {math.round(p.cf.X * 50)} {math.round(p.cf.Y * 50)} {math.round(p.cf.Z * 50)}`
+					t.truthy(not seen[at], `{id}: двоится {at}`)
+					seen[at] = true
+				end
+			end
+			local own = Gear.sculpted({ look = R.look, R = R, f = f })
+			for _, name in kit do
+				if not own[name] and not Gear.hidden(kit, name) then
+					local ok = false
+					for mesh in meshes(name) do
+						ok = ok or (count[mesh] or 0) > 0
+					end
+					t.truthy(ok, `{id}: пропала вещь {name}`)
+				end
+			end
+		end
+		for _, n in Nouns do
+			check(n.id, names)
+			check(n.id, n.kit)
+			check(n.id, { "hair", "cap", "cap", "grillz", "cannon", "spoiler", "scoop", "flippers", "shoulders" })
+		end
+		-- слепленное на предмете второй раз не вешается, волосы под шлемом спрятаны
+		for _, case in { { "торт", "candle" }, { "яблок", "leaf" }, { "телевизор", "antenna" }, { "рыцар", "hair" } } do
+			for _, p in Rig.build(Rigs.fighter(Nouns, case[1] .. "+" .. case[2])).pieces do
+				t.truthy(not meshes(case[2])[p.part], `{case[1]}: лишняя {p.part}`)
+			end
+		end
+	end)
+
 	t.test("вещь в руке есть даже у того, у кого нет рук", function()
 		for _, id in { "рыцар", "кот", "орёл", "змея", "слиз", "акул", "танк", "холодильник", "слон" } do
 			local R = Rig.build(Rigs.fighter(Nouns, id .. "+sword"))

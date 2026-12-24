@@ -183,6 +183,10 @@ local function dealer(n: number)
 			m:PivotTo(at * foot)
 			m.Parent = workspace:FindFirstChild("World") or workspace
 			table.insert(guests, m)
+			local face = m:FindFirstChild("screen_face")
+			if face and face:IsA("BasePart") then
+				label(face, "Grin", 0.1, 0.8, "#5dffa6", 90).Text = "$_$"
+			end
 		end
 	end
 end

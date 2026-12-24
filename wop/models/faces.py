@@ -37,18 +37,18 @@ def shell(R_,r,a1,rings,n=22,back=False):
     pr+=[(r*math.sin(a),r*math.cos(a)) for a in [A*i/3 for i in range(3,0,-1)]]
     return lathe(pr,None,n=n,ang=60)
 @part
-def lid(): return [hard(shell(.15,.133,90,6))]
+def lid(): return [hard(shell(.15,.133,90,5,17))]
 @part
-def low(): o=shell(.148,.133,72,5); o.rotation_euler=(pi,0,0); return [hard(o)]
+def low(): o=shell(.148,.133,72,4,17); o.rotation_euler=(pi,0,0); return [hard(o)]
 @part(pair=1)
-def brow(): return Clay(.013,260).path([(-.15,.0,-.015),(-.02,-.03,.02),(.15,.03,.035)],[.052,.045,.02],k=.02)
+def brow(): return Clay(.013,170).path([(-.15,.0,-.015),(-.02,-.03,.02),(.15,.03,.035)],[.052,.045,.02],k=.02)
 @part(pair=1)
 def brow_bush(): return Clay(.013,340).path([(-.16,.0,-.015),(-.02,-.03,.02),(.16,.03,.03)],[.07,.062,.035],k=.02).cap((.1,0,.05),(.2,.04,.09),.03,.01,k=.02).cap((-.05,-.03,.06),(-.02,-.03,.11),.03,.01,k=.02)
 def lips(pts,teeth=(),tongue=None,rim=.022,bow=.42,fill=GUM,down=()):
     """Рот: тёмная чаша с кромкой, зубы вписаны в контур."""
-    out=[Clay(.013,420).slab(pts,(0,0,0),.05,.012,INK,grow=rim,bow=bow).slab(pts,(0,-.03,0),.03,.005,cut=True,bow=bow,k=.008).slab(pts,(0,-.004,0),.03,.004,fill,bow=bow,k=.004)]
+    out=[Clay(.013,300).slab(pts,(0,0,0),.05,.012,INK,grow=rim,bow=bow).slab(pts,(0,-.03,0),.03,.005,cut=True,bow=bow,k=.008).slab(pts,(0,-.004,0),.03,.004,fill,bow=bow,k=.004)]
     if tongue: out.append(Clay(.013,140).ball((tongue[0],-.022,tongue[1]),(tongue[2],.03,tongue[2]*.62),TNG).slab(pts,(0,-.03,0),.2,.01,only=True,bow=bow,k=.008))
-    for x,z,w,h in teeth: out.append(Clay(.0105,110).box((x,-.024+x*x*1.15,z),(w,.03,h),.012,BONE,rot=(0,0,x*2)).slab(pts,(0,-.02,0),.3,.004,only=True,bow=bow,k=.008))
+    for x,z,w,h in teeth: out.append(Clay(.0105,44).box((x,-.024+x*x*1.15,z),(w,.03,h),.012,BONE,rot=(0,0,x*2)).slab(pts,(0,-.02,0),.3,.004,only=True,bow=bow,k=.008))
     for x,z,w,h in down: out.append(hard(cyl(w/2,h,None,(x,-.028+x*x*1.15,z),r2=.003,n=8,bev=0) if h>0 else cyl(w/2,-h,None,(x,-.028+x*x*1.15,z),(pi,0,0),r2=.003,n=8,bev=0),BONE))
     return out
 def row(n,w,z,h,x0=0): return [(x0+(i-(n-1)/2)*w,z,w*.93,h) for i in range(n)]

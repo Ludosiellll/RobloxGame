@@ -82,6 +82,49 @@ local function bend(R: Rig, F: { CFrame }, leg: Leg, pose: Pose)
 	F[leg.foot] = foot
 end
 
+-- Перья не уходят в пол: опустившуюся часть крыла поднимаем вокруг её сустава, пока нижний угол не окажется над землёй.
+local function lift(F: { CFrame }, w: any, node: number, whole: boolean): boolean
+	local root = F[node].Position
+	local low, spot = 0.01, nil :: Vector3?
+	for _, s in w.spots do
+		if whole or s[1] == node then
+			local at: Vector3 = F[s[1]] * s[2]
+			if at.Y < low then
+				low, spot = at.Y, at
+			end
+		end
+	end
+	if not spot then
+		return false
+	end
+	local d = (spot :: Vector3) - root
+	local flat = Vector3.new(d.X, 0, d.Z)
+	flat = if flat.Magnitude < 0.05 then F[1].RightVector * w.out else flat.Unit
+	local want = math.asin(math.clamp((0.03 - root.Y) / d.Magnitude, -1, 1))
+	local turn = want - math.asin(math.clamp(d.Y / d.Magnitude, -1, 1))
+	local spin = CFrame.new(root) * CFrame.fromAxisAngle(flat:Cross(Vector3.yAxis), turn) * CFrame.new(-root)
+	F[node] = spin * F[node]
+	if node == w.wing then
+		F[w.tip] = spin * F[w.tip]
+	end
+	return true
+end
+local function clear(F: { CFrame }, w: any)
+	for _ = 1, 4 do
+		local a = lift(F, w, w.wing, false)
+		local b = F[w.tip].Y > 0.12 and lift(F, w, w.tip, false) or lift(F, w, w.wing, true)
+		if not a and not b then
+			return
+		end
+	end
+	local low = 0 -- крыло длиннее, чем высота плеча: остаток просто приподнимаем
+	for _, s in w.spots do
+		low = math.min(low, (F[s[1]] * s[2]).Y)
+	end
+	F[w.wing] += Vector3.new(0, -low, 0)
+	F[w.tip] += Vector3.new(0, -low, 0)
+end
+
 -- Поза → места всех узлов относительно ступней. out переиспользуется каждый кадр.
 function Rig.pose(R: Rig, pose: Pose, out: { CFrame }?): { CFrame }
 	local F = out or {}
@@ -93,6 +136,9 @@ function Rig.pose(R: Rig, pose: Pose, out: { CFrame }?): { CFrame }
 		elseif n.leg.hip == i then
 			bend(R, F, n.leg, pose)
 		end
+	end
+	for _, w in R.wings or {} do
+		clear(F, w)
 	end
 	return F
 end

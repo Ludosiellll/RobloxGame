@@ -6,15 +6,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local began = os.clock()
 World.start()
 local FLOORS = { 2, 1, 3, 1, 4, 1, 2, 6 }
-local LOOK = { "teal", "rust", "gold", "teal", "navy", "rust", "teal", "rust" }
-for i = 1, Places.PLOTS do
-	World.shape(i, FLOORS[i], LOOK[i])
+-- соседи: базы строит World.step по снимкам участков
+local Seat, AI = need("Seat"), { "gpd", "claw", "deep", "gem", "grok" }
+for i = 1, Places.PLOTS - 1 do
+	Seat.sent[i] = { floors = 1, nick = `PLAYER {i}`, gen = i * 3, ai = AI[i % 5 + 1], looks = {} }
 end
+World.step()
+for i = 1, Places.PLOTS do -- этажи выросли, пока модели ещё грузятся
+	Seat.sent[i] = Seat.sent[i] or if i == 8 then { floors = 1, nick = "PLAYER 8", gen = 24, ai = "grok", looks = {} } else nil
+	Seat.sent[i].floors, Seat.sent[i].looks = FLOORS[i], { base = if i == 3 then "gold" else nil, name = if i == 3 then "gold" else nil }
+end
+World.step()
 while Stock.left > 0 and os.clock() - began < 90 do
 	task.wait(0.2)
 end
 print(`склад: {string.format("%.1f", os.clock() - began)} с, моделей {#ReplicatedStorage.Props:GetChildren()}`)
 task.wait(0.5)
+World.step()
 
 -- железо: у каждой базы по этажам, как у игрока этой высоты
 local kinds = {}

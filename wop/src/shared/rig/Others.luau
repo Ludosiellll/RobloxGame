@@ -34,7 +34,13 @@ local function mounts(B: Build.Builder, node: string, top: number, wide: number,
 	local k = math.clamp(wide / 0.55, 0.7, 1.35)
 	Build.mount(B, "back", node, V(0, mid + (top - low) * 0.12, -back), k)
 	Build.mount(B, "chest", node, V(0, low + (top - low) * 0.28, front * 0.92), k * 0.85)
-	Build.mount(B, "body", node, V(0, mid, 0), k)
+	B.R.mounts.body = { node = B.R.index[node], cf = CFrame.new(0, mid, (front - back) / 2), k = V(wide * 2, top - low, front + back) * (if B.R.family == "thing" or B.R.family == "machine" then 1.14 else 1.04) }
+	if B.R.family == "thing" or B.R.family == "machine" then
+		local roof = math.clamp(math.min(wide / 0.78, (front + back) / 2.1), 0.42, 1.05)
+		Build.mount(B, "roof", node, V(0, top - 0.02, (front - back) / 2), roof)
+		Build.mount(B, "rear", node, V(0, low + (top - low) * 0.72, -back * 0.96), math.clamp(wide / 0.8, 0.5, 1.1))
+		Build.mount(B, "front", node, V(0, low + (top - low) * 0.22, front * 0.98), math.clamp(wide / 0.88, 0.45, 1.05))
+	end
 	Build.mount(B, "neck", node, V(0, low + (top - low) * 0.62, 0), k * 1.5)
 	Build.mount(B, "waist", node, V(0, low + (top - low) * 0.18, 0), k * 1.2)
 	Build.mount(B, "tail", node, V(0, low + (top - low) * 0.2, -back * 0.95), k)
@@ -162,6 +168,7 @@ function BLOB.fish(B: Build.Builder)
 		Build.put(B, "fin" .. side, "fi_fin", look.finc or "a", { left = d < 0 })
 	end
 	mounts(B, "torso", h * 0.9, w, l * 0.7, l * 0.6, -h)
+	Build.around(B, "torso", look.head, 1, 1.05)
 	Build.mount(B, "back", "torso", CFrame.new(0, h * 0.7, -0.1) * CFrame.Angles(rad(70), 0, 0))
 	B.look.wires, B.look.wireson = { w * 0.95, -0.12, 0.2, 1 }, "torso"
 	B.R.height, B.R.width = (look.y or 1.05) + h, 1
@@ -190,6 +197,7 @@ function BLOB.octo(B: Build.Builder)
 		end
 	end
 	mounts(B, "torso", 1.45, 0.6, 0.5, 0.5, 0.4)
+	Build.around(B, "torso", look.head, 1, 1.05)
 	B.look.wires, B.look.wireson = { 0.6, 0.62, 0.1, 1.1 }, "torso"
 	Build.wires(B, "torso", 0.52, 0.6, 0.12, 1.1)
 	B.R.height, B.R.width = float + 1.1, 1.3
@@ -256,6 +264,11 @@ function BLOB.bug(B: Build.Builder)
 		end
 	end
 	mounts(B, "torso", 0.3, 0.4, 0.3, 0.3, -0.25)
+	if look.rear then
+		Build.around(B, "tail1", look.rear, 1, 1.05)
+	else
+		Build.around(B, "torso", "bg_crab", 1, 1.05)
+	end
 	Build.mount(B, "back", "torso", CFrame.new(0, 0.28, -0.2) * CFrame.Angles(rad(66), 0, 0))
 	B.look.wires, B.look.wireson = { 0.32, 0.02, 0.26, 0.9 }, "torso"
 	if f.fly then

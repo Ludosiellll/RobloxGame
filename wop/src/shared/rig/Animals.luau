@@ -78,7 +78,8 @@ function Animals.beast(B: Build.Builder)
 	local top = 0.46 * s.bk.Y
 	Build.mount(B, "back", "torso", CFrame.new(0, top, 0.02) * CFrame.Angles(rad(62), 0, 0))
 	Build.mount(B, "chest", "torso", V(0, -0.02, 0.62 * s.bk.Z))
-	Build.mount(B, "body", "torso", V(0, 0, 0))
+	Build.around(B, "torso", s.body, s.bk, 1.06)
+	Build.mount(B, "roof", "torso", CFrame.new(0, top - 0.02, -0.06) * CFrame.Angles(rad(-(s.pitch or 0)), 0, 0), 0.58 * s.bk.X)
 	Build.mount(B, "neck", "neck", V(0, long * 0.3, 0))
 	Build.mount(B, "waist", "torso", V(0, 0, -0.1))
 	Build.mount(B, "tail", "torso", V(s.tail[1], s.tail[2], s.tail[3]))
@@ -118,7 +119,7 @@ local BIRDS: { [string]: any } = {
 	owl = shape(BIRD, { bk = V(1.16, 1.2, 0.96), a = 0.15, b = 0.16, neck = { 0.36, 0.06, 0.12, 0, 1.2 }, headk = 1.32, wk = 1.05, pitch = -20 }),
 	penguin = shape(BIRD, { bk = V(1.12, 1.34, 0.94), a = 0.13, b = 0.12, neck = { 0.5, 0.04, 0.14, 0, 1.3 }, headk = 1.18, wk = 0.95, wing = { 0.46, 0.34, 0 }, pitch = -26, fan = { 0, -0.3, -0.42 } }),
 	tall = shape(BIRD, { bk = V(0.95, 0.88, 1.02), a = 0.46, b = 0.5, neck = { 0.24, 0.32, 0.3, 10, 0.62 }, headk = 1.1 }),
-	bat = shape(BIRD, { bk = V(0.8, 0.86, 0.72), a = 0.14, b = 0.14, neck = { 0.24, 0.08, 0.12, 0, 1 }, headk = 1.4, wk = 1.3, pitch = -24 }),
+	bat = shape(BIRD, { bk = V(0.8, 0.86, 0.72), a = 0.14, b = 0.14, neck = { 0.24, 0.08, 0.12, 0, 1 }, headk = 1.4, wk = 1.05, pitch = -24 }),
 }
 function Animals.bird(B: Build.Builder)
 	local look, f = B.look, B.f
@@ -153,7 +154,7 @@ function Animals.bird(B: Build.Builder)
 	Build.wings(B, "torso", s.wing[1] * s.bk.X, s.wing[2], s.wing[3], look.wings or "feather", s.wk * (if f.fly then 1.25 else 0.9))
 	Build.mount(B, "back", "torso", CFrame.new(0, 0.34 * s.bk.Y, -0.3) * CFrame.Angles(rad(30), 0, 0))
 	Build.mount(B, "chest", "torso", V(0, 0.02, 0.5 * s.bk.Z))
-	Build.mount(B, "body", "torso", Vector3.zero)
+	Build.around(B, "torso", s.body, s.bk, 1.06)
 	Build.mount(B, "neck", "neck", V(0, 0.06, 0))
 	Build.mount(B, "waist", "torso", V(0, -0.2, 0))
 	Build.mount(B, "tail", "torso", CFrame.new(s.fan[1], s.fan[2], s.fan[3] * s.bk.Z) * CFrame.Angles(rad(28) - pitch, 0, 0))
@@ -200,7 +201,7 @@ function Animals.dragon(B: Build.Builder)
 	Build.hands(B, 0.8)
 	Build.mount(B, "back", "torso", V(0, 0.6, -0.42))
 	Build.mount(B, "chest", "torso", V(0, 0.45, 0.42))
-	Build.mount(B, "body", "torso", V(0, 0.3, 0))
+	Build.around(B, "torso", "bd_dragon", 1, 1.06)
 	Build.mount(B, "neck", "neck", V(0, 0.12, 0))
 	Build.mount(B, "waist", "hip", V(0, 0, 0))
 	Build.mount(B, "tail", "hip", CFrame.new(0, -0.02, -0.3) * CFrame.Angles(rad(-12), 0, 0))

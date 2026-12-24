@@ -1,7 +1,7 @@
 --!strict
 -- Кирпичи чертежа: узел, деталь набора с краской и материалом, лицо, вещи.
+local Gear = require("./Gear") :: any
 local Kit = require("../data/Kit") :: { [string]: any }
-local Kits = require("../data/Kits") :: { [string]: any }
 local Looks = require("../data/Looks") :: any
 local Materials = require("../Materials")
 local Paint = require("./Paint")
@@ -13,10 +13,10 @@ export type Look = {
 export type Leg = { hip: number, knee: number, foot: number, step: string, a: number, b: number, bend: number, rest: Vector3, up: boolean? }
 export type Node = { name: string, p: number, at: CFrame, k: number, leg: Leg? }
 export type Piece = { node: number, part: string, cf: CFrame, size: Vector3, color: Color3, mat: string, refl: number, trans: number, tag: string?, shape: string }
-export type Mount = { node: number, cf: CFrame, k: number }
+export type Mount = { node: number, cf: CFrame, k: any } -- k у точки body — размер тела
 export type Rig = {
 	f: Look, look: any, family: string, nodes: { Node }, index: { [string]: number }, pieces: { Piece }, mounts: { [string]: Mount }, legs: { Leg },
-	height: number, width: number, scale: number, mouths: { [string]: boolean }, jaw: boolean, mood: string,
+	height: number, width: number, scale: number, mouths: { [string]: boolean }, jaw: boolean, jawpart: any, mood: string, wings: { any }?,
 }
 export type Builder = { f: Look, look: any, R: Rig, wide: number, paint: { [string]: Color3 }, stuff: { [string]: string }, word: any, glow: Color3?, lit: number }
 export type Opt = { at: CFrame?, k: any, c: any, tag: string?, left: boolean?, mat: string?, only: boolean? }
@@ -46,7 +46,7 @@ function Build.new(f: Look, family: string): Builder
 		f = f, look = look, wide = wide, word = word, glow = glow, lit = 0,
 		paint = paint,
 		stuff = look.stuff or {},
-		R = { f = f, look = look, family = family, nodes = { { name = "root", p = 0, at = CFrame.identity, k = 1 } }, index = { root = 1 }, pieces = {}, mounts = {}, legs = {}, height = 0, width = 0, scale = f.scale or 1, mouths = {}, jaw = false, mood = "calm" },
+		R = { f = f, look = look, family = family, nodes = { { name = "root", p = 0, at = CFrame.identity, k = 1 } }, index = { root = 1 }, pieces = {}, mounts = {}, legs = {}, height = 0, width = 0, scale = f.scale or 1, mouths = {}, jaw = false, jawpart = nil, mood = "calm" },
 	}
 end
 
@@ -85,6 +85,9 @@ local function one(B: Builder, node: number, name: string, slot: string, o: Opt,
 	table.insert(B.R.pieces, { node = node, part = name, cf = (o.at or CFrame.identity) * CFrame.new(at * k), size = size * k, color = color, mat = m.mat, refl = m.refl, trans = m.trans, tag = o.tag, shape = shape })
 end
 
+Build.one, Build.SUFFIX = one, SUFFIX
+Build.around = Gear.around
+
 -- Деталь и её вторые цвета (имя_2, имя_3, …). left — левая сторона: берёт зеркальную сетку, если она есть.
 function Build.put(B: Builder, node: string | number, name: string, slot: string?, o: Opt?)
 	local n = if type(node) == "string" then B.R.index[node] else node
@@ -101,7 +104,7 @@ function Build.put(B: Builder, node: string | number, name: string, slot: string
 	end
 end
 
-function Build.mount(B: Builder, name: string, node: string, cf: any, k: number?)
+function Build.mount(B: Builder, name: string, node: string, cf: any, k: any)
 	B.R.mounts[name] = { node = B.R.index[node], cf = if typeof(cf) == "Vector3" then CFrame.new(cf) else cf, k = k or 1 }
 end
 
@@ -132,7 +135,7 @@ function Build.face(B: Builder, head: string, m: any)
 			Build.put(B, Build.node(B, "low" .. tag, head, spot(x, y, z), s), "low", "l")
 		end
 		if not m.nobrow and side ~= 0 then
-			local at = CFrame.new(spot(x * 1.04, y - 0.075 * s, z + 0.17 * s)) * (if side < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity)
+			local at = CFrame.new(spot(x * 1.13, y - 0.075 * s, z + 0.17 * s)) * (if side < 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity)
 			-- левая бровь — та же сетка, развёрнутая вокруг Y; изгиб у неё в обе стороны одинаковый
 			local brow = Build.node(B, "brow" .. tag, head, CFrame.new(at.Position), s)
 			Build.put(B, brow, look.brow or "brow", "h", { left = side < 0 })
@@ -146,7 +149,7 @@ function Build.face(B: Builder, head: string, m: any)
 	if m.jaw then
 		Build.node(B, "jaw", head, spot(0, m.jaw[2], m.jaw[3]))
 		Build.put(B, "jaw", m.jaw[1], look.jawc or m.jawc or "s")
-		R.jaw = true
+		R.jaw, R.jawpart = true, Kit[m.jaw[1]]
 	end
 	if m.mouth then
 		Build.node(B, "mouth", head, spot(0, m.mouth[1], m.mouth[2]), m.mouth[3])
@@ -237,54 +240,10 @@ function Build.boots(B: Builder, parent: string, x: number, y: number, z: number
 	end
 end
 
-local ON: { [string]: { string } } = { skull = { "top" }, hands = { "hand", "hand2" }, behind = { "back" }, mount = { "back" }, ear = { "earR", "earL" }, shoulder = { "shoulderR", "shoulderL" }, feet = { "footR", "footL" } }
--- Вещь из набора: сам решает, куда её повесить. Возвращает false, если такой вещи нет.
-function Build.gear(B: Builder, name: string): boolean
-	local e, old = Kit[name], Kits[name]
-	local on = e and e.on or old and old.on
-	if not on or not (e or Kit[name .. "_2"] or Kit[name .. "_own"] or Kit[name .. "_metal"]) then
-		return false
-	end
-	if on:sub(1, 4) == "hand" and not B.R.mounts.hand then
-		local w = B.look.wires or { 0.6, 0, 0.3 }
-		Build.wires(B, B.look.wireson or "hip", w[1], w[2], w[3], w[4])
-	end
-	local slots = { a = "a", b = "b", c = "c" }
-	for slot in slots do
-		local p = e and e[slot]
-		if type(p) == "string" then
-			slots[slot] = if p == "0" then "a" elseif p == "1" then "b" elseif p == "2" then "c" else p
-		end
-	end
-	for _, at in ON[on] or { on } do
-		local m = B.R.mounts[at]
-		if m then
-			local o: Opt = { at = m.cf, k = m.k, tag = "gear" }
-			if e then
-				one(B, m.node, name, if B.look.tint and B.look.tint[name] then B.look.tint[name] else slots.a, o, "plastic")
-			end
-			for _, s in SUFFIX do
-				if Kit[name .. s[1]] then
-					one(B, m.node, name .. s[1], if s[2] == "w" then "w" else (slots :: any)[s[2]], o, s[3])
-				end
-			end
-		end
-	end
-	return true
-end
-
 -- Масштабы узлов — в места и размеры, потом рост и ширина.
 function Build.finish(B: Builder): Rig
 	local R, f = B.R, B.f
-	local skip = {}
-	for _, name in B.look.has or {} do
-		skip[name] = true
-	end
-	for _, name in f.kit or {} do
-		if not skip[name] then
-			Build.gear(B, name)
-		end
-	end
+	Gear.dress(Build, B)
 	local head: number? = R.index.head
 	if f.headScale and head then
 		R.nodes[head].k *= f.headScale
@@ -357,6 +316,24 @@ function Build.finish(B: Builder): Rig
 		end
 		for _, l in R.legs do
 			l.rest = Vector3.new(l.rest.X * w, l.rest.Y, l.rest.Z * w)
+		end
+	end
+	-- нижние углы перьев: по ним Rig.pose держит крылья над полом
+	for _, side in { "L", "R" } do
+		local wing, tip = R.index["wing" .. side], R.index["tip" .. side]
+		if wing and tip then
+			local spots: { any } = {}
+			for _, p in R.pieces do
+				if p.node == wing or p.node == tip then
+					for _, x in { -0.44, 0.44 } do
+						for _, y in { -0.44, 0.3 } do
+							table.insert(spots, { p.node, (p.cf * CFrame.new(p.size.X * x, p.size.Y * y, 0)).Position })
+						end
+					end
+				end
+			end
+			R.wings = R.wings or {};
+			(R.wings :: any)[#(R.wings :: any) + 1] = { wing = wing, tip = tip, spots = spots, out = if side == "R" then 1 else -1 }
 		end
 	end
 	return R

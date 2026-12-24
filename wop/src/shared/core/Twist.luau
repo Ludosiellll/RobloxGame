@@ -228,7 +228,7 @@ local JAIL: { [string]: (F: F, me: Who, foe: Who) -> () } = {
 		State.meter(F, me, 100, 1)
 	end,
 	endprompt = function(F, me, foe)
-		State.hurt(F, foe, 22, 1, { big = true, el = me.el, patch = true, shatter = true }, true)
+		State.hurt(F, foe, 20, 1, { big = true, el = me.el, patch = true, shatter = true }, true)
 	end,
 }
 
