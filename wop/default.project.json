@@ -1,0 +1,17 @@
+{
+  "name": "WarOfPrompts",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": { "$className": "ServerScriptService", "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": { "CameraMaxZoomDistance": 45, "CharacterWalkSpeed": 26, "CharacterUseJumpPower": false, "CharacterJumpHeight": 11 },
+      "StarterPlayerScripts": { "$className": "StarterPlayerScripts", "Client": { "$path": "src/client" } }
+    },
+    "StarterGui": { "$className": "StarterGui", "$properties": { "ScreenOrientation": "LandscapeSensor" } },
+    "Players": { "$className": "Players", "$properties": { "MaxPlayers": 8, "CharacterAutoLoads": true } },
+    "Lighting": { "$className": "Lighting", "$properties": { "LightingStyle": "Soft", "PrioritizeLightingQuality": true } },
+    "Workspace": { "$className": "Workspace", "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -160 } }
+  }
+}

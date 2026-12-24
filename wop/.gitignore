@@ -1,0 +1,5 @@
+build/
+models/kit/
+models/glb/
+models/out/
+__pycache__/
