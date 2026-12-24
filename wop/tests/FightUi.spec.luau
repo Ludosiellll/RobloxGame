@@ -50,7 +50,7 @@ return function(t: any)
 		for _, o in { "hit", "guard", "dodge" } do
 			local b = r.button("order-" .. o)
 			t.truthy(b.props.Size.X.Offset >= 60 and b.props.Size.Y.Offset >= 60)
-			t.eq(text(b):find("×1,25", 1, true) ~= nil, d.F.tell[1] == o)
+			t.eq(text(b):find("×1,4", 1, true) ~= nil, d.F.tell[1] == o)
 		end
 		t.truthy(#r.c:find(function(x: any) return x.name == "Intent" end) == 1, "замах врага виден")
 		r.press("order-guard")
@@ -180,6 +180,15 @@ return function(t: any)
 			for key in fs.readFile(root .. "src/client/" .. name):gmatch('tr%("(.-)"') do
 				t.truthy(en[key], `{name}: «{key}»`)
 			end
+		end
+	end)
+	t.test("множители на кнопках те же, что в правилах", function()
+		local N = require("../src/shared/data/Numbers") :: any
+		local en = require("../src/shared/data/en/View") :: any
+		for head, n in { ["по замаху"] = N.tell, ["воли нет:"] = N.tired } do
+			local ru = `{head} ×{(tostring(n):gsub("%.", ","))}`
+			t.truthy(en[ru], ru)
+			t.truthy((en[ru] or ""):find(`×{n}`, 1, true), `{ru}: {en[ru]}`)
 		end
 	end)
 end

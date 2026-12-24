@@ -62,7 +62,7 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 	local x = (W - w * #open - gap * (#open - 1)) / 2
 	for i, o in open do
 		local tell = o == mine
-		local sub = if tell then tr("по замаху ×1,25") elseif will > 0 then tr("минус точка воли") else tr("воли нет: ×0,6")
+		local sub = if tell then tr("по замаху ×1,4") elseif will > 0 then tr("минус точка воли") else tr("воли нет: ×0,3")
 		local key = o
 		local button = Ui.button(root, x + (i - 1) * (w + gap), H - h - 12, w, h, tr(Orders.name[o]), if tell then "main" else "plain", function()
 			Orders.press(d, key)
