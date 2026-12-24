@@ -6,8 +6,8 @@ import sys,json,os,math
 H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H); sys.argv,A=[sys.argv[0]],sys.argv
 src=open(H+'/scene.py').read(); hook="    cam=bpy.data.cameras.new('c')"; assert hook in src
 src=src.replace(hook,"    HOOK(sc)\n"+hook,1).replace("sc.view_settings.exposure=.9 if night else .6; sc.render.filepath=f'{OUT}/world_{n}.png'","AFTER(sc,cam); sc.render.filepath=OUTFILE",1)
-lab="{'Label':'ИМЯ ИГРОКА'}.get(d[10][0],d[10][0])"; assert lab in src
-src=src.replace(lab,"LABEL(nm,d[10][0])")
+lab="cu.body=d[10][0] or ' '"; assert lab in src
+src=src.replace(lab,"cu.body=LABEL(nm,d[10][0]) or ' '")
 Q=json.load(open(A[1])); D=os.path.dirname(os.path.abspath(A[1]))
 def LABEL(nm,t): return ('' if nm.startswith('screen_main') else Q.get('sign','YOUR BASE')) if t=='Label' else t
 def HOOK(sc):

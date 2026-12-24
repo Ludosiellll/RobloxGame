@@ -60,7 +60,10 @@ def attic():
         for i in range(int(sl/.16)+1): box(.156,D,.03,wood('#6b4527','#b58450',axis=1,rough=.62),(d*(i+.5)*.16,0,.03),par=g,bev=.004)
         for k in range(5): box(sl,.09,.15,bm,(d*sl/2,-D/2+.35+k*1.22,-.06),par=g,bev=.01)
         for i in range(6): box(.03,D,.156,wood('#6b4527','#b58450',axis=1,rough=.62),(s*hw,0,.08+i*.16),bev=.004)
-    for k in range(5): box(3.5,.09,.15,bm,(0,-D/2+.35+k*1.22,2.45),bev=.01)
+    for k in range(5): box(3.5,.07,.15,bm,(0,-D/2+.35+k*1.22,2.45),bev=.01)
+    dk=M('#1c120b',.9,0); box(W+1.2,.03,top+.6,dk,(0,D/2+.055,wz+wr+.05+(top+.6)/2),bev=0) # тёмная обшивка за досками: щели не светятся
+    for s in(-1,1): box((W+1.2)/2-wr-.02,.03,wz+wr+.05,dk,(s*(wr+.02+((W+1.2)/2-wr-.02)/2),D/2+.055,(wz+wr+.05)/2),bev=0); g=empty((s*hw,0,kn),0 or (0,(a if s>0 else -a),0)); box(sl+.1,D,.02,dk,(-s*sl/2,0,.075),par=g,bev=0); box(.02,D,kn+.1,dk,(s*(hw+.035),0,kn/2),bev=0)
+    box(wr*2+.04,.03,wz-wr-.02,dk,(0,D/2+.055,(wz-wr-.02)/2),bev=0)
     box(.14,D,.2,wood('#3a2415','#74492a',axis=1),(0,0,top-.16),bev=.012)
     g=empty((0,D/2-.5,0)); station(g,'scr_o.png','#ff8b3d',2.8,seed=2)
     # гирлянда ламп
@@ -84,6 +87,7 @@ def basement():
     reset(); p=P(); W,D,H=6.0,5.8,2.75; bw=brick('#8d9a93','#7c8a84','#59605b',1,.8,.5,.2,(math.pi/2,0,0),.8); bs=brick('#8d9a93','#7c8a84','#59605b',1,.8,.5,.2,(math.pi/2,0,math.pi/2),.8); wn=.95; wh=.42; wx=1.5
     # задняя стена с окошком под потолком
     zt=2.42; zb=zt-wh; box(wx-wn/2+W/2,.2,H,bw,((-W/2+wx-wn/2)/2,D/2+.1,H/2),bev=0); box(W/2-wx-wn/2,.2,H,bw,((W/2+wx+wn/2)/2,D/2+.1,H/2),bev=0); box(wn,.2,zb,bw,(wx,D/2+.1,zb/2),bev=0); box(wn,.2,H-zt,bw,(wx,D/2+.1,(H+zt)/2),bev=0); fr=p['white']
+    box(W+.4,.2,.26,bw,(0,D/2+.1,H+.13),bev=0) # до самых досок потолка
     for z in(zb,zt): box(wn+.04,.08,.05,fr,(wx,D/2+.05,z))
     for x in(wx-wn/2,wx,wx+wn/2): box(.04,.08,wh,fr,(x,D/2+.05,(zb+zt)/2))
     for x in(-1,1): box(.2,D,H,bs,(x*(W/2+.1),0,H/2),bev=0)
