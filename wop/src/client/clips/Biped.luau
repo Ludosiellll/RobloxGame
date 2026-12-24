@@ -27,6 +27,147 @@ C.idle = { len = 2.4, loop = true, fn = function(t: number, P: any)
 	P.head[1] -= a * 1.6
 	P.head[3] += b * 2
 end }
+
+-- ==== стойки: как боец стоит, пока ничего не делает (R.stance из data/Looks). Обычная боевая — сам idle
+local function set(P: any, name: string, x: number, y: number, z: number)
+	local v = P[name]
+	v[1], v[2], v[3] = x, y, z
+end
+local function feet(P: any, wide: number, long: number, turn: number)
+	local l, r = P.stepL, P.stepR
+	l[2], l[4], l[6], r[2], r[4], r[6] = -turn, -wide, long, turn, wide, -long
+end
+local function stand(name: string, len: number, fn: (number, any) -> ())
+	C["idle_" .. name] = { len = len, loop = true, fn = function(t: number, P: any)
+		fn(t / len * 2 * pi, P)
+	end }
+end
+stand("boast", 3, function(w, P) -- хвастун: рука в бок, вторая играет бицепсом
+	local pump = max(0, sin(w * 2)) ^ 2
+	P.hip[2], P.hip[4], P.hip[5] = 4, 0.03, -0.01
+	set(P, "torso", -9 - pump * 5, 4 + sin(w) * 5, 3)
+	set(P, "head", -2, 16 + sin(w) * 14, -5 - pump * 6)
+	set(P, "armL", 8, 0, -50)
+	set(P, "foreL", -26, 0, 96)
+	set(P, "armR", -6, 0, 84 + pump * 10)
+	set(P, "foreR", 0, 0, 84 + pump * 34)
+	feet(P, 0.07, 0.04, 20)
+end)
+stand("slouch", 3.6, function(w, P) -- сутулый: руки висят, голова впереди
+	local a = sin(w)
+	P.hip[2], P.hip[5], P.hip[6] = 0, -0.075 + a * 0.012, -0.05
+	set(P, "torso", 31 + a * 2, sin(w - 0.6) * 4, sin(w) * 2)
+	set(P, "head", -12 - a * 3, 0, 8 + sin(w - 0.8) * 3)
+	set(P, "armR", -36 + sin(w - 0.7) * 6, 0, 4)
+	set(P, "armL", -34 + sin(w - 1.1) * 6, 0, -4)
+	set(P, "foreR", -6, 0, 0)
+	set(P, "foreL", -8, 0, 0)
+	feet(P, 0, 0.03, -4)
+end)
+stand("stately", 4, function(w, P) -- важный: руки за спиной, подбородок вверх, носок постукивает
+	local a = sin(w)
+	P.hip[2], P.hip[5] = 0, a * 0.008
+	set(P, "torso", -7 + a * 1.5, a * 2, 0)
+	set(P, "head", -7, sin(w - 0.5) * 12, 0)
+	set(P, "armR", 34, 0, 20)
+	set(P, "armL", 34, 0, -20)
+	set(P, "foreR", -8, 0, -74)
+	set(P, "foreL", -8, 0, 74)
+	feet(P, 0.01, 0, 26)
+	P.stepR[1] = -max(0, sin(w * 4)) * 14
+	P.stepR[6] = 0.08
+end)
+stand("bounce", 0.9, function(w, P) -- прыгучий: скачет с ноги на ногу
+	local up = abs(sin(w))
+	local a = sin(w)
+	P.root[5] = up * 0.13
+	P.hip[2], P.hip[3], P.hip[5] = a * 10, a * -4, -0.1 * (1 - up)
+	set(P, "torso", 8 - up * 6, a * -8, a * 6)
+	set(P, "head", -6 + up * 4, 0, a * -9)
+	set(P, "armR", -30 - a * 26, 0, 34 + up * 12)
+	set(P, "armL", -30 + a * 26, 0, -34 - up * 12)
+	set(P, "foreR", -86, 0, 0)
+	set(P, "foreL", -86, 0, 0)
+	feet(P, 0.03, 0, 10)
+	P.stepR[1], P.stepL[1] = up * 24, up * 24
+	P.stepR[5], P.stepL[5] = max(0, a) * 0.12, max(0, -a) * 0.12
+end)
+stand("sneak", 3.2, function(w, P) -- крадущийся: присел, когти впереди, озирается
+	local a = sin(w)
+	P.hip[2], P.hip[4], P.hip[5] = 8, a * 0.07, -0.19 + abs(a) * 0.03
+	set(P, "torso", 40, a * 8, a * -4)
+	set(P, "head", -34, sin(w - 0.7) * 26, 6)
+	set(P, "armR", -84 + a * 7, -8, 16)
+	set(P, "armL", -78 - a * 7, 8, -16)
+	set(P, "foreR", -58 - a * 14, 0, 0)
+	set(P, "foreL", -66 + a * 14, 0, 0)
+	set(P, "handR", 34 + a * 16, 0, 0)
+	set(P, "handL", 34 - a * 16, 0, 0)
+	feet(P, 0.08, 0.16, 16)
+	P.stepL[1], P.stepR[1] = 14, 24
+end)
+stand("flail", 1.2, function(w, P) -- безумный: дёргается, руки над головой
+	local a, b = sin(w), sin(w * 2)
+	P.hip[2], P.hip[3], P.hip[5] = a * 14, a * 6, -0.05 + abs(b) * 0.03
+	set(P, "torso", 4 + b * 4, a * -10, a * -10)
+	set(P, "head", -4, a * 16, 16 + b * 10)
+	set(P, "armR", -26, 0, 116 + b * 14)
+	set(P, "armL", -26, 0, -104 + a * 18)
+	set(P, "foreR", 0, 0, 46 - a * 26)
+	set(P, "foreL", 0, 0, -52 - b * 24)
+	feet(P, 0.09, 0, 18)
+end)
+stand("shrink", 2, function(w, P) -- испуганный: сжался, кулаки у рта, колени внутрь
+	local a, z = sin(w), sin(w * 12)
+	P.hip[2], P.hip[4], P.hip[5], P.hip[6] = 0, z * 0.006, -0.11 + a * 0.01, -0.06
+	set(P, "torso", 15 + a * 2, z * 0.8, 0)
+	set(P, "head", 4, sin(w) * 18, z * 1.5)
+	set(P, "armR", -66 + z, -30, -4)
+	set(P, "armL", -66 - z, 30, 4)
+	set(P, "foreR", -112, 0, 0)
+	set(P, "foreL", -112, 0, 0)
+	feet(P, -0.04, 0, -24)
+end)
+stand("hang", 3, function(w, P) -- руки вперёд, кисти висят
+	local a = sin(w)
+	P.hip[2], P.hip[5] = a * 4, -0.02
+	set(P, "torso", 7, a * 5, sin(w - 0.6) * 5)
+	set(P, "head", 4, 0, 15 + a * 6)
+	set(P, "armR", -84 + a * 7, 0, 3)
+	set(P, "armL", -72 - a * 7, 0, -3)
+	set(P, "foreR", -8, 0, 0)
+	set(P, "foreL", -14, 0, 0)
+	set(P, "handR", 48, 0, 0)
+	set(P, "handL", 48, 0, 0)
+	feet(P, 0, 0.05, 6)
+end)
+stand("ballet", 5, function(w, P) -- на носке, руки кольцом, в конце — оборот
+	local t = w / (2 * pi)
+	local turn = math.clamp((t - 0.74) / 0.22, 0, 1)
+	P.root[2] = turn * turn * (3 - 2 * turn) * 360
+	P.hip[2], P.hip[5] = 0, 0.1 + sin(w * 2) * 0.012
+	set(P, "torso", -4, 0, sin(w) * 3)
+	set(P, "head", -4, 0, sin(w) * 7)
+	set(P, "armR", -10, 0, 142)
+	set(P, "armL", -10, 0, -142)
+	set(P, "foreR", 0, 0, 50)
+	set(P, "foreL", 0, 0, -50)
+	P.stepL[1], P.stepL[4], P.stepL[5], P.stepL[6] = 34, 0.14, 0.08, 0
+	P.stepR[1], P.stepR[2], P.stepR[4], P.stepR[5], P.stepR[6] = 30, 70, 0.06, 0.46, 0.04
+end)
+stand("skate", 2.6, function(w, P) -- боком на доске, руки ловят равновесие
+	local a = sin(w)
+	P.hip[2], P.hip[5] = 58, -0.13 + a * 0.02
+	set(P, "torso", 14, 4, a * 5)
+	set(P, "head", -8, -50, a * 5)
+	set(P, "armR", 6, 0, 70 + a * 10)
+	set(P, "armL", -8, 0, -58 + a * 12)
+	set(P, "foreR", -24, 0, 0)
+	set(P, "foreL", -30, 0, 0)
+	P.stepL[2], P.stepL[4], P.stepL[6] = 74, 0.15, 0.34
+	P.stepR[2], P.stepR[4], P.stepR[6] = 66, -0.15, -0.34
+end)
+
 local function stride(len: number, long: number, lift: number, bob: number, lean: number, swing: number, crouch: number): any
 	return { len = len, loop = true, fn = function(t: number, P: any)
 		local w = t / len * 2 * pi

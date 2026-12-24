@@ -22,7 +22,7 @@ end
 
 return function(t)
 	t.test("каждое слово словаря собирается: детали целы, узлы на месте", function()
-		for _, n in Nouns do
+		for _, n in Rigs.all(Nouns) do
 			local f = Rigs.fighter(Nouns, n.id)
 			local R = Rig.build(f)
 			t.truthy(#R.pieces >= 8, `{n.id}: мало деталей`)
@@ -42,7 +42,7 @@ return function(t)
 	end)
 
 	t.test("у тел есть слепленные детали, а не запасные шары", function()
-		for _, n in Nouns do
+		for _, n in Rigs.all(Nouns) do
 			if n.plan ~= "thing" then
 				t.truthy(Looks.all[n.id], `нет вида {n.id}`)
 				local R = Rig.build(Rigs.fighter(Nouns, n.id))
@@ -58,7 +58,7 @@ return function(t)
 			t.truthy(e.tris <= (if name:sub(1, 3) == "hd_" then 3700 elseif name:sub(1, 3) == "th_" then 5000 else 3500), `{name}: {e.tris}`)
 		end
 		local worst, who = 0, ""
-		for _, n in Nouns do
+		for _, n in Rigs.all(Nouns) do
 			local sum = 0
 			for _, p in Rig.build(Rigs.fighter(Nouns, n.id)).pieces do
 				sum += if Kit[p.part] then Kit[p.part].tris else 0
@@ -68,6 +68,79 @@ return function(t)
 			end
 		end
 		t.truthy(worst <= 36000, `{who}: {worst}`)
+	end)
+
+	t.test("лица и стойки разные: все выражения, соседи не повторяют друг друга", function()
+		local moods, stances, people = {}, {}, {}
+		local last: any = nil
+		for _, n in Rigs.all(Nouns) do
+			local f = Rigs.fighter(Nouns, n.id)
+			local R = Rig.build(f)
+			moods[R.mood] = (moods[R.mood] or 0) + 1
+			stances[R.stance] = (stances[R.stance] or 0) + 1
+			if last then
+				local two = Rig.build(f, last)
+				t.truthy(two.mood ~= last.mood, `{n.id}: лицо как у {last.f.id}: {two.mood}`)
+				t.truthy(two.stance ~= last.stance, `{n.id}: стойка как у {last.f.id}: {two.stance}`)
+			end
+			last = R
+			for _, p in R.pieces do
+				if n.role and p.part:sub(1, 3) == "hd_" then
+					people[p.part] = true
+				end
+			end
+		end
+		for _, m in { "angry", "sly", "goofy", "sleepy", "scared", "proud", "mad", "kind" } do
+			t.truthy((moods[m] or 0) >= 5, `{m}: {moods[m] or 0}`)
+		end
+		for _, x in { "box", "boast", "slouch", "stately", "bounce", "sneak" } do
+			t.truthy((stances[x] or 0) >= 5, `{x}: {stances[x] or 0}`)
+		end
+		local heads = 0
+		for _ in people do
+			heads += 1
+		end
+		t.truthy(heads >= 10, `голов у людей {heads}`)
+		-- слово игрока сильнее нрава тела и соседа
+		local f = Rigs.fighter(Nouns, "рыцар")
+		f.char, f.mood = "scared", "scared"
+		local a = Rig.build(f)
+		t.eq(a.mood, "scared")
+		t.eq(Rig.build(f, a).mood, "scared")
+		t.truthy(Rig.build(f, a).stance ~= a.stance)
+	end)
+
+	t.test("две и три головы у любого тела в пределах веса", function()
+		local function heads(R: any): number
+			local n = 0
+			for _, x in R.nodes do
+				n += if x.name == "eyeR" then 1 else 0
+			end
+			return n
+		end
+		for _, n in Rigs.all(Nouns) do
+			for want = 2, 5 do
+				local f = Rigs.fighter(Nouns, n.id)
+				f.heads = want
+				local R = Rig.build(f)
+				local sum = 0
+				for _, p in R.pieces do
+					sum += if Kit[p.part] then Kit[p.part].tris else 0
+				end
+				t.truthy(sum <= 36000 and #R.pieces <= 90, `{n.id} × {want}: {sum}, деталей {#R.pieces}`)
+				local got = heads(R)
+				t.truthy(got <= want and got >= math.min(want, 2), `{n.id}: голов {got} из {want}`)
+			end
+		end
+		for _, id in { "дракон", "кот", "рыцар", "робот", "змея", "холодильник", "собак" } do
+			local f = Rigs.fighter(Nouns, id)
+			f.heads = 3
+			t.eq(heads(Rig.build(f)), 3)
+		end
+		t.eq(heads(Rig.build(Rigs.fighter(Nouns, "цербер"))), 3)
+		local one = Rigs.fighter(Nouns, "рыцар")
+		one.eyes = 1
+		t.truthy(not Rig.build(one).index.eyeL)
 	end)
 
 	t.test("нет детали в наборе — боец собирается из простых форм", function()
@@ -159,7 +232,7 @@ return function(t)
 				end
 			end
 		end
-		for _, n in Nouns do
+		for _, n in Rigs.all(Nouns) do
 			check(n.id, names)
 			check(n.id, n.kit)
 			check(n.id, { "hair", "cap", "cap", "grillz", "cannon", "spoiler", "scoop", "flippers", "shoulders" })
@@ -217,7 +290,7 @@ return function(t)
 
 	t.test("нрав в покое разный, злых мало, слово игрока сильнее", function()
 		local seen, kinds, angry, all = {}, 0, 0, 0
-		for _, n in Nouns do
+		for _, n in Rigs.all(Nouns) do
 			if n.plan == "biped" then
 				local mood = Rig.build(Rigs.fighter(Nouns, n.id)).mood
 				all += 1

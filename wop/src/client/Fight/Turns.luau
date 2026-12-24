@@ -109,6 +109,14 @@ local PATCH: { [string]: (d: D, who: number, v: any) -> () } = {
 }
 local function patch(d: D, who: number, v: any)
 	local a = d.A[who]
+	if d.fx.wordTill and d.t < d.fx.wordTill then -- два слова сразу не прочесть: второе летит следом
+		local wait = d.fx.wordTill - d.t
+		Duel.cue(d, wait, function()
+			patch(d, who, v)
+		end)
+		return
+	end
+	d.fx.wordTill = d.t + 0.42
 	Duel.sound(d, "word", 0.9)
 	Extras.fling(d, v.text, at(d, who, -2.6, 4.6, 0.4).Position, function()
 		return Duel.body(d, who, 0.6)

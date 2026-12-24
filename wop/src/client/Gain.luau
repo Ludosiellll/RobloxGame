@@ -16,19 +16,19 @@ Gain.goal = Vector2.new(36, 317) -- куда летят токены на баз
 local toasts: { Frame } = {}
 function Gain.toast(text: string, icon: string?)
 	local W = Ui.size()
-	local size = Ui.fit(text, math.min(W - 60, 560) - 34 - (if icon then 28 else 0), 17, "bold", 13)
-	local w = Ui.measure(text, size, "bold") + 34 + (if icon then 28 else 0)
+	local size = Ui.fit(text, W - 60 - 34 - (if icon then 30 else 0), 20, "bold", 16)
+	local w = Ui.measure(text, size, "bold") + 34 + (if icon then 30 else 0)
 	for i, t in toasts do
 		if i <= #toasts - 1 then
 			t:Destroy()
 		end
 	end
 	toasts = { toasts[#toasts] }
-	local f = Ui.frame(over, (W - w) / 2, 62, w, 40, C.plate, 6, { BackgroundTransparency = 0.05, Name = "Toast" })
+	local f = Ui.frame(over, (W - w) / 2, if State.screen == "page" then 6 else 62, w, 44, C.plate, 6, { BackgroundTransparency = 0.05, Name = "Toast" })
 	if icon then
-		Ui.icon(f, 13, 9, 22, icon, State.color())
+		Ui.icon(f, 13, 10, 24, icon, State.color())
 	end
-	Ui.text(f, if icon then 43 else 16, 0, w - 20, 40, text, size, C.text, "bold")
+	Ui.text(f, if icon then 45 else 16, 0, w - 20, 44, text, size, C.text, "bold")
 	local old = toasts[1]
 	if old and old.Parent then
 		Ui.tween(old, 0.2, { Position = old.Position + UDim2.fromOffset(0, 46) })
@@ -85,7 +85,7 @@ function Gain.reward(r: any)
 		local l = Ui.text(over, W / 2 - 200, y - 34, 400, 68, text, 56, State.color(), "black", { TextXAlignment = Enum.TextXAlignment.Center, Name = "Gain" })
 		Ui.make("UIStroke", l, { Color = C.plate, Thickness = 4 })
 		if r.why then
-			local w = Ui.text(l, 0, 62, 400, 24, tr(r.why), 16, C.text, "bold", Ui.MIDDLE)
+			local w = Ui.text(l, 0, 62, 400, 28, tr(r.why), 20, C.text, "bold", Ui.MIDDLE)
 			Ui.make("UIStroke", w, { Color = C.plate, Thickness = 2 })
 		end
 		Ui.pop(l, 0.4)

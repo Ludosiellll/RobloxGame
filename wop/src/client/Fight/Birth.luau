@@ -6,6 +6,7 @@ local Duel = require("./Duel")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Fx = require("../Fx")
+local Learned = require("./Learned")
 local Kits = require("@game/ReplicatedStorage/Shared/data/Kits") :: { [string]: any }
 local Puppet = require("../Puppet") :: any
 local State = require("../State")
@@ -16,7 +17,7 @@ local Ui = require("../Ui")
 local Words = require("./Words")
 
 type D = Duel.Duel
-type Item = { word: Story.Word, at: number, tag: Words.Tag?, from: Vector3, done: boolean }
+type Item = { word: Story.Word, at: number, tag: Words.Tag?, from: Vector3, done: boolean, gold: Learned.Word?, fly: number }
 type Half = { items: { Item }, thing: Things.Thing, board: Part, label: TextLabel, on: CFrame, up: number, born: boolean, full: any, prompt: string }
 local Birth = {}
 local V = Vector3.new
@@ -61,8 +62,10 @@ function Birth.start(d: D, after: number)
 		local half: Half = { items = {}, thing = thing, board = board, label = label, on = on, up = 0, born = false, full = a.own, prompt = r.prompt }
 		local list = Story.of(r)
 		local gap = math.min(0.3, 1.75 / #list)
+		local top, gold = Learned.top(r, list)
 		for k, w in list do
-			table.insert(half.items, { word = w, at = 0.45 + (k - 1) * gap, tag = nil, from = Vector3.zero, done = false })
+			-- изученное слово летит крупнее и дольше остальных
+			table.insert(half.items, { word = w, at = 0.45 + (k - 1) * gap, tag = nil, from = Vector3.zero, done = false, gold = if k == top then gold else nil, fly = if k == top then 0.5 else FLY })
 		end
 		halves[i] = half
 		a.x, a.z, a.hidden, a.still = s * 3.4, 0, true, true
@@ -150,11 +153,15 @@ function Birth.step(d: D, dt: number)
 				break
 			end
 			gone = x.word.n
-			local q = (t - x.at) / FLY
+			local q = (t - x.at) / x.fly
 			if q < 1 then
 				if not x.tag then
 					x.from = (h.board.CFrame * CFrame.new(((k - 0.5) / #h.items - 0.5) * 3.4 * d.u, 0.3 * d.u, 0.3 * d.u)).Position
-					x.tag = Words.take(x.word.text, x.from, 0.85 * d.u, State.color((if i == 1 then d.m.a else d.m.b).ai))
+					local g = x.gold
+					x.tag = Words.take(if g then `{x.word.text} {string.rep("★", g.n)}` else x.word.text, x.from, (if g then 1.05 else 0.85) * d.u, if g then g.color else State.color((if i == 1 then d.m.a else d.m.b).ai))
+					if g and x.tag then
+						x.tag.gui.AlwaysOnTop = true -- поверх щита с промптом
+					end
 					Duel.sound(d, "word", 0.94 + k * 0.05, 0.6)
 				end
 				if x.tag then
@@ -162,6 +169,9 @@ function Birth.step(d: D, dt: number)
 					local to = if w.kit and not a.hidden then Actor.at(a, Kits[w.kit] and Kits[w.kit].on or "chest").Position else Duel.body(d, i, 0.55)
 					local e = q * q * (3 - 2 * q)
 					Words.put(x.tag, x.from:Lerp(to, e) + V(0, math.sin(q * math.pi) * 1.4 * d.u, 0))
+					if x.gold and d.near then
+						Learned.trail(d, x.gold, x.tag.p, h.full.element)
+					end
 				end
 			elseif not x.done then
 				x.done = true
@@ -171,6 +181,9 @@ function Birth.step(d: D, dt: number)
 					x.tag = nil
 				end
 				arrive(d, i, h, x.word, p)
+				if x.gold then
+					Learned.land(d, i, x.gold, x.word.text, h.full.element)
+				end
 				if x.word.what == "unknown" or h.full.guess and x.word.text:lower():find(h.full.unknown or "\0", 1, true) then
 					chest(d, i, x.word.text)
 				end
@@ -189,11 +202,8 @@ function Birth.step(d: D, dt: number)
 	-- две подписи: что против чего
 	if t > 2.25 and not b.signs then
 		b.signs = true
-		for k, w in Fight.signs(d.F) do
-			-- по одной: две длинные строки рядом не помещаются
-			Duel.cue(d, (k - 1) * 0.95, function()
-				Fx.float(Duel.body(d, w.who, 0.98), tr(w.text), "title", Fx.color(d.F.who[w.who].el))
-			end)
+		for _, w in Fight.signs(d.F) do
+			Duel.caption(d, tr(w.text), Fx.color(d.F.who[w.who].el)) -- покажет по одной
 		end
 		Duel.sound(d, "chime", 1, 0.5)
 		for i in d.A do

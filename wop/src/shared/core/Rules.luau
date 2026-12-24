@@ -1,5 +1,6 @@
 --!strict
 -- Боец: тип и сборка из описания, которое собрал Lexicon. Из любого описания получается годный, общая сила у всех одна.
+local Effects = require("../data/Effects")
 local Even = require("../data/Even") :: { [string]: number }
 local N = require("../data/Numbers")
 local Text = require("./Text")
@@ -7,13 +8,13 @@ local Traits = require("../data/Traits")
 local Types = require("../Types")
 
 type Order = Types.Order
-export type Move = { key: string, kind: string, el: string, name: string, en: string } -- kind — вид движения, список в docs/EVENTS.md
+export type Move = { key: string, kind: string, el: string, name: string, en: string, item: boolean? } -- item: приём вещи; kind — вид движения, список в docs/EVENTS.md
 export type Orders = { hit: number, guard: number, dodge: number }
 export type Fighter = {
-	name: string, id: string?, plan: string, body: string?, fly: boolean, nowings: boolean, scale: number, wide: number, neck: number, eyes: number, skin: string?,
+	name: string, id: string?, plan: string, body: string?, fly: boolean, nowings: boolean, scale: number, wide: number, neck: number, eyes: number, heads: number?, skin: string?,
 	colors: { string }, painted: boolean, kit: { string }, mat: string?, stuff: string?, element: string, char: string?, mood: string, place: string?, count: number,
 	unknown: string?, guess: boolean, typo: boolean, words: number, tags: { [string]: boolean },
-	moves: { hit: Move, guard: Move, dodge: Move }, star: Order, lean: Orders, build: number, hp: number, plus: Orders, cost: number, even: number, -- поправка силы тела, чтобы все тела были равны
+	moves: { hit: Move, guard: Move, dodge: Move }, star: Order, lean: Orders, build: number, hp: number, plus: Orders, cost: number, gift: string?, even: number, -- поправка силы тела, чтобы все тела были равны
 }
 
 local Rules = {}
@@ -58,7 +59,8 @@ end
 function Rules.moves(list: { any }, el: string): { hit: Move, guard: Move, dodge: Move }
 	local all: { Move } = {}
 	for k, a in list do
-		all[k] = { key = a.key or a.en, kind = a.kind, el = a.element or el, name = a.name, en = a.en }
+		local m: any = { key = a.key or a.en, kind = a.kind, el = a.element or el, name = a.name, en = a.en }
+		all[k] = m
 	end
 	local function take(fit: (Move) -> boolean): Move?
 		for k, a in all do
@@ -71,12 +73,42 @@ function Rules.moves(list: { any }, el: string): { hit: Move, guard: Move, dodge
 	local guard = take(function(a)
 		return GUARD[a.kind] == true
 	end)
-	local hit = take(function(a)
+	local hit: Move = take(function(a)
 		return not FAR[a.kind]
 	end) or table.remove(all, 1) or { key = "headbutt", kind = "melee", el = el, name = "бодание", en = "headbutt" }
-	local dodge = table.remove(all, 1) or { key = "dash", kind = "charge", el = el, name = "рывок сбоку", en = "side dash" }
+	local dodge: Move = table.remove(all, 1) or { key = "dash", kind = "charge", el = el, name = "рывок сбоку", en = "side dash" }
 	guard = guard or table.remove(all, 1) or { key = "counter", kind = "counter", el = el, name = "ответный удар", en = "counter" }
 	return { hit = hit, guard = guard :: Move, dodge = dodge }
+end
+
+-- Слово-стихия переделывает приёмы тела: «ледяной дракон» дышит льдом, а не огнём, и бьёт когтями со льдом
+local ALIVE = Text.set("beast dragon bird serpent biped")
+function Rules.turn(list: { any }, el: string, plan: string): { any }
+	local x = (Effects.el :: any)[el]
+	if not x then
+		return list
+	end
+	local out, far, near = {}, false, false
+	for k, a in list do
+		local b = table.clone(a)
+		b.element = el
+		if a.element ~= el and not GUARD[a.kind] then
+			local single = not a.name:find(" ")
+			if FAR[a.kind] and not far and (a.element or a.kind == "beam") then
+				far = true
+				local name = if ALIVE[plan] then x.breath else x.ray
+				b.name, b.en, b.kind = name[1], name[2], "beam"
+			elseif single then
+				b.name, b.en = `{a.name} {x.with[1]}`, `{x.with[2]} {a.en}`
+			elseif not near then
+				near = true
+				b.name, b.en = x.adj[1] .. (if FAR[a.kind] then " залп" else " удар"), x.adj[2] .. (if FAR[a.kind] then " volley" else " strike")
+			end
+		end
+		b.key = b.en
+		out[k] = b
+	end
+	return out
 end
 
 -- звезда и телосложение от тела: крепкий держит, сильный бьёт, быстрый обходит
@@ -101,17 +133,23 @@ function Rules.fighter(raw: any): Fighter
 	for i, d in { ELEMENTS[el][2], "#fff6e6", "#2b2b33" } do
 		colors[i] = raw.colors[i] or d
 	end
-	local moves = Rules.moves(raw.attacks, el)
+	local moves = Rules.moves(if raw.turn then Rules.turn(raw.attacks, el, raw.plan) else raw.attacks, el)
 	for _, m in raw.moves or {} do -- приём из слова меняет один приказ
-		(moves :: any)[m.order] = { key = m.key or m.en, kind = m.kind, el = m.element or el, name = m.name, en = m.en }
+		(moves :: any)[m.order] = { key = m.key or m.en, kind = m.kind, el = m.element or el, name = m.name, en = m.en, item = m.item }
 	end
 	local f: Fighter = {
 		name = Text.cut(raw.name, 26), id = raw.id, plan = if PLANS[raw.plan] then raw.plan else "blob", body = raw.body, fly = raw.fly == true, nowings = raw.nowings == true,
-		scale = math.clamp(raw.scale or 1, 0.65, 1.6), wide = math.clamp(raw.wide or 1, 0.8, 1.4), neck = math.clamp(raw.neck or 0, 0, 1.4), eyes = raw.eyes or 2, skin = raw.skin,
+		scale = math.clamp(raw.scale or 1, 0.65, 1.6), wide = math.clamp(raw.wide or 1, 0.8, 1.4), neck = math.clamp(raw.neck or 0, 0, 1.4), eyes = raw.eyes or 2, heads = raw.heads, skin = raw.skin,
 		colors = colors, painted = raw.painted == true, kit = raw.kit, mat = raw.mat, stuff = raw.stuff, element = el, char = raw.char, mood = raw.mood or "calm", place = raw.place, count = raw.count or 1,
 		unknown = raw.unknown, guess = raw.guess == true, typo = raw.typo == true, words = raw.words or 1, tags = raw.tags,
-		moves = moves, star = star, lean = raw.lean or { hit = 1, guard = 1, dodge = 1 }, build = build, hp = 0, plus = raw.plus or { hit = 0, guard = 0, dodge = 0 }, cost = raw.cost or 0, even = 1 + (Even[raw.id or ""] or 0) / 1000,
+		moves = moves, star = star, lean = raw.lean or { hit = 1, guard = 1, dodge = 1 }, build = build, hp = 0, gift = raw.gift, plus = raw.plus or { hit = 0, guard = 0, dodge = 0 }, cost = raw.cost or 0, even = 1 + (Even[raw.id or ""] or 0) / 1000,
 	}
+	-- след стихии и польза вещи не бесплатны: на столько же процентов слабее урон, иначе сила бойцов разная
+	local price = N.giftCost[f.gift or ""] or 0
+	for _, m in moves :: any do
+		price += if N.effect[m.el] then N.effect[m.el].cost else 0
+	end
+	f.even -= price / 100
 	f.hp = N.hp * build / 100 - f.cost
 	local t = f.tags
 	t[el] = true

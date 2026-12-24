@@ -22,7 +22,7 @@ local box: TextBox? = nil
 local tick: (() -> ())? = nil
 local seed = math.random(1, 9999)
 local high, home = 0, UDim2.new()
-local HEIGHT = 152
+local HEIGHT = 160
 
 function Prompt.dock(): number
 	local _, h = Ui.size()
@@ -51,13 +51,13 @@ local function build(o: Options)
 	sheet = f
 
 	-- верхняя строка: что пишем, сколько слов занято, часы
-	local title = Ui.text(f, 14, 4, w * 0.62, 26, o.title, 16, C.text, "bold", { Name = "Title" })
+	local title = Ui.text(f, 14, 4, w * 0.62, 26, o.title, 20, C.text, "bold", { Name = "Title" })
 	local pips = Ui.frame(f, w - 14 - o.words * 15, 13, o.words * 15, 9, nil, nil, { Name = "Pips" })
 	local dots: { Frame } = {}
 	for i = 1, o.words do
 		dots[i] = Ui.frame(pips, (i - 1) * 15 + 3, 0, 12, 9, C.text, 2)
 	end
-	local warn = Ui.text(f, w * 0.5, 4, w * 0.5 - 24 - o.words * 15, 26, "", 14, C.bad, "bold", Ui.RIGHT)
+	local warn = Ui.text(f, w * 0.5, 4, w * 0.5 - 24 - o.words * 15, 26, "", 20, C.bad, "bold", Ui.RIGHT)
 	warn.Name = "Warn"
 
 	-- поле — белая наклейка, буквы моноширинные
@@ -65,12 +65,12 @@ local function build(o: Options)
 	local by = HEIGHT - 60
 	local paper = Ui.frame(f, 10, by, w - bw - 28, 52, C.label, 6)
 	local input: TextBox = Ui.make("TextBox", paper, {
-		Name = "prompt", Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -64, 1, 0), BackgroundTransparency = 1, Text = "", TextSize = 25, TextColor3 = C.ink, FontFace = Ui.font.mono,
+		Name = "prompt", Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -64, 1, 0), BackgroundTransparency = 1, Text = "", TextSize = 26, TextColor3 = C.ink, FontFace = Ui.font.mono,
 		PlaceholderText = if o.kind == "patch" then tr("допиши слово") else tr("напиши, кого создать"), PlaceholderColor3 = Color3.fromHex("#8d8a82"),
 		TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.None,
 	})
 	box = input
-	local row = Ui.frame(f, 10, 34, w - 20, 50, nil, nil, { Name = "Cards" })
+	local row = Ui.frame(f, 10, 34, w - 20, 58, nil, nil, { Name = "Cards" })
 	local go: TextButton
 	local function count(): (number, boolean)
 		local n = #Text.words(input.Text)
@@ -104,7 +104,7 @@ local function build(o: Options)
 		end
 		go = Ui.button(f, w - bw - 10, by, bw, 52, o.button or tr("Оживить"), "main", send, { off = not ok, size = 20, name = "send", icon = if ok then "next" else nil })
 		-- длинный промпт мельче, чтобы было видно целиком
-		input.TextSize = Ui.fit(input.Text, paper.Size.X.Offset - 70, 25, "mono", 15)
+		input.TextSize = Ui.fit(input.Text, paper.Size.X.Offset - 70, 26, "mono", 20)
 	end
 	deal = function()
 		Ui.clear(row)
@@ -112,7 +112,7 @@ local function build(o: Options)
 		local gap = 8
 		local cw = (w - 20 - 52 - gap * 5) / 5
 		for i, c in list do
-			local b = Ui.button(row, (i - 1) * (cw + gap), 0, cw, 50, "", "label", function()
+			local b = Ui.button(row, (i - 1) * (cw + gap), 0, cw, 58, "", "label", function()
 				State.play("card", 0.9 + i * 0.05)
 				input.Text = Cards.add(input.Text, c)
 				if input:IsFocused() then
@@ -120,10 +120,10 @@ local function build(o: Options)
 				end
 			end, { name = `card-{i}` })
 			local cap = b:FindFirstChild("Cap") :: Frame
-			Ui.text(cap, 6, 2, cw - 12, 27, c.text, Ui.fit(c.text, cw - 14, 19, "mono", 12), C.ink, "mono", Ui.MIDDLE)
-			Ui.text(cap, 6, 27, cw - 12, 16, tr(c.sub), 12, C.soft, "body", Ui.MIDDLE)
+			Ui.text(cap, 4, 2, cw - 8, 30, c.text, Ui.fit(c.text, cw - 12, 21, "mono", 20), C.ink, "mono", Ui.MIDDLE)
+			Ui.note(cap, 4, 30, cw - 8, tr(c.sub), C.soft, Ui.MIDDLE)
 		end
-		Ui.button(row, w - 20 - 52, 0, 52, 50, "", "plain", function()
+		Ui.button(row, w - 20 - 52, 0, 52, 58, "", "plain", function()
 			seed += 1
 			deal()
 		end, { icon = "dice", name = "deal", size = 20 })

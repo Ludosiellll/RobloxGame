@@ -11,7 +11,9 @@ local Store = require("./Store")
 
 local Shop = {}
 local owns: { [Player]: { [string]: boolean } } = {}
+local known: { [Player]: { [string]: boolean } } = {} -- на что Roblox уже ответил
 local strict: { [Player]: boolean } = {}
+local lates: { (player: Player, key: string) -> () } = {}
 local prices: { [string]: number } = {}
 local closed: { [string]: boolean } = {} -- снято с продажи на сайте
 local grants: { [string]: (player: Player, p: Store.Profile, item: Goods.Item) -> () } = {}
@@ -24,6 +26,16 @@ end
 function Shop.has(player: Player, key: string): boolean
 	local mine = owns[player]
 	return mine ~= nil and mine[key] == true
+end
+
+-- Ответил ли Roblox, есть ли пропуск. Пока нет, ничего за его отсутствие не отнимаем.
+function Shop.knows(player: Player, key: string): boolean
+	local mine = known[player]
+	return Goods.id(key) == nil or mine ~= nil and mine[key] == true
+end
+-- Пропуск нашёлся уже после входа: наверстать то, что при входе посчитали без него.
+function Shop.late(fn: (player: Player, key: string) -> ())
+	table.insert(lates, fn)
 end
 
 -- Потратить купленное из запаса: «Снова на босса», «Дождь»… false — нет в запасе.
@@ -51,7 +63,8 @@ function Shop.free(): boolean
 	return owner ~= nil and Shop.has(owner, "plus")
 end
 
-local function ask(player: Player, item: Goods.Item): boolean
+-- nil — Roblox не ответил
+local function ask(player: Player, item: Goods.Item): boolean?
 	local id = Goods.id(item.key)
 	local ok, has = pcall(function(): boolean
 		if item.kind == "sub" then
@@ -59,21 +72,46 @@ local function ask(player: Player, item: Goods.Item): boolean
 		end
 		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
 	end)
-	return ok and has == true
+	return if ok then has == true else nil
+end
+-- пропуск могли купить на сайте: золото надеваем само, пока человек не выбрал другое
+local function wear(player: Player, p: Store.Profile)
+	if Shop.has(player, "gold") then
+		p.looks.base, p.looks.name = p.looks.base or "gold", p.looks.name or "gold"
+	end
 end
 
+local joined: { [Player]: boolean } = {}
 function Shop.load(player: Player)
-	local mine = {}
-	owns[player] = mine
+	local mine, sure = {}, {}
+	owns[player], known[player] = mine, sure
 	local waiting = 0
 	for _, item in Goods.list do
 		if item.kind ~= "product" and Goods.id(item.key) then
 			waiting += 1
 			task.spawn(function()
-				if ask(player, item) then
-					mine[item.key] = true
+				local has, pause = ask(player, item), 1
+				while has == nil and owns[player] == mine do -- одна ошибка сети — не «не куплено»: спрашиваем, пока не ответит
+					task.wait(pause)
+					pause = math.min(30, pause * 2)
+					has = ask(player, item)
 				end
 				waiting -= 1
+				if owns[player] ~= mine then
+					return
+				end
+				sure[item.key] = true
+				if has and not mine[item.key] then
+					mine[item.key] = true
+					local p = Store.get(player)
+					if joined[player] and p then
+						wear(player, p)
+						for _, fn in lates do
+							fn(player, item.key)
+						end
+						Seat.me(player)
+					end
+				end
 			end)
 		end
 	end
@@ -101,19 +139,22 @@ function Shop.load(player: Player)
 		end)
 	end
 end
--- пропуск могли купить на сайте: золото надеваем само, пока человек не выбрал другое
 function Shop.join(player: Player, _seat: Seat.Seat, p: Store.Profile)
-	if Shop.has(player, "gold") then
-		p.looks.base, p.looks.name = p.looks.base or "gold", p.looks.name or "gold"
-	end
+	joined[player] = true
+	wear(player, p)
 end
 function Shop.leave(player: Player)
-	owns[player], strict[player] = nil, nil
+	owns[player], known[player], strict[player], joined[player] = nil, nil, nil, nil
 end
 
--- Можно ли показать и продать этому игроку прямо сейчас.
+-- Можно ли показать и продать этому игроку прямо сейчас. «Доучить» — только пока учится: тогда три карточки, что придут следом, уже видны (Me.next).
 local function sells(p: Store.Profile, item: Goods.Item): boolean
-	return Goods.id(item.key) ~= nil and not closed[item.key] and not (item.once and p.got[item.key])
+	return Goods.id(item.key) ~= nil and not closed[item.key] and not (item.once and p.got[item.key]) and not (item.skip and not p.train)
+end
+-- nil — сейчас не продаётся
+function Shop.price(p: Store.Profile, key: string): number?
+	local item = Goods.by[key]
+	return if sells(p, item) then prices[key] or item.price else nil
 end
 
 local function prompt(player: Player, item: Goods.Item)
@@ -134,7 +175,7 @@ local function granted(player: Player, key: string)
 	if not mine or mine[key] then
 		return
 	end
-	mine[key] = true
+	mine[key], known[player][key] = true, true
 	if key == "gold" and p then -- сразу видно, за что заплатил
 		p.looks.base, p.looks.name = "gold", "gold"
 	end
@@ -144,9 +185,19 @@ end
 
 local later, done = Enum.ProductPurchaseDecision.NotProcessedYet, Enum.ProductPurchaseDecision.PurchaseGranted
 -- Чек приходит снова и снова, пока не ответим done. Номер чека лежит в той же записи, что и товар: вместе записались или вместе нет.
+-- Невыданный чек Roblox присылает при входе, раньше, чем загрузилась запись, и второй раз спросит нескоро: ждём готовности.
 local function receipt(r: any): Enum.ProductPurchaseDecision
-	local player = Players:GetPlayerByUserId(r.PlayerId)
-	local p, seat = if player then Store.get(player) else nil, if player then Seat.of(player) else nil
+	local till = os.clock() + 8
+	local player, seat = nil :: Player?, nil :: Seat.Seat?
+	repeat
+		player = Players:GetPlayerByUserId(r.PlayerId)
+		seat = if player then Seat.of(player) else nil
+		if not player or seat and seat.ready then
+			break
+		end
+		task.wait(0.1)
+	until os.clock() > till
+	local p = if player then Store.get(player) else nil
 	if not player or not p or not seat or not seat.ready or not Store.safe(player) then
 		return later
 	end
@@ -253,9 +304,10 @@ function Shop.start()
 		local plus = Goods.by.plus
 		local mine = owns[player]
 		if mine and Goods.id("plus") == id then
-			if ask(player, plus) then
+			local has = ask(player, plus)
+			if has then
 				granted(player, "plus")
-			else
+			elseif has == false then
 				mine.plus = nil
 				Seat.me(player)
 			end

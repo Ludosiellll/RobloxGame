@@ -1,12 +1,14 @@
 --!strict
--- Проверка слов игрока. Чужие слова другим показываем только после фильтра Roblox.
+-- Проверка слов игрока. Другим показываем только слова словаря (core/Public), и то после фильтра Roblox.
 -- Filter(player, text, limit?, words?) → чистый текст или nil: тогда игрок уже знает почему. Ждёт ответа Roblox.
 local TextService = game:GetService("TextService")
 
+local Cards = require("@game/ReplicatedStorage/Shared/Cards")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
 local Log = require("./Log")
-local Nouns = require("@game/ReplicatedStorage/Shared/data/Nouns")
+local Public = require("@game/ReplicatedStorage/Shared/core/Public")
+local Rng = require("@game/ReplicatedStorage/Shared/core/Rng")
 local Seat = require("./Seat")
 local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 
@@ -73,73 +75,72 @@ local function run(player: Player, raw: any, limit: number?, most: number?): str
 		Seat.toast(player, if ok and why then why else SILENT)
 		return nil
 	end
+	Log.unknown(Lexicon.parse(clean).unknown)
 	return clean
 end
 
------------------------------------------------------------------------- незнакомое слово
+--------------------------------------------------------------------- сохранённый текст
 
--- Незнакомое английское слово нейросеть меняет на ближайшее из словаря. По-русски она отвечать не умеет.
-local WAIT = 4
-local MENU: { [string]: string } = {}
-local menu = {}
-for _, n in Nouns do
-	for _, s in n.stems do
-		if Text.latin(s) and #s > 2 then
-			MENU[s] = n.id
-			table.insert(menu, s)
+-- Боец-карточка вместо строки, которую показать нельзя: тело и стихия угаданы по разобранным словам.
+function Filter.card(text: string): string
+	local p, h = Lexicon.parse(text), Rng.hash(text)
+	local lang = if p.en then "en" else "ru"
+	local nouns, adjs = Cards.all.nouns, Cards.all.adj
+	local noun, adj = nouns[h % #nouns + 1], adjs[h % #adjs + 1]
+	for _, n in nouns do
+		if p.main and Lexicon.parse(n[1]).main == p.main then
+			noun = n
 			break
 		end
 	end
-end
-local cache: { [string]: string } = {}
-local cached = 0
-local generator: any = nil
-
-function Filter.hint(prompt: string): string?
-	local good, p = pcall(Lexicon.parse, prompt)
-	if not good or type(p.unknown) ~= "table" or #p.unknown == 0 then
-		return nil
-	end
-	Log.unknown(p.unknown)
-	if p.main or not p.en then
-		return nil
-	end
-	local word = table.concat(p.unknown, " ", 1, math.min(3, #p.unknown))
-	if cache[word] then
-		return if cache[word] ~= "" then cache[word] else nil
-	end
-	local answer: string? = nil
-	local done = false
-	task.spawn(function()
-		local ok, reply = pcall(function()
-			if not generator then
-				generator = Instance.new("TextGenerator")
-				generator.SystemPrompt = "You match a creature or object to the closest item of a fixed list by how it looks. Reply with one item from the list, nothing else. List: " .. table.concat(menu, ", ")
-				generator.Temperature = 0.2
-				generator.Parent = script
-			end
-			return generator:GenerateTextAsync({ UserPrompt = `Closest to: {word}`, MaxTokens = 8 })
-		end)
-		if ok and type(reply) == "table" and type(reply.GeneratedText) == "string" then
-			for w in (reply.GeneratedText :: string):lower():gmatch("%l+") do
-				if MENU[w] then
-					answer = MENU[w]
-					break
-				end
-			end
-			if cached < 2000 then
-				cached += 1
-				cache[word] = answer or ""
-			end
+	for _, a in adjs do
+		if p.el and Lexicon.parse(a[3]).el == p.el then
+			adj = a
+			break
 		end
-		done = true
-	end)
-	local till = os.clock() + WAIT
-	while not done and os.clock() < till do
-		task.wait(0.1)
 	end
-	return answer
+	return `{Cards.agree(adj, noun[2], lang)} {if lang == "ru" then noun[1] else noun[3]}`
 end
+
+-- Строка из хранилища перед показом: слова словаря и ещё раз фильтр. Ждёт ответа Roblox. Не прошла — карточка.
+local safe: { [string]: string }, kept = {}, 0
+local retry: { [string]: number } = {}
+function Filter.stored(player: Player, text: string): string
+	local s = Public.text(text)
+	if safe[s] then
+		return safe[s]
+	elseif #Public.words(s) == 0 then
+		return Filter.card(text)
+	end
+	local out = ask(player, s)
+	if not out then
+		retry[s] = os.clock() + 60
+		return Filter.card(text)
+	end
+	if kept >= 400 then
+		safe, kept, retry = {}, 0, {}
+	end
+	safe[s], kept = if out == s then s else Filter.card(text), kept + 1
+	return safe[s]
+end
+-- То же без ожидания: пока фильтр думает — карточка, ответил — снимок игрока уйдёт заново.
+function Filter.peek(player: Player, text: string): string
+	local s = Public.text(text)
+	if safe[s] then
+		return safe[s]
+	end
+	if (retry[s] or 0) < os.clock() and #Public.words(s) > 0 then
+		retry[s] = os.clock() + 60
+		task.spawn(function()
+			Filter.stored(player, text)
+			if safe[s] then
+				Seat.me(player)
+			end
+		end)
+	end
+	return Filter.card(text)
+end
+Seat.clean = Filter.peek
 
 return setmetatable(Filter, {
 	__call = function(_: any, player: Player, raw: any, limit: number?, words: number?): string?

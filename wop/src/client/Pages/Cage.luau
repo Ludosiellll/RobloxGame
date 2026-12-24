@@ -23,11 +23,11 @@ local function cell(P: any, x: number, w: number, prompt: string?, ai: string, b
 	return f
 end
 local function label(f: Frame, w: number, y: number, s: string)
-	local size = Ui.fit(s, w - 60, 18, "mono", 11)
-	local lw = Ui.measure(s, size, "mono") + 24
-	local l = Ui.sticker(f, (w - lw) / 2, y, lw, 32, -1)
+	local size = Ui.fit(s, w - 40, 22, "mono", 20)
+	local lw = math.min(w - 12, Ui.measure(s, size, "mono") + 24)
+	local l = Ui.sticker(f, (w - lw) / 2, y, lw, 36, -1)
 	l.ZIndex = 6
-	Ui.text(l, 0, 0, lw, 32, s, size, C.ink, "mono", Ui.MIDDLE)
+	Ui.text(l, 6, 0, lw - 12, 36, s, size, C.ink, "mono", Ui.MIDDLE)
 end
 
 local function draw(P: any)
@@ -40,10 +40,10 @@ local function draw(P: any)
 		for i, x in { { p = me.prisoner.p, ai = me.prisoner.ai, nick = me.prisoner.nick }, { p = offer.p, ai = offer.ai, nick = offer.nick } } do
 			local f = cell(P, (i - 1) * (w + 20), w, x.p, x.ai, i == 1)
 			label(f, w, P.h - 124, x.p)
-			Ui.button(P.f, (i - 1) * (w + 20), P.h - 66, w, 62, tr("Оставить бойца {n}", { n = x.nick }), if i == 2 then "main" else "plain", function()
+			Ui.button(P.f, (i - 1) * (w + 20), P.h - 66, w, 62, tr("Оставить: {n}", { n = x.nick }), if i == 2 then "main" else "plain", function()
 				State.go("cage", i == 2)
 				P.close()
-			end, { name = if i == 2 then "take" else "stay", size = Ui.fit(tr("Оставить бойца {n}", { n = x.nick }), w - 24, 18, "black") })
+			end, { name = if i == 2 then "take" else "stay", size = Ui.fit(tr("Оставить: {n}", { n = x.nick }), w - 24, 24, "black", 20) })
 		end
 		return
 	end
@@ -54,36 +54,35 @@ local function draw(P: any)
 		label(f, w, P.h - 124, q.p)
 		Ui.button(P.f, 0, P.h - 66, w, 62, tr("Отпустить"), "plain", function()
 			State.go("cage", false)
-		end, { name = "release", size = 18 })
+		end, { name = "release", size = 22 })
 	else
-		Ui.text(f, 30, 0, w - 60, P.h - 76, tr("Пусто"), 22, C.dim, "black", { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
+		Ui.text(f, 30, 0, w - 60, P.h - 76, tr("Пусто"), 26, C.text, "black", { TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5 })
 	end
 	local x = w + 26
 	local rw = P.w - x - 4
 	if q then
-		Ui.text(P.f, x, 0, rw, 30, tr("Боец игрока {n} работает на тебя", { n = q.nick }), Ui.fit(tr("Боец игрока {n} работает на тебя", { n = q.nick }), rw, 20, "black", 13), C.text, "black")
-		Ui.icon(P.f, x, 38, 22, "token", State.color())
-		Ui.text(P.f, x + 30, 36, rw - 30, 26, tr("+30 % токенов в копилку"), 17, C.text, "bold")
-		Ui.icon(P.f, x, 68, 22, "clock", C.dim)
-		local time = Ui.text(P.f, x + 30, 66, rw - 30, 26, "", 17, C.dim, "bold")
+		Ui.text(P.f, x, 0, rw, 60, tr("Боец игрока {n} работает на тебя", { n = q.nick }), 22, C.text, "black", { TextWrapped = true })
+		Ui.icon(P.f, x, 66, 26, "token", State.color())
+		Ui.text(P.f, x + 36, 64, rw - 36, 30, tr("Копилка полнится быстрее"), 20, C.text, "bold")
+		Ui.icon(P.f, x, 98, 26, "clock", State.color())
+		local time = Ui.text(P.f, x + 36, 96, rw - 36, 30, "", 20, C.text, "bold")
 		P.tick(function()
 			time.Text = tr("сбежит через {t}", { t = Ui.clock(q.till - State.now()) })
 		end)
 	else
-		Ui.text(P.f, x, 0, rw, 90, if me.gen >= 4 then tr("Победи живого игрока, и его боец посидит здесь 12 часов. Пока сидит, база приносит на 30 % больше.") else tr("Клетка откроется на поколении {n}", { n = 4 }), 18, C.text, "body", Ui.WRAP)
+		Ui.story(P.f, x, 0, rw, P.h * 0.5, if me.gen >= 4 then tr("Победи живого игрока, и его боец посидит здесь 12 часов. Копилка будет полниться быстрее.") else tr("Клетка откроется на поколении {n}", { n = 4 }), 22, C.text, "body")
 	end
 	local g = me.grudge
 	if g and g.till > State.now() then
-		local y = P.h - 196
-		local note = Ui.plate(P.f, x, y, rw, 118)
-		note.BackgroundTransparency, note.BackgroundColor3 = 0, C.plate2
-		Ui.text(note, 14, 8, rw - 28, 24, tr("А твой сидит у {n}", { n = g.nick }), 17, C.text, "black")
-		Ui.text(note, 14, 34, rw - 28, 26, g.p, Ui.fit(g.p, rw - 30, 19, "mono", 11), State.color(), "mono")
-		Ui.text(note, 14, 62, rw - 28, 42, tr("Бой против того, кто его победил. Награда двойная."), 15, C.dim, "body", Ui.WRAP)
+		local y = P.h - 176
+		local note = Ui.frame(P.f, x, y, rw, 100, C.plate2, 6)
+		Ui.text(note, 14, 6, rw - 28, 30, tr("А твой сидит у {n}", { n = g.nick }), 20, C.text, "black")
+		Ui.text(note, 14, 36, rw - 28, 28, g.p, Ui.fit(g.p, rw - 30, 22, "mono", 20), State.color(), "mono")
+		Ui.text(note, 14, 66, rw - 28, 28, tr("Отбить можно только последнего"), 20, C.text, "body")
 		Ui.button(P.f, x, P.h - 66, rw, 62, tr("Отбить"), "main", function()
 			P.close()
 			State.go("revenge")
-		end, { name = "revenge", icon = "fight", size = 21 })
+		end, { name = "revenge", icon = "fight", size = 24 })
 	end
 end
 

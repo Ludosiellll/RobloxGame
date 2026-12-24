@@ -20,17 +20,13 @@ local function draw(P: any)
 			input:CaptureFocus()
 		end
 	end
-	Ui.button(P.f, x + w - 160, 8, 160, 58, tr("Ввести"), "main", send, { name = "send-code", size = 20 })
+	Ui.button(P.f, x + w - 160, 8, 160, 58, tr("Ввести"), "main", send, { name = "send-code", size = 22 })
 	input.FocusLost:Connect(function(entered)
 		if entered then
 			send()
 		end
 	end)
-	Ui.text(P.f, x, 78, w, 44, tr("Коды мы пишем в описании игры и в группе."), 16, C.dim, "body", Ui.WRAP)
-	local list = State.me.codes
-	if #list > 0 then
-		Ui.text(P.f, x, 118, w, 44, tr("Уже введены: {list}", { list = table.concat(list, ", ") }), 15, C.dim, "body", Ui.WRAP)
-	end
+	Ui.text(P.f, x, 78, w, 54, tr("Коды мы пишем в описании игры."), 20, C.text, "body", Ui.WRAP)
 	if not UserInputService.TouchEnabled and not GuiService.SelectedObject then
 		task.defer(input.CaptureFocus, input)
 	end

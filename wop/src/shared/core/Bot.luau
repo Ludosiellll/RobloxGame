@@ -13,11 +13,18 @@ type Order = Types.Order
 local Bot = {}
 local ORDERS = State.ORDERS
 
+local BLANK = { 0.35, 0.2, 0, 0.45 }
 -- чего ждать от врага: замах, его привычки в этом бою, остаток воли
 local function guess(F: State.F, foe: State.Who, skill: number): { [string]: number }
 	local told = F.ask[foe.i].order
-	local h = if skill >= 0.4 then foe.habit else { 0.35, 0.2, 0, 0.45 }
-	local sum = h[1] + h[2] + h[3] + h[4]
+	-- память о враге приходит с умом плавно: новичок ждёт чего попало, обычный бот уже помнит бой
+	local h, wise, sum = foe.habit, math.clamp((skill - 0.1) / 0.5, 0, 1), 0
+	local all = h[1] + h[2] + h[3] + h[4]
+	h = table.clone(h)
+	for k, blank in BLANK do
+		h[k] = blank * (1 - wise) + h[k] / all * wise
+		sum += h[k]
+	end
 	local q: { [string]: number } = {}
 	for _, o in ORDERS do
 		q[o] = h[4] / 3
@@ -98,10 +105,20 @@ local function plain(F: State.F, who: number, skill: number): { number }
 	end
 	return w
 end
+function Bot.trick(skill: number): number
+	return N.bot.trick * math.clamp((skill - 0.12) / 0.2, 0, 1) * math.clamp((0.75 - skill) / 0.4, 0, 1)
+end
+
 function Bot.order(F: State.F, who: number, skill: number): Order?
 	local r = State.aside(F, who * 31)
-	if F.m.teach or r() > 0.4 + skill * 0.7 then -- новичок согласен с замахом, а то и вовсе не успел нажать
+	local teach = F.m.teach
+	-- пока открыты не все приказы, бот не обманывает
+	if teach and not (teach.hit and teach.guard and teach.dodge) or r() > 0.4 + skill * 0.7 then -- новичок согласен с замахом, а то и вовсе не успел нажать
 		return if r() < 0.3 + skill * 0.4 then F.tell[who] else nil
+	end
+	-- простой обман: замах одним, а удар тем, что бьёт ответ на этот замах. Первые соперники лестницы так не умеют
+	if F.who[who].will > 0 and r() < Bot.trick(skill) then
+		return N.counter[N.counter[F.tell[who]]] :: Order
 	end
 	if skill > 0.6 and r() < (skill - 0.6) / 0.4 then
 		return pick(r(), Mind.odds(F, who))

@@ -34,7 +34,7 @@ end
 local function offer(key: string): string?
 	local n = (State.me.credits or {})[key] or 0
 	if n > 0 then
-		return tr("в запасе {n}", { n = n })
+		return tr("уже куплено")
 	end
 	local g = State.me.goods[key]
 	return if g then `\u{E002}{g.price}` else nil -- нет номера товара — кнопки нет
@@ -60,15 +60,15 @@ local function buttons()
 	-- слева снизу: справа прыжок, посередине поле для промпта
 	local y = H - 70
 	if word then
-		Ui.button(root, 12, y, 190, 58, tr("Слово боссу"), "plain", function()
+		Ui.button(root, 12, y, 220, 60, tr("Слово боссу"), "plain", function()
 			Boost.use("bossword")
-		end, { icon = "pen", sub = word, name = "bossword", size = 17 })
+		end, { icon = "pen", sub = word, name = "bossword", size = 20 })
 		y -= 68
 	end
 	if back then
-		Ui.button(root, 12, y, 190, 60, tr("Встать снова"), "main", function()
+		Ui.button(root, 12, y, 220, 60, tr("Встать снова"), "main", function()
 			Boost.use("bossback")
-		end, { icon = "up", sub = back, name = "bossback", size = 18 })
+		end, { icon = "up", sub = back, name = "bossback", size = 20 })
 	end
 end
 

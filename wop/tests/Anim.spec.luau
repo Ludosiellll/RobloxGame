@@ -6,7 +6,7 @@ local Anim = Rigs.load("src/client/Anim")
 local Nouns = Rigs.load("src/shared/data/Nouns")
 
 local WHO = { biped = "человек", beast = "кот", bird = "орёл", dragon = "дракон", serpent = "змея", blob = "слиз", machine = "машин", thing = "холодильник" }
-local LIVE = { "tail", "wing", "tip", "ear", "trunk", "ten", "fin", "rotor", "turret", "boom", "sting", "claw", "wheel" }
+local LIVE = { "tail", "wing", "tip", "ear", "trunk", "ten", "fin", "rotor", "turret", "boom", "sting", "claw", "wheel", "prop" }
 local function alive(name: string): boolean
 	if name:match("%d$") then
 		return true
@@ -100,7 +100,7 @@ return function(t)
 	end)
 
 	t.test("нравы из Looks известны лицу", function()
-		for _, n in Nouns do
+		for _, n in Rigs.all(Nouns) do
 			local mood = Rig.build(Rigs.fighter(Nouns, n.id)).mood
 			t.truthy(Anim.faces[mood], `{n.id}: {mood}`)
 		end

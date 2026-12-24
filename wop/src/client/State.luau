@@ -16,6 +16,7 @@ State.plots = {} :: { [number]: Types.Plot }
 State.mine = nil :: number?
 State.yard = nil :: Types.Yard?
 State.week = nil :: any -- { week, till, war = { [ai] = очки }, top = { { user, nick, points } }, last }
+State.endless = nil :: any -- доска бесконечной лестницы: { season, till, top = { { user, nick, points } } }
 State.night = nil :: any -- прилавок торговца: письмо offer/night
 State.stages = {} :: { [number]: Types.Stage }
 State.screen = "wait" -- wait, pick, base, page, write, fight

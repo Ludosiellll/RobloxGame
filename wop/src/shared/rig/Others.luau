@@ -1,6 +1,7 @@
 --!strict
 -- Предметы и шары на ножках, змеи, рыбы, осьминоги, насекомые, машины.
 local Build = require("./Build")
+local Heads = require("./Heads") :: any
 local Kit = require("../data/Kit") :: { [string]: any }
 local V = Vector3.new
 local rad = math.rad
@@ -70,7 +71,15 @@ function Others.thing(B: Build.Builder)
 		m = { eye = { x, y + 0.05 * s, z, s }, mouth = e.mouthat or { y - 0.01, z - 0.32 * s, s }, top = { 0, top, wide / 0.52 }, face = { y - 0.06, z, s * 1.05 }, ear = { wide * 0.96, 0, z } }
 		m.top[3] = math.clamp(m.top[3], 0.7, 1.3)
 	end
-	Build.face(B, "torso", m)
+	local h = look.headat
+	if h then -- голова на шее торчит из предмета: { высота, вперёд, наклон, длина шеи, размер }
+		Build.node(B, "neck", "torso", CFrame.new(0, h[1], h[2]) * CFrame.Angles(rad(h[3]), 0, 0))
+		Build.put(B, "neck", "nk_long", "s", { k = V(1, h[4] / 0.4 * 1.1, 1) })
+		Build.node(B, "head", "neck", CFrame.new(0, h[4], 0) * CFrame.Angles(-rad(h[3]), 0, 0), h[5])
+		Build.head(B, "head", look.head, look.headc or "s")
+	else
+		Build.face(B, "torso", m)
+	end
 	local arm = e.arm or { math.min(wide, 0.9) * 0.94, 0, if m.eye then m.eye[3] - 0.25 else 0.6 }
 	if look.limbs == "goo" then -- руки из того же, что и тело
 		for i, side in { "L", "R" } do
@@ -80,7 +89,7 @@ function Others.thing(B: Build.Builder)
 			Build.node(B, "hand" .. side, "fore" .. side, V(0, -0.26, 0))
 			Build.put(B, "arm" .. side, "fo_man", "a", { k = V(0.95, 0.85, 0.95) })
 			Build.put(B, "fore" .. side, "fo_man", "a", { k = V(0.85, 0.85, 0.85) })
-			Build.put(B, "hand" .. side, "ha_open", "a", { left = d < 0, k = 0.95 })
+			Build.put(B, "hand" .. side, "ha_open", look.handc or "a", { left = d < 0, k = 0.95 })
 		end
 		Build.hands(B, 0.9)
 	elseif look.limbs ~= false then
@@ -89,8 +98,17 @@ function Others.thing(B: Build.Builder)
 	if legs then
 		Build.boots(B, "hip", math.max(leg[1], 0.17), lift + 0.1, -(leg[2] or 0), 1)
 	end
+	for _, x in look.spin or {} do -- щётки: { деталь, x, y, z, масштаб }
+		Build.node(B, "rotor", "torso", V(x[2], x[3], x[4]))
+		Build.put(B, "rotor", x[1], "w", { k = x[5] })
+	end
+	local w = look.wingat
+	if w then
+		Build.wings(B, "torso", w[1], w[2], w[3], look.wings, w[4])
+	end
 	mounts(B, "torso", top, wide, front, back, 0.05)
-	B.R.height, B.R.width = lift + top, wide * 2
+	B.R.glide = look.legs == false and look.limbs == false or nil
+	B.R.height, B.R.width = lift + top + (if h then h[1] + h[4] + 0.9 * h[5] - top else 0), wide * 2
 end
 
 -- ==== змеи и улитки. Звено сетки смотрит назад (-Z); у поднятой части тела его ставим вверх животом вперёд.
@@ -134,11 +152,12 @@ function Others.serpent(B: Build.Builder)
 		Build.node(B, "head" .. tag, prev, CFrame.new(0, step, 0.04) * CFrame.Angles(rad(look.nod or 12), 0, 0), look.headk or 1.5)
 		Build.head(B, "head" .. tag, look.head or "hd_snake", "a")
 	end
-	if look.heads then
-		front("2", -0.2, -38, 0.84)
-		front("3", 0.2, 38, 0.84)
+	-- шей столько, сколько голов: первая — главная
+	local list = Heads.places(if look.heads == true and not B.f.heads then 3 else Heads.count(B))
+	for i = #list, 2, -1 do
+		front(tostring(i), list[i] * 0.2, list[i] * 38, 0.84)
 	end
-	front("", 0, 0, 1)
+	front("", list[1] * 0.2, list[1] * 38, 1)
 	mounts(B, "chest", 0.3, 0.24, 0.2, 0.2, 0)
 	Build.mount(B, "tail", "tail" .. n, V(0, 0, -0.3))
 	if B.R.mounts.back and look.backon then
@@ -296,8 +315,26 @@ function Others.machine(B: Build.Builder)
 	for _, x in look.onbody or {} do
 		Build.put(B, "torso", x[1], x[2], { at = CFrame.new(x[3] or 0, x[4] or 0, x[5] or 0) })
 	end
-	Build.face(B, "torso", e)
-	for _, w in e.wheels or {} do
+	local h = look.headat
+	if h then -- своя голова вместо кабины: { высота, вперёд, наклон, длина шеи, размер }
+		Build.node(B, "head", "torso", CFrame.new(0, h[1], h[2]), h[5])
+		Build.head(B, "head", look.head, "a")
+	else
+		Build.face(B, "torso", e)
+	end
+	if look.spider then -- корпус на паучьих лапах
+		for _, side in { "L", "R" } do
+			local d = if side == "R" then 1 else -1
+			for i = 1, 4 do
+				local z = 0.72 - (i - 1) * 0.46
+				local tag = side .. i
+				Build.leg(B, tag, "hip", V(d * 0.42, 0.06, z), 0.8, 1.06, 1, V(d * 1.25, 0.03, z * 1.5), true)
+				Build.put(B, "leg" .. tag, "bg_leg", "k", { k = V(1.7, 2, 1.7), mat = "metal" })
+				Build.put(B, "shin" .. tag, "bg_tip", "k", { k = V(1.7, 2.3, 1.7), mat = "metal" })
+			end
+		end
+	end
+	for _, w in if look.nowheels then {} else e.wheels or {} do
 		for _, d in { -1, 1 } do
 			if w[1] > 0 or d == 1 then
 				Build.node(B, "wheel", "hip", CFrame.new(d * w[1], w[3] + (w[4] - 1) * 0.25, -w[2]) * CFrame.Angles(0, if d < 0 then math.pi else 0, 0))

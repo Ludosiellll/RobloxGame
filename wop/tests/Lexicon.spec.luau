@@ -39,6 +39,45 @@ return function(t: any)
 		end
 	end)
 
+	t.test("промпты судьи: главное слово, вещь и признак поняты верно", function()
+		local function build(s: string): any
+			return Recipe.build(Recipe.new(s))
+		end
+		local bad = {}
+		-- тело, что обязано быть в наборе, чего быть не должно
+		for _, x in {
+			{ "steve with diamond sword", "шахтёр", "sword" }, { "cat with diamond sword", "кот", "sword" }, { "кот с алмазным мечом", "кот", "sword" }, { "cat with golden axe", "кот", "axe" }, { "knight with a big iron hammer", "рыцар", "hammer" },
+			{ "banana cat crying", "кот" }, { "gojo with infinite void", "маг", "shadow" }, { "lebron james", "баскетболист" }, { "леброн джеймс", "баскетболист" }, { "siren head", "монстр", "siren" }, { "сиреноголовый", "монстр", "siren" },
+			{ "among us impostor", "космонавт" }, { "амогус", "космонавт" }, { "dragon with 3 heads", "дракон" }, { "three headed dragon", "дракон" }, { "трёхголовый дракон", "дракон" }, { "двуглавый дракон", "дракон" }, { "three-headed snake", "змея" },
+			{ "динозавр с тремя головами и ракетами", "динозавр", "rockets" }, { "рыцарь с катаной", "рыцар", "sword" }, { "cat with a longsword", "кот", "sword" }, { "longsword", "меч" }, { "two headed dog", "собак" }, { "хомяк с лазером из глаз", "хомяк" }, { "dragun with sunglases", "дракон", "shades", "tophat" }, { "dragon with sunglasses", "дракон", "shades", "tophat" },
+			{ "шлёпа", "кот" }, { "большой шлёпа", "кот" }, { "голый землекоп", "крыс" }, { "naked mole rat", "крыс" }, { "nothing", "призрак" }, { "ничего", "призрак" }, { "пустота", "призрак" },
+		} :: { { string } } do
+			local f = build(x[1])
+			if f.id ~= x[2] or x[3] and not table.find(f.kit, x[3]) or x[4] and table.find(f.kit, x[4]) or f.count > 1 then
+				table.insert(bad, `{x[1]}: {f.id}, {f.count} шт., {table.concat(f.kit, " ")}`)
+			end
+			t.truthy(not Lexicon.parse(x[1]).unknown[1], `{x[1]}: не узнано {Lexicon.parse(x[1]).unknown[1]}`)
+		end
+		t.eq(table.concat(bad, "; "), "")
+		t.eq({ build("dragon with 3 heads").heads, build("two headed dog").heads, build("динозавр с тремя головами").heads, build("пятиглавый змей").heads, build("кот").heads }, { 3, 2, 3, 5 })
+		t.eq(build("banana cat crying").mood, "hurt")
+		t.eq(build("cat with diamond sword").mat, nil, "алмазный меч, а не алмазный кот")
+		t.eq(build("diamond cat").mat, "diamond")
+		t.eq(build("хомяк с лазером из глаз").moves.dodge.name, "лучи из глаз")
+		for _, s in { "динозавр с тремя головами и ракетами", "хомяк с лазером из глаз", "dragon with 3 heads" } do
+			for _, m in build(s).moves :: any do
+				t.truthy(m.name ~= "любовь", s)
+			end
+		end
+	end)
+
+	t.test("дописки судьи", function()
+		for s, want in { ["freeze enemy"] = "element ice", ["заморозь врага"] = "element ice", ["lava floor"] = "element fire", ["the floor is lava"] = "element fire", ["пол это лава"] = "element fire", ["invisible"] = "speed ", ["стань невидимым"] = "speed ", ["убей его"] = "strike ", ["kill him"] = "strike ", ["уничтожь врага"] = "strike ", ["холодильник"] = "help " } do
+			local p = Lexicon.patch(s)
+			t.eq(`{s}: {p.kind} {p.el or ""}`, `{s}: {want}`)
+		end
+	end)
+
 	t.test("любые знаки разбираются", function()
 		local r = 1
 		local set = { "a", "z", "о", "е", "ё", "п", "я", "щ", "7", " ", "-", "'", "🔥", "é", "中", "\u{200D}", "!", "ї", "к", "о", "т" }

@@ -3,6 +3,7 @@
 local fs = require("@lune/fs") :: any
 local luau = require("@lune/luau") :: any
 local roblox = require("@lune/roblox") :: any
+local Second = require("./Second") :: { any }
 local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Rigs%.?l?u?a?u?$", ""))
 local done: { [string]: any } = {}
 local extra: { [string]: any } = {} -- подмены для тестов: game, Instance…
@@ -38,9 +39,26 @@ end
 -- Боец из одной строки словаря: тест и просмотр не зависят от разбора слов. id может иметь вещи через плюс: «рыцар+sword».
 local SKIN = { "#f0c9a0", "#e0a070", "#a86b42", "#ffd9b8" }
 local HAIR = { "#3a2418", "#17181c", "#c98a3a", "#8a4a24", "#d9d2c4" }
+-- словарь и тела второй волны, которых в нём ещё нет
+local known: { [any]: { any } } = {}
+local function all(nouns: { any }): { any }
+	if not known[nouns] then
+		local list, seen = table.clone(nouns), {}
+		for _, n in nouns do
+			seen[n.id] = true
+		end
+		for _, n in Second do
+			if not seen[n.id] then
+				table.insert(list, n)
+			end
+		end
+		known[nouns] = list
+	end
+	return known[nouns]
+end
 local function fighter(nouns: { any }, id: string, mat: string?): any
 	local bits = id:split("+")
-	for i, n in nouns do
+	for i, n in all(nouns) do
 		if n.id == bits[1] then
 			local kit = table.clone(n.kit)
 			table.move(bits, 2, #bits, #kit + 1, kit)
@@ -56,4 +74,4 @@ local function fighter(nouns: { any }, id: string, mat: string?): any
 	error("нет в словаре: " .. id)
 end
 
-return { extra = extra, fighter = fighter, load = load, root = root, roblox = roblox }
+return { all = all, extra = extra, fighter = fighter, load = load, root = root, roblox = roblox }

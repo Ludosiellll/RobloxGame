@@ -31,6 +31,8 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 
 `F.who[1..2]`: `f` боец, `hp, max, meter (0…100), will (0…3), star, mood, el` стихия сейчас, `adv` перевес (−0,1…0,1; вместе с ним растёт урон одного и падает урон другого), `shield`, `glitch` ключ действующего сбоя, `stars` (три звезды), `at` и другие служебные поля.
 
+**Подсказка новичку:** `Fight.answer(F, who)` — какая кнопка бьёт видимый замах врага (`hit guard dodge`). nil: не стычка, замах скрыт, кнопка закрыта обучением, клетка или сбой не даёт так ответить. Учитывает «Маршрут перестроен», где кнопки поменялись. Чистая функция: звать сколько угодно после `Fight.beat`.
+
 `beat.tells[i]`: `{ order, will, star }`. `order == nil` — замах скрыт. Своему игроку свой замах показывать всегда: он в `F.tell[i]`.
 
 `F.why`: все причины, самая сильная первой: `{ text, who, v, kind }`. `text` — русская строка для `State.tr`, `v` — доля (0,1 = «+10 %»), `kind` — `link, el, mat, cond`. На оживлении две подписи: `Fight.signs(F)`. Причина для итога: `Fight.reason(F)` или `v.why` у события `win`; nil — причин не было, победили приказами.
@@ -51,10 +53,11 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 | `counter` | кто ответил | `move` (таблица приёма) | сразу за `block` |
 | `miss` | кто промахнулся | `why`: `dodge` обошли, `ghosting` прошёл сквозь | |
 | `draw` | 0 | `order` или `mute = true` | одинаковые приказы; стычка без приказов |
-| `hurt` | кого | `d, hp` (стало), `el, move` (вид), `big` (проиграл приказ), `jab`, `legend, own` (сам себя), `lava, patch, clone, shatter` | урон |
+| `hurt` | кого | `d, hp` (стало), `el, move` (вид), `big` (проиграл приказ), `jab`, `legend, own` (сам себя), `lava, patch, clone, shatter`, `burn` (догорает, приходит из `Fight.beat`) | урон |
 | `heal` | кого | `d` | |
 | `meter` | чья | `v` стало, `d` изменение | |
 | `status` | чей | `key, on, left?` | `shield`, `help` (подмога), `half` (двойник), `minusminus`, `ghosting` |
+| `effect` | на ком | `key`: стихия (`fire ice water electric nature metal dark light poison wind`) или вещь (`volley edge`), `by` чей приём, `el`, `text` подпись для `State.tr` | победный приём стихии оставил след или сработала вещь. Урон, лечение, шкала и щит от него идут своими событиями рядом |
 | `glitch` | чей, 0 общий | `key, good, call` или `off = true` | сбой начался или кончился (после четвёртой стычки) |
 | `fixed` | чей | `key` | нажали «Исправь!» |
 | `rewind` | 0 | `hp, meter, will` — пары новых значений | «Время назад» |
@@ -64,11 +67,11 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 | `ko` | кого | — | |
 | `win` | чья | `by`: `ko` или `time`, `why` причина или nil | |
 
-`patch.kind`: `shield, heal, strike, grow, speed, help, element, hat` (`hat` — не понял слово: шляпа и +6). `kit` — вещь, которая прирастает; `body` — id тела подмоги.
+`patch.kind`: `shield, heal, strike, grow, speed, help, element, hat` (`hat` — не понял слово: шляпа и +11). `kit` — вещь, которая прирастает; `body` — id тела подмоги.
 
 ## Приём (`f.moves.hit | guard | dodge`)
 
-`{ key, kind, el, name, en }`: у каждого приказа свой, от тела, вещи или слова. `name` — по-русски, перевод знает `Say`. `kind` — вид движения:
+`{ key, kind, el, name, en, item? }`: у каждого приказа свой, от тела, вещи (`item`) или слова. Слово-стихия переименовывает приёмы тела и меняет их `el`: «огненный выдох» → «ледяное дыхание», «когти» → «когти со льдом». `name` — по-русски, перевод знает `Say`. `kind` — вид движения:
 
 `melee slash slam kick bite charge shot throw beam cast swarm shield heal counter`
 
@@ -91,6 +94,8 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 | `element` | стихия, ключ `Numbers.elements` |
 | `char, mood` | характер (`angry, coward, sly…`) и лицо для `Puppet.mood`: `calm angry sly happy hurt scared sleepy dizzy shout` |
 | `place` | место рождения: `hell heaven space ocean jungle desert north city school kitchen dump future past dream game` или nil |
+| `heads` | сколько голов назвал игрок (2–5) или nil |
+| `gift` | польза вещи: `volley edge cover lift` или nil, правила — `FIGHT.md` |
 | `count` | 1; 2 и больше — «два кота», «армия уток»: рисуй помощников поменьше |
 | `unknown` | незнакомое слово: написать на груди. `guess = true` — не узнали само тело |
 | `star` | сильный приказ тела. В бою `F.who[i].star`: учитывает выбор за 2★ |

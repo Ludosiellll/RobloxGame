@@ -1,7 +1,7 @@
 --!strict
 -- Баланс боя в числах. Каждый бой считается настоящим ядром, играют боты.
 --   lune run tools/balance.luau <что> [сколько боёв] [часть] [частей]
--- что: all | body | answer | ai | glitch | jail | patch | mind | order | words | conds | time | speed | even
+-- что: all | body | answer | ai | glitch | jail | patch | mind | order | words | conds | time | speed | even | els | gear | ladder
 local process = require("@lune/process") :: any
 local Sim = require("./Sim")
 
@@ -51,6 +51,18 @@ local run: { [string]: () -> () } = {
 	end,
 	words = function()
 		table_("слово против того же бойца без него", Sim.words(n))
+	end,
+	ladder = function()
+		print("ступень   обычный  новичок  отвечает на замах")
+		for _, k in { 1, 3, 5, 7, 8, 10, 14, 18, 20, 24, 28, 32, 36, 40, 44, 48 } do
+			print(string.format("%7d   %5.0f %%  %5.0f %%  %5.0f %%", k, Sim.rung(n, k, 0.6) * 100, Sim.rung(n, k, 0.35) * 100, Sim.rung(n, k, "answer") * 100))
+		end
+	end,
+	els = function()
+		table_("слово-стихия против того же бойца без него", Sim.words(n, Sim.kinds("els")))
+	end,
+	gear = function()
+		table_("вещь против того же бойца без неё", Sim.words(n, Sim.kinds("gear")))
 	end,
 	conds = function()
 		table_("условие: кому лучше против обычного", Sim.conds(n))

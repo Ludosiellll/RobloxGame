@@ -147,6 +147,48 @@ return function(t: any)
 		k.clean(e)
 	end)
 
+	t.test("чек пришёл раньше, чем загрузилась запись: ждём её и выдаём", function()
+		local e = start()
+		e:join({ id = 5 })
+		t.eq(pay(e, 5, "tokens1", "old"), "PurchaseGranted")
+		t.eq(k.saved(e, 5).tokens, 1200)
+		t.eq(pay(e, 5, "tokens1", "old"), "PurchaseGranted")
+		t.eq(k.saved(e, 5).tokens, 1200)
+		-- запись так и не загрузилась: товар не выдан, Roblox спросит снова
+		local f = start({ storeFails = true })
+		f:join({ id = 5 })
+		local answer = "жду"
+		Stage.Engine.Scheduler.spawn(f.server, function()
+			answer = tostring(f.server:service("MarketplaceService").callbacks.ProcessReceipt({ PlayerId = 5, PurchaseId = "q", ProductId = 22 }))
+		end)
+		f:run(10)
+		t.truthy(answer:find("NotProcessedYet"), answer)
+		k.clean(e)
+	end)
+
+	t.test("Roblox молчал о пропусках: альбом и охрана целы, ответ пришёл — всё включилось", function()
+		local e = start({ owns = { [12] = true, [13] = true, [14] = true }, marketFails = true })
+		local album = {}
+		for i = 1, 60 do
+			album[i] = { p = `кот {i}`, n = 5, w = 1, ai = "gpd" }
+		end
+		local now = e:serverTime()
+		local away = 5 * 3600
+		k.put(e, 5, { v = 1, ai = "gpd", gen = 12, fights = 70, album = album, guards = { "кот 1", "кот 2", "кот 60" }, bankAt = now - away, seen = now - away, train = { from = now - away, till = now + 7200 } })
+		local c = k.enter(e, { id = 5 })
+		k.on(e, function(need: any)
+			need("Goals").fought(k.player(e, 5), { kind = "story", win = true, prompt = "волк" })
+		end)
+		k.act(c, "guard", 5)
+		t.eq({ #c.me.album, #c.me.guards, c.me.owns.album == true }, { 60, 3, false })
+		e.options.marketFails = false
+		e:run(60)
+		t.eq({ c.me.owns.album, c.me.owns.nightshift, c.me.looks.base }, { true, true, "gold" })
+		t.eq(c.me.gen, 13) -- пять часов без игрока пошли вдвое быстрее
+		t.near(c.me.base.bank, 5 * 60 * Economy.rate(Economy.desk), 10)
+		k.clean(e)
+	end)
+
 	t.test("чек без записи не подтверждаем; запись ожила — подтвердили, товар один", function()
 		local e = start()
 		local c = k.enter(e, { id = 5 })
@@ -328,19 +370,17 @@ return function(t: any)
 		k.clean(e)
 	end)
 
-	t.test("нейросеть подсказывает слово, незнакомые попадают в журнал", function()
-		local e = start({ generator = function()
-			return "zombie"
-		end })
+	t.test("незнакомые слова попадают в журнал", function()
+		local e = start({})
 		k.enter(e, { id = 5 })
-		local out: any = nil
 		Stage.Engine.Scheduler.spawn(e.server, function()
-			out = e.server:require(e.server:service("ServerScriptService").proxy.Server.Filter, nil).hint("blorbo")
+			local proxy = e.server:service("ServerScriptService").proxy.Server
+			local seat = e.server:require(proxy.Seat, nil).user(5)
+			e.server:require(proxy.Filter, nil)(seat.player, "blorbo cat")
 		end)
-		e:run(2)
-		t.eq(out, "зомби")
-		e:run(125)
+		e:run(127)
 		t.eq(e.sorted.WoP_unknown, { blorbo = 1 })
 		k.clean(e)
 	end)
+
 end

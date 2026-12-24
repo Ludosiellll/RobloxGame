@@ -2,8 +2,10 @@
 -- Записи бойцов живых игроков: с ними дерутся, когда рядом никого нет. Всегда помечены как запись.
 -- Свежие лежат в MemoryStore (все серверы видят), последний боец каждого игрока — в DataStore, для приглашений по ссылке. Нет хранилищ — хватает этого сервера.
 local MemoryStoreService = game:GetService("MemoryStoreService")
-local TextService = game:GetService("TextService")
 
+local Public = require("@game/ReplicatedStorage/Shared/core/Public")
+
+local Filter = require("./Filter")
 local Seat = require("./Seat")
 local Store = require("./Store")
 
@@ -11,7 +13,8 @@ type Ghost = { u: number, nick: string, ai: string, ps: { string }, lang: string
 export type Who = { nick: string, ai: string, user: number, ghost: boolean, prompts: { string }, skill: number }
 
 local Ghosts = {}
-local MOST, LIFE, REFRESH, SLOW = 80, 3 * 86400, 60, 120
+Ghosts.KEYS = 150 -- ключей в MemoryStore всегда столько: новый боец пишется поверх старого, и квота не зависит от числа игроков
+local MOST, LIFE, REFRESH, SLOW = 80, 3600, 60, 120
 local pool: { Ghost } = {}
 local last: { [number]: Ghost } = {}
 local wrote: { [number]: number } = {} -- когда писали в DataStore
@@ -35,17 +38,14 @@ local function add(g: Ghost)
 	table.remove(pool, MOST + 1)
 end
 
--- Чужие слова проверяем ещё раз под того, кто их увидит.
-local function clean(player: Player, g: Ghost): boolean
-	for _, text in g.ps do
-		local ok, out = pcall(function()
-			return (TextService:FilterStringAsync(text, player.UserId, Enum.TextFilterContext.PublicChat) :: TextFilterResult):GetNonChatStringForBroadcastAsync()
-		end)
-		if not ok or out ~= text then
-			return false
-		end
+-- Чужие слова перед показом проверяем ещё раз; что не прошло, становится карточкой.
+local function clean(player: Player, g: Ghost): Ghost
+	local out = table.clone(g)
+	out.ps = {}
+	for i, text in g.ps do
+		out.ps[i] = Filter.stored(player, text)
 	end
-	return true
+	return out
 end
 local function who(g: Ghost): Who
 	return { nick = g.nick, ai = g.ai, user = g.u, ghost = true, prompts = g.ps, skill = 0.35 }
@@ -58,10 +58,14 @@ function Ghosts.save(player: Player, side: any)
 		return
 	end
 	local ps = {}
-	for _, text in side.texts do
-		if not table.find(ps, text) and #ps < 3 then
+	for _, full in side.texts do
+		local text = Public.text(full) -- храним только то, что можно показать
+		if #Public.words(text) > 0 and not table.find(ps, text) and #ps < 3 then
 			table.insert(ps, text)
 		end
+	end
+	if #ps == 0 then
+		return
 	end
 	local id = player.UserId
 	local g: Ghost = { u = id, nick = Seat.nick(player), ai = side.ai, ps = ps, lang = seat.lang }
@@ -85,8 +89,8 @@ function Ghosts.pick(player: Player, test: ((prompt: string) -> boolean)?): Who?
 		return a.k > b.k
 	end)
 	for i = 1, math.min(3, #list) do
-		local g = list[i].g
-		if clean(player, g) then
+		local g = clean(player, list[i].g)
+		if not test or test(g.ps[1]) then
 			table.insert(seen, 1, g.u)
 			table.remove(seen, 6)
 			return who(g)
@@ -99,18 +103,18 @@ end
 function Ghosts.of(player: Player, id: number): Who?
 	local g = last[id]
 	if not g then
-		local store = Store.open("WoP_ghosts")
+		local store = Store.open("prompts_ghosts")
 		local ok, raw = pcall(function()
 			return if store then (store:GetAsync(`u{id}`)) else nil
 		end)
 		g = if ok then valid(raw) :: any else nil
 	end
-	return if g and clean(player, g) then who(g) else nil
+	return if g then who(clean(player, g)) else nil
 end
 
 local function map(): MemoryStoreSortedMap?
 	local ok, m = pcall(function()
-		return MemoryStoreService:GetSortedMap("WoP_ghosts")
+		return MemoryStoreService:GetSortedMap("prompts_ghosts")
 	end)
 	return if ok then m else nil
 end
@@ -122,13 +126,13 @@ function Ghosts.step(now: number)
 		local g = last[id]
 		if m then
 			pcall(function()
-				(m :: MemoryStoreSortedMap):SetAsync(tostring(id), g, LIFE, now)
+				(m :: MemoryStoreSortedMap):SetAsync(`g{id % Ghosts.KEYS}`, g, LIFE, now)
 			end)
 		end
 		waiting[id] = nil
 		if now - (wrote[id] or 0) > SLOW then
 			wrote[id] = now
-			local store = Store.open("WoP_ghosts")
+			local store = Store.open("prompts_ghosts")
 			if store then
 				pcall(function()
 					store:SetAsync(`u{id}`, g)

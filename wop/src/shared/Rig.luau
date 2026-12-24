@@ -20,12 +20,21 @@ local FAMILY: { [string]: (Build.Builder) -> () } = {
 	beast = Animals.beast, bird = Animals.bird, dragon = Animals.dragon,
 }
 local rad = math.rad
+local NOLEGS: { [string]: string } = { slouch = "hang", sneak = "shrink" }
 
-function Rig.build(f: Look): Rig
+-- near — чертёж соседа: лицо и стойка будут другими
+function Rig.build(f: Look, near: Rig?): Rig
 	local family = if FAMILY[f.plan] then f.plan else "blob"
-	local B = Build.new(f, family)
+	local B = Build.new(f, family, near)
 	FAMILY[family](B)
-	return Build.finish(B)
+	local R = Build.finish(B)
+	if #R.legs == 0 then -- без ног не присесть
+		R.stance = NOLEGS[R.stance] or R.stance
+		if near and near.stance == R.stance then
+			R.stance = if R.stance == "hang" then "stately" else "hang"
+		end
+	end
+	return R
 end
 
 -- Места узлов без движения.

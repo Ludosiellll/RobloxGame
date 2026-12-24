@@ -7,19 +7,22 @@ local Ladder = require("@game/ReplicatedStorage/Shared/data/Story")
 local Actions = require("./Actions")
 local Bout = require("./Bout")
 local Capture = require("./Capture")
+local Filter = require("./Filter")
 local Ghosts = require("./Ghosts")
 local Match = require("./Match")
 local Moves = require("./Moves")
 local Night = require("./Night")
 local Seat = require("./Seat")
 local Store = require("./Store")
+local Travel = require("./Travel")
 
 local Queue = {}
-Queue.GEN = 3
+Queue.GEN = 2
 local ASK = 20 -- секунд на ответ вызову
-local line: { { player: Player, at: number } } = {}
+local line: { { player: Player, at: number, hold: number? } } = {} -- hold: к нему едут, ждём до этого времени
 local asked: { [Player]: { [Player]: number } } = {} -- кого зовут → кто → до какого времени
 local links: { [Player]: number } = {}
+local guests: { [Player]: number } = {} -- приехал с другого сервера → к кому
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -28,6 +31,7 @@ local function out(player: Player)
 	for i, x in line do
 		if x.player == player then
 			table.remove(line, i)
+			task.spawn(Travel.drop, player.UserId)
 			local seat = Seat.of(player)
 			if seat and seat.busy == "queue" then
 				Seat.busy(player, nil)
@@ -94,8 +98,12 @@ function Queue.enter(player: Player)
 		Seat.toast(player, "Бой с людьми откроется на поколении {n}.", { n = Queue.GEN })
 		return
 	end
-	table.insert(line, { player = player, at = now() })
+	local at = now()
+	table.insert(line, { player = player, at = at })
 	Seat.busy(player, "queue")
+	if #line == 1 then
+		task.spawn(Travel.post, player, at)
+	end
 end
 
 -- Приглашение: боец друга ждёт. true — бой начался.
@@ -128,6 +136,10 @@ local function challenge(c: Actions.Ctx, id: any)
 		return
 	elseif not foe.ready or not p.ai or foe.busy and foe.busy ~= "queue" then
 		Seat.toast(c.player, "{nick} сейчас занят. Позови чуть позже.", { nick = Seat.nick(foe.player) })
+		return
+	end
+	if c.p.fights == 0 or p.fights == 0 then -- первый бой у каждого свой: там учат кнопкам
+		Seat.toast(c.player, if c.p.fights == 0 then "Сначала проведи первый бой на базе." else "{nick} ещё не провёл первый бой.", { nick = Seat.nick(foe.player) })
 		return
 	end
 	local mine = asked[c.player]
@@ -167,9 +179,15 @@ local function revenge(c: Actions.Ctx)
 	if not g or c.seat.busy or g.till <= now() then
 		return
 	end
+	Seat.busy(c.player, "revenge")
+	local foe = Filter.stored(c.player, g.foe) -- ждёт фильтр
+	if Seat.of(c.player) ~= c.seat then
+		return
+	end
+	Seat.busy(c.player, nil)
 	Match.begin({
 		kind = "revenge", best = 1, jail = Night.shared({ c.player }), teach = Queue.teach({ c.player }),
-		sides = { Queue.me(c.player), { nick = g.nick, ai = g.ai, user = c.p.more.grudgeUser, ghost = true, prompts = { g.foe }, skill = Queue.skill(level(c.player)) } },
+		sides = { Queue.me(c.player), { nick = g.nick, ai = g.ai, user = c.p.more.grudgeUser, ghost = true, prompts = { foe }, skill = Queue.skill(level(c.player)) } },
 		over = function(_, _, won)
 			if won then
 				Capture.back(c.player)
@@ -210,6 +228,11 @@ function Queue.join(player: Player)
 	local ok, data = pcall(function()
 		return player:GetJoinData()
 	end)
+	local bag: any = if ok and type(data) == "table" then data.TeleportData else nil -- подделать можно, но дальше это лишь «к кому из ждущих»
+	local from = if type(bag) == "table" then bag.duel else nil
+	if type(from) == "number" and Config.travel then
+		guests[player] = from
+	end
 	local text = if ok and type(data) == "table" then data.LaunchData else nil
 	local id = if type(text) == "string" then tonumber((text :: string):match("^duel=(%d+)$")) else nil
 	if id and id ~= player.UserId then
@@ -218,7 +241,7 @@ function Queue.join(player: Player)
 end
 function Queue.leave(player: Player)
 	out(player)
-	asked[player], links[player] = nil, nil
+	asked[player], links[player], guests[player] = nil, nil, nil
 	for _, list in asked do
 		list[player] = nil
 	end
@@ -231,6 +254,18 @@ function Queue.step(t: number)
 			task.spawn(Queue.invited, player)
 		end
 	end
+	for player, id in guests do -- приехал к тому, кто ждёт; уже не ждёт — в общую очередь
+		local seat, host = Seat.of(player), Seat.user(id)
+		if seat and seat.ready then
+			guests[player] = nil
+			if not seat.busy and host and host.busy == "queue" then
+				out(host.player)
+				Queue.duel(host.player, player, nil, "duel")
+			else
+				Queue.enter(player)
+			end
+		end
+	end
 	for i = #line, 1, -1 do -- ушёл или занялся другим
 		local seat = Seat.of(line[i].player)
 		if not seat or seat.busy ~= "queue" then
@@ -239,14 +274,24 @@ function Queue.step(t: number)
 	end
 	while #line >= 2 do
 		local a, b = table.remove(line, 1) :: any, table.remove(line, 1) :: any
+		task.spawn(Travel.drop, a.player.UserId)
 		Queue.duel(a.player, b.player, nil, "duel")
 	end
 	local one = line[1]
-	if one and t - one.at >= Config.queue then
+	if one and t - one.at >= Config.queue and (one.hold or 0) < t then
+		if Travel.on() and not one.hold then
+			local how = Travel.seek(one.player, one.at)
+			if how == "gone" or line[1] ~= one then
+				return
+			elseif how == "hold" then
+				one.hold = now() + Travel.HOLD
+				return
+			end
+		end
 		local ghost = Ghosts.pick(one.player) -- ждёт фильтр: за это время мог прийти живой или уйти сам игрок
 		local seat = Seat.of(one.player)
 		if seat and seat.busy == "queue" and line[1] == one and #line == 1 then
-			table.remove(line, 1)
+			out(one.player)
 			Queue.duel(one.player, nil, ghost :: any, "duel")
 		end
 	end

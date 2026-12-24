@@ -56,7 +56,25 @@ return function(t: any)
 		e:run(0.3)
 		press(c, "send")
 
-		wait(e, c, 120, "Поставь первый компьютер")
+		-- бой мог и проиграться: тогда подсказка ведёт заработать, а не к железу, на которое не хватает
+		for _ = 1, 4 do
+			t.truthy(e:run(150, function(): boolean
+				local goal = text(c, "Goal")
+				return goal == "Поставь первый компьютер" or goal == "Заработай на компьютер"
+			end), `после боя на записке «{text(c, "Goal")}»`)
+			if text(c, "Goal") == "Поставь первый компьютер" then
+				break
+			end
+			press(c, "story")
+			t.truthy(e:run(14, function(): boolean
+				return Stage.button(c, "prompt") ~= nil
+			end), "поле ещё раз")
+			c:type(Stage.button(c, "prompt"), "огненный дракон")
+			e:run(0.3)
+			press(c, "send")
+			e:run(2)
+		end
+		wait(e, c, 3, "Поставь первый компьютер")
 		t.eq(hints(c), 1)
 		t.eq(Stage.button(c, "queue"), nil, "бой с людьми ещё закрыт")
 		t.eq(Stage.button(c, "train"), nil, "обучать пока не на чем")

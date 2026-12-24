@@ -15,8 +15,8 @@
 ## Rig
 
 ```lua
-Rig.build(f): Rig
--- Rig = { f, family, nodes, index, pieces, mounts, height, width, mouths }
+Rig.build(f, сосед?): Rig                    -- сосед: чертёж того, кто стоит рядом; лицо и стойка не повторят его
+-- Rig = { f, family, nodes, index, pieces, mounts, height, width, mouths, mood, stance, glide }
 -- Node = { name, p, at: CFrame, k }          p — номер родителя, 0 у корня
 -- Piece = { node, part, cf, size, color, mat, refl, trans, tag }   part — имя в Kit; cf и size уже для роста ×1
 -- mounts[имя] = { node, cf, k }
@@ -55,7 +55,7 @@ Puppet.play(P, "slam", { speed = 1, fade = 0.12, hold = false })  -- возвр�
 Puppet.step(P, at, dt)                       -- at: ступни и поворот; ставит детали в очередь
 Puppet.flush()                               -- один раз за кадр после всех step: один BulkMoveTo на всех
 Puppet.look(P, точка?)                       -- голова и глаза на врага, nil — прямо
-Puppet.mood(P, "angry")                      -- calm angry sly happy hurt scared sleepy dizzy dead shout
+Puppet.mood(P, "angry")                      -- любой нрав из раздела «Лицо, стойка, головы» и calm hurt dizzy dead shout
 Puppet.move(P, скорость)                     -- 0 стоит, до 1 шагает, выше 1 бежит: сам смешивает idle, walk, run
 Puppet.at(P, "hand"): CFrame                 -- где сейчас точка крепления или узел
 Puppet.flash(P, Color3?)  Puppet.shake(P, сила)  Puppet.squash(P, сила)  Puppet.scale(P, k)
@@ -80,7 +80,7 @@ Anim.strike(kind): string                    -- melee shot beam slam swarm shiel
 
 | Группа | Клипы |
 | --- | --- |
-| стоит и ходит | `idle walk run` |
+| стоит и ходит | `idle walk run`, стойки `idle_box …` |
 | замах (держится до приказа) | `tell_hit tell_guard tell_dodge` |
 | удары | `jab slash slam kick bite charge shoot beam cast throw summon` |
 | ответы | `guard dodge` |
@@ -103,7 +103,23 @@ Materials.keys: { string }    -- железо → iron, шоколадный →
 
 Огонь, неон, электричество и космос (`Neon`) не заливают тело: у него свои цвета с лёгким оттенком, светятся третий цвет и глаза, а если третьего цвета на теле нет — кулаки, ступни, колёса, хвост. Всё это в `rig/Paint`.
 
-`rig.mood` — лицо покоя. У каждого слова свой нрав (`REST` в `data/Looks`): `sly smug proud brave joy kind stern glum bored goofy angry`. Настроение из слова игрока сильнее; злость приходит вместе с замахом.
+## Лицо, стойка, головы
+
+Всё решает `data/Looks` при сборке, поэтому у двух клиентов боец один и тот же.
+
+`rig.mood` — лицо покоя, 15 нравов: `angry sly goofy sleepy scared proud mad kind` и `smug joy stern brave glum bored happy`. Порядок: характер из слов игрока (`f.char` с `f.mood`), строка тела (`rest`), таблица `REST` по `id`, хеш имени. Нрав лепит лицо: `Looks.faces` задаёт сетку глаз, их размер, брови и свой рот; `FACES` в `Anim` — веки, наклон бровей, челюсть. Пасть с челюстью вместо рта двигает челюсть, у глупых из неё висит язык.
+
+`rig.stance` — как боец стоит без дела: `box boast slouch stately bounce sneak flail shrink hang`, свои у балерины (`ballet`) и скейтера (`skate`). Порядок тот же: таблица `STAND`, нрав, хеш. Клипы зовутся `idle_box` и дальше; у кого такого нет (машины, змеи, рыбы), играет `idle`. `Anim.stance(family, stance)` отдаёт имя клипа, `Puppet` включает его сам.
+
+Соседи: `Puppet.new` помнит, кто последним появился в той же папке, и передаёт его чертёж в `Rig.build`. Два бойца рядом не получат одно лицо или одну стойку. Характер, который назвал игрок, сосед не меняет.
+
+`f.heads` — сколько голов, от 1 до 5. Работает у всех семейств: у двуногих и зверей раздваиваются шеи, у предметов, машин и шаров из корпуса растут маленькие копии. Головы двигаются вместе, узлы у них с одинаковыми именами, `index` ведёт к первой. Если столько голов не влезает в вес, ставится меньше, но не меньше двух. В строке вида можно написать `heads = 3` (так сделаны цербер и трёхголовый дракон). Копии берут лёгкие сетки `имя_x`.
+
+`f.eyes = 1` — циклоп, один глаз посередине; `3` — третий глаз во лбу.
+
+`rig.glide` — боец едет, а не шагает (скейт, робот-пылесос, король-слизь): в движении остаётся его стойка.
+
+Предел: деталь тела до 2500 треугольников, голова до 3700, предмет до 5000, вещь до 1500, боец до 36 000 и до 90 деталей.
 
 ## Откуда берётся вид
 
@@ -115,8 +131,9 @@ Materials.keys: { string }    -- железо → iron, шоколадный →
 
 Из `wop/models` (`$P` — питон с Blender):
 
-- `$P bodies.py имя 'маска*'` — лепит детали из `faces, people, heads, animals, wings, soft, cars` в `kit/`. Глина — `clay.py`.
+- `$P bodies.py имя 'маска*'` — лепит детали из `faces, people, heads, animals, wings, soft, cars, second` в `kit/`. Глина — `clay.py`.
+- `$P lite.py` — после лепки голов: облегчает их сетки в `имя_x` для второй и третьей головы.
 - `python3 publish_kit.py write` — пересобрать `Kit.luau` без сети; без `write` — загрузить новое и изменённое в Roblox.
-- `lune run tools/figure.luau выход.json 'id+вещь|клип|сек|настроение|материал|сбой' …` считает настоящую позу игры, `$P figure.py выход.json кадр.png столбцов поворот шаг ширина` её рисует.
+- `lune run tools/figure.luau выход.json 'id+вещь|клип|сек|настроение|материал|сбой' …` считает настоящую позу игры (сбой `heads3` — три головы, клип `idle` — со стойкой бойца), `$P figure.py выход.json кадр.png столбцов поворот шаг ширина` её рисует.
 - `python3 tools/kit_model.py --check` — `Kit.luau` → `assets/Kit.rbxmx`, папка `Kit` для `ReplicatedStorage`.
 - `tools/tests.sh Rig.spec`, `tools/tests.sh Anim.spec`.

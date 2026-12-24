@@ -14,14 +14,20 @@ return {
 	late = 1.5, lateFrom = 6, last = 8, -- множитель урона с шестой стычки, последняя стычка
 	legend = { win = 12, draw = 16, lose = 8, scene = 2.5, again = 1.2 },
 	plus = 3, plusCost = 3, -- вещь, материал и приём: прибавка к одному приказу и её цена в здоровье
+	-- след победного приёма стихии: v — сила, cost — на сколько процентов слабее урон за каждый такой приём бойца. Порядок действия — core/Effect
+	effect = {
+		fire = { v = 3, cost = 2.1 }, ice = { v = 0.5, cost = 2.4 }, water = { v = 14, cost = 0.8 }, electric = { v = 0.8, cost = 1.2 }, nature = { v = 0.5, cost = 1.2 },
+		metal = { v = 3, cost = 1.8 }, dark = { v = 2, cost = 1.8 }, light = { v = 4, cost = 1.5 }, poison = { v = 2, cost = 1.9 }, wind = { v = 14, cost = 1.1 },
+	} :: { [string]: { v: number, cost: number } },
+	gift = { volley = 3, edge = 4, cover = 4, lift = 12 }, giftCost = { volley = 4.5, edge = 4.5, cover = 4.5, lift = 3 } :: Table, -- польза вещи в руках и её цена: проценты урона
 	why = { link = 0.09, loose = 0.06, el = 0.06, mat = 0.04, cond = 0.04, cap = 0.1, more = 0.2 },
 	guess = 0.95, guessGlitch = 0.1, -- тело не узнали
 	fresh = 20, short = 10, -- шкала на старте: новое тело, промпт до трёх слов
 	glitch = { base = 0.3, low = 0.15, high = 0.45, bad = 0.6, common = 0.1 },
 	fix = 10, luck = 10, -- шкала: «Исправь!» и сопернику за чужой счастливый сбой
-	patch = { shield = 10, heal = 12, strike = 11, grow = 1.2, speed = 1.8, rush = 35, help = 0.5, element = 8, hat = 9, again = 0.7 },
+	patch = { shield = 10, heal = 12, strike = 10, grow = 1.2, speed = 2, rush = 45, help = 0.5, element = 8, hat = 11, again = 0.7 },
 	ai = { gpdWin = 1.04, gpdGlitch = 0.06, clawJail = 0.05, deepSlow = 0.5, deepFast = 1.3, gemHp = 4, gemHalf = 0.8, grokGood = 0.6, grokGlitch = 0.06 },
-	bot = { cool = 3, wild = 15, sharp = 0.8, trust = 0.92 }, -- насколько метко выбирают обычный бот и новичок; сильный: точность и доверие к своей догадке
+	bot = { cool = 3, wild = 15, sharp = 0.8, trust = 0.92, trick = 0.24 }, -- trick: как часто обычный бот нарочно обманывает замахом; насколько метко выбирают обычный бот и новичок; сильный: точность и доверие к своей догадке
 	time = { clash = 4, open = 1.2, close = 3, slow = 2.5, glitch = 2, patch = 6, over = 3 }, -- slow: окно приказа у новичка
 	elements = {
 		normal = { "обычный", "#f3e9d6", "plain" }, fire = { "огонь", "#ff6a2b", "fire" }, water = { "вода", "#2f9bff", "water" }, ice = { "лёд", "#a5e8ff", "ice" },

@@ -20,7 +20,11 @@ local Store = require("./Store")
 type Pair = { a: Match.Who, b: Match.Who, live: Match.Live?, win: number? }
 local Tour = {}
 Tour.GEN, Tour.SIGN, Tour.SEATS, Tour.NEED, Tour.WRITE = 4, 40, 8, 2, 14
-Tour.CUPS = { 25, 12, 5 } -- победителю, второму, полуфиналистам
+local CUPS = { 25, 12, 5 } -- победителю, второму, полуфиналистам
+-- Награда за место. В субботний кубок втрое, победителю — облик. Чистая функция.
+function Tour.prize(place: number, cup: boolean): { cups: number, shadow: number, look: string? }
+	return { cups = CUPS[place] * (if cup then 3 else 1), shadow = if place == 1 then (if cup then 5 else 2) else 0, look = if cup and place == 1 then "cup" else nil }
+end
 Tour.view = nil :: any
 Tour.touch = function() end -- ставит Yard
 local signed: { Player } = {}
@@ -188,24 +192,29 @@ local function round(rule: Tours.Rule, list: { Match.Who }, till: number): { Mat
 	return out
 end
 
-local function crown(player: Player?, place: number)
+local function crown(player: Player?, place: number, cup: boolean)
 	local p = if player then Store.get(player) else nil
 	if player and p and not gone[player] then
-		local n = Tour.CUPS[place]
-		p.cups += n
-		if place == 1 then
-			p.shadow += 2
+		local x = Tour.prize(place, cup)
+		p.cups += x.cups
+		p.shadow += x.shadow
+		if x.look then
+			p.got[x.look] = true
 		end
 		Goals.count(player, "tour")
 		Seat.me(player)
-		Seat.tell(player, "reward", { kind = "tour", place = place, cups = n, shadow = if place == 1 then 2 else 0 })
+		Seat.tell(player, "reward", { kind = "tour", place = place, cups = x.cups, shadow = x.shadow, look = x.look, cup = cup })
 	end
 end
 
 function Tour.run(c: Cycle.Now)
 	local rule = Tours.rules[c.rule]
 	signed, gone = {}, {}
-	local v: any = { rule = rule.name, key = rule.key, text = rule.text, state = "sign", till = now() + Tour.SIGN, round = 0, pairs = {}, need = Tour.NEED, names = {} }
+	local cup = Cycle.cup(now()).on
+	local v: any = { rule = rule.name, key = rule.key, text = rule.text, state = "sign", till = now() + Tour.SIGN, round = 0, pairs = {}, need = Tour.NEED, names = {}, cup = cup }
+	if cup then
+		Seat.shout("Субботний кубок открыт! Он один на неделю, победителю — особый облик.")
+	end
 	Tour.view = v
 	Tour.touch()
 	sleep(v.till, function()
@@ -242,16 +251,20 @@ function Tour.run(c: Cycle.Now)
 		v.state, v.champ, v.till = "done", champ.nick, now() + 8
 		for _, w in semi do
 			if not table.find(last, w) then
-				crown(w.player, 3)
+				crown(w.player, 3, cup)
 			end
 		end
 		for _, w in last do
-			crown(w.player, if w == champ then 1 else 2)
+			crown(w.player, if w == champ then 1 else 2, cup)
 		end
 		if champ.player and not gone[champ.player] then
 			Seat.busy(champ.player, nil)
 		end
-		Seat.shout("{nick} выиграл турнир Двора!", { nick = champ.nick })
+		if cup then
+			Seat.shout("{nick} берёт Субботний кубок!", { nick = champ.nick })
+		else
+			Seat.shout("{nick} выиграл турнир Двора!", { nick = champ.nick })
+		end
 		Tour.touch()
 		sleep(v.till)
 	end

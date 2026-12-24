@@ -53,7 +53,7 @@ end
 
 function Pool.start()
 	local k = if Pool.small then 1 else 2
-	local stock: { [string]: number } = { box = 70 * k, ball = 60 * k, cyl = 16, wedge = 26 * k, ring = 5 }
+	local stock: { [string]: number } = { box = 70 * k, ball = 60 * k, cyl = 32, wedge = 26 * k, ring = 5 }
 	for shape, n in stock do
 		for _ = 1, n do
 			table.insert(free[shape], new(shape :: any))

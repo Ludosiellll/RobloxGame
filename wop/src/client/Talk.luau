@@ -28,21 +28,6 @@ function Talk.about(kind: string, word: string?)
 	end
 end
 
--- Строки по ширине, чтобы пузырь был ровно по тексту.
-local function wrap(text: string, w: number): (number, number)
-	local lines, widest, line = 1, 0, ""
-	for _, word in text:split(" ") do
-		local try = if line == "" then word else line .. " " .. word
-		if line ~= "" and Ui.measure(try, 15, "mono") > w then
-			lines += 1
-			line = word
-		else
-			line = try
-		end
-		widest = math.max(widest, Ui.measure(line, 15, "mono"))
-	end
-	return lines, math.min(w, widest)
-end
 local function hush()
 	if bubble then
 		bubble.frame:Destroy()
@@ -64,7 +49,7 @@ local function follow()
 	if p.Z < 0 then
 		px, py = W / 2, 0
 	end
-	local x = math.clamp(px - b.w / 2, 12, math.max(12, W - 244 - b.w))
+	local x = math.clamp(px - b.w / 2, 12, math.max(12, W - 276 - b.w))
 	local y = math.clamp(py - b.h - 8, 64, math.max(64, H - 170 - b.h))
 	b.frame.Position = UDim2.fromOffset(x, y)
 	b.tail.Position = UDim2.fromOffset(math.clamp(px - x, 16, b.w - 16) - 6, b.h - 6)
@@ -76,13 +61,13 @@ local function say(kind: string, word: string?, at: CFrame)
 	local line = Lines.pick(me.ai, kind, me.gen, math.random(), last)
 	last = line
 	local text = tr(line, { w = word or "" })
-	local lines, w = wrap(text, 250)
-	local W, H = w + 26, lines * 19 + 16
+	local lines, w = Ui.lines(text, 20, "mono", 330)
+	local W, H = w + 30, lines * 24 + 16
 	local root = Ui.layer("Voice", 4)
 	local f = Ui.frame(root, 0, 0, W, H, C.label, 5, { Name = "Bubble" })
 	local tail = Ui.frame(f, W / 2 - 6, H - 6, 12, 12, C.label, 1, { Rotation = 45, Name = "Tail" })
 	Ui.frame(f, 0, 0, 5, H, State.color(), 3)
-	local l = Ui.text(f, 15, 0, w + 6, H, text, 15, C.ink, "mono", { TextWrapped = true, Name = "Line", MaxVisibleGraphemes = 0 })
+	local l = Ui.text(f, 16, 0, w + 6, H, text, 20, C.ink, "mono", { TextWrapped = true, Name = "Line", MaxVisibleGraphemes = 0 })
 	bubble = { frame = f, tail = tail, label = l, at = at, w = W, h = H, t = 0, n = utf8.len(text) or #text, life = 2.6 + #text * 0.028 }
 	follow()
 	Talk.kind = kind

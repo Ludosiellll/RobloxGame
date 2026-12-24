@@ -1,9 +1,10 @@
 --!strict
--- Экран базы: токены и железо снизу слева, поколение сверху, записка на скотче, две кнопки.
+-- Экран базы: токены снизу слева, поколение сверху, лавка и меню справа, записка на скотче, кнопки боя. Чисел не больше трёх.
 local UserInputService = game:GetService("UserInputService")
 
 local Gain = require("./Gain")
 local Guide = require("./Guide")
+local Places = require("@game/ReplicatedStorage/Shared/Places")
 local State = require("./State")
 local Ui = require("./Ui")
 
@@ -24,63 +25,68 @@ local function press(name: string, ...: any): () -> ()
 	end
 end
 
-local function meter(f: Frame, x: number, w: number, icon: string, text: string, k: number, bad: boolean)
-	local color = if bad then C.bad else State.color()
-	Ui.icon(f, x, 52, 17, icon, if bad then C.bad else C.dim)
-	Ui.text(f, x + 21, 48, w - 22, 25, text, 15, if bad then C.bad else C.text, "bold", { Name = icon })
-	local set = Ui.bar(f, x, 76, w - 8, 4, color)
-	set(k)
+-- Свободное место под питание или охлаждение: туда и ведёт предупреждение.
+local function room(kind: string): string?
+	for _, id in Places.slots(State.me.base.floors) do
+		if (Places.parse(id) :: any).kind == kind and not State.me.base.slots[id] then
+			return id
+		end
+	end
+	return nil
 end
 
-local function bench(H: number)
-	-- снизу слева: деньги и три числа базы
+local function bench(H: number): number
+	-- снизу слева: токены. Копилка и беда с базой — кнопками над ними, без чисел
 	local me = State.me
 	local b = me.base
-	local f = Ui.plate(home, 12, H - 96, 212, 88)
+	local w = math.max(136, 50 + Ui.measure(Ui.num(me.tokens), 30, "black") + 14)
+	local f = Ui.plate(home, 12, H - 70, w, 58)
 	f.Name = "Bench"
-	Ui.icon(f, 10, 9, 28, "token", State.color())
-	Gain.wallets.base = Ui.text(f, 46, 3, 160, 40, Ui.num(math.max(0, Gain.shown)), 30, C.text, "black", { Name = "tokens" })
-	Gain.goal = Vector2.new(36, H - 73)
-	local full = b.cap > 0 and b.bank >= b.cap * 0.12 and b.bank >= 20
-	if full then
-		local wide = 58 + Ui.measure("+" .. Ui.num(b.bank), 17, "bold")
-		Ui.button(home, 12, H - 150, wide, 48, "+" .. Ui.num(b.bank), "plain", press("collect"), { icon = "bag", name = "collect", size = 17 })
+	Ui.icon(f, 10, 14, 30, "token", State.color())
+	Gain.wallets.base = Ui.text(f, 48, 0, w - 50, 58, Ui.num(math.max(0, Gain.shown)), 30, C.text, "black", { Name = "tokens" })
+	Gain.goal = Vector2.new(36, H - 41)
+	local y = H - 132
+	if b.cap > 0 and b.bank >= b.cap * 0.12 and b.bank >= 20 then
+		Ui.button(home, 12, y, 150, 54, tr("Забрать"), "plain", press("collect"), { icon = "bag", name = "collect" })
+		y -= 60
 	end
-	meter(f, 10, 66, "compute", Ui.num(b.compute), math.min(1, math.log(b.compute + 1) / 12), false)
-	meter(f, 76, 68, "power", `{math.max(0, math.round(b.watts / math.max(1, b.power) * 100))} %`, b.watts / math.max(1, b.power), b.watts > b.power)
-	meter(f, 144, 66, "heat", `{math.max(0, math.round(b.heat / math.max(1, b.cool) * 100))} %`, b.heat / math.max(1, b.cool), b.heat > b.cool)
+	local bad = if b.watts > b.power then "power" elseif b.heat > b.cool then "cool" else nil
+	if bad then
+		local text = if bad == "power" then tr("Мало света") else tr("Жарко")
+		local x = Ui.button(home, 12, y, 60 + Ui.measure(text, 20, "bold"), 54, text, "plain", function()
+			local id = room(bad)
+			Home.open(if id then "buy" else "floor", id)
+		end, { icon = if bad == "power" then "power" else "heat", name = "warn" });
+		(x:FindFirstChild(if bad == "power" then "icon-power" else "icon-heat", true) :: ImageLabel).ImageColor3 = C.bad
+	end
+	return 12 + w + 10
 end
 
-local function generation()
+local function generation(): number
 	-- сверху: поколение и полоса обучения. Нажал — страница обучения
 	local me = State.me
 	local x = Ui.top()
-	local w = 226
+	local w = 244
 	local ready = me.lessons ~= nil
-	local b = Ui.make("TextButton", home, { Name = "train", Position = UDim2.fromOffset(x, 7), Size = UDim2.fromOffset(w, 46), Text = "", AutoButtonColor = false, BackgroundColor3 = if ready then State.color() else C.plate, BackgroundTransparency = if ready then 0 else Ui.CLEAR, round = 6 })
+	local b = Ui.make("TextButton", home, { Name = "train", Position = UDim2.fromOffset(x, 7), Size = UDim2.fromOffset(w, 48), Text = "", AutoButtonColor = false, BackgroundColor3 = if ready then State.color() else C.plate, BackgroundTransparency = if ready then 0 else Ui.CLEAR, round = 6 })
 	b.Activated:Connect(function()
 		State.play("tap")
 		Home.open("train")
 	end)
-	local ink = if ready then C.ink else C.text
-	Ui.text(b, 12, 4, 130, 26, tr("Поколение {n}", { n = me.gen }), 17, ink, "bold", { Name = "gen" })
-	local right = Ui.text(b, w - 112, 4, 100, 26, "", 15, if ready then C.ink else C.dim, "bold", Ui.RIGHT)
-	local set, line = Ui.bar(b, 12, 33, w - 24, 5, if ready then C.ink else State.color())
 	if ready then
-		right.Text = tr("выбери урок")
-		line.Visible = false
-		Ui.text(b, 12, 23, w - 24, 18, tr("ИИ доучилась"), 13, C.ink, "body")
-	elseif me.train then
+		Ui.icon(b, 12, 10, 28, "learn", C.ink)
+		Ui.text(b, 50, 0, w - 54, 48, tr("Выбери урок"), 20, C.ink, "black", { Name = "gen" })
+		return x + w
+	end
+	Ui.text(b, 12, 4, w - 100, 28, tr("Поколение {n}", { n = me.gen }), 20, C.text, "bold", { Name = "gen" })
+	Ui.text(b, w - 102, 4, 92, 28, if me.train then tr("учится") else tr("начать"), 20, if me.train then C.dim else State.color(), "bold", Ui.RIGHT)
+	local set = Ui.bar(b, 12, 35, w - 24, 6, State.color())
+	set(0)
+	if me.train then
 		local t = me.train
 		table.insert(ticks, function()
-			local left = t.till - State.now()
-			right.Text = if left > 0 then Ui.clock(left) else tr("почти")
 			set((State.now() - t.from) / math.max(1, t.till - t.from))
 		end)
-	else
-		right.Text = tr("начать")
-		right.TextColor3 = State.color()
-		set(0)
 	end
 	return x + w
 end
@@ -90,16 +96,13 @@ local YARD: { [string]: { string } } = { boss = { "boss", "Босс Двора" 
 local function yard(x: number, W: number)
 	local y = State.yard
 	local v = y and YARD[y.phase]
-	if not y or not v or W - x < 240 or State.me.gen < (if y.phase == "night" then 5 else 4) then
+	if not y or not v or W - x < 190 or State.me.gen < (if y.phase == "night" then 5 else 4) then
 		return
 	end
-	local b = Ui.make("TextButton", home, { Name = "yard", Position = UDim2.fromOffset(x + 8, 7), Size = UDim2.fromOffset(148, 46), Text = "", AutoButtonColor = false, BackgroundColor3 = C.plate, BackgroundTransparency = Ui.CLEAR, round = 6 })
-	Ui.icon(b, 10, 11, 24, v[1], State.color())
-	Ui.text(b, 42, 5, 104, 20, tr(v[2]), 14, C.text, "bold")
-	local time = Ui.text(b, 42, 23, 100, 18, "", 13, C.dim, "body")
-	table.insert(ticks, function()
-		time.Text = tr("ещё {t}", { t = Ui.clock(y.till - State.now()) })
-	end)
+	local b = Ui.make("TextButton", home, { Name = "yard", Position = UDim2.fromOffset(x + 8, 7), Size = UDim2.fromOffset(172, 48), Text = "", AutoButtonColor = false, BackgroundColor3 = C.plate, BackgroundTransparency = Ui.CLEAR, round = 6 })
+	Ui.icon(b, 10, 11, 26, v[1], State.color())
+	local text = if y.phase == "tour" and y.tour and (y.tour :: any).cup then tr("Кубок") else tr(v[2])
+	Ui.text(b, 44, 0, 126, 48, text, Ui.fit(text, 122, 20, "bold", 20), C.text, "bold")
 	b.Activated:Connect(function()
 		State.play("tap")
 		if y.phase == "night" then
@@ -116,16 +119,16 @@ local function note(W: number)
 	if not n then
 		return
 	end
-	local w = 214
-	local lines = if Ui.measure(n.title, 16, "bold") > w - 52 then 2 else 1
-	local h = 22 + lines * 20 + (if n.sub then 18 else 0)
-	local f = Ui.frame(home, W - w - 16, 66, w, h, C.paper, 2, { Name = "Note", Rotation = 1.2 })
+	local w = 256
+	local lines = Ui.lines(n.title, 20, "bold", w - 58)
+	local h = 22 + lines * 24 + (if n.sub then 20 else 0)
+	local f = Ui.frame(home, W - w - 16, 68, w, h, C.paper, 2, { Name = "Paper", Rotation = 1.2 })
 	Ui.frame(f, w / 2 - 34, -8, 68, 16, C.tape, 1, { Rotation = -3, BackgroundTransparency = 0.25, Name = "Tape" })
-	local tick = Ui.frame(f, 13, 13, 18, 18, nil, 3)
+	local tick = Ui.frame(f, 14, 13, 20, 20, nil, 3)
 	Ui.make("UIStroke", tick, { Color = C.ink, Thickness = 2 })
-	Ui.text(f, 42, 10, w - 52, lines * 20 + 4, n.title, 16, C.ink, "bold", { TextWrapped = true, Name = "Goal" })
+	Ui.text(f, 46, 10, w - 56, lines * 24 + 2, n.title, 20, C.ink, "bold", { TextWrapped = true, Name = "Goal" })
 	if n.sub then
-		Ui.text(f, 42, 14 + lines * 20, w - 52, 18, n.sub, 13, C.soft, "body")
+		Ui.note(f, 46, 12 + lines * 24, w - 52, n.sub, C.soft)
 	end
 	if n.k then
 		local set, line = Ui.bar(f, 0, h - 4, w, 4, C.ink)
@@ -144,50 +147,58 @@ local function grudge()
 	if not g or State.now() > g.till then
 		return
 	end
-	local title = tr("Твой боец в клетке у {n}", { n = g.nick })
-	local w = math.clamp(math.max(Ui.measure(title, 14, "bold"), Ui.measure(g.p, 14, "mono")) + 24, 200, 270)
-	local f = Ui.plate(home, 12, 66, w, 104)
+	local title = tr("{n} держит твоего бойца", { n = g.nick })
+	local w = 244
+	local lines = Ui.lines(title, 20, "bold", w - 24)
+	local f = Ui.plate(home, 12, 66, w, lines * 24 + 72)
 	f.Name = "Grudge"
-	Ui.text(f, 12, 5, w - 24, 22, title, Ui.fit(title, w - 24, 14, "bold", 11), C.text, "bold")
-	Ui.text(f, 12, 26, w - 24, 22, g.p, Ui.fit(g.p, w - 24, 14, "mono", 11), State.color(), "mono")
-	Ui.button(f, 10, 52, w - 20, 44, tr("Отбить"), "plain", press("revenge"), { icon = "cage", name = "revenge" })
+	Ui.text(f, 12, 6, w - 20, lines * 24 + 2, title, 20, C.text, "bold", { TextWrapped = true })
+	Ui.button(f, 8, lines * 24 + 12, w - 16, 54, tr("Отбить"), "plain", press("revenge"), { icon = "cage", name = "revenge" })
 end
 
-local function rung(): string
+local function keys(W: number, H: number, left: number)
 	local me = State.me
-	return tr("лестница, ступень {n}", { n = me.rung + 1 })
-end
-
-Home.queued = nil :: number? -- с какого времени ищем соперника
-local function keys(W: number, H: number)
-	local me = State.me
-	local jump = if State.touch then 104 else 12
+	local right = W - (if State.touch then 104 else 12)
 	local pad = UserInputService.GamepadEnabled and not State.touch
-	local seen = Guide.allows
-	local wide = seen("duel")
-	local mw, dw = 282, 150
-	local total = mw + (if wide then dw + 10 else 0)
-	local left, right = 236, W - jump
-	local x = math.max(left, math.min((W - total) / 2, right - total))
-	if x + total > right then
-		mw -= x + total - right
-	end
-	Ui.button(home, x, H - 74, mw, 66, tr("Написать промпт"), "main", function()
+	-- бой с другом — после первого боя, с людьми — с третьего поколения
+	local list: { any } = { { name = "story", text = tr("Написать промпт"), kind = "main", icon = "pen", style = "black", act = function()
 		Home.story()
-	end, { icon = "pen", sub = rung(), name = "story", size = Ui.fit(tr("Написать промпт"), mw - 60, 22, "black") })
-	if wide then
-		if me.busy == "queue" then
-			local b = Ui.button(home, x + mw + 10, H - 74, dw, 66, tr("Ищу…"), "plain", press("queue", false), { name = "queue", size = 19, sub = tr("нажми, чтобы не ждать") })
-			local title = (b :: any).Cap.Title :: TextLabel
-			local from = Home.queued or State.now()
-			Home.queued = from
-			table.insert(ticks, function()
-				title.Text = tr("Ищу, {n} с", { n = math.max(0, math.ceil(8 - (State.now() - from))) })
-			end)
-		else
-			Home.queued = nil
-			Ui.button(home, x + mw + 10, H - 74, dw, 66, tr("В бой"), "plain", press("queue", true), { icon = "fight", name = "queue", size = 21, sub = tr("против людей") })
+	end } }
+	if Guide.allows("duel") then
+		local on = me.busy == "queue"
+		table.insert(list, { name = "queue", text = if on then tr("Ищу…") else tr("В бой"), kind = "plain", icon = "fight", style = "bold", act = press("queue", not on) })
+	end
+	if Guide.allows("friend") then
+		table.insert(list, { name = "friends", text = tr("С другом"), kind = "plain", icon = "friend", style = "bold", act = function()
+			Home.open("friends")
+		end })
+	end
+	-- тесно (вырезы экрана, длинное число токенов) — кнопки остаются крупными, уходят значки
+	local gap = 8
+	local function width(icons: boolean): number
+		local all = -gap
+		for _, k in list do
+			k.w = math.ceil(Ui.measure(k.text, 20, k.style) + (if icons then 34 else 0) + 24)
+			all += k.w + gap
 		end
+		return all
+	end
+	local all = width(true)
+	local icons = all <= right - left
+	if not icons then
+		all = width(false)
+	end
+	local spare = math.max(0, math.min(right - left - all, 60)) -- запас места — главной кнопке
+	list[1].w += spare
+	all += spare
+	local x = math.max(left, math.min((W - all) / 2, right - all))
+	for _, k in list do
+		local o: Ui.ButtonOptions = { name = k.name :: string, size = 20 }
+		if icons then
+			o.icon = k.icon
+		end
+		Ui.button(home, x, H - 74, k.w, 66, k.text, k.kind, k.act, o)
+		x += k.w + gap
 	end
 	if pad then
 		for name, key in { story = "X", queue = "Y" } :: { [string]: string } do -- кнопка геймпада на самой кнопке
@@ -207,25 +218,22 @@ local function call(W: number)
 		return
 	end
 	local title = tr("{n} зовёт на бой", { n = o.nick })
-	local w = 400
-	local f = Ui.plate(home, (W - w) / 2, 64, w, 60)
-	f.Name, f.BackgroundTransparency = "Call", 0.05
-	Ui.frame(f, 0, 0, 7, 60, State.color(o.ai), 3)
-	Ui.text(f, 20, 7, w - 200, 26, title, Ui.fit(title, w - 206, 17, "black", 12), C.text, "black")
-	local time = Ui.text(f, 20, 31, w - 200, 20, "", 14, C.dim)
+	local w = 480
+	local f = Ui.plate(home, (W - w) / 2, 64, w, 70)
+	f.Name, f.BackgroundTransparency = "Call", 0
+	Ui.frame(f, 0, 0, 7, 70, State.color(o.ai), 3)
+	Ui.text(f, 20, 0, w - 230, 70, title, 20, C.text, "black", { TextWrapped = true })
 	table.insert(ticks, function()
-		local left = o.till - State.now()
-		time.Text = tr("ждёт {n} с", { n = math.max(0, math.ceil(left)) })
-		if left <= 0 then
+		if o.till < State.now() then
 			Home.call = nil
 			f.Visible = false
 		end
 	end)
-	Ui.button(f, w - 178, 5, 118, 50, tr("Принять"), "main", function()
+	Ui.button(f, w - 204, 5, 132, 60, tr("Принять"), "main", function()
 		Home.call = nil
 		State.go("accept", o.user)
-	end, { name = "accept", size = 18 })
-	Ui.button(f, w - 54, 5, 48, 50, "", "plain", function()
+	end, { name = "accept" })
+	Ui.button(f, w - 66, 5, 60, 60, "", "plain", function()
 		Home.call = nil
 		f:Destroy()
 	end, { name = "refuse", icon = "close", size = 18 })
@@ -258,18 +266,26 @@ function Home.draw(force: boolean?)
 	if Gain.shown < 0 then
 		Gain.shown = State.me.tokens
 	end
-	bench(H)
+	local left = bench(H)
 	if Guide.allows("train") then
 		local x = generation()
-		yard(x, W - 70)
+		yard(x, W - 208)
 	end
 	grudge()
 	note(W)
 	call(W)
-	keys(W, H)
+	keys(W, H, left)
 	if Guide.allows("menu") then
 		local gift = State.now() >= State.me.daily.gift
-		local m = Ui.button(home, W - 66, 7, 54, 48, "", "plain", function()
+		if next(State.me.goods or {}) ~= nil then
+			local b = Ui.button(home, W - 204, 7, 130, 50, "", "plain", function()
+				Home.open("shop")
+			end, { name = "shop" })
+			local cap = b:FindFirstChild("Cap") :: Frame
+			Ui.picture(cap, 3, 1, 44, "gold")
+			Ui.text(cap, 50, 0, 78, 47, tr("Лавка"), 20, C.text, "bold")
+		end
+		local m = Ui.button(home, W - 66, 7, 54, 50, "", "plain", function()
 			Home.open("menu")
 		end, { icon = "menu", name = "menu", size = 22 })
 		if gift then

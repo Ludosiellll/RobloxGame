@@ -7,6 +7,8 @@ local Actions = require("./Actions")
 local Base = require("./Base")
 local Daily = require("./Daily")
 local Log = require("./Log")
+local Season = require("@game/ReplicatedStorage/Shared/core/Season")
+local Seasons = require("./Seasons")
 local Seat = require("./Seat")
 local Shop = require("./Shop")
 local Store = require("./Store")
@@ -47,7 +49,7 @@ end
 ------------------------------------------------------------------------------ альбом
 
 local function room(player: Player): number
-	return if Shop.has(player, "album") then Config.albumPlus else Config.album
+	return if Shop.has(player, "album") or not Shop.knows(player, "album") then Config.albumPlus else Config.album
 end
 
 -- Боец попал в альбом: новый — наверх, старый прибавил бой. Охрану не вытесняем.
@@ -82,7 +84,7 @@ local function guard(c: Actions.Ctx, index: any)
 		table.remove(c.p.guards, at)
 	else
 		table.insert(c.p.guards, page.p)
-		while #c.p.guards > (if Shop.has(c.player, "album") then 3 else 1) do
+		while #c.p.guards > (if Shop.has(c.player, "album") or not Shop.knows(c.player, "album") then 3 else 1) do
 			table.remove(c.p.guards, 1)
 		end
 	end
@@ -102,6 +104,7 @@ function Goals.fought(player: Player, r: Over): number
 		pay *= 1.25
 	end
 	local counted = r.human == true
+	local points = (if counted then Season.human else Season.bot)[if r.win then 1 else 2]
 	if r.foe then -- друг другу подыгрывать весь день невыгодно
 		local today, foe = Economy.day(workspace:GetServerTimeNow()), tostring(r.foe)
 		if p.foes.day ~= today then
@@ -110,7 +113,7 @@ function Goals.fought(player: Player, r: Over): number
 		p.foes.n[foe] = (p.foes.n[foe] or 0) + 1
 		if p.foes.n[foe] > Economy.sameLimit then
 			pay *= Economy.samePay
-			counted = false
+			counted, points = false, 0
 		end
 	end
 	p.fights += 1
@@ -129,6 +132,7 @@ function Goals.fought(player: Player, r: Over): number
 	if counted then
 		Daily.point(player, if r.win then 3 else 1)
 	end
+	Seasons.add(player, points)
 	if r.win then
 		Seat.did(player, "win")
 	end
@@ -171,6 +175,19 @@ end
 function Goals.join(player: Player, _seat: Seat.Seat, p: Store.Profile)
 	if p.fights == 0 and not p.ai then
 		Log.funnel(player, 1)
+	end
+end
+
+-- Набор новичка: одно предложение за всё время, после второй победы, когда человек уже вернулся на базу.
+function Goals.step(_: number)
+	for _, seat in Seat.list() do
+		local p = Store.get(seat.player)
+		local price = if p and p.wins >= 2 and not p.goals.offer and not seat.busy then Shop.price(p, "starter") else nil
+		if p and price then
+			p.goals.offer = 1
+			Seat.tell(seat.player, "offer", { kind = "starter", key = "starter", price = price })
+			Log.event(seat.player, "starter_offer")
+		end
 	end
 end
 

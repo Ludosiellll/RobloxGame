@@ -1,5 +1,6 @@
 --!strict
 -- Первые минуты: одна строка на записке и стрелка к цели. Шаг не запоминаем, а выводим из того, что у игрока уже есть.
+local Climb = require("@game/ReplicatedStorage/Shared/core/Climb")
 local Players = game:GetService("Players")
 
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware") :: any
@@ -25,6 +26,10 @@ local function spot(at: CFrame, up: number): () -> Vector3?
 end
 
 -- Порядок важен: берём первый подходящий. n уходит на сервер (step) для подсчёта, где бросают играть.
+local CHEAP = math.huge -- самый дешёвый компьютер
+for _, it in Hardware.list do
+	CHEAP = if it.kind == "compute" then math.min(CHEAP, it.price) else CHEAP
+end
 type Rule = { n: number, key: string, when: (me: any, box: boolean) -> boolean, title: string, sub: string?, world: (() -> Vector3?)?, ui: string? }
 local RULES: { Rule } = {
 	{ n = 1, key = "pick", title = "Вставь ИИ в компьютер", when = function(me)
@@ -37,6 +42,9 @@ local RULES: { Rule } = {
 		return Guide.box
 	end, when = function(_, box)
 		return box or Guide.coming > 0
+	end },
+	{ n = 2, key = "earn", title = "Заработай на компьютер", sub = "токены дают за бой", ui = "story", when = function(me)
+		return me.gen <= 2 and next(me.base.slots) == nil and me.tokens < CHEAP -- проиграл первый бой
 	end },
 	{ n = 3, key = "buy", title = "Поставь первый компьютер", sub = "пустое место у стены", world = spot(Places.slot(1, "compute", 1), 3.4), when = function(me)
 		return me.gen <= 2 and next(me.base.slots) == nil
@@ -56,7 +64,7 @@ local RULES: { Rule } = {
 		return me.gen == 2 and me.wins < 3
 	end },
 	{ n = 9, key = "duel", title = "Сразись с человеком", ui = "queue", when = function(me)
-		return me.gen >= 3 and me.gen <= 4 and me.step < 10
+		return me.gen >= 2 and me.gen <= 4 and me.step < 10
 	end },
 }
 Guide.rules = RULES
@@ -77,8 +85,11 @@ local OPEN: { [string]: (any) -> boolean } = {
 	train = function(me)
 		return next(me.base.slots) ~= nil or me.gen > 1
 	end,
+	friend = function(me)
+		return me.fights > 0
+	end,
 	duel = function(me)
-		return me.gen >= 3
+		return me.gen >= 2 -- как Queue.GEN сервера
 	end,
 }
 function Guide.allows(what: string): boolean
@@ -92,7 +103,7 @@ local function goal(): Note
 	local me = State.me
 	for _, g in me.goals or {} do
 		if not g.done and (g.key ~= "night" or me.gen >= 4) then
-			return { title = tr(g.text), sub = tr("награда {n}", { n = g.pay }) }
+			return { title = tr(g.text) }
 		end
 	end
 	if me.wake then
@@ -102,7 +113,7 @@ local function goal(): Note
 			Guide.open("train")
 		end }
 	elseif not me.train then
-		return { title = tr("Учи поколение {n}", { n = me.gen + 1 }), act = function()
+		return { title = tr("Учи ИИ дальше"), act = function()
 			Guide.open("train")
 		end }
 	elseif me.nightPick then
@@ -117,7 +128,7 @@ local function goal(): Note
 			for _, it in Hardware.list do
 				if it.kind == "compute" and it.tier >= me.base.floors then
 					if it.price > me.tokens then
-						return { title = tr("Накопи на: {name}", { name = tr(it.name) }), sub = tr("{a} из {b}", { a = Ui.num(me.tokens), b = Ui.num(it.price) }), k = me.tokens / it.price }
+						return { title = tr("Накопи на: {name}", { name = tr(it.name) }), k = me.tokens / it.price }
 					end
 					return { title = tr("Поставь: {name}", { name = tr(it.name) }), act = function()
 						Guide.open("buy", id)
@@ -126,7 +137,12 @@ local function goal(): Note
 			end
 		end
 	end
-	return { title = tr("Победи соперника {n}", { n = me.rung + 1 }), act = function()
+	if me.rung >= Climb.LAST then
+		return { title = tr("Побей свой рекорд"), act = function()
+			Guide.open("endless")
+		end }
+	end
+	return { title = tr("Победи: {name}", { name = tr(Climb.at(me.models or 0, me.rung).foe.nick) }), act = function()
 		Guide.story()
 	end }
 end

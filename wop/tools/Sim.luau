@@ -1,6 +1,7 @@
 --!strict
 -- Прогоны тысяч боёв для tools/balance.luau и tests/Balance.spec.luau.
 local Bot = require("../src/shared/core/Bot")
+local Climb = require("../src/shared/core/Climb")
 local Conds = require("../src/shared/data/Conds")
 local Config = require("../src/shared/Config")
 local Fight = require("../src/shared/core/Fight")
@@ -12,6 +13,7 @@ local Nouns = require("../src/shared/data/Nouns")
 local Recipe = require("../src/shared/Recipe")
 local Rng = require("../src/shared/core/Rng")
 local Rules = require("../src/shared/core/Rules")
+local Traits = require("../src/shared/data/Traits")
 local Why = require("../src/shared/core/Why")
 
 local Sim = {}
@@ -254,15 +256,63 @@ end
 
 local ADD = { "angry {}", "sly {}", "coward {}", "lazy {}", "giant {}", "tiny {}", "red {}", "iron {}", "ice {}", "rubber {}", "gold {}", "paper {}", "{} with sword", "{} with shield", "{} with bow", "{} with crown", "{} with wings", "dancing {}", "singing {}", "space {}",
 	"two {}", "iron {} with sword", "angry giant iron {} with sword from hell", "blorpy {}" }
-function Sim.words(n: number): { Row }
+-- слова одного вида: стихии или все вещи
+function Sim.kinds(what: string): { string }
+	local out, seen = {}, {}
+	if what == "els" then
+		for _, w in { "fire", "water", "ice", "electric", "nature", "iron", "dark", "holy", "poison", "windy" } do
+			table.insert(out, w .. " {}")
+		end
+	else
+		for _, x in Traits.all do
+			if x.slot == "item" and x.order and not seen[x.id] then
+				seen[x.id] = true
+				table.insert(out, "{} с " .. x.stems[1]:gsub("%-", " "))
+			end
+		end
+	end
+	return out
+end
+
+function Sim.words(n: number, list: { string }?): { Row }
 	local out = {}
-	for _, t in ADD do
+	for _, t in list or ADD do
 		table.insert(out, { name = t, v = rate(n, function()
 			local x, ai = one(NAMES), one(AI)
 			return Recipe.new((t:gsub("{}", x)), { ai = ai }), Recipe.new(x, { ai = ai })
 		end) })
 	end
 	return out
+end
+
+-- Лестница: матч до двух побед против соперника ступени. who: число — ум игрока, "answer" — всегда отвечает на замах, "tell" — всегда по своему замаху
+function Sim.rung(n: number, rung: number, who: any): number
+	local s = Climb.at(0, rung - 1)
+	local w = 0
+	for _ = 1, n do
+		local score, round = { 0, 0 }, 0
+		local best = if rung <= 3 then 1 else 2
+		while score[1] < best and score[2] < best do
+			round += 1
+			local foe = Recipe.new(s.foe.prompts[(round - 1) % #s.foe.prompts + 1][1], { ai = s.foe.ai, power = s.power })
+			local F = fight(body(), foe, {
+				more = { kind = "story", round = round, score = table.clone(score), teach = if rung <= 1 then { hit = true, guard = true, glitch = true, patch = true } else nil },
+				foe = function(F, i)
+					return Bot.input(F, i, s.skill)
+				end,
+				skill = if type(who) == "number" then who else 0.6,
+				play = if type(who) == "number" then nil else function(F, i)
+					if F.kind ~= "clash" then
+						return nil
+					end
+					return { order = if who == "tell" then F.tell[i] else F.ask[3 - i].order and N.counter[F.ask[3 - i].order] or F.tell[i] }
+				end,
+			})
+			score[F.win] += 1
+		end
+		w += if score[1] > score[2] then 1 else 0
+	end
+	return w / n
 end
 
 function Sim.conds(n: number): { Row }

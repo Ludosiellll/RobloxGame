@@ -26,7 +26,6 @@ local function box(f: Frame, y: number, w: number, h: number, n: number, have: b
 	else
 		Ui.make("UIStroke", b, { Color = if next_ then State.color() else C.line, Thickness = if next_ then 2.5 else 1.5 })
 	end
-	Ui.text(b, w - 40, 0, 30, h, tostring(n), 17, if have then C.text elseif next_ then State.color() else C.line, "black", Ui.RIGHT)
 end
 
 local function draw(P: any)
@@ -42,33 +41,22 @@ local function draw(P: any)
 	end
 	local x, w = lw + 20, P.w - lw - 30
 	if not price then
-		Ui.text(P.f, x, P.h / 2 - 40, w, 80, tr("Все этажи построены. Выше только облака."), 24, C.text, "black", Ui.WRAP)
+		Ui.text(P.f, x, P.h / 2 - 40, w, 80, tr("Все этажи построены. Выше только облака."), 26, C.text, "black", Ui.WRAP)
 		return
 	end
-	Ui.text(P.f, x, 6, w, 40, tr("Этаж {n}", { n = have + 1 }), 34, C.text, "black")
-	local best = Economy.tier("compute", have + 1)
-	local rows = {
-		{ "compute", tr("Мест под компьютеры: +{n}", { n = Places.count(have + 1, "compute") }) },
-		{ "up", tr("Железо до ступени {n} из 12", { n = best }) },
-		{ "power", tr("Ещё одно место под питание и охлаждение") },
-		{ "star", tr("Украшений можно больше на {n}", { n = Places.count(have + 1, "decor") }) },
-	}
-	for i, r in rows do
-		Ui.icon(P.f, x, 58 + (i - 1) * 34, 24, r[1], State.color())
-		Ui.text(P.f, x + 36, 54 + (i - 1) * 34, w - 40, 32, r[2], Ui.fit(r[2], w - 44, 17, "body", 12), C.text)
+	Ui.text(P.f, x, 0, w, 46, tr("Ещё один этаж"), 36, C.text, "black")
+	for i, r in { { "compute", "Больше мест для компьютеров" }, { "up", "Железо мощнее прежнего" }, { "power", "Место под питание и холод" } } do
+		Ui.icon(P.f, x, 58 + (i - 1) * 42, 28, r[1], State.color())
+		Ui.text(P.f, x + 42, 54 + (i - 1) * 42, w - 42, 36, tr(r[2]), 20, C.text, "bold")
 	end
 	local poor = price > me.tokens
-	Ui.button(P.f, x, P.h - 76, math.min(w, 330), 66, tr("Построить за {n}", { n = Ui.num(price) }), "main", function()
+	Ui.button(P.f, x, P.h - 82, math.min(w, 380), 72, tr("Построить за {n}", { n = Ui.num(price) }), "main", function()
 		if poor then
 			State.told("say", tr("Не хватает токенов: {n}", { n = Ui.num(price - me.tokens) }))
 		else
 			State.go("floor")
 		end
-	end, { name = "floor", off = poor, icon = "floor", size = 20, sub = if poor then tr("не хватает {n}", { n = Ui.num(price - me.tokens) }) else nil })
-	if poor then
-		local minutes = math.ceil((price - me.tokens) / math.max(1, me.base.rate))
-		Ui.text(P.f, x, P.h - 104, w, 22, tr("база сама накопит за {t}", { t = Ui.clock(minutes * 60) }), 14, C.dim)
-	end
+	end, { name = "floor", off = poor, icon = "floor", size = 22 })
 end
 
 return { title = "Новый этаж", draw = draw }

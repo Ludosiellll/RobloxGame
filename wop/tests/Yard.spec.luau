@@ -133,6 +133,26 @@ return function(t: any)
 		k.clean(e)
 	end)
 
+	t.test("слово боссу не сгорает, если босс кончился, пока отвечал фильтр", function()
+		local e = k.arena({ at = 0 })
+		k.skilled(e, 1, { credits = { bossword = 1 } })
+		local c = k.fighter(e, { id = 1, name = "Ann" })
+		e:run(1)
+		k.on(e, function(need: any)
+			local Boss = need("Boss")
+			local real, n = Boss.awake, 0
+			Boss.awake = function(): boolean -- пока фильтр думал, босс упал
+				n += 1
+				return n == 1 and real()
+			end
+		end)
+		k.act(c, "use", "bossword", "пельмень")
+		e:run(1)
+		t.eq(k.yard(c).boss.word, nil)
+		t.eq(c.me.credits, { bossword = 1 })
+		k.clean(e)
+	end)
+
 	local function rule(e: any): any
 		return k.on(e, function(need: any)
 			local y = need("Yard").view(e:serverTime()).tour

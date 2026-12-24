@@ -40,6 +40,57 @@ C.idle = { len = 2.6, loop = true, fn = function(t: number, P: any)
 	P.head[1] -= a * 3
 	P.head[3] += b * 3
 end }
+-- ==== стойки зверя, имена те же, что у двуногого
+local function stand(name: string, len: number, fn: (number, any) -> ())
+	C["idle_" .. name] = { len = len, loop = true, fn = function(t: number, P: any)
+		fn(t / len * 2 * pi, P)
+	end }
+end
+stand("boast", 3, function(w, P) -- грудь вперёд, лапа на весу
+	local a = sin(w)
+	P.hip[1], P.hip[2], P.hip[5] = -11, 10, 0.01
+	P.neck[1], P.head[1], P.head[2], P.head[3] = -12 + a * 2, 2, a * 14, 6
+	P.stepFR[1], P.stepFR[5], P.stepFR[6] = 46, 0.24 + a * 0.03, 0.1
+end)
+stand("slouch", 3.6, function(w, P) -- голова у земли
+	local a = sin(w)
+	P.hip[1], P.hip[5] = 8, -0.09 + a * 0.012
+	P.neck[1], P.head[1], P.head[3] = 46 + a * 4, -20, 10 + a * 4
+	P.earL[3], P.earR[3] = 34, -34
+end)
+stand("stately", 4, function(w, P) -- сидит
+	local a = sin(w)
+	P.hip[1], P.hip[2], P.hip[5], P.hip[6] = -36, 0, -0.1 + a * 0.006, -0.06
+	P.neck[1], P.head[1], P.head[2] = 14, 18, sin(w - 0.5) * 18
+	P.stepFL[6], P.stepFR[6], P.stepBL[6], P.stepBR[6] = -0.06, -0.06, 0.16, 0.16
+	P.stepBL[4], P.stepBR[4] = -0.08, 0.08
+end)
+stand("bounce", 0.8, function(w, P) -- зовёт играть
+	local a, up = sin(w), abs(sin(w))
+	P.root[5] = up * 0.1
+	P.hip[1], P.hip[2], P.hip[3], P.hip[5] = 8 - up * 12, a * 9, a * 4, -0.09 * (1 - up)
+	P.neck[1], P.head[3] = 0, a * -12
+	P.stepFL[1], P.stepFR[1], P.stepFL[5], P.stepFR[5] = up * 30, up * 30, up * 0.1, up * 0.1
+end)
+stand("sneak", 3, function(w, P) -- припал грудью, зад вверх, виляет
+	local a = sin(w * 2)
+	P.hip[1], P.hip[3], P.hip[4], P.hip[5] = 22, a * 5, a * 0.03, -0.12
+	P.neck[1], P.head[1], P.head[2] = 24, -40, sin(w) * 14
+	P.stepFL[6], P.stepFR[6] = 0.22, 0.12
+end)
+stand("flail", 1.2, function(w, P) -- трясёт головой, перебирает лапами
+	local a, b = sin(w), sin(w * 2)
+	P.hip[2], P.hip[3], P.hip[5] = a * 9, b * 4, -0.05
+	P.neck[1], P.head[2], P.head[3] = 2, a * 20, 20 + b * 14
+	P.stepFL[5], P.stepFR[5] = max(0, b) * 0.12, max(0, -b) * 0.12
+end)
+stand("shrink", 2, function(w, P) -- прижался к земле и дрожит
+	local z = sin(w * 12)
+	P.hip[1], P.hip[4], P.hip[5], P.hip[6] = -4, z * 0.006, -0.17, -0.08
+	P.neck[1], P.head[1], P.head[2] = 22, -6, sin(w) * 16
+	P.earL[3], P.earR[3] = 46, -46
+	P.stepFL[4], P.stepFR[4] = 0.05, -0.05
+end)
 C.walk = { len = 0.8, loop = true, fn = function(t: number, P: any)
 	local w = t / 0.8 * 2 * pi
 	for name, shift in { FL = 0, BR = 0.35, FR = pi, BL = pi + 0.35 } :: { [string]: number } do

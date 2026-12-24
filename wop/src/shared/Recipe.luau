@@ -1,6 +1,6 @@
 --!strict
 -- По сети идёт не боец, а рецепт: слова и уровни. Боец из него у всех выходит одинаковый.
-local Lexicon = require("./core/Lexicon")
+local Public = require("./core/Public")
 local Rules = require("./core/Rules")
 local Types = require("./Types")
 
@@ -10,13 +10,14 @@ local Recipe = {}
 -- последние собранные бойцы: один и тот же рецепт нужен картинке, бою и карточке
 local cache: { [string]: Fighter }, count = {}, 0
 function Recipe.build(r: Types.Recipe): Fighter
-	local key = r.prompt .. "\0" .. (r.hint or "")
+	local code: number? = (r :: any).code -- число вместо незнакомых слов, если промпт чужой
+	local key = `{r.prompt}\0{r.hint or ""}\0{code or ""}`
 	local f = cache[key]
 	if not f then
 		if count >= 200 then
 			cache, count = {}, 0
 		end
-		f = Rules.fighter(Lexicon.fromWords(r.prompt, r.hint))
+		f = Rules.fighter(Public.fighter(r.prompt, code, r.hint))
 		cache[key] = f
 		count += 1
 	end

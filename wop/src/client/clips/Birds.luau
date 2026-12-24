@@ -36,6 +36,47 @@ C.idle = { len = 2.2, loop = true, fn = function(t: number, P: any)
 	P.wingR[3] += a * 3
 	P.wingL[3] -= a * 3
 end }
+-- ==== стойки птицы
+local function stand(name: string, len: number, fn: (number, any) -> ())
+	C["idle_" .. name] = { len = len, loop = true, fn = function(t: number, P: any)
+		fn(t / len * 2 * pi, P)
+	end }
+end
+stand("boast", 3, function(w, P) -- грудь колесом, крылья в боки
+	local a = sin(w)
+	P.hip[1], P.neck[1], P.head[1], P.head[2] = -15 + a * 2, -8, 4, a * 20
+	P.wingR[2], P.wingR[3], P.tipR[2], P.tipR[3] = 0, -14 + a * 5, 0, -96
+	P.wingL[2], P.wingL[3], P.tipL[2], P.tipL[3] = 0, 14 - a * 5, 0, 96
+end)
+stand("slouch", 3.4, function(w, P)
+	local a = sin(w)
+	P.hip[1], P.hip[5], P.neck[1], P.head[1], P.head[3] = 14, -0.04, 34 + a * 4, -12, 10 + a * 4
+end)
+stand("stately", 4, function(w, P)
+	P.hip[1], P.neck[1], P.head[1], P.head[2] = -10, -10, 2, sin(w) * 34
+end)
+stand("bounce", 0.8, function(w, P)
+	local a, up = sin(w), abs(sin(w))
+	P.root[5], P.hip[2], P.hip[3], P.head[3] = up * 0.13, a * 12, a * 6, a * -14
+	P.wingR[2], P.wingR[3], P.wingL[2], P.wingL[3] = 0, -34 + up * 40, 0, 34 - up * 40
+	P.tipR[2], P.tipL[2] = 30, -30
+	P.stepL[1], P.stepR[1] = up * 30, up * 30
+end)
+stand("sneak", 3, function(w, P)
+	local a = sin(w)
+	P.hip[1], P.hip[5], P.neck[1], P.head[1], P.head[2] = 20, -0.07, 40, -36, a * 30
+end)
+stand("flail", 1.2, function(w, P)
+	local a, b = sin(w), sin(w * 2)
+	P.hip[2], P.head[3], P.head[2] = a * 12, 18 + b * 16, a * 20
+	flap(P, 10 + b * 34, 16, 0)
+	P.tipR[2], P.tipL[2] = 0, 0
+end)
+stand("shrink", 2, function(w, P)
+	local z = sin(w * 12)
+	P.hip[1], P.hip[4], P.hip[5], P.neck[1], P.head[2] = 6, z * 0.006, -0.08, 14, sin(w) * 24
+	P.wingR[2], P.wingL[2] = -10, 10
+end)
 C.fly = { len = 0.5, loop = true, fn = function(t: number, P: any)
 	local w = t / 0.5 * 2 * pi
 	flap(P, sin(w) * 42 + 8, sin(w - 1.1) * 34, 6)

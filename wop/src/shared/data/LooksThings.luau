@@ -58,6 +58,18 @@ local looks: { [string]: any } = {
 	["вертолёт"] = { body = "he_body", y = 0.8, arm = { 0.48, -0.16, 0.4, 1.1 }, rotors = { { "he_rotor", 0, 0.54, 0, 1 }, { "he_tail", 0.12, 0.3, -1.22, 0.8, "rotor2" } }, place = { rockets = { -0.2, 0.05, 0.8 } }, has = { "propeller" } },
 	["нло"] = { body = "uf_body", y = 0.9, arm = { 0.6, 0.1, 0.5, 1.1 }, has = { "dome" } },
 	["дрон"] = { body = "dr_body", y = 0.9, arm = { 0.34, -0.12, 0.2, 1 }, rotors = { { "dr_rotor", 0.72, 0.24, 0.62, 1 }, { "dr_rotor", -0.72, 0.24, 0.62, 1 }, { "dr_rotor", 0.72, 0.24, -0.62, 1 }, { "dr_rotor", -0.72, 0.24, -0.62, 1 } }, has = { "propeller" } },
+	-- вторая волна
+	["пухляк"] = { body = "cr_chub", limbs = "goo", foot = "fo_ape", footc = "a", legm = "li_own", stuff = { a = "goo" }, has = { "bigbelly" } },
+	["взрывун"] = { body = "cr_fuse", limbs = false, foot = "fo_block", footc = "a", legm = "li_own", legk = 1.3, wires = { 0.34, 0.75, 0.05, 1 }, has = { "spots" } },
+	["домашк"] = { body = "cr_homework" },
+	["унитаз-голов"] = { body = "cr_loo", legs = false, limbs = false, head = "hd_nose", headat = { 0.62, 0.2, 14, 0.62, 1.12 }, slot = "a", stuff = { a = "gloss", b = "glass", s = "skin" }, wires = { 0.5, 0.6, 0.1, 1.05 } },
+	["космонавт-подозрительн"] = { body = "cr_crew", foot = "fo_boot", footc = "b", legm = "li_own", legk = 1.7, limbs = "goo", handc = "b", stuff = { a = "paint", b = "paint" }, has = { "helmet", "visor", "jetpack" } },
+	["король-слиз"] = { body = "cr_slimeking", legs = false, limbs = "goo", stuff = { a = "goo", b = "bubble" } },
+	["робот-пылесос"] = { body = "cr_vac", legs = false, y = 0.02, limbs = false, stuff = { a = "gloss" }, spin = { { "pr_brush", 0.6, 0.12, 0.62, 1 }, { "pr_brush", -0.6, 0.12, 0.62, 1 } }, wires = { 0.74, 0.34, 0.2, 1 } },
+	["глаз-летун"] = { body = "cr_eye", rest = "mad", lidc = "b", legs = false, limbs = false, eyec = "t", wings = "skin", wingat = { 0.5, 0.85, -0.25, 1.15 }, wingc = "b", wingc2 = "b", stuff = { a = "goo", b = "goo" } },
+	["мимик"] = { body = "cr_mimic", stuff = { a = "wood", b = "wood" }, eyes = "eye_slit", eyec = "y" },
+	["крокодил-самолёт"] = { body = "pl_croc", y = 0.72, head = "hd_croc", headat = { 0.06, 0.74, 10, 0.14, 1.12 }, eyes = "eye_small", stuff = { a = "paint", b = "metal" }, arm = { 0.4, -0.2, 0.45, 1.1 }, rotors = { { "pr_big", 0.86, -0.12, 0.6, 1.05, "prop" }, { "pr_big", -0.86, -0.12, 0.6, 1.05, "prop" } }, has = { "planewings", "propeller", "quills", "bigteeth" } },
+	["поезд-паук"] = { body = "ca_train", y = 0.95, spider = true, nowheels = true, arm = { 0.5, 0.4, 0.75, 1.2 }, has = { "cabin", "chimney", "spiderlegs" } },
 	-- незнакомые слова
 	["нечто2"] = { body = "so_slime", legs = false, limbs = "goo", stuff = { a = "goo" } },
 	["нечто3"] = { body = "so_spud" },

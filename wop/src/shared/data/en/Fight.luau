@@ -1,6 +1,7 @@
 --!strict
 -- Английские подписи боя. Пары «по-русски — по-английски» лежат рядом с самими правилами, здесь они только собраны в один словарь.
 local Conds = require("../Conds")
+local Effects = require("../Effects")
 local Glitches = require("../Glitches")
 local Jails = require("../Jails")
 local Links = require("../Links")
@@ -30,5 +31,11 @@ for _, g in Glitches.list do
 end
 for _, j in Jails.list do
 	en[j.ru], en[j.say] = j.en, j.sayEn
+end
+for _, x in Effects.el do
+	en[x.say.ru] = x.say.en
+end
+for _, x in Effects.gift do
+	en[x.ru] = x.en
 end
 return en

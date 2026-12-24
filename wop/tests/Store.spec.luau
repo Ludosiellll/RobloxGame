@@ -74,6 +74,33 @@ return function(t: any)
 		k.clean(e)
 	end)
 
+	t.test("отказ 403 одному игроку: остальные пишутся, их чеки не теряются", function()
+		local e = k.server({ studio = false })
+		k.put(e, 5, { v = 1, ai = "gpd", tokens = 100 })
+		k.put(e, 6, { v = 1, ai = "gpd", tokens = 700 })
+		local c = k.enter(e, { id = 5 })
+		e.options.forbidden = "p6"
+		local d = k.enter(e, { id = 6, wait = 60 })
+		t.eq(k.told(d, "toast"), "Сохранения Roblox не отвечают: сегодня прогресс не запишется.")
+		t.eq(k.on(e, function(need: any): any
+			local Store = need("Store")
+			need("Base").give(k.player(e, 5), 50, "test")
+			return { Store.safe(k.player(e, 5)), Store.safe(k.player(e, 6)) }
+		end), { true, false })
+		e:leave(c)
+		e:leave(d)
+		e.options.forbidden = nil
+		e:run(5)
+		t.eq({ k.saved(e, 5).tokens, k.saved(e, 6).tokens }, { 150, 700 })
+		-- хранилища нет вовсе: в настоящей игре это не «играем из памяти», покупки ждут
+		local f = k.server({ studio = false, published = false })
+		k.enter(f, { id = 7, wait = 60 })
+		t.eq(k.on(f, function(need: any): any
+			return need("Store").safe(k.player(f, 7))
+		end), false)
+		k.clean(e)
+	end)
+
 	t.test("место не опубликовано: игра идёт из памяти", function()
 		local e = k.server({ published = false })
 		local c = k.enter(e, { id = 7 })
@@ -105,7 +132,7 @@ return function(t: any)
 		local me = k.enter(e, { id = 7 }).me
 		t.eq({ me.ai, me.tokens, me.gen, me.base.floors, me.base.bank < 1 }, { nil :: any, 0, 1, 6, true })
 		t.eq(me.base.slots, { ["1-compute-1"] = "c_laptop" })
-		t.eq(me.up, { context = 5, params = 0, accuracy = 0, patches = 0 })
+		t.eq(me.up, { context = 4, params = 0, accuracy = 0, patches = 0 })
 		t.eq(me.perks, { "miner" })
 		t.truthy(me.train.till <= now + 8 * 3600 + 30)
 		t.eq(me.lessons, nil)

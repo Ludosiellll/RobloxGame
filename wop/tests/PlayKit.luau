@@ -64,6 +64,25 @@ for _, name in { "GetProductInfoAsync", "GetSubscriptionProductInfoAsync" } do
 		return (d.world.engine.options.prices or {})[id] or error("HTTP 400", 0)
 	end
 end
+-- options.marketFails — Roblox не говорит, что куплено
+for _, name in { "UserOwnsGamePassAsync", "GetUserSubscriptionStatusAsync" } do
+	local real = Market[name]
+	Market[name] = function(d: any, ...: any): any
+		if d.world.engine.options.marketFails then
+			error("HTTP 500", 0)
+		end
+		return real(d, ...)
+	end
+end
+-- options.forbidden = ключ: одна запись отвечает 403
+local Data = Instances.class("GlobalDataStore")
+local update = Data.UpdateAsync
+Data.UpdateAsync = function(d: any, key: any, fn: any): any
+	if d.world.engine.options.forbidden == key then
+		error("502: API Services rejected request with error. HTTP 403 (Forbidden)", 0)
+	end
+	return update(d, key, fn)
+end
 -- options.policy = false — не отвечает, иначе таблица
 Instances.class("PolicyService").GetPolicyInfoForPlayerAsync = function(d: any): any
 	local v = d.world.engine.options.policy
@@ -84,7 +103,7 @@ end
 
 ----------------------------------------------------------------------------------- набор
 
-local MINE = { "Actions", "Base", "Chores", "Codes", "Daily", "Filter", "Goals", "Log", "Main.server", "Seat", "Shop", "Store", "Train", "Words" }
+local MINE = { "Actions", "Base", "Board", "Chores", "Codes", "Daily", "Filter", "Friends", "Goals", "Inbox", "Log", "Main.server", "Seasons", "Seat", "Shop", "Store", "Train", "Words" }
 
 return function(t: any): any
 	local k: any = {}

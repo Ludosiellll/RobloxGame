@@ -8,6 +8,7 @@ local Store = require("./Store")
 export type Ctx = { player: Player, seat: Seat.Seat, p: Store.Profile }
 
 local Actions = {}
+Actions.MOST = 800
 local list: { [string]: (c: Ctx, ...any) -> () } = {}
 local left: { [Player]: { n: number, at: number } } = {}
 
@@ -35,6 +36,12 @@ end
 
 function Actions.start()
 	Net.get("Do").OnServerEvent:Connect(function(player: Player, action: any, ...: any)
+		for i = 1, math.min(8, select("#", ...)) do -- самый длинный промпт — 90 знаков; строку на мегабайты не разбираем
+			local x = select(i, ...)
+			if type(x) == "string" and #x > Actions.MOST then
+				return
+			end
+		end
 		local seat, p = Seat.of(player), Store.get(player)
 		local fn = if type(action) == "string" then list[action] else nil
 		if fn and seat and seat.ready and p and allowed(player) then

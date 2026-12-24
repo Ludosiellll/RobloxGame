@@ -2,7 +2,7 @@
 -- Киноплёнка боя без Roblox: играет настоящий бой на поддельном движке и пишет кадры (детали, камера, экран) в один json.
 -- Быстро смотреть — node tools/film.mjs, красиво — models/film.py.
 --   lune run tools/film.luau выход.json a="огненный кот" b="ледяной рыцарь" [seed=5] [fps=15] [from=0] [to=60] [view=844x390] [glitch=ключ]
---   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [bare] [watch] [stay]
+--   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно] [menu] [bare] [watch] [stay]
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
 local serde = require("@lune/serde") :: any
@@ -211,6 +211,7 @@ local orders: { { string } } = {}
 for pair in (o.orders or ""):gmatch("[^,]+") do
 	table.insert(orders, pair:split(":"))
 end
+r.client().State.me.fights = tonumber(o.fights or "")
 local clash = 0
 local last = 0
 local still = {}
@@ -218,6 +219,7 @@ local jailed = false
 if o.raid then
 	r.raid({ key = o.raid, words = (o.words or "огненный кот,робот,жаба с мечом,ледяной дракон,борщ,рыцарь,акула,пират"):split(","), lose = o.lose ~= nil })
 else r.fight({
+	stars = if o.stars then { [o.stars:match("^[^:]+")] = tonumber(o.stars:match("%d$")) } else nil, scene = if o.stars and o.stars:match("5$") then o.stars:match("^[^:]+") else nil,
 	a = o.a or "огненный рыцарь с мечом", b = o.b or "ледяной дракон", seed = num("seed", 5), force = if o.glitch then { { key = o.glitch, who = if Glitches.by[o.glitch].side == "all" then 0 else num("who", 1) } } else nil, watch = o.watch ~= nil, place = num("place", 1), stay = o.stay ~= nil,
 	aiA = o.aiA, aiB = o.aiB,
 	plan = function(n: number, kind: string, who: number): any
@@ -263,6 +265,10 @@ r.run(to, function(): boolean?
 	if d and `{d.phase}{d.n}` ~= seen then
 		seen = `{d.phase}{d.n}`
 		table.insert(log, string.format("%.2f %s %s hp %d/%d", t, d.phase, table.concat(d.F.tell, ":"), d.hud[1].hp, d.hud[2].hp))
+	end
+	if o.menu and d and d.phase == "patch" and not played and r.button("jail") then -- открыть выбор джейлбрейка
+		played = true
+		r.press("jail")
 	end
 	if o.legend and t > 4.9 and d and not played then -- поставить одну сцену легендарного приёма
 		played = true

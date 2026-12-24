@@ -1,0 +1,28 @@
+--!strict
+-- Вторая волна тел (docs/NEW_WORDS.md): слова к ним подключает словарь, а до того чертёж проверяется на этих строках.
+return {
+	{ id = "длиннорук", plan = "biped", colors = { "#2fae9a", "#ffd65c", "#17403c" }, kit = {}, mon = true, scale = 1.25 },
+	{ id = "рупорник", plan = "biped", colors = { "#8a5a3c", "#c9b08a", "#2a1c16" }, kit = {}, mon = true, scale = 1.25 },
+	{ id = "пухляк", plan = "thing", colors = { "#8a4fd0", "#c9a2ff", "#2c1450" }, kit = {}, mon = true },
+	{ id = "зубастик", plan = "biped", colors = { "#5fb8e8", "#ffe3c9", "#1f3f5c" }, kit = {}, mon = true },
+	{ id = "взрывун", plan = "thing", colors = { "#5cb04a", "#ff9a2e", "#1f3d1a" }, kit = {} },
+	{ id = "акул-кроссовк", plan = "biped", colors = { "#5f8fb8", "#f2f6f8", "#ff6a2a" }, kit = {}, mon = true },
+	{ id = "крокодил-самолёт", plan = "machine", colors = { "#5a9a44", "#c9d2d8", "#2b3a24" }, kit = {}, fly = true },
+	{ id = "кофе-балерин", plan = "biped", colors = { "#fdf6ec", "#ff8fc0", "#5a3420" }, kit = { "tutu" }, role = true },
+	{ id = "домашк", plan = "thing", colors = { "#3f7fd0", "#ffcf33", "#23304a" }, kit = {} },
+	{ id = "унитаз-голов", plan = "thing", colors = { "#f4f7f9", "#7fd0f5", "#3a2a20" }, kit = {}, role = true },
+	{ id = "космонавт-подозрительн", plan = "thing", colors = { "#ff8a2a", "#ffd9b0", "#7a3410" }, kit = {} },
+	{ id = "дракон-трёхголов", plan = "dragon", colors = { "#7a3fc0", "#ffb347", "#2a1440" }, kit = {}, scale = 1.2 },
+	{ id = "скейтер-скелет", plan = "biped", colors = { "#f0ead8", "#3b4148", "#ff5f9e" }, kit = { "cap" } },
+	{ id = "бензопил-человек", plan = "biped", colors = { "#ff7a1f", "#c23a2e", "#33425c" }, kit = { "chainsaw" }, role = true },
+	{ id = "король-слиз", plan = "thing", colors = { "#45c85a", "#c6ff8a", "#1c5a2c" }, kit = { "crown" }, scale = 1.15 },
+	{ id = "робот-пылесос", plan = "thing", colors = { "#e9eef2", "#5a636b", "#2b2d34" }, kit = {} },
+	{ id = "тв-человек", plan = "biped", colors = { "#2c3040", "#c9542e", "#5fc8e8" }, kit = { "tie" }, role = true },
+	{ id = "камер-человек", plan = "biped", colors = { "#3a3f4a", "#20232a", "#d8362c" }, kit = {}, role = true },
+	{ id = "глаз-летун", plan = "blob", colors = { "#f6efe4", "#7a2f8a", "#c23a4a" }, kit = {}, fly = true },
+	{ id = "мимик", plan = "thing", colors = { "#9a5f2c", "#b8743a", "#4a2a14" }, kit = {} },
+	{ id = "аксолотл", plan = "beast", colors = { "#ffb3cc", "#ffe3ec", "#e8487e" }, kit = {} },
+	{ id = "заяц-качок", plan = "biped", colors = { "#c9b8a4", "#e4392b", "#4a3526" }, kit = {}, mon = true, scale = 1.1 },
+	{ id = "заводн-зверь", plan = "biped", colors = { "#2f8f96", "#e8c06a", "#3a2a1c" }, kit = { "bowtie" }, mon = true },
+	{ id = "поезд-паук", plan = "machine", colors = { "#c23a2e", "#2b2d34", "#ffcf33" }, kit = {}, scale = 1.1 },
+} :: { any }

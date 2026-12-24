@@ -1,13 +1,12 @@
 --!strict
 -- Подарок дня, коды, выбор ИИ, война ИИ и таблица недели. Хранилище молчит — игра живёт, очки ждут в памяти.
-local Players = game:GetService("Players")
-
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Net = require("@game/ReplicatedStorage/Shared/Net")
 
 local Actions = require("./Actions")
 local Base = require("./Base")
+local Board = require("./Board")
 local Codes = require("./Codes")
 local Log = require("./Log")
 local Seat = require("./Seat")
@@ -81,7 +80,6 @@ local week = 0
 local pending: { [string]: number } = {} -- очки ИИ, которых ещё нет в хранилище
 local changed: { [number]: number } = {} -- игрок → очки недели
 local board: any = { week = 0, till = 0, war = {}, top = {}, last = nil }
-local names: { [number]: string } = {}
 
 local function crown(p: Profile): boolean
 	if board.last and p.ai == board.last and p.warred == week - 1 and not p.got.war then
@@ -89,31 +87,6 @@ local function crown(p: Profile): boolean
 		return true
 	end
 	return false
-end
-
-local function read(store: OrderedDataStore?, most: number): { { key: string, value: number } }?
-	if not store then
-		return nil
-	end
-	local ok, page = pcall(function(): any
-		return store:GetSortedAsync(false, most):GetCurrentPage()
-	end)
-	return if ok then page else nil
-end
-local function name(id: number): string
-	local here = Players:GetPlayerByUserId(id)
-	if here then
-		names[id] = Seat.nick(here)
-	elseif not names[id] then
-		local ok, nick = pcall(function()
-			return Players:GetNameFromUserIdAsync(id)
-		end)
-		if not ok then
-			return "?"
-		end
-		names[id] = nick
-	end
-	return names[id]
 end
 
 local function sync()
@@ -131,20 +104,9 @@ local function sync()
 			end
 		end
 	end
-	if top then
-		local send = changed
-		changed = {}
-		for id, points in send do
-			local ok = pcall(function()
-				top:SetAsync(tostring(id), points)
-			end)
-			if not ok then
-				changed[id] = math.max(changed[id] or 0, points)
-			end
-		end
-	end
+	Board.put(top, changed)
 	if not board.last then
-		local old = read(Store.sorted(`WoP_war_{at - 1}`), 1)
+		local old = Board.read(Store.sorted(`WoP_war_{at - 1}`), 1)
 		if old and old[1] then
 			board.last = old[1].key
 			for _, s in Seat.list() do
@@ -155,7 +117,7 @@ local function sync()
 			end
 		end
 	end
-	local sums, best = read(war, 5), read(top, 20)
+	local sums, best = Board.read(war, 5), Board.top(top, 20)
 	if at ~= week then
 		return -- неделя сменилась, пока ждали
 	end
@@ -165,14 +127,7 @@ local function sync()
 			board.war[x.key] = x.value
 		end
 	end
-	if best then
-		local list = {}
-		for _, x in best do
-			local id = tonumber(x.key) or 0
-			table.insert(list, { user = id, nick = name(id), points = x.value })
-		end
-		board.top = list
-	end
+	board.top = best or board.top
 	Net.get("World"):FireAllClients("week", board)
 end
 

@@ -21,9 +21,11 @@ export type Page = {
 	tick: (() -> ()) -> (), -- звать каждый кадр, пока страница открыта
 	open: (name: string, arg: any?) -> (), close: () -> (), redraw: () -> (),
 	title: (string) -> (),
+	purse: (icon: string, n: number) -> (), -- число справа сверху; у токенов рисуется само
 }
+local MONEY = { buy = true, floor = true, gift = true } :: { [string]: boolean } -- где нужен кошелёк: на остальных страницах лишнее число
 local pages: { [string]: { title: string, draw: (Page) -> (), keep: boolean? } } = {}
-for _, name in { "Menu", "Buy", "Floor", "Train", "Night", "Album", "Ladder", "Daily", "Week", "Shop", "Cage", "Dealer", "Gift", "Codes", "Settings", "Looks" } do
+for _, name in { "Menu", "Buy", "Floor", "Train", "Night", "Album", "Ladder", "Daily", "Week", "Shop", "Cage", "Dealer", "Gift", "Codes", "Settings", "Looks", "Friends", "Season", "Endless" } do
 	local m = script.Parent.Pages:FindFirstChild(name)
 	if m then
 		pages[name:lower()] = (require :: any)(m)
@@ -54,16 +56,22 @@ local function drawPage()
 	Ui.frame(paper, -300, -200, W + 600, H + 400, C.veil, nil, { BackgroundTransparency = 0.07, Name = "Veil", Active = true })
 	local x, top = Ui.top()
 	local bar = math.max(54, top + 6)
-	local title = Ui.text(paper, x, 0, W - x - 230, bar, tr(p.title), 26, C.text, "black", { Name = "Title" })
+	local title = Ui.text(paper, x, 0, W - x - 90, bar, tr(p.title), 28, C.text, "black", { Name = "Title" })
 	Ui.button(paper, W - 72, 3, 64, 52, "", "plain", Hud.back, { icon = "close", name = "back", size = 20 })
-	local money = Ui.text(paper, W - 242, 0, 158, bar, Ui.num(math.max(0, Gain.shown)), 21, C.text, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = "tokens" })
-	local coin = Ui.icon(paper, 0, bar / 2 - 12, 24, "token", State.color())
-	local function place()
-		coin.Position = UDim2.fromOffset(W - 90 - Ui.measure(money.Text, 21, "black") - 26, bar / 2 - 12)
+	Gain.wallets.page = nil :: any
+	local function purse(icon: string, n: number): TextLabel
+		local money = Ui.text(paper, W - 262, 0, 178, bar, Ui.num(math.max(0, n)), 24, C.text, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = if icon == "token" then "tokens" else icon })
+		local coin = Ui.icon(paper, 0, bar / 2 - 13, 26, icon, State.color())
+		local function place()
+			coin.Position = UDim2.fromOffset(W - 90 - Ui.measure(money.Text, 24, "black") - 30, bar / 2 - 13)
+		end
+		place()
+		table.insert(turns, place)
+		return money
 	end
-	place()
-	table.insert(turns, place)
-	Gain.wallets.page = money
+	if MONEY[name] then
+		Gain.wallets.page = purse("token", Gain.shown)
+	end
 	-- на большом экране содержимое не прилипает к верху: высота ограничена, остаток — поровну с уклоном вверх
 	local w, room = W - 24, H - bar - 12
 	local h = math.min(room, 390)
@@ -76,7 +84,10 @@ local function drawPage()
 		open = Hud.open, close = Hud.back, redraw = drawPage,
 		title = function(s)
 			title.Text = s
-			title.TextSize = Ui.fit(s, W - x - 230, 26, "black", 16)
+			title.TextSize = Ui.fit(s, W - x - (if MONEY[name] then 260 else 90), 28, "black", 20)
+		end,
+		purse = function(icon, n)
+			purse(icon, n)
 		end,
 	}
 	p.draw(P)

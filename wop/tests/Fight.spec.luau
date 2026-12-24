@@ -280,6 +280,93 @@ return function(t: any)
 		t.eq(F.win, 1, "первый бой выигрывается одним «Бей»")
 	end)
 
+	t.test("ответ на видимый замах: одна кнопка, которая его бьёт", function()
+		local F: any = Fight.new(match("cat", "dog", NONE))
+		t.eq(Fight.answer(F, 1), nil, "до первой стычки отвечать не на что")
+		local seen = 0
+		while true do
+			local b = Fight.beat(F)
+			if b.kind == "over" then
+				break
+			end
+			for i = 1, 2 do
+				local told = b.kind == "clash" and b.tells[3 - i].order
+				t.eq(Fight.answer(F, i), if told then N.counter[told] else nil)
+				seen += if told then 1 else 0
+			end
+			Fight.go(F, { {}, {} })
+		end
+		t.truthy(seen > 5 and Fight.answer(F, 1) == nil, "после боя подсказки нет")
+		-- скрытый замах, закрытая кнопка, поменявшиеся кнопки, клетка
+		local function third(key: string?, o: any?): any
+			local x: any = Fight.new(match("cat", "dog", o or (if key then { force = { { key = key, who = 1 } } } else NONE)))
+			till(x, "glitch")
+			Fight.go(x, { {}, {} })
+			while x.clash < 3 or x.kind ~= "clash" do
+				Fight.beat(x)
+				if x.clash < 3 or x.kind ~= "clash" then
+					Fight.go(x, { {}, {} })
+				end
+			end
+			return x
+		end
+		local x = third("copies")
+		t.eq(Fight.answer(x, 2), nil, "замах скрыт")
+		x = third("reroute")
+		x.ask[2].order = "guard"
+		t.eq(Fight.answer(x, 1), "hit", "«Маршрут перестроен»: «Обойди» теперь на кнопке «Бей»")
+		x.who[1].at.cage = 99
+		t.eq(Fight.answer(x, 1), nil, "в клетке не ответить")
+		local y: any = Fight.new(match("cat", "dog", { teach = { hit = true } }))
+		Fight.beat(y)
+		y.ask[2].order = "hit"
+		t.eq(Fight.answer(y, 1), nil, "кнопка ещё закрыта")
+	end)
+
+	t.test("стихия меняет бой: приёмы, их имена и след; вещь даёт своё", function()
+		local function get(s: string): any
+			return Recipe.build(Recipe.new(s))
+		end
+		local a, b, c = get("дракон"), get("ледяной дракон"), get("ледяной дракон с пушкой")
+		t.eq(b.moves.dodge.name, "ледяное дыхание")
+		t.eq({ b.moves.dodge.en, b.moves.hit.name }, { "ice breath", "когти со льдом" })
+		for _, m in b.moves :: any do
+			t.eq(m.el, "ice")
+			t.truthy(not m.name:find("огн"), m.name)
+		end
+		t.eq({ a.gift, b.gift, c.gift, c.moves.dodge.name }, { nil, nil, "volley", "пушка" } :: any)
+		t.eq(get("огненный дракон").moves.dodge.name, a.moves.dodge.name, "своя стихия ничего не портит")
+		-- каждая стихия оставляет свой след
+		for el, word in { fire = "огненный", ice = "ледяной", water = "водяной", electric = "электрический", nature = "природный", metal = "железный", dark = "тёмный", light = "светлый", poison = "ядовитый", wind = "ветреный" } do
+			local F: any = Fight.new(match(word .. " кот", "собака", NONE))
+			Fight.beat(F)
+			F.who[1].meter, F.who[2].meter = 40, 40
+			F.tell = { "hit", "dodge" }
+			local x = find(Fight.go(F, { { order = "hit" }, { order = "dodge" } }), "effect")
+			t.eq(x and x.v.key, el, word)
+			t.truthy(x.v.text and x.v.by == 1, word)
+			if el == "ice" then -- замёрзший бьёт на сближении вдвое слабее
+				local _, near = Fight.beat(F)
+				local d = {}
+				for _, e in near do
+					if e.k == "hurt" and e.v.jab then
+						d[e.who] = e.v.d
+					end
+				end
+				t.truthy(d[1] < d[2] * 0.75, `{d[1]} {d[2]}`)
+			elseif el == "fire" then
+				local _, near = Fight.beat(F)
+				t.truthy(find(near, "hurt", 2).v.burn, "горит")
+			end
+		end
+		-- вещь: меч бьёт больнее в первой победе, щит встречает бой щитом, пушка стреляет и в ничьей
+		t.truthy((Fight.new(match("кот с щитом", "собака", NONE)) :: any).who[1].shield > 0)
+		local G: any = Fight.new(match("кот с пушкой", "собака", NONE))
+		Fight.beat(G)
+		local e = find(Fight.go(G, { { order = "hit" }, { order = "hit" } }), "effect")
+		t.eq({ e.v.key, e.who }, { "volley", 2 } :: any)
+	end)
+
 	t.test("сильный бот: равновесие, привычки врага, дописка по делу", function()
 		local x, y = Mind.balance({ { 0, -1, 1 }, { 1, 0, -1 }, { -1, 1, 0 } })
 		for k = 1, 3 do

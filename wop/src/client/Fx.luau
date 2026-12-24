@@ -287,14 +287,7 @@ function Fx.shatter(parts: { BasePart }, words: { string }, p: Vector3, dir: Vec
 		local v = (V(out.X, math.abs(out.Y) + 1.2 * u, out.Z) * (1.6 + rnd:NextNumber() * 1.6) + dir * u * (3 + rnd:NextNumber() * 6)) + V(rnd:NextNumber() - 0.5, rnd:NextNumber(), rnd:NextNumber() - 0.5) * 5 * u
 		table.insert(shards, { part = part, cf = part.CFrame, v = v, w = V(rnd:NextNumber() - 0.5, rnd:NextNumber() - 0.5, rnd:NextNumber() - 0.5) * 18, floor = floor + math.min(part.Size.X, part.Size.Y, part.Size.Z) * 0.4, left = 5 })
 	end
-	for i, word in words do
-		local t = Words.take(word, p, 0.72 * u, color)
-		if t then
-			local a = i / #words * math.pi * 2 + 0.5
-			t.gui.AlwaysOnTop = true
-			Words.drop(t, V(math.cos(a) * 4.4, 9 + (i % 3) * 2.4, math.sin(a) * 1.6) * u + dir * 3 * u, floor + 0.4 * u, 4.4)
-		end
-	end
+	Words.heap(words, p, V(dir.X * 2.4, 3.4, dir.Z * 2.4) * u, 0.72 * u, floor, 3.4, color)
 end
 local function stepShards(dt: number)
 	for i = #shards, 1, -1 do

@@ -13,14 +13,14 @@ Lexicon.byId = Words.byId
 
 export type Parsed = {
 	main: any, second: any, secondWord: string?, secondLead: boolean, items: { any }, traits: { { t: any, prep: boolean } }, el: string?,
-	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, dual: any?, count: number?, -- only: тело не названо, взято по признаку
+	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, dual: any?, count: number?, heads: number?, -- only: тело не названо, взято по признаку
 }
 type Token = { more: { string }?, w: string, noun: any?, mod: any?, prep: boolean, lead: boolean, extra: boolean, nv: number, mv: number }
 
 local PREP = Text.set("с со в во на из от под with in on of from wearing holding riding has have having using who that which whose carrying inside made un una con de который которая которое которые у about by at")
 local HELD = Text.set("с со with holding wearing carrying has have having using")
 local NOT = Text.set("без without no не not")
-local FILL = Text.set("s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort битва битвы бой battle one 1 headed living alive ever literal один одна одно world мире мира most")
+local FILL = Text.set("s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort битва битвы бой battle one 1 headed living alive ever literal один одна одно world мире мира most enemy enemies opponent rival foe him враг врага врагов врагу соперник соперника противника стань сделай become")
 
 -- Слова промпта вместе с тем, что они значат
 local function tokens(text: string): ({ Token }, { string }, boolean, boolean)
@@ -107,7 +107,8 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean)
 			bodies += 1
 		end
 		was = prep
-		prep = false
+		-- «with diamond sword»: предлог относится и к вещи после прилагательного
+		prep = prep and held and mod ~= nil and mod.slot ~= "item" and (not noun or mod.slot == "mat" or mod.slot == "color") and not mod.verb and not mod.heads
 		if mod and not noun and mod.verb then
 			object = true
 		elseif noun and object and bodies > 0 then
@@ -198,6 +199,9 @@ function Lexicon.parse(text: string): Parsed
 	elseif #unknown == 0 then
 		out.main, out.only = stand(out), true
 	end
+	for _, x in out.traits do -- «трёхголовый дракон» — один дракон с тремя головами
+		out.heads = out.heads or x.t.heads
+	end
 	for _, k in nouns do
 		if k ~= main and k.noun ~= out.main then
 			out.second, out.secondWord, out.secondLead = k.noun, k.w, k.lead
@@ -244,7 +248,7 @@ function Lexicon.fromWords(text: string, hint: string?): any
 	local known = p.main or if hint then Words.byId[hint] else nil
 	local m, s = known or stranger(Rng.new(h)), p.second
 	local f: any = {
-		name = Text.trim(text), id = m.id, plan = m.plan, fly = m.fly == true, scale = m.scale or 1, wide = 1, neck = m.neck, nowings = m.nowings, body = m.body, eyes = m.eyes or 2,
+		name = Text.trim(text), id = m.id, plan = m.plan, fly = m.fly == true, scale = m.scale or 1, wide = 1, neck = m.neck, nowings = m.nowings, body = m.body, eyes = m.eyes or 2, heads = p.heads,
 		element = m.element, colors = table.clone(m.colors), stats = table.clone(m.stats), attacks = m.attacks, stuff = m.stuff,
 		guess = p.main == nil, typo = p.typo, unknown = p.unknown[1], count = p.count, tags = {}, moves = {}, plus = { hit = 0, guard = 0, dodge = 0 }, cost = 0,
 	}
@@ -276,7 +280,7 @@ function Lexicon.fromWords(text: string, hint: string?): any
 		end
 		if order and move and not slots[order] then
 			slots[order] = true
-			table.insert(f.moves, { order = order, name = move.name, en = move.en, kind = move.kind, element = move.element })
+			table.insert(f.moves, { order = order, name = move.name, en = move.en, kind = move.kind, element = move.element, item = slot == "item" })
 		end
 	end
 	for _, it in p.items do
@@ -284,6 +288,7 @@ function Lexicon.fromWords(text: string, hint: string?): any
 		table.move(it.kit, 1, #it.kit, #given + 1, given)
 		mark(f.tags, it.tags)
 		boost("item", it.order, it.move)
+		f.gift = f.gift or (if it.move and Rules.FAR[it.move.kind] and it.order ~= "guard" then "volley" elseif it.order == "guard" then "cover" elseif it.move then "edge" elseif it.fly then "lift" else nil)
 	end
 	local painted, glow = false, false
 	for _, x in p.traits do
@@ -303,7 +308,9 @@ function Lexicon.fromWords(text: string, hint: string?): any
 		f.scale *= t.scale or 1
 		f.wide *= t.wide or 1
 		f.fly = f.fly or t.fly == true
-		f.mat, f.stuff = f.mat or t.mat, if t.stuff and not f.mat then t.stuff else f.stuff
+		if not (x.prep and p.items[1]) then -- «с алмазным мечом»: алмазный меч, а не боец
+			f.mat, f.stuff = f.mat or t.mat, if t.stuff and not f.mat then t.stuff else f.stuff
+		end
 		f.char, f.mood, f.lean = f.char or (t.lean and t.id), f.mood or t.mood, f.lean or t.lean
 		f.place = f.place or t.place
 		p.el = p.el or t.element
@@ -342,11 +349,15 @@ function Lexicon.fromWords(text: string, hint: string?): any
 		if not painted and not glow then
 			f.colors[if m.element and m.element ~= p.el then 1 else 2] = paint
 		end
-		f.element = p.el
+		f.element, f.turn = p.el, m.element ~= p.el
 		if m.element ~= p.el or #m.kit == 0 then
 			table.insert(given, 1, EL_KIT[p.el])
 		end
 	end
+	for _, it in p.items do -- нрав вещи и предмета, если характера игрок не назвал
+		f.mood, f.lean = f.mood or it.mood, f.lean or it.lean
+	end
+	f.mood, f.lean = f.mood or m.mood, f.lean or m.lean
 	if not f.mood then
 		f.mood = if f.tags.cute then "happy" elseif f.tags.sly then "sly" elseif f.tags.scary or f.tags.monster or f.tags.predator then "angry" else "calm"
 	end

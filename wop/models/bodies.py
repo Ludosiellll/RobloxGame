@@ -8,7 +8,7 @@ def part(f=None,**marks):
     return w(f) if f else w
 D=.5; DK=(.13,.12,.13); BONE=(.96,.93,.84); INK=(.045,.04,.05); GUM=(.42,.06,.09); TNG=(.86,.3,.36); STEEL=(.42,.44,.47)
 def build(n): reset(); r=K[n](); return finish(n,r if isinstance(r,list) else [r])
-FILES=('faces','people','heads','animals','wings','soft','cars')
+FILES=('faces','people','heads','animals','wings','soft','cars','second')
 if __name__=='__main__':
     sys.modules['bodies']=sys.modules['__main__']
     for m in FILES:

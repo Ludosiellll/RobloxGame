@@ -54,6 +54,13 @@ local function partsOf(top: any): { any }
 end
 
 local FONTS = { Montserrat = "m", RobotoMono = "r" }
+local function move(node: any, dx: number, dy: number)
+	node.x -= dx
+	node.y -= dy
+	for _, c in node.children do
+		move(c, dx, dy)
+	end
+end
 local function walkGui(d: any): any
 	if not d.desc.isa.GuiObject or not prop(d, "Visible") then
 		return nil
@@ -90,6 +97,10 @@ local function walkGui(d: any): any
 		else
 			local x = walkGui(c)
 			if x then
+				if isa.ScrollingFrame then
+					local by = prop(d, "CanvasPosition") -- движок проверок прокрутку не вычитает
+					move(x, by.X * r.scale, by.Y * r.scale)
+				end
 				table.insert(node.children, x)
 			end
 		end

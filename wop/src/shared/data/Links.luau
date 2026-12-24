@@ -291,6 +291,48 @@ writer>paper|Бумагу исписали|Paper gets scribbled on
 calm>angry|Спокойный переждал злость|Calm outlasts anger
 wise>troll|Мудрый загадал загадку|A riddle stops trolls
 lucky>strong|Повезло|Luck beats strength
+loud>sleep|Шум разбудил соню|Noise wakes the sleeper
+loud>fragile|От шума треснуло стекло|Loud sounds crack glass
+funny>serious|Серьёзный рассмеялся|The serious one cracked up
+funny>angry|Шутка сбила злость|A joke breaks the rage
+filter>smelly|Противогаз не пускает запах|The gas mask blocks the smell
+filter>germ|Противогаз не пускает микробов|The gas mask stops germs
+foil>ai|Фольга глушит ИИ|Tinfoil blocks the AI
+foil>alien|Фольга спрятала мысли от пришельца|Tinfoil hides thoughts from aliens
+foil>internet|Фольга глушит вайфай|Tinfoil blocks the wifi
+wheels>slow|На колёсах быстрее|Wheels beat slow feet
+power>computer|Скачок напряжения сжёг плату|A power surge fried the board
+liquid>power|Вода замкнула батарейку|Water shorts the battery
+power>robot|Робот перезарядился и завис|The robot overcharged
+air>paper|Бумагу унесло|Paper blows away
+air>flame|Порыв задул огонь|A gust blows out the flame
+air>smelly|Запах выветрился|The smell got aired out
+signal>vehicle|Красный свет: стой|Red light means stop
+signal>runner|На красный бежать нельзя|No running on red
+camera>thief|Камера сняла вора|Caught on camera
+camera>ghost|Призрак попал на фото|The ghost got photographed
+camera>star|Звезда позирует и не дерётся|Stars stop to pose
+math>pupil|Калькулятор решил контрольную|The calculator did the test
+math>rich|Калькулятор нашёл долги|The calculator found debts
+energy>sleep|Энергетик не даёт уснуть|Energy drinks ruin sleep
+energy>lazy|Ленивый взбодрился и убежал|The lazy one ran off
+parent>energy|Родители отобрали энергетик|Parents took the energy drink
+luggage>human|Чемодан проехал по ноге|The suitcase rolled over a toe
+police>luggage|Багаж застрял на досмотре|Luggage got held at security
+cutlery>hotfood|Вилка добралась до еды|The fork got to the food
+rock>cutlery|Вилка погнулась о камень|The fork bent on a rock
+liquid>cutlery|Вилкой воду не съешь|You can't eat water with a fork
+cutlery>round|Вилка наколола круглое|The fork stabs round things
+noodles>coder|Программист ушёл есть лапшу|Coders stop for noodles
+noodles>pupil|Ученик ушёл есть лапшу|Students stop for noodles
+avocado>rich|Цены на авокадо разорили|Avocado prices hurt
+brush>sweet|Щётка смыла сладкое|A brush beats candy
+brush>predator|Хищнику почистили зубы|Someone brushed those fangs
+plunger>toilet|Вантуз прочистил трубы|The plunger cleared the pipes
+plunger>slimy|Вантуз протолкнул слизь|The plunger pushed the slime
+boomerang>flying|Бумеранг достал летуна|The boomerang hits flyers
+boomerang>runner|Бумеранг догнал бегуна|The boomerang catches runners
+bird>popcorn|Птицы склевали попкорн|Birds pecked the popcorn
 ]]
 
 -- Общие: виды против видов

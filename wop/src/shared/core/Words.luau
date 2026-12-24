@@ -86,7 +86,7 @@ local function put(f: Found, x: Entry, v: number)
 		if v > f.iv then
 			f.item, f.iv = x.e, v
 			if v > f.nv then
-				f.more = nil
+				f.more = x.more
 			end
 		end
 	elseif v > f.tv then
@@ -170,6 +170,23 @@ for line in Aliases.text:gmatch("[^\n]+") do
 	table.remove(parts, 1)
 	for w in (list :: string):gmatch("%S+") do
 		add(w, slot, e, if #parts > 0 then parts else nil)
+	end
+end
+-- «longsword» — тоже меч: если у тела есть своя вещь, другое имя тела годится и для вещи
+for _, list in { dict, pairsOf } do
+	for _, group in list do
+		local noun: Entry?, item = nil, false
+		for _, x in group do
+			noun = if x.slot == "noun" then x else noun
+			item = item or x.slot == "item"
+		end
+		local own = if noun and not item then dict[(noun.e.id:gsub("ё", "е"))] else nil
+		for _, x in own or {} do
+			if x.slot == "item" and noun then
+				table.insert(group, { w = noun.w, n = noun.n, latin = noun.latin, slot = "item", e = x.e, more = noun.more })
+				break
+			end
+		end
 	end
 end
 local emoji: { [string]: string } = {}

@@ -61,6 +61,18 @@ function Cycle.at(now: number, bosses: number?, weaks: number?, rules: number?):
 	}
 end
 
+-- Субботний кубок: турнир первого круга после 17:00 UTC субботы, один раз в неделю на всех серверах сразу.
+-- n — номер недели, at и till — когда идёт этот турнир, а если прошёл, то следующий.
+local WEEK, CUP = 7 * 86400, 2 * 86400 + 17 * 3600 -- 1 января 1970 года — четверг, суббота на два дня позже
+function Cycle.cup(now: number): { n: number, at: number, till: number, on: boolean }
+	local n = math.floor((now - CUP) / WEEK)
+	if now >= n * WEEK + CUP + Cycle.NIGHT then
+		n += 1
+	end
+	local from = n * WEEK + CUP
+	return { n = n, at = from + Cycle.TOUR, till = from + Cycle.NIGHT, on = now >= from + Cycle.TOUR }
+end
+
 function Cycle.day(now: number): number
 	return math.floor(now / 86400)
 end

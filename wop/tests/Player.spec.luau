@@ -20,7 +20,7 @@ return function(t: any)
 		t.eq(c.me.gen, 1)
 		t.eq(c.me.lang, "ru")
 		t.eq(#c.me.goals, 8)
-		t.eq(c.me.words, 3)
+		t.eq(c.me.words, 5) -- с первого боя
 		k.act(c, "pick", "gpt")
 		t.eq(c.me.ai, nil)
 		k.act(c, "pick", "claw")
@@ -52,7 +52,7 @@ return function(t: any)
 		k.act(c, "lesson", 1)
 		t.eq(c.me.up.context, 1)
 		t.eq(c.me.lessons, nil)
-		t.eq(c.me.words, 5)
+		t.eq(c.me.words, 6)
 		k.act(c, "train")
 		t.truthy(c.me.train.till - c.me.train.from <= 60, "второе обучение дольше минуты")
 		-- война ИИ и аналитика услышали
@@ -136,6 +136,45 @@ return function(t: any)
 		t.eq(d.me.gen, 10)
 		t.eq(#d.me.lessons, 3)
 		k.clean(e)
+	end)
+
+	t.test("обучение помнит работу, а не срок: продать питание и купить обратно ничего не даёт", function()
+		local slots = {}
+		for f = 1, 3 do
+			for n = 1, if f == 1 then 4 else 6 do
+				slots[`{f}-compute-{n}`] = "c_half"
+			end
+			slots[`{f}-power-1`], slots[`{f}-cool-1`] = "w_gen", "k_radiator"
+		end
+		for _, first in { true, false } do -- продать до начала обучения или после
+			local e = k.server()
+			k.put(e, 5, { v = 1, ai = "gpd", gen = 19, fights = 70, floors = 3, tokens = 100000, slots = slots })
+			local c = k.enter(e, { id = 5 })
+			local function left(): number
+				return c.me.train.till - e:serverTime()
+			end
+			local honest = Economy.trainTime(19, c.me.base.compute)
+			local function power(on: boolean)
+				for f = 1, 3 do
+					if on then
+						k.act(c, "buy", `{f}-power-1`, "w_gen")
+					else
+						k.act(c, "sell", `{f}-power-1`)
+					end
+				end
+			end
+			if first then
+				power(false)
+				k.act(c, "train")
+			else
+				k.act(c, "train")
+				power(false)
+			end
+			t.near(left(), 8 * 3600, 5) -- дольше восьми часов не ждут никогда
+			power(true)
+			t.near(left(), honest, 10)
+			k.clean(e)
+		end
 	end)
 
 	t.test("уроки: у любого поколения три разные карточки, линии кончаются", function()
@@ -306,7 +345,7 @@ return function(t: any)
 
 	t.test("рецепт: с людьми равны, на лестнице сила из уроков не больше 1,2", function()
 		local e = k.server()
-		k.put(e, 5, { v = 1, ai = "gpd", gen = 40, up = { context = 5, params = 10, accuracy = 10, patches = 3 }, words = { ["кот"] = 20 } })
+		k.put(e, 5, { v = 1, ai = "gpd", gen = 40, up = { context = 5, params = 10, accuracy = 10, patches = 3 }, words = { ["кот"] = 20, ["дракон"] = 100 } })
 		k.enter(e, { id = 5 })
 		k.on(e, function(need: any)
 			local Base, player = need("Base"), k.player(e, 5)
@@ -314,6 +353,7 @@ return function(t: any)
 			t.eq({ a.power, a.accuracy, a.patches }, { 1, 0.5, 3 })
 			t.eq({ b.power, b.patches }, { 1.2, 6 })
 			t.eq(b.stars["кот"], 3)
+			t.eq({ b.scene, a.scene, Base.recipe(player, "злой дракон", nil, true).scene }, { nil, nil, "дракон" } :: any)
 			t.eq(Base.words(player, true), 8)
 			t.eq(Base.words(player, false), 9)
 		end)
@@ -366,19 +406,19 @@ return function(t: any)
 	end)
 
 	t.test("ночные слова и слова уроков есть в словаре на обоих языках, каждая строка переведена", function()
-		local en = require("../src/shared/data/en/Server") :: any
+		local en, yard = require("../src/shared/data/en/Server") :: any, require("../src/shared/data/en/Yard") :: any
 		for _, w in Lessons.words do
 			local a, b = Lexicon.parse(w).main, Lexicon.parse(en[w] or "").main
 			t.truthy(a and b and a.id == b.id, `{w} — {en[w]}`)
 		end
 		local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Player%.spec%.?l?u?a?u?$", ""))
-		for _, name in { "server/Base", "server/Chores", "server/Daily", "server/Filter", "server/Goals", "server/Main.server", "server/Shop", "server/Train", "shared/data/Goods", "shared/data/Lessons" } do
+		for _, name in { "server/Base", "server/Chores", "server/Daily", "server/Filter", "server/Goals", "server/Main.server", "server/Vip", "shared/data/Season", "server/Shop", "server/Train", "shared/data/Goods", "shared/data/Lessons" } do
 			for line in (fs.readFile(`{root}src/{name}.luau`) :: string):gmatch("[^\n]+") do
 				line = line:gsub("%s*%-%- .*$", "")
 				if not line:find("warn%(") and not line:find("print%(") then
 					for text in line:gmatch('"([^"]*)"') do
 						if text:find("[\208\209]") then
-							t.truthy(en[text], `{name}: нет перевода «{text}»`)
+							t.truthy(en[text] or yard[text], `{name}: нет перевода «{text}»`)
 						end
 					end
 				end

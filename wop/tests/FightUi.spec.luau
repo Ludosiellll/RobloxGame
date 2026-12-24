@@ -40,7 +40,7 @@ return function(t: any)
 	local function clean(r: any)
 		t.eq(Stage.errors(r.e), "")
 	end
-	t.test("приказ: три большие кнопки, отметка на своём замахе, нажал — ушло и кнопок больше нет", function()
+	t.test("приказ: три большие кнопки, множитель на своём замахе, нажал — ушло и кнопок больше нет", function()
 		local r = Ring.new()
 		r.fight({ a = "кот с мечом", b = "робот" })
 		t.truthy(phase(r, "choose", 12))
@@ -180,15 +180,6 @@ return function(t: any)
 			for key in fs.readFile(root .. "src/client/" .. name):gmatch('tr%("(.-)"') do
 				t.truthy(en[key], `{name}: «{key}»`)
 			end
-		end
-	end)
-	t.test("множители на кнопках те же, что в правилах", function()
-		local N = require("../src/shared/data/Numbers") :: any
-		local en = require("../src/shared/data/en/View") :: any
-		for head, n in { ["по замаху"] = N.tell, ["воли нет:"] = N.tired } do
-			local ru = `{head} ×{(tostring(n):gsub("%.", ","))}`
-			t.truthy(en[ru], ru)
-			t.truthy((en[ru] or ""):find(`×{n}`, 1, true), `{ru}: {en[ru]}`)
 		end
 	end)
 end

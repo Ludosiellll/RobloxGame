@@ -16,6 +16,7 @@ local Hud = require("./Hud")
 local Jails = require("@game/ReplicatedStorage/Shared/data/Jails")
 local Mess = require("./Mess")
 local Net = require("@game/ReplicatedStorage/Shared/Net")
+local Offer = require("./Offer")
 local Pick = require("./Pick")
 local Portrait = require("./Portrait")
 local Prompt = require("./Prompt")
@@ -172,6 +173,7 @@ Net.get("Me").OnClientEvent:Connect(function(me: any)
 		begin()
 		Talk.start()
 		Boost.start()
+		Offer.start()
 	end
 	later()
 end)
@@ -189,6 +191,9 @@ Net.get("World").OnClientEvent:Connect(function(what: string, a: any, b: any)
 	elseif what == "week" then
 		State.week = a
 		State.version += 1
+	elseif what == "endless" then
+		State.endless = a
+		State.version += 1
 	end
 	later()
 end)
@@ -202,7 +207,7 @@ Net.get("Match").OnClientEvent:Connect(function(what: string, a: any)
 	end
 end)
 
-local WHY: { [string]: string } = { bank = "из копилки", chore = "за помощь", daily = "подарок дня", code = "код принят" }
+local WHY: { [string]: string } = { bank = "из копилки", chore = "за помощь", daily = "подарок дня", code = "код принят", season = "ступень сезона" }
 Net.get("Tell").OnClientEvent:Connect(function(kind: string, a: any, b: any, ...: any)
 	if kind == "toast" then
 		Hud.toast(tr(a, b))
@@ -240,10 +245,16 @@ Net.get("Tell").OnClientEvent:Connect(function(kind: string, a: any, b: any, ...
 			State.play("chime")
 			local j = Jails.by[a.key]
 			Hud.toast(tr("Фраза «{w}» теперь у тебя", { w = if State.lang == "ru" then j.ru else j.en }), "shadow")
+		elseif a.kind == "season" and not a.tokens then
+			State.play("chime")
+			Hud.toast(tr("Ступень сезона: награда уже у тебя"), "cup")
 		elseif a.kind ~= "lesson" then -- fight, bank, daily, code, chore, goal и свои у боёв
 			a.why = if a.kind == "goal" then a.text else a.why or WHY[a.kind]
 			tale = a.page or tale
 			Hud.reward(a)
+			if a.record then
+				Hud.toast(tr("Новый рекорд: {n} подряд", { n = a.best }), "cup")
+			end
 		end
 	end
 	State.told(kind, a, b, ...)
@@ -315,6 +326,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Portrait.step(dt)
 		Talk.step(dt)
 		Boost.step(dt)
+		Offer.step(dt)
 	end
 	if puppet then
 		puppet.flush()

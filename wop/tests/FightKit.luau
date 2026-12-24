@@ -7,14 +7,20 @@ local Engine = Stage.Engine
 local Scheduler = Engine.Scheduler
 local EPOCH = 1766479680 -- начало круга
 
--- options.links: LaunchData по UserId
+-- options.links: LaunchData, options.bags: TeleportData по UserId
 Engine.Instances.class("Player").GetJoinData = function(d: any): any
-	return { LaunchData = (d.world.engine.options.links or {})[d.props.UserId] }
+	local o = d.world.engine.options
+	return { LaunchData = (o.links or {})[d.props.UserId], TeleportData = (o.bags or {})[d.props.UserId] }
+end
+-- options.friends: { ["1-2"] = true }, меньший номер первым
+Engine.Instances.class("Player").IsFriendsWithAsync = function(d: any, id: number): boolean
+	local me = d.props.UserId
+	return (d.world.engine.options.friends or {})[`{math.min(me, id)}-{math.max(me, id)}`] == true
 end
 
 return function(t: any): any
 	local k = Kit(t)
-	k.WITH = { "Bout", "Match", "Moves", "Prize", "Capture", "Ghosts", "Queue", "Night", "Story", "Yard", "Boss", "Tour" }
+	k.WITH = { "Bout", "Match", "Moves", "Prize", "Capture", "Ghosts", "Queue", "Night", "Story", "Endless", "Vip", "Yard", "Boss", "Tour", "Friends", "Inbox", "Travel" }
 
 	-- o.at — секунда круга, с которой живёт сервер
 	function k.arena(o: any?): any

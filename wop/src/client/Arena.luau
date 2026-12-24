@@ -303,7 +303,8 @@ function Arena.step(dt: number)
 	local main = Arena.focus()
 	local from = eye()
 	for id, d in duels do
-		d.near = d == main or d.mine ~= nil or (d.cf.Position - from).Magnitude < NEAR and Arena.mine() == nil
+		d.main = d == main
+		d.near = d.main or d.mine ~= nil or (d.cf.Position - from).Magnitude < NEAR and Arena.mine() == nil
 		local s = Duel.step(d, dt)
 		Birth.step(d, s)
 		for i, a in d.A do

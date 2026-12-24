@@ -29,6 +29,11 @@ function Seat.onDid(fn: (Player, string, number) -> ())
 	table.insert(heard, fn)
 end
 
+-- Сохранённый текст перед показом: Filter ставит сюда проверку.
+Seat.clean = function(_: Player, text: string): string
+	return text
+end
+
 function Seat.of(player: Player): Seat?
 	return seats[player]
 end
@@ -131,11 +136,24 @@ end
 
 local function send(s: Seat, p: Store.Profile)
 	local player = s.player
+	local caught, grudge: any = p.prisoner, p.grudge
+	if caught then
+		caught = table.clone(caught)
+		caught.p = Seat.clean(player, caught.p)
+	end
+	if grudge then
+		grudge = table.clone(grudge)
+		grudge.foe = Seat.clean(player, grudge.foe)
+	end
+	local guards = {}
+	for i, prompt in p.guards do
+		guards[i] = Seat.clean(player, prompt)
+	end
 	s.cups.Value, s.gen.Value = p.cups, p.gen
 	local me: any = {
 		ready = true, plot = s.plot, lang = s.lang, busy = s.busy, ai = p.ai, tokens = p.tokens, shadow = p.shadow, fame = p.fame,
 		gen = p.gen, train = p.train, lessons = p.lessons, up = p.up, perks = p.perks, night = p.night,
-		album = p.album, prisoner = p.prisoner, grudge = p.grudge,
+		album = p.album, prisoner = caught, grudge = grudge,
 		rung = p.rung, story = p.story, wins = p.wins, fights = p.fights, cups = p.cups, week = p.week, points = p.points,
 		jails = p.jails, looks = p.looks, step = p.step, codes = p.codes, credits = p.credits, models = p.models,
 	}
@@ -145,7 +163,7 @@ local function send(s: Seat, p: Store.Profile)
 	Net.get("Me"):FireClient(player, me)
 	local plot = {
 		user = player.UserId, nick = Seat.nick(player), ai = p.ai, gen = p.gen, floors = p.floors, slots = table.clone(p.slots), looks = table.clone(p.looks),
-		guard = p.guards[1], guards = table.clone(p.guards), prisoner = if p.prisoner then p.prisoner.p else nil, fame = me.fame, busy = s.busy,
+		guard = guards[1], guards = guards, prisoner = if caught then caught.p else nil, fame = me.fame, busy = s.busy,
 	}
 	if not same(plot, s.sent) then
 		s.sent = plot

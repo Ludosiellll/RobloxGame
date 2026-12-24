@@ -69,7 +69,8 @@ end
 
 -- Плата за бой: своя сумма и две минуты работы базы, чтобы бой не обесценился, когда база вырастет.
 local FIGHT: { [string]: { number } } = {
-	tutorial = { 100, 60 }, duel = { 60, 25 }, friend = { 30, 15 }, tour = { 80, 30 }, revenge = { 120, 40 }, daily = { 150, 25 }, boss = { 100, 50 },
+	-- первый бой: и после проигрыша хватает на первый компьютер (150); победа даёт столько же вместе с целью «Выиграй первый бой»
+	tutorial = { 100, 160 }, duel = { 60, 25 }, friend = { 30, 15 }, tour = { 80, 30 }, revenge = { 120, 40 }, daily = { 150, 25 }, boss = { 100, 50 },
 }
 Economy.guess = 15
 function Economy.fight(kind: string, win: boolean, rung: number?, rate: number?): number
@@ -99,9 +100,25 @@ Economy.trainMin, Economy.trainMax = 20, 8 * 3600
 function Economy.work(gen: number): number
 	return if gen <= 1 then 300 else 420 * 2.05 ^ (gen - 2) * (1 + gen * 0.1)
 end
+local function most(gen: number): number
+	return if gen <= 2 then 60 elseif gen == 3 then 240 elseif gen == 4 then 600 else Economy.trainMax
+end
 function Economy.trainTime(gen: number, compute: number, k: number?): number
-	local most = if gen <= 2 then 60 elseif gen == 3 then 240 elseif gen == 4 then 600 else Economy.trainMax
-	return math.round(math.clamp(Economy.work(gen) / math.max(1, compute) * (k or 1), Economy.trainMin, most))
+	return math.round(math.clamp(Economy.work(gen) / math.max(1, compute) * (k or 1), Economy.trainMin, most(gen)))
+end
+-- Идущее обучение хранит оставшуюся работу на время at, срок till — только следствие. Иначе срок, обрезанный сверху, при продаже и обратной покупке железа превращался бы в секунды.
+export type Train = { from: number, till: number, at: number?, work: number? }
+-- посчитать до мига t: was — вычислений было, is — стало
+function Economy.retrain(x: Train, gen: number, was: number, is: number, t: number)
+	x.work = math.max(0, (x.work or math.max(0, x.till - t) * was) - (if x.work then was * math.max(0, t - (x.at or t)) else 0))
+	x.at = t
+	x.till = math.max(math.min(t, x.till), math.clamp(t + (x.work :: number) / math.max(1, is), x.from + Economy.trainMin, x.from + most(gen)))
+end
+-- пропустить секунды: при нынешних вычислениях срок ближе ровно на столько
+function Economy.hurry(x: Train, compute: number, seconds: number)
+	x.from -= seconds
+	x.till -= seconds
+	x.work = if x.work then math.max(0, x.work - seconds * compute) else nil
 end
 
 Economy.nightTime = 8 * 3600

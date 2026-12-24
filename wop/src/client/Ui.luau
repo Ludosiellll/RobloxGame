@@ -11,13 +11,13 @@ local Widths = require("./Widths")
 local Ui = {}
 local hex = Color3.fromHex
 Ui.C = {
-	plate = hex("#101314"), plate2 = hex("#22282a"), shelf = hex("#4a565c"), veil = hex("#0c0f10"), line = hex("#3a4244"),
-	text = hex("#f6f3ec"), dim = hex("#a7adab"), ink = hex("#15181a"), soft = hex("#5d615e"),
+	plate = hex("#2b363c"), plate2 = hex("#475660"), shelf = hex("#82929a"), veil = hex("#33414a"), line = hex("#687a84"),
+	text = hex("#f6f3ec"), dim = hex("#d3dad8"), ink = hex("#15181a"), soft = hex("#4b504d"),
 	paper = hex("#f0e2b4"), label = hex("#f2efe8"), label2 = hex("#d9d5cb"), tape = hex("#dfe3df"),
 	bad = hex("#ff6b57"), good = hex("#7ddc8c"), wood = hex("#a8713f"),
 }
 local C = Ui.C
-Ui.CLEAR = 0.2 -- прозрачность плашки
+Ui.CLEAR = 0.1 -- прозрачность плашки
 
 local MONT, MONO = "rbxasset://fonts/families/Montserrat.json", "rbxasset://fonts/families/RobotoMono.json"
 Ui.font = {
@@ -195,7 +195,7 @@ function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number
 	})
 	b.SelectionImageObject = ring
 	local cap = Ui.frame(b, 0, 0, w, h - edge, if kind == "quiet" then nil else face, 8, { Name = "Cap" })
-	local size = more.size or (if h >= 60 then 22 else 17)
+	local size = more.size or (if h >= 60 then 22 else 20)
 	local tall = h - edge
 	local step = if more.icon then math.min(size * 1.3, tall * 0.6) else 0
 	if text == "" and more.icon then
@@ -204,7 +204,7 @@ function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number
 		local pad = if more.icon then step + 8 else 0
 		local style: Style = if kind == "main" then "black" else "bold"
 		-- значок и текст стоят вместе посередине
-		local small = if more.sub then Ui.fit(more.sub, w - pad - 20, 13, "body", 10) else 0
+		local small = if more.sub then Ui.fit(more.sub, w - pad - 20, 16, "body", 10) else 0
 		local wide = math.min(w - 20, pad + math.max(Ui.measure(text, size, style), if more.sub then Ui.measure(more.sub, small) else 0))
 		local from = if more.left then 14 else (w - wide) / 2
 		local lift = if more.sub then 8 else 0
@@ -213,7 +213,7 @@ function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number
 		end
 		Ui.text(cap, from + pad, -lift, w - from - pad - (if more.left then 8 else 4), tall, text, size, ink, style, { Name = "Title", TextTruncate = Enum.TextTruncate.AtEnd })
 		if more.sub then
-			Ui.text(cap, from + pad, tall / 2 + size * 0.5 - 8, w - from - pad - 4, 16, more.sub, small, ink, "body", { Name = "Sub", TextTransparency = 0.15 })
+			Ui.text(cap, from + pad, tall / 2 + size * 0.5 - 8, w - from - pad - 4, 18, more.sub, small, ink, "body", { Name = "Note" })
 		end
 	end
 	local function sit(on: boolean)
@@ -273,6 +273,45 @@ end
 function Ui.fit(text: string, w: number, size: number, style: Style?, least: number?): number
 	local need = Ui.measure(text, size, style)
 	return if need <= w then size else math.max(least or 11, math.floor(size * w / need))
+end
+
+-- Сколько строк займёт текст с переносом по словам и какой ширины самая длинная.
+function Ui.lines(text: string, size: number, style: Style?, w: number): (number, number)
+	local n, widest = 0, 0
+	for _, part in text:split("\n") do
+		n += 1
+		local line = ""
+		for _, word in part:split(" ") do
+			local try = if line == "" then word else line .. " " .. word
+			if line ~= "" and Ui.measure(try, size, style) > w then
+				n += 1
+				line = word
+			else
+				line = try
+			end
+			widest = math.max(widest, Ui.measure(line, size, style))
+		end
+	end
+	return n, math.min(w, widest)
+end
+-- Текст в несколько строк: самый крупный кегль, при котором он влезает целиком, но не мельче 20. Не влез и так — листается пальцем.
+function Ui.story(parent: Instance?, x: number, y: number, w: number, h: number, text: string, size: number, color: Color3?, style: Style?): TextLabel
+	local best = size
+	while best > 20 and Ui.lines(text, best, style, w) * best * 1.2 > h do
+		best -= 1
+	end
+	local need = Ui.lines(text, best, style, w - 8) * best * 1.2 + 4
+	if need <= h + 4 then
+		return Ui.text(parent, x, y, w, h, text, best, color, style, Ui.WRAP)
+	end
+	local list = make("ScrollingFrame", parent, { Name = "Story", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, CanvasSize = UDim2.fromOffset(0, need), ScrollBarThickness = 4, ScrollBarImageColor3 = color or C.text, ScrollingDirection = Enum.ScrollingDirection.Y })
+	return Ui.text(list, 0, 0, w - 8, need, text, best, color, style, Ui.WRAP)
+end
+-- Пояснение помельче основного текста: без него экран тоже понятен.
+function Ui.note(parent: Instance?, x: number, y: number, w: number, text: string, color: Color3?, more: Props?): TextLabel
+	local l = Ui.text(parent, x, y, w, 20, text, 16, color or C.dim, "body", more)
+	l.Name = "Note"
+	return l
 end
 
 function Ui.num(n: number): string

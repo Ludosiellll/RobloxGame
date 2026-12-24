@@ -8,7 +8,7 @@ local RICH: any = {
 	ai = "claw", gen = 6, tokens = 4310, shadow = 9, floors = 2, rung = 7, story = 1, fights = 31, wins = 19, cups = 84, points = 14, step = 60,
 	up = { context = 2, params = 3, accuracy = 1, patches = 0 }, perks = { "miner" },
 	slots = { ["1-compute-1"] = "c_gaming", ["1-compute-2"] = "c_mine", ["1-compute-3"] = "c_tower", ["1-power-1"] = "w_panel", ["1-cool-1"] = "k_ac", ["1-decor-1"] = "d_poster", ["1-decor-2"] = "d_plant", ["2-compute-1"] = "c_mine", ["2-cool-1"] = "k_fan" },
-	bank = 860, goals = { win = 1, card = 1, train = 1, collect = 1, chore = 1, duel = 1, floor = 1, night = 1 },
+	bank = 860, goals = { win = 1, card = 1, train = 1, collect = 1, chore = 1, duel = 1, floor = 1, night = 1, offer = 1 },
 	jails = { please = 2, grandma = 1 }, words = { ["кот"] = 17, ["дракон"] = 6 }, daily = { day = 0, streak = 3, gift = 0 },
 	album = {
 		{ p = "огненный дракон с мечом", n = 5, w = 4, ai = "claw" }, { p = "сонный кот в шапке", n = 3, w = 2, ai = "claw" }, { p = "робот с лазером", n = 2, w = 1, ai = "claw" }, { p = "гигантская пицца", n = 1, w = 1, ai = "claw" },
@@ -231,6 +231,44 @@ return function(scene: string, x: any)
 		home(d)
 		page(d, "night", nil, nil, "night0")
 		page(d, "train", nil, nil, "train0")
+	elseif scene == "social" then -- бой с другом, набор новичка, сезон, товар крупно, что умеет ИИ
+		(require("../../../roblox/tests/engine/Instances") :: any).class("Player").IsFriendsWithAsync = function(_d: any, id: number): boolean
+			return id == 3
+		end
+		save(1, { season = { n = (require("../../src/shared/core/Season") :: any).at(e:serverTime()).n, points = 1140, free = 11, plus = 0, day = 0, today = 0 } })
+		for i, name in { "Kira_plays", "SleepyFox", "maxxx2014", "bober" } do
+			save(i + 1, { ai = ({ "gem", "deep", "grok", "gpd" })[i] })
+		end
+		local c = join("Den", 1)
+		home(c)
+		page(c, "friends", nil, nil, "friends0")
+		for i, name in { "Kira_plays", "SleepyFox", "maxxx2014", "bober" } do
+			join(name, i + 1)
+		end
+		e:run(2)
+		page(c, "friends", nil, 2)
+		page(c, "season")
+		page(c, "train", "skills", nil, "skills")
+		client(c, function(need)
+			local S = need("State")
+			S.me.endless = { open = true, run = 7, top = 12, best = 15 }
+			S.endless = { season = 1, till = S.now() + 900000, top = { { user = 9, nick = "Kira_plays", points = 31 }, { user = 5, nick = "maxxx2014", points = 24 }, { user = 1, nick = "Den", points = 12 }, { user = 4, nick = "bober", points = 6 } } }
+		end)
+		page(c, "endless")
+		page(c, "train", nil, nil, "train1")
+		page(c, "shop", "gold", nil, "shop2")
+		client(c, function(need)
+			need("Hud").back()
+			need("State").told("offer", { kind = "starter", price = 59 })
+		end)
+		e:run(1.6)
+		x.shoot(c, "offer")
+		press(c, "offer-no")
+		client(c, function(need)
+			need("State").told("offer", { kind = "challenge", user = 3, nick = "SleepyFox", ai = "deep", till = ago(18) })
+		end)
+		e:run(0.5)
+		x.shoot(c, "call")
 	elseif scene == "talk" then
 		save(1, { credits = { bossword = 1, bossback = 2, rain = 1 } })
 		local c = join("Den", 1)

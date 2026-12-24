@@ -3,6 +3,7 @@
 -- События и поля — docs/EVENTS.md, правила — docs/FIGHT.md.
 local Bot = require("./Bot")
 local Clash = require("./Clash")
+local Effect = require("./Effect")
 local N = require("../data/Numbers")
 local Recipe = require("../Recipe")
 local Rng = require("./Rng")
@@ -36,6 +37,7 @@ function Fight.new(m: Types.Match): F
 		m = m, r = r, who = { mk(1, m.a), mk(2, m.b) }, why = {}, n = 0, clash = 0, kind = "clash", t = 0, tell = { "hit", "hit" }, ask = {}, draws = {},
 		glitchDone = not open(m, "glitch"), twistDone = not (open(m, "patch") or open(m, "jail")), blind = false, mind = {}, ev = {},
 	}
+	Effect.start(F)
 	Twist.weigh(F)
 	return F
 end
@@ -48,6 +50,14 @@ local function tell(F: F, me: Who): Order
 		for _, o in State.ORDERS do
 			-- бот новичка подставляется под открытые кнопки
 			w[o] = if me.skip then (if open(F.m, N.counter[o]) then 1 else 0) elseif open(F.m, o) then 1 else 0
+		end
+		if open(F.m, "guard") and not open(F.m, "dodge") then
+			-- первые бои: враг сначала подставляется под «Бей», потом явно бьёт, дальше бьёт чаще. Замах самого игрока ему не поможет: победу даёт кнопка
+			if me.skip then
+				w.hit, w.guard, w.dodge = if F.clash == 1 then 0 else 1, 0, if F.clash == 1 then 1 elseif F.clash == 2 then 0 else 0.4
+			else
+				w.hit, w.guard = if F.clash == 1 then 0 else 1, if F.clash == 1 then 1 else 0
+			end
 		end
 	end
 	x *= w.hit + w.guard + w.dodge
@@ -172,6 +182,27 @@ function Fight.go(F: F, inputs: { Types.Input }): { Types.Event }
 	local last = F.ev[#F.ev]
 	finish(F, if last then last.t + 0.1 else 0)
 	return F.ev
+end
+
+-- Какая кнопка бьёт видимый замах врага: её подсвечивают новичку. nil — не время, замах скрыт, кнопка закрыта или сбой не даёт так сделать.
+function Fight.answer(F: F, who: number): Order?
+	local seen = if F.kind == "clash" and not F.win and F.ask[3 - who] then F.ask[3 - who].order else nil
+	if not seen then
+		return nil
+	end
+	local me, want = F.who[who], N.counter[seen]
+	for _, o in State.ORDERS do
+		local real, k = Clash.plan(F, me, o)
+		for _, g in State.glitches(F, me) do
+			if g.swap and real ~= "guard" then -- «Маршрут перестроен»: кнопки поменялись
+				real = if real == "hit" then "dodge" else "hit"
+			end
+		end
+		if real == want and k > 0 and open(F.m, o) and not Clash.held(F, me, "cage") then
+			return o
+		end
+	end
+	return nil
 end
 
 function Fight.bot(F: F, who: number, skill: number): Types.Input

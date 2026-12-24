@@ -116,6 +116,13 @@ local en: { [string]: string } = {
 	["Турниру нужны хотя бы двое живых. Позови друга к следующему."] = "A tournament needs at least two real players. Bring a friend to the next one.",
 	["Угадал! +{n}"] = "Called it! +{n}",
 	["Этот боец уже проиграл. Придумай другого."] = "That fighter already lost. Think of another one.",
+	["{nick} берёт Субботний кубок!"] = "{nick} takes the Saturday Cup!",
+	["Субботний кубок открыт! Он один на неделю, победителю — особый облик."] = "The Saturday Cup is open! It's once a week, and the winner gets a special look.",
+	["Субботний кубок"] = "Saturday Cup", ["Ты выиграл Субботний кубок Двора."] = "You won the Yard's Saturday Cup.",
+	["Сначала проведи первый бой на базе."] = "Finish your first fight at the base first.",
+	["{nick} ещё не провёл первый бой."] = "{nick} hasn't had a first fight yet.",
+	["Друг рядом: токенов на {n} % больше"] = "A friend is here: {n}% more tokens",
+	["Этого слова нет в словаре, другим его показать нельзя. Возьми другое."] = "That word isn't in the dictionary, so others can't see it. Try another one.",
 	["{nick} выиграл турнир Двора!"] = "{nick} won the Yard tournament!",
 }
 return en

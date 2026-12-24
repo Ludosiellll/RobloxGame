@@ -2,9 +2,11 @@
 -- База: этажи, железо, свет, жар, копилка. И все деньги игрока: приходят через pay, уходят через spend.
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
+local Friends = require("./Friends")
 local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
+local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 local Actions = require("./Actions")
@@ -16,6 +18,7 @@ local Words = require("./Words")
 
 type Profile = Store.Profile
 local Base = {}
+local entry: { [Player]: { bank: number, away: number, got: number } } = {} -- копилка на входе: если «Ночная смена» найдётся позже
 local sums: { [Player]: Economy.Sum } = {}
 Base.boost = 0 -- до какого времени у всего Двора двойные токены
 -- Вычисления изменились: (игрок, было, стало). Обучение подстраивает срок.
@@ -31,7 +34,7 @@ end
 ------------------------------------------------------------------------------ деньги
 
 function Base.mult(player: Player, p: Profile): number
-	return (if Shop.has(player, "double") then 2 else 1) * (if Base.boost > now() then 2 else 1) * (if Shop.has(player, "plus") then 1.25 else 1) * (1 + p.models * Economy.modelBonus)
+	return (if Shop.has(player, "double") then 2 else 1) * (if Base.boost > now() then 2 else 1) * (if Shop.has(player, "plus") then 1.25 else 1) * (1 + p.models * Economy.modelBonus) * Friends.mult(player)
 end
 -- ровно столько, без множителей: куплено, код, возврат за железо
 function Base.give(player: Player, tokens: number, reason: string): number
@@ -207,22 +210,31 @@ function Base.words(player: Player, human: boolean): number
 	elseif human then
 		return if Shop.free() then Config.freeWords else Config.words
 	end
-	local n = 3 + (if p.gen > 1 then 1 else 0) + p.up.context
-	return math.max(n, if Shop.free() then Config.freeWords else 0)
+	return math.max(5 + p.up.context, if Shop.free() then Config.freeWords else 0)
 end
 
+-- Слово промпта с пятью звёздами: бойцу с ним полагается своя сцена рождения.
+local function scene(stars: { [string]: number }): string?
+	local best: string? = nil
+	for key, n in stars do
+		best = if n >= 5 and (not best or key < best) then key else best
+	end
+	return best
+end
+-- Рецепт уходит всем, поэтому промпт в нём показной; автору полный возвращают Bout и Boss.
 function Base.recipe(player: Player, prompt: string, hint: string?, human: boolean): Types.Recipe
 	local p = Store.get(player) or Store.fresh()
 	local s = Base.sum(player)
-	return {
+	local stars = Words.stars(p, prompt)
+	return Public.recipe({
 		prompt = prompt, hint = hint, ai = p.ai or "gpd", nick = Seat.nick(player), user = player.UserId, bot = false, ghost = false,
-		fav = p.looks.fav :: any, stars = Words.stars(p, prompt), skin = p.looks.skin,
+		fav = p.looks.fav :: any, stars = stars, scene = scene(stars), skin = p.looks.skin,
 		power = if human then 1 else math.min(1.2, 1 + p.up.params * 0.02),
 		accuracy = if human then 0.5 else math.min(1, 0.3 + p.up.accuracy * 0.07),
 		heat = s.hot * (if Base.perk(p, "calm") then 0.5 else 1),
 		patches = if human then 3 else 3 + p.up.patches,
 		seed = math.random(1, 2 ^ 30),
-	}
+	})
 end
 
 ---------------------------------------------------------------------------- жизнь модуля
@@ -237,6 +249,15 @@ function Base.start()
 			Base.give(player, Base.pack(player, item), "robux")
 		end)
 	end
+	Shop.late(function(player, key)
+		local p, was = Store.get(player), entry[player]
+		if key == "nightshift" and p and was then
+			entry[player] = nil
+			local s = Base.sum(player)
+			local more = math.min(s.cap - was.bank, s.rate * was.away) - was.got
+			p.bank = math.max(p.bank, math.min(s.cap, p.bank + math.max(0, more)))
+		end
+	end)
 	Shop.on("starter", function(player, p, item)
 		p.got.starter = true
 		p.looks.coat = "starter"
@@ -274,15 +295,16 @@ function Base.start()
 end
 
 function Base.join(player: Player, _seat: Seat.Seat, p: Profile)
-	local had = p.bank
+	local had, at = p.bank, p.bankAt
 	Base.sum(player)
+	entry[player] = { bank = had, away = math.max(0, p.bankAt - at) / 60, got = p.bank - had }
 	if p.bank - had >= 1 and p.fights > 0 then
 		Seat.tell(player, "reward", { kind = "away", tokens = math.floor(p.bank) })
 	end
 end
 function Base.leave(player: Player)
 	Base.sum(player)
-	sums[player] = nil
+	sums[player], entry[player] = nil, nil
 end
 
 -- Сроки вышли: пленник сбежал, обида забыта, пыль снова осела, подарок кончился.

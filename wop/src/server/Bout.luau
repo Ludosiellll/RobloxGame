@@ -1,11 +1,14 @@
 --!strict
 -- Один раунд любого боя: промпты, рецепты, такты. Матч целиком ведёт Match, решения игроков принимает Moves.
+local Players = game:GetService("Players")
+
 local Ask = require("@game/ReplicatedStorage/Shared/core/Ask")
 local Cards = require("@game/ReplicatedStorage/Shared/Cards")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
 local Net = require("@game/ReplicatedStorage/Shared/Net")
+local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
@@ -18,7 +21,7 @@ export type Who = {
 	accuracy: number?, heat: number?, fill: string?, -- fill: промпт игрока, если промолчит (утренний боец)
 }
 export type Side = Who & {
-	lang: string, text: string?, hint: string?, hinting: boolean, recipe: Types.Recipe?, last: string?, body: string?, lost: boolean, bodies: { string }, texts: { string }, -- bodies, texts: чем дрался по раундам
+	lang: string, text: string?, recipe: Types.Recipe?, last: string?, body: string?, lost: boolean, bodies: { string }, texts: { string }, -- bodies, texts: чем дрался по раундам
 	ready: boolean, kept: boolean, swapped: boolean, clawed: boolean, checking: boolean, gone: boolean, acted: boolean, idle: number, auto: boolean,
 	input: Types.Input?, used: { [string]: boolean }, jailed: boolean, again: boolean, wins: number,
 }
@@ -28,11 +31,12 @@ export type Options = {
 	jail: { { key: string, chance: number } }?, own: boolean?, -- own: джейлбрейки из запаса игрока, тратятся
 	teach: { [string]: boolean }?, rule: { ask: Ask.Ask, text: string, samples: { { string } } }?, write: number?, limit: number?, seed: ((m: Types.Match) -> number)?,
 	over: ((d: any, i: number, won: boolean) -> any)?, again: ((d: any) -> ())?, -- over: модуль даёт свою награду стороне i и дописывает её в письмо; again: чем заменить реванш
+	conds: { string }?, endless: boolean?, -- conds: условие каждого раунда; endless: бесконечная лестница
 	done: number?, rung: number?, hold: boolean?, -- hold: победитель остаётся занятым, его ждёт следующий бой
 }
 export type Live = {
 	id: number, place: number, kind: string, cond: string?, state: string, till: number, round: number, best: number, score: { number }, sides: { Side },
-	o: Options, jail: { { key: string, chance: number } }, guesses: { [Player]: number }, F: any, beat: Types.Beat?, at: number, log: { { any } }, keep: number?, human: boolean, win: number?,
+	began: number, o: Options, jail: { { key: string, chance: number } }, guesses: { [Player]: number }, F: any, beat: Types.Beat?, at: number, log: { { any } }, keep: number?, human: boolean, win: number?,
 }
 
 local Bout = {}
@@ -47,13 +51,28 @@ function Bout.send(d: Live, ...: any)
 	Net.get("Match"):FireAllClients(...)
 end
 
-function Bout.view(d: Live): Types.Stage
+-- Свой промпт игрок видит целиком, чужие — словами словаря.
+local function own(d: Live, player: Player): number?
+	for i, s in d.sides do
+		if s.player == player then
+			return i
+		end
+	end
+	return nil
+end
+local function each(fn: (player: Player) -> ())
+	for _, player in Players:GetPlayers() do
+		fn(player)
+	end
+end
+
+function Bout.view(d: Live, player: Player?): Types.Stage
 	local guess, sides = { 0, 0 }, {}
 	for _, who in d.guesses do
 		guess[who] += 1
 	end
 	for i, s in d.sides do
-		sides[i] = { nick = s.nick, ai = s.ai, user = s.user or 0, ready = s.ready, last = s.last, bot = s.bot == true, ghost = s.ghost == true, kept = s.kept, again = s.again, auto = s.auto } :: any
+		sides[i] = { nick = s.nick, ai = s.ai, user = s.user or 0, ready = s.ready, last = if s.last then (if player and s.player == player then s.last else Public.text(s.last)) else nil, bot = s.bot == true, ghost = s.ghost == true, kept = s.kept, again = s.again, auto = s.auto } :: any
 	end
 	local max = Config.words
 	for _, s in d.sides do
@@ -61,10 +80,28 @@ function Bout.view(d: Live): Types.Stage
 			max = Base.words(s.player, d.human)
 		end
 	end
-	return { id = d.id, place = d.place, kind = d.kind, cond = d.cond, state = d.state, till = d.till, round = d.round, score = d.score, sides = sides, guess = guess, max = max, best = d.best, rule = if d.o.rule then d.o.rule.text else nil, rung = d.o.rung, win = d.win } :: any
+	return { id = d.id, place = d.place, kind = d.kind, cond = d.cond, state = d.state, till = d.till, round = d.round, score = d.score, sides = sides, guess = guess, max = max, best = d.best, rule = if d.o.rule then d.o.rule.text else nil, rung = d.o.rung, conds = d.o.conds, endless = d.o.endless, win = d.win } :: any
 end
 function Bout.stage(d: Live)
-	Net.get("Match"):FireAllClients("stage", Bout.view(d))
+	local all = Bout.view(d)
+	each(function(player)
+		Net.get("Match"):FireClient(player, "stage", if own(d, player) then Bout.view(d, player) else all)
+	end)
+end
+-- Начало раунда: автору его рецепт приходит с полным промптом. Боец от этого не меняется (Public.fighter).
+local function open(d: Live, m: any, at: number)
+	table.insert(d.log, { "open", m, at })
+	each(function(player)
+		local i = own(d, player)
+		local x = m
+		if i then
+			x = table.clone(m)
+			local side = if i == 1 then "a" else "b"
+			x[side] = table.clone(m[side])
+			x[side].prompt = d.sides[i].text
+		end
+		Net.get("Match"):FireClient(player, "open", x, at)
+	end)
 end
 function Bout.phase(d: Live, state: string, seconds: number)
 	d.state, d.till = state, Bout.now() + seconds
@@ -95,7 +132,7 @@ end
 -- Какие кнопки открыты: по одной новой за бой; первые десять боёв окно приказа длиннее. nil — открыто всё.
 function Bout.teach(fights: number): { [string]: boolean }?
 	if fights == 0 then
-		return { hit = true, glitch = true }
+		return { hit = true, guard = true, glitch = true } -- со второй стычки враг явно бьёт: нужна «Закройся»
 	elseif fights == 1 then
 		return { hit = true, guard = true, glitch = true, patch = true }
 	end
@@ -132,7 +169,7 @@ function Bout.write(d: Live)
 	local time = if d.round == 1 then d.o.write or Config.write else math.min(d.o.write or 99, Config.writeNext)
 	for i, s in d.sides do
 		s.kept = d.keep == i
-		s.text, s.hint = if s.kept then s.last else nil, if s.kept then s.hint else nil
+		s.text = if s.kept then s.last else nil
 		s.ready, s.swapped, s.acted, s.checking = false, false, false, false
 		if not s.player or s.auto then
 			s.text = s.text or botText(d, s)
@@ -153,16 +190,13 @@ function Bout.write(d: Live)
 		s.text = s.text or s.fill or cards(d, s)
 		s.ready = true
 	end
-	Bout.pause(d, function()
-		return if d.sides[1].hinting or d.sides[2].hinting then Bout.now() + 1 else 0
-	end)
 end
 
 local function recipe(d: Live, s: Side): Types.Recipe
 	local text = s.text :: string
 	local r: any
 	if s.player then
-		r = Base.recipe(s.player, text, s.hint, d.human)
+		r = Base.recipe(s.player, text, nil, d.human)
 		local p = Store.get(s.player)
 		local body = Bout.bodyOf(text)
 		local used: { string } = if p and type(p.more.bodies) == "table" then p.more.bodies :: any else {}
@@ -203,7 +237,7 @@ function Bout.fight(d: Live): (number, any)
 	d.log = {}
 	local at = Bout.now() + Config.lead
 	Bout.phase(d, "born", Config.born)
-	Bout.send(d, "open", m, at)
+	open(d, m, at)
 	at += Config.born
 	Bout.pause(d, function()
 		return at - Config.lead

@@ -66,8 +66,15 @@ function Sound.play(name: string, pitch: number?, loud: number?)
 end
 
 --------------------------------------------------------------------------- музыка
-local MUSIC = "rbxassetid://133899068363715"
-local CUTS: { [string]: { number } } = { calm = { 0, 15 }, fight = { 15.25, 30.25 }, hot = { 30.5, 45.5 }, win = { 45.75, 48.95 }, lose = { 49.2, 52.2 }, rise = { 52.45, 54.95 } }
+local MUSIC = "rbxassetid://77468126452145"
+-- четыре темы по 75 с: пять частей по 15 с, каждая со своим голосом или гармонией; потом короткие вставки
+local CUTS: { [string]: { number } } = {
+	calm = { 0, 75 }, fight = { 75.25, 150.25 }, night = { 150.5, 225.5 }, final = { 225.75, 300.75 },
+	win = { 301, 304.2 }, lose = { 304.45, 307.45 }, rise = { 307.7, 310.2 },
+}
+Sound.CUTS = CUTS
+local PART = 15
+local plays: { [string]: number } = {} -- сколько раз тема уже начиналась
 local LOUD = 0.32
 local tracks: { Sound } = {}
 local names: { string? } = { nil, nil }
@@ -92,9 +99,16 @@ local function cut(s: Sound, name: string)
 	s.LoopRegion = NumberRange.new(c[1], c[2])
 end
 
+-- Какая тема на самом деле: ночью во Дворе спокойная сменяется ночной, «жарко» — финальная.
+function Sound.theme(name: string): string
+	if name == "calm" and State.yard and State.yard.phase == "night" then
+		return "night"
+	end
+	return if name == "hot" then "final" else name
+end
 -- Что играет: calm, fight, hot или тишина (nil). loud — общая громкость. Зовут каждый кадр те, кому нужна музыка.
 function Sound.music(name: string?, loud: number?)
-	want, base = name, loud or 1
+	want, base = if name then Sound.theme(name) else nil, loud or 1
 end
 -- Короткая вставка поверх: win, lose, rise.
 function Sound.sting(name: string, loud: number?)
@@ -145,7 +159,10 @@ function Sound.step(dt: number)
 		cut(s, name)
 		s.Looped = true
 		s.Volume = 0
-		s.TimePosition = CUTS[name][1] + (if was and from.IsPlaying then (from.TimePosition - CUTS[was][1]) % 15 else 0)
+		-- и не всегда с начала: через раз сразу с третьей части, чтобы короткие бои слышали не одно вступление
+		plays[name] = (plays[name] or 0) + 1
+		local part = if plays[name] % 2 == 0 then 2 * PART else 0
+		s.TimePosition = CUTS[name][1] + part + (if was and from.IsPlaying then (from.TimePosition - CUTS[was][1]) % PART else 0)
 		s:Play()
 		names[next], on = name, next
 	end

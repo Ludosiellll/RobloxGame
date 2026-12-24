@@ -25,7 +25,7 @@ local list: { Item } = {
 	{ key = "rain", kind = "product", price = 99, name = "Дождь из моего слова", about = "Минуту твоё слово падает на весь Двор. Слово проходит фильтр Roblox.", credit = true },
 	{ key = "gift", kind = "product", price = 149, name = "Подарок Двору", about = "Всем на сервере двойные токены на 30 минут. Твоё имя на большом экране." },
 	-- подписка: появится, когда будет номер вида "EXP-…"
-	{ key = "plus", kind = "sub", price = 149, name = "Плюс", about = "На четверть больше токенов, подарок дня вдвое и нет предела слов на твоём частном сервере." },
+	{ key = "plus", kind = "sub", price = 149, name = "Плюс", about = "На четверть больше токенов, подарок дня вдвое, вторая дорожка наград сезона и нет предела слов на твоём частном сервере." },
 }
 local by: { [string]: Item } = {}
 for _, item in list do
@@ -44,6 +44,7 @@ local looks: { Look } = {
 	{ kind = "skin", key = "night", name = "Ночь", need = "skins", colors = { "#3b3f73", "#ffcf5a", "#16182e" } },
 	{ kind = "skin", key = "candy", name = "Конфета", need = "skins", colors = { "#ff8fc0", "#fff3f8", "#c2427f" } },
 	{ kind = "skin", key = "chrome", name = "Хром", need = "skins", colors = { "#c8d2d8", "#5e7079", "#28323a" } },
+	{ kind = "skin", key = "cup", name = "Субботний кубок", earn = "cup", about = "Ты выиграл Субботний кубок Двора.", colors = { "#ffc93c", "#fff4d6", "#7a2e8e" } },
 	{ kind = "skin", key = "war", name = "Корона недели", earn = "war", about = "Твоя ИИ выиграла неделю, и ты за неё дрался.", colors = { "#ffd23c", "#ffffff", "#9b2f2f" } },
 	{ kind = "cheer", key = "own", name = "Конфетти" },
 	{ kind = "cheer", key = "rockets", name = "Салют", need = "finishers" },
@@ -51,6 +52,29 @@ local looks: { Look } = {
 	{ kind = "cheer", key = "errors", name = "Окна с ошибками", need = "finishers" },
 	{ kind = "coat", key = "own", name = "Без плаща" },
 	{ kind = "coat", key = "starter", name = "Плащ охранника", earn = "starter", about = "Из набора новичка." },
+	-- сезоны: data/Season. Титул — строка под именем; корпуса — как у «Обликов ИИ»
+	{ kind = "title", key = "own", name = "Без титула" },
+	{ kind = "title", key = "fuse", name = "Пробки выбило", earn = "fuse", about = "Награда сезона" },
+	{ kind = "title", key = "socket", name = "Гроза розеток", earn = "socket", about = "Награда сезона" },
+	{ kind = "skin", key = "spark", name = "Искра", earn = "spark", about = "Награда сезона", colors = { "#ffd84a", "#2b2f3a", "#8a5a10" } },
+	{ kind = "skin", key = "storm", name = "Молния", earn = "storm", about = "Награда сезона на дорожке «Плюс»", colors = { "#7fd4ff", "#f4fbff", "#1f3f6e" } },
+	{ kind = "title", key = "hands", name = "Не трогать руками", earn = "hands", about = "Награда сезона на дорожке «Плюс»" },
+	{ kind = "title", key = "current", name = "Повелитель тока", earn = "current", about = "Награда сезона на дорожке «Плюс»" },
+	{ kind = "skin", key = "overheat", name = "Перегрев", earn = "overheat", about = "Награда сезона на дорожке «Плюс»", colors = { "#ff5a36", "#ffcf5a", "#5a1410" } },
+	{ kind = "title", key = "frozen", name = "Мёрзлый промпт", earn = "frozen", about = "Награда сезона" },
+	{ kind = "title", key = "snowman", name = "Инженер-снеговик", earn = "snowman", about = "Награда сезона" },
+	{ kind = "skin", key = "rime", name = "Иней", earn = "rime", about = "Награда сезона", colors = { "#dff3ff", "#8fc7e8", "#4a7490" } },
+	{ kind = "skin", key = "polar", name = "Полярная ночь", earn = "polar", about = "Награда сезона на дорожке «Плюс»", colors = { "#1d2b53", "#7df0c8", "#0c1226" } },
+	{ kind = "title", key = "coolhead", name = "Холодный расчёт", earn = "coolhead", about = "Награда сезона на дорожке «Плюс»" },
+	{ kind = "title", key = "zero", name = "Абсолютный ноль", earn = "zero", about = "Награда сезона на дорожке «Плюс»" },
+	{ kind = "skin", key = "icebreaker", name = "Ледокол", earn = "icebreaker", about = "Награда сезона на дорожке «Плюс»", colors = { "#c23b2e", "#f2f6f8", "#23333f" } },
+	{ kind = "title", key = "cache", name = "Чистый кэш", earn = "cache", about = "Награда сезона" },
+	{ kind = "title", key = "bugs", name = "Гроза багов", earn = "bugs", about = "Награда сезона" },
+	{ kind = "skin", key = "mint", name = "Мята", earn = "mint", about = "Награда сезона", colors = { "#9fe8c4", "#ffffff", "#3f8a6a" } },
+	{ kind = "skin", key = "melon", name = "Арбуз", earn = "melon", about = "Награда сезона на дорожке «Плюс»", colors = { "#3f9b4a", "#ff6b78", "#1f4a28" } },
+	{ kind = "title", key = "broom", name = "Хозяин метлы", earn = "broom", about = "Награда сезона на дорожке «Плюс»" },
+	{ kind = "title", key = "dust", name = "Ни одной пылинки", earn = "dust", about = "Награда сезона на дорожке «Плюс»" },
+	{ kind = "skin", key = "lavender", name = "Лаванда", earn = "lavender", about = "Награда сезона на дорожке «Плюс»", colors = { "#b79ae8", "#f4ecff", "#5a4390" } },
 }
 
 local function id(key: string): any

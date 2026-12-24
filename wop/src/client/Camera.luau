@@ -16,6 +16,7 @@ local State = require("./State")
 local Camera = {}
 Camera.film = false -- режим съёмки: без интерфейса, под вертикальный ролик
 Camera.clean = false -- полос жизни нет: сверху свободно
+Camera.high = 0 -- доля экрана сверху под полосами жизни
 Camera.low = 0 -- доля экрана снизу, занятая плашкой
 Camera.busy = false -- камера сейчас наша
 Camera.raid = nil :: ((dt: number) -> ({ Vector3 }?, number, number, number))? -- бой с боссом даёт свои точки: точки, азимут, подъём, угол
@@ -51,7 +52,7 @@ local function box(tall: boolean): Frame.Box
 	elseif Prompt.shown then
 		return { l = -0.86, r = 0.86, b = math.min(0, -1 + 2 * Prompt.dock()) + 0.04, t = if tall then 0.78 else 0.66 }
 	elseif State.screen == "write" or State.screen == "fight" then
-		return { l = -0.84, r = 0.84, b = math.max(if tall then -0.5 elseif close then -0.8 else -0.46, -1 + 2 * Camera.low + 0.03), t = if Camera.clean then 0.9 elseif tall then 0.68 else 0.62 }
+		return { l = -0.84, r = 0.84, b = math.max(if tall then -0.5 elseif close then -0.8 else -0.46, -1 + 2 * Camera.low + 0.03), t = if Camera.clean then 0.9 else math.min(if tall then 0.68 else 0.62, 1 - 2 * Camera.high - 0.02) }
 	end
 	return { l = -0.84, r = 0.84, b = -0.7, t = 0.72 }
 end
@@ -59,6 +60,10 @@ end
 local function body(d: Arena.Duel, i: number, out: { Vector3 }, low: number, high: number, more: number?)
 	local a = d.A[i]
 	local r = a.r + (more or 0.25)
+	local tall = d.fx["high" .. i] -- над головой что-то важное (звёзды, третий глаз): кадр выше
+	if tall and d.t < tall and high > 1 then
+		high = math.max(high, 1 + 2.1 / a.h)
+	end
 	for _, x in { -r, r } do
 		for _, y in { low, high } do
 			table.insert(out, (d.cf:PointToWorldSpace(V(a.x + x, a.y * 0.7 + a.lift + a.h * y, a.z) * d.u)))
@@ -84,7 +89,7 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 	lastKind = kind
 	local speed = 3.2
 	if kind == "legend" and s then
-		body(d, s.who, pts, 0.12, 1.4, 0.3)
+		body(d, s.who, pts, 0.12, math.max(1.4, 4.6 / d.A[s.who].h), 1.1) -- маленькому бойцу тоже видно всю его сцену
 		local lean = if s.who == 1 then 0.42 else -0.42
 		return pts, side + lean + s.t * 0.1 * (if s.who == 1 then -1 else 1), 0.03, 36, cut, 6
 	elseif kind == "win" and s then
@@ -307,7 +312,7 @@ function Camera.shoot(on: boolean)
 	fresh = true
 	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui") :: PlayerGui
 	for _, g in gui:GetChildren() do
-		if g:IsA("ScreenGui") and g ~= shutter then
+		if g:IsA("ScreenGui") and g ~= shutter and g.Name ~= "Caption" then -- причина удара нужна и в ролике
 			if on then
 				g:SetAttribute("Was", g.Enabled)
 				g.Enabled = false

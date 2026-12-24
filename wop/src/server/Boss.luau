@@ -6,6 +6,7 @@ local Bosses = require("@game/ReplicatedStorage/Shared/data/Bosses")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Cycle = require("@game/ReplicatedStorage/Shared/core/Cycle")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
+local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
@@ -76,6 +77,28 @@ function Boss.revive(player: Player)
 		downs()
 	end
 end
+-- Свой промпт игрок видит целиком, остальные — словами словаря.
+function Boss.seen(player: Player): any
+	local f, v = crew[player], Boss.view
+	if not v or not f or not f.text or not f.recipe or f.recipe.prompt == f.text then
+		return v
+	end
+	local out = table.clone(v)
+	out.fighters, out.hits = table.clone(v.fighters), table.clone(v.hits)
+	for i, r in out.fighters do
+		if r == f.recipe then
+			out.fighters[i] = table.clone(r)
+			out.fighters[i].prompt = f.text
+		end
+	end
+	for i, h in out.hits do
+		if h.user == player.UserId then
+			out.hits[i] = table.clone(h)
+			out.hits[i].p = f.text
+		end
+	end
+	return out
+end
 function Boss.word(text: string, nick: string)
 	if Boss.view then
 		Boss.view.word = { text = text, nick = nick }
@@ -87,6 +110,9 @@ function Boss.enter(player: Player): boolean
 	local seat, p = Seat.of(player), Store.get(player)
 	if not on or not seat or not p or not p.ai or crew[player] or seat.busy then
 		return crew[player] ~= nil
+	elseif p.fights == 0 then
+		Seat.toast(player, "Сначала проведи первый бой на базе.")
+		return false
 	end
 	crew[player] = { player = player, dealt = 0, best = 0, text = nil, recipe = nil, down = 0, hp = 0, checking = false, words = 0 }
 	Seat.busy(player, "boss")
@@ -164,7 +190,7 @@ local function strike(weak: Ask.Ask): { Hit }
 		local d, hit = Boss.damage(weak, text, used)
 		f.dealt += d
 		f.best = math.max(f.best, d)
-		table.insert(hits, { user = f.player.UserId, nick = Seat.nick(f.player), p = text, d = d, t = 0.6 + (i - 1) * math.min(1, 6 / #order), weak = hit, fresh = used == 0, again = used > 0 })
+		table.insert(hits, { user = f.player.UserId, nick = Seat.nick(f.player), p = Public.text(text), d = d, t = 0.6 + (i - 1) * math.min(1, 6 / #order), weak = hit, fresh = used == 0, again = used > 0 })
 		if d < low and not hit then
 			worst, low = f, d
 		end

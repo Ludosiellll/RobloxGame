@@ -68,21 +68,21 @@ ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inp
 	local text = prompt.ActionText
 	local sub = if s.spot.sub then s.spot.sub() else nil
 	local finger = input == Enum.ProximityPromptInputType.Touch
-	local w = 58 + math.max(Ui.measure(text, 17, "bold"), if sub then Ui.measure(sub, 13) else 0) + (if finger then 0 else 34)
-	local g = Ui.make("BillboardGui", nil, { Name = "SpotSign", Adornee = s.part, Size = UDim2.fromOffset(w, 52), AlwaysOnTop = true, LightInfluence = 0, Active = true, ResetOnSpawn = false })
-	local b = Ui.button(g, 0, 0, w, 50, "", "plain", function()
+	local w = 58 + math.max(Ui.measure(text, 20, "bold"), if sub then Ui.measure(sub, 16) else 0) + (if finger then 0 else 34)
+	local g = Ui.make("BillboardGui", nil, { Name = "SpotSign", Adornee = s.part, Size = UDim2.fromOffset(w, 58), AlwaysOnTop = true, LightInfluence = 0, Active = true, ResetOnSpawn = false })
+	local b = Ui.button(g, 0, 0, w, 56, "", "plain", function()
 		prompt:InputHoldBegin()
 		prompt:InputHoldEnd()
 	end, { name = "spot-" .. (key :: string) })
 	local cap = b:FindFirstChild("Cap") :: Frame
-	Ui.icon(cap, 11, 11, 24, s.spot.icon, State.color())
-	Ui.text(cap, 44, if sub then 4 else 0, w - 50, if sub then 24 else 46, text, 17, C.text, "bold")
+	Ui.icon(cap, 11, 14, 24, s.spot.icon, State.color())
+	Ui.text(cap, 44, if sub then 4 else 0, w - 50, if sub then 26 else 52, text, 20, C.text, "bold")
 	if sub then
-		Ui.text(cap, 44, 25, w - 50, 17, sub, 13, C.dim)
+		Ui.note(cap, 44, 29, w - 50, sub)
 	end
 	if not finger then
-		local k = Ui.frame(cap, w - 38, 10, 27, 26, C.label, 5)
-		Ui.text(k, 0, 0, 27, 26, if input == Enum.ProximityPromptInputType.Gamepad then "B" else "E", 16, C.ink, "bold", Ui.MIDDLE)
+		local k = Ui.frame(cap, w - 38, 12, 27, 28, C.label, 5)
+		Ui.text(k, 0, 0, 27, 28, if input == Enum.ProximityPromptInputType.Gamepad then "B" else "E", 20, C.ink, "bold", Ui.MIDDLE)
 	end
 	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	sign = g

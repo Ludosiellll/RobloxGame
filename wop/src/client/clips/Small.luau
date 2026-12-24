@@ -35,6 +35,9 @@ thing.clips.idle = { len = 1.8, loop = true, fn = function(t: number, P: any) --
 	P.armR[1] += sin(w - 0.7) * 6
 	P.armL[1] += sin(w + 0.7) * 6
 end }
+thing.live = function(t: number, P: any, clip: string)
+	P.rotor[2] += if clip == "ko" then 0 else t * 700 % 360
+end
 local function waddle(len: number, long: number, tilt: number, lean: number, bob: number): any
 	return { len = len, loop = true, fn = function(t: number, P: any)
 		local w = t / len * 2 * pi
@@ -137,6 +140,16 @@ machine.live = function(t: number, P: any, clip: string)
 		P.torso[3] += sin(t * 31) * 0.35
 		P.rotor[2] += t * 1500 % 360
 		P.rotor2[1] += t * 1700 % 360
+		P.prop[3] += t * 1600 % 360
+	end
+	local go = if clip == "walk" then 10 elseif clip == "run" then 17 else 0
+	for i, side in { "L", "R" } do -- паучьи лапы под корпусом: через одну
+		for n = 1, 4 do
+			local s = P["step" .. side .. n]
+			local p = t * (if go > 0 then go else 3) + (n + i) % 2 * pi
+			s[5] += if dead then 0.5 elseif go > 0 then max(0, cos(p)) * 0.3 else max(0, sin(p + n) - 0.86) * 1.2
+			s[6] += if go > 0 then sin(p) * 0.3 else 0
+		end
 	end
 	P.turret[2] += if clip == "idle" then sin(t * 0.9) * 9 else 0
 	P.boom1[1] += sin(t * 1.6) * 3
@@ -192,6 +205,12 @@ machine.clips.win1 = { len = 1.2, loop = true, mood = { { 0, "happy" } }, fn = f
 	P.root[2], P.torso[3], P.wheel[1] = t / 1.2 * 360, 26, t * 1200
 	P.armR[1], P.armL[1], P.foreR[1], P.foreL[1] = -160, -160, -20 + sin(t * 20.944) * 14, -20 - sin(t * 20.944) * 14
 end }
+
+for name in table.clone(machine.clips) do -- машина стоит по-своему
+	if name:sub(1, 5) == "idle_" then
+		machine.clips[name] = nil
+	end
+end
 
 -- ==== змеи: torso, chest, neck — поднятая часть, tail1… — хвост по земле
 local S: { [string]: any } = {}

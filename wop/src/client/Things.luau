@@ -63,7 +63,7 @@ function Things.place()
 	-- кольцо соседа: зову на бой хозяина
 	for i = 1, Places.PLOTS do
 		local v = State.plots[i]
-		Spots.set("call-" .. i, if v and i ~= mine and v.ai and Guide.allows("duel") then { at = Places.ring(i) * CFrame.new(0, 3, 0), text = tr("Вызвать: {n}", { n = v.nick }), icon = "fight", press = function()
+		Spots.set("call-" .. i, if v and i ~= mine and v.ai and Guide.allows("friend") then { at = Places.ring(i) * CFrame.new(0, 3, 0), text = tr("Вызвать: {n}", { n = v.nick }), icon = "fight", press = function()
 			State.go("challenge", v.user)
 		end, reach = 10 } else nil)
 	end

@@ -33,6 +33,7 @@ end
 State.sound = function(name) all.played[name] = (all.played[name] or 0) + 1 end
 all.Puppet = require("./Puppet")
 all.Prompt, all.Ui = require("./Prompt"), require("./Ui")
+all.Words, all.Caption, all.Bodies, all.Lesson, all.Learned, all.Acts = require("./Fight/Words"), require("./Fight/Caption"), require("./Fight/Bodies"), require("./Fight/Lesson"), require("./Fight/Learned"), require("./Fight/Acts")
 all.ready = true
 RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 0.05)
@@ -142,7 +143,7 @@ function Ring.new(o: any?): any
 	-- бой целиком. plan(n, kind, who) → Input или nil (тогда решает бот); glitch — ключ сбоя вместо выпавшего
 	function r.fight(x: any): any
 		r.id += 1
-		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1 })
+		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1, stars = x.stars, scene = x.scene })
 		local b = Recipe.new(x.b, { ai = x.aiB or "deep", nick = "Мира", user = 2, seed = (x.seed or 5) + 1, accuracy = 0.5, heat = 0, patches = 2, power = 1 })
 		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, teach = x.teach, used = { {}, {} }, force = x.force }
 		local s: any = { id = m.id, place = m.place, kind = "duel", state = x.state or "born", till = e:serverTime() + 3, round = 1, score = { 0, 0 }, guess = { 0, 0 }, max = 1, best = 1, sides = {} }

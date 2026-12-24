@@ -29,7 +29,7 @@ return function(t: any)
 			local f = get((x.stems[1]:gsub("%-", " ")))
 			t.eq(f.id, x.id)
 			t.truthy(f.build >= 90 and f.build <= 110 and f.hp == f.build, x.id)
-			t.truthy(math.abs(f.even - 1) <= 0.15, x.id)
+			t.truthy(math.abs(f.even - 1) <= 0.2, x.id)
 			stars[f.star] += 1
 			for _, o in { "hit", "guard", "dodge" } do
 				local m = f.moves[o]

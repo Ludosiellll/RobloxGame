@@ -30,6 +30,11 @@ local SHAPES: { [string]: any } = {
 	bot = shape({ torso = "to_bot", hip = "hi_bot", belt = false, arm = "li_bot", fore = "li_bot", leg = "li_bot", shin = "li_bot", hand = "ha_bot", foot = "fo_bot", sh = { 0.68, 0.76, 0.02 }, neck = { 0, 0.98, 0 }, hk = 1.05, ak = 1.05, lk = 1.12, lx = 0.24, fk = 1.12, ank = 0.2, th = 0.35, sn = 0.33, headk = 1.04 }),
 	ape = shape({ torso = "to_ape", arm = "ar_buff", fore = "fo_buff", foot = "fo_ape", sh = { 0.76, 0.86, 0.06 }, neck = { 0, 0.94, 0.16 }, ua = 0.46, fa = 0.46, limb = 1.2, th = 0.28, sn = 0.26, ank = 0.13, lx = 0.26, hk = 1.45, fk = 1.15, belt = false, headk = 1.05, lk = 1.05 }),
 	monkey = shape({ foot = "fo_ape", sh = { 0.52, 0.78, 0.02 }, tk = V(0.86, 0.96, 0.92), ua = 0.4, fa = 0.4, limb = 1.1, ak = 0.72, lk = 0.8, th = 0.31, sn = 0.29, ank = 0.13, hk = 1.05, belt = false, headk = 1.22, hipk = V(0.88, 1, 0.9) }),
+	giant = shape({ torso = "to_shag", arm = "ar_shag", fore = "fo_shag", hand = "ha_mitt", leg = "le_shag", shin = "le_shag", sh = { 0.5, 0.98, 0.02 }, neck = { 0, 1.02, 0.05 }, ua = 0.52, fa = 0.5, limb = 1.45, ak = 0.86, th = 0.25, sn = 0.23, ank = 0.13, lx = 0.26, lk = 0.92, hk = 1.35, fk = 1.15, belt = false, headk = 1.08 }),
+	pole = shape({ torso = "to_post", hip = "hi_bot", belt = false, arm = "li_pole", fore = "li_pole", leg = "li_pole", shin = "li_pole", foot = "fo_bot", sh = { 0.38, 0.9, 0 }, neck = { 0, 0.98, 0 }, ua = 0.52, fa = 0.5, limb = 1.42, th = 0.52, sn = 0.5, ank = 0.18, lx = 0.17, ak = 1.1, lk = 1.35, hk = 1.35, fk = 0.9, hipk = V(0.66, 0.9, 0.7), headk = 1.05 }),
+	imp = shape({ torso = "to_imp", sh = { 0.32, 0.6, 0 }, neck = { 0, 0.66, 0.02 }, th = 0.2, sn = 0.18, ank = 0.125, ua = 0.24, fa = 0.23, limb = 0.68, ak = 0.72, lk = 0.85, hk = 0.9, fk = 1, lx = 0.17, belt = false, headk = 1.36, hipk = V(0.78, 0.9, 0.85) }),
+	shark = shape({ torso = "to_shark", hip = "hi_man", belt = false, sh = { 0.42, 0.78, 0.04 }, neck = { 0, 0.92, 0.05 }, ua = 0.27, fa = 0.24, limb = 0.76, ak = 0.86, lk = 0.86, lx = 0.21, hk = 1.35, fk = 1.18, ank = 0.21, headk = 1.18, hipk = V(1.02, 1, 1.1) }),
+	dancer = shape({ torso = "to_fem", sh = { 0.42, 0.74, 0 }, neck = { 0, 0.88, 0.01 }, tk = V(0.82, 1, 0.84), ak = 0.58, lk = 0.64, hk = 0.8, lx = 0.13, th = 0.46, sn = 0.44, ank = 0.19, belt = false, hipk = V(0.78, 0.9, 0.82), headk = 1.12, fk = 1 }),
 	snow = shape({ torso = "to_snow", hip = false, belt = false, arm = "li_twig", fore = "li_twig", sh = { 0.5, 0.62, 0 }, neck = { 0, 0.84, 0 }, th = 0.2, sn = 0.2, headk = 1.15 }),
 }
 
@@ -38,6 +43,13 @@ function Biped.build(B: Build.Builder)
 	local s = SHAPES[look.body or "man"] or SHAPES.man
 	if (f.wide or 1) > 1.2 and (look.body or "man") == "man" then
 		s = SHAPES.fat
+	end
+	if look.board then -- едет на доске: ступни выше на её толщину
+		s = table.clone(s)
+		s.ank += 0.17
+		s.lx = 0.1
+		Build.put(B, "root", "cr_board", "c")
+		B.R.glide = true
 	end
 	-- краски: a одежда, b штаны, s кожа, k ботинки
 	local c = look.c or {}
@@ -82,6 +94,9 @@ function Biped.build(B: Build.Builder)
 	local z = if s.torso == "to_fat" then 0.5 elseif s.torso == "to_ape" then 0.42 else 0.34
 	for _, x in look.onbody or {} do
 		Build.put(B, "torso", x[1], x[2], { at = CFrame.new(0, 0.62, z) })
+	end
+	for _, x in look.onspine or {} do
+		Build.put(B, "torso", x[1], x[2], { at = CFrame.new(0, 0.6, -0.34) })
 	end
 	Animals.ears(B)
 	Build.hands(B)

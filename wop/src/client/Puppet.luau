@@ -10,7 +10,7 @@ local Rig = require("@game/ReplicatedStorage/Shared/Rig") :: any
 type Pose = { [string]: { number } }
 type Act = { clip: string, t: number, speed: number, len: number, stay: boolean }
 export type Puppet = {
-	f: any, rig: any, family: string, model: Model, parts: { BasePart }, sizes: { Vector3 }, unit: number, k: number, F: { CFrame }, at0: CFrame,
+	f: any, rig: any, family: string, model: Model, parts: { BasePart }, sizes: { Vector3 }, unit: number, unit0: number, still: string, k: number, F: { CFrame }, at0: CFrame,
 	act: Act?, from: Pose?, fade: number, fadeT: number, pose: Pose, base: Pose, other: Pose, mix: Pose, phase: number, time: number, speed: number, want: number,
 	target: Vector3?, yaw: number, pitch: number, face: any, moodName: string, mouth: string, blink: number, last: Vector3?, leanX: number, leanZ: number,
 	sq: number, sqv: number, shown: number, shownK: number, shaking: number, glow: Highlight?, glowT: number, fly: boolean, free: boolean, gone: boolean, skip: number, seed: number,
@@ -46,8 +46,23 @@ local function part(kit: Instance?, q: any): BasePart
 	return p
 end
 
+-- Кто стоит в той же папке: новый боец не берёт лицо и стойку последнего соседа своего роста.
+local crowd: { [Instance]: { any } } = setmetatable({}, { __mode = "k" }) :: any
+local function neighbour(parent: Instance, unit: number): any
+	local list = crowd[parent] or {}
+	for i = #list, 1, -1 do
+		local x = list[i]
+		if x.gone or x.model.Parent ~= parent then
+			table.remove(list, i)
+		elseif x.unit0 > unit * 0.8 then
+			return x.rig
+		end
+	end
+	return nil
+end
+
 function Puppet.new(f: any, unit: number, parent: Instance): Puppet
-	local R = Rig.build(f)
+	local R = Rig.build(f, neighbour(parent, unit))
 	local kit = ReplicatedStorage:FindFirstChild("Kit")
 	local model = Instance.new("Model")
 	model.Name = "Puppet"
@@ -58,13 +73,19 @@ function Puppet.new(f: any, unit: number, parent: Instance): Puppet
 	end
 	local seed = math.random() * 9
 	local P: Puppet = {
-		f = f, rig = R, family = R.family, model = model, parts = parts, sizes = sizes, unit = unit * R.scale, k = 1, F = {}, at0 = CFrame.identity,
+		f = f, rig = R, family = R.family, model = model, parts = parts, sizes = sizes, unit = unit * R.scale, unit0 = unit, still = Anim.stance(R.family, R.stance), k = 1, F = {}, at0 = CFrame.identity,
 		act = nil, from = nil, fade = 0, fadeT = 0, pose = {}, base = {}, other = {}, mix = {}, phase = 0, time = seed, speed = 0, want = 0,
 		target = nil, yaw = 0, pitch = 0, face = table.clone(Anim.face(R.mood)), moodName = R.mood, mouth = "", blink = seed % 3 + 1, last = nil, leanX = 0, leanZ = 0,
 		sq = 0, sqv = 0, shown = 9, shownK = 1, shaking = 0, glow = nil, glowT = 0, fly = f.fly == true and Anim.info(R.family, "fly").name == "fly", free = not parent:IsDescendantOf(Workspace), gone = false, skip = 0, seed = seed,
 	}
 	Rig.pose(R, {}, P.F)
 	model.Parent = parent
+	local list = crowd[parent] or {}
+	crowd[parent] = list
+	table.insert(list, P)
+	if #list > 4 then
+		table.remove(list, 1)
+	end
 	return P
 end
 
@@ -151,9 +172,9 @@ end
 local function walkPose(P: Puppet, dt: number): Pose
 	P.speed += (P.want - P.speed) * (1 - exp(-dt * 11))
 	local s = P.speed
-	local still = if P.fly then "fly" else "idle"
+	local still = if P.fly then "fly" else P.still
 	local pose = Anim.sample(P.family, still, P.time, P.base)
-	if s < 0.03 or P.fly then
+	if s < 0.03 or P.fly or P.rig.glide then
 		P.phase = 0
 		return pose
 	end

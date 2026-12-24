@@ -1,5 +1,6 @@
 --!strict
 -- Одна стычка: обычные удары на сближении и развязка двух приказов. Числа и правила — docs/FIGHT.md.
+local Effect = require("./Effect")
 local Glitches = require("../data/Glitches")
 local N = require("../data/Numbers")
 local State = require("./State")
@@ -32,11 +33,12 @@ end
 
 -- обычные удары: до окна приказа, не добивают
 function Clash.jabs(F: F)
+	Effect.tick(F)
 	local first = if F.r() < 0.5 then 1 else 2
 	for k, i in { first, 3 - first } do
 		local me, foe = F.who[i], F.who[3 - i]
 		local roll = 1 - N.spread + F.r() * N.spread * 2
-		local d = N.jab * roll * might(F, me) * taken(F, foe)
+		local d = N.jab * roll * might(F, me) * taken(F, foe) * Effect.jab(F, me)
 		for _, g in State.glitches(F, me) do
 			d *= (g.chip or 1) * (if g.quiet == F.clash then 0 else 1)
 		end
@@ -130,6 +132,7 @@ function Clash.power(F: F, me: Who, order: Order): (number, number)
 	if order == "dodge" then
 		k *= me.quick
 	end
+	k *= Effect.power(F, me, order)
 	if me.boost and me.boost.n > 0 then
 		k *= me.boost.k
 	end
@@ -231,6 +234,9 @@ function Clash.go(F: F, inputs: { Types.Input })
 		end
 		local v = { big = true, el = me.el, order = order[win], move = (me.f.moves :: any)[order[win]].kind, legend = legend[win] }
 		land(F, me, foe, d, t + (if order[win] == "hit" then 0.3 else 0.5), v, true)
+		if not held(F, foe, "play") and k[win] > 0 then
+			Effect.win(F, me, foe, (me.f.moves :: any)[order[win]], t + 0.6)
+		end
 		if legend[foe.i] then -- легендарный приём бьёт и в проигранной стычке
 			land(F, foe, me, N.legend.lose * pow[foe.i], t + 0.65, { el = foe.el, legend = true }, false)
 		end
@@ -255,6 +261,9 @@ function Clash.go(F: F, inputs: { Types.Input })
 			end
 		end
 		for i, me in F.who do
+			if order[i] ~= "guard" and k[i] > 0 and not held(F, F.who[3 - i], "play") then
+				Effect.draw(F, me, F.who[3 - i], t + 0.55)
+			end
 			State.meter(F, me, if legend[i] then 0 else N.drawMeter, t + 0.7)
 		end
 	end

@@ -1,5 +1,6 @@
 --!strict
 -- Бои с ботами: первый бой новичка, лестница, утренний боец и задание дня.
+local Climb = require("@game/ReplicatedStorage/Shared/core/Climb")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
@@ -9,6 +10,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 local Actions = require("./Actions")
 local Bout = require("./Bout")
+local Endless = require("./Endless")
 local Match = require("./Match")
 local Night = require("./Night")
 local Queue = require("./Queue")
@@ -17,10 +19,11 @@ local Store = require("./Store")
 local Train = require("./Train")
 
 local Story = {}
+Story.FIRST = { 1.15, 1.1 } -- первый бой: сила игрока и врага. Оба бьют сильнее обычного, чтобы уложиться в 75 секунд; без нажатий побед меньше половины
 Story.DAILY = 5 -- поколение, с которого открыто задание дня
 type Seed = (m: Types.Match) -> number
 
--- Первый бой: зерно, при котором после второй стычки игроку выпадает «Великан», а врагу ничего.
+-- Первый бой: подбирает зерно, при котором после второй стычки игроку выпадает «Великан», а врагу ничего.
 function Story.giant(m: Types.Match): number
 	local x: any = table.clone(m)
 	for _ = 1, 3000 do
@@ -28,14 +31,17 @@ function Story.giant(m: Types.Match): number
 		local F = Fight.new(x)
 		for _ = 1, 3 do
 			local b = Fight.beat(F)
-			if b.kind == "glitch" then
+			if b.kind == "over" then -- боец валит врага до сбоя: сделать его слабее, иначе новичок сбоя не увидит
+				m.a.power = math.max(0.4, (m.a.power or 1) - 0.05)
+				break
+			elseif b.kind == "glitch" then
 				local g = b.glitch :: any
 				if #g == 1 and g[1].key == "giant" and g[1].who == 1 then
 					return x.seed
 				end
 				break
 			end
-			Fight.go(F, { { order = "hit" }, {} })
+			Fight.go(F, { { order = Fight.answer(F, 1) }, {} })
 		end
 	end
 	return m.seed
@@ -51,53 +57,36 @@ end
 
 local function tutorial(player: Player, seat: Seat.Seat)
 	local boss = Ladder.chapters[1].list[6]
+	local me = Queue.me(player)
+	me.power = Story.FIRST[1]
 	Match.begin({
 		kind = "tutorial", place = seat.plot, best = 1, plain = true, write = 45, teach = Bout.teach(0), seed = Story.giant,
-		sides = { Queue.me(player), { nick = boss.nick, ai = boss.ai, bot = true, prompts = words(boss.prompts, seat.lang), power = 0.7, skill = 0 } },
+		sides = { me, { nick = boss.nick, ai = boss.ai, bot = true, prompts = words(boss.prompts, seat.lang), power = Story.FIRST[2], skill = 0 } },
 		again = function()
 			Story.play(player)
 		end,
 	})
 end
 
--- ЕДИНАЯ дерётся тем, что игрок писал чаще всего.
-function Story.mirror(p: Store.Profile, spare: { string }): { string }
-	local list = table.clone(p.album)
-	table.sort(list, function(a: any, b: any)
-		return a.n > b.n or a.n == b.n and a.p < b.p
-	end)
-	local out = {}
-	for i = 1, 3 do
-		out[i] = if list[i] then list[i].p else spare[i]
-	end
-	return out
-end
-
--- Лестница трудна умом бота, а не силой: до 0,6 — обычный игрок, который всё лучше читает замахи; выше всё чаще думает как сильный (core/Mind). k 0…1
-function Story.skill(k: number): number
-	return 0.05 + 0.95 * k
-end
-
 local function climb(player: Player, seat: Seat.Seat, p: Store.Profile)
-	local r = Ladder.at(p.rung)
-	local k = (r.n - 1) / (#Ladder.rungs - 1)
-	local prompts = words(r.prompts, seat.lang)
-	if r.key == "one" then
-		prompts = Story.mirror(p, prompts)
-	end
 	local rung = p.rung
+	local s = Climb.at(p.models, rung)
+	local prompts = Endless.prompts(player, p, s.foe, seat.lang)
+	if Seat.of(player) ~= seat then
+		return
+	end
 	Match.begin({
-		kind = "story", place = seat.plot, rung = r.n, teach = Bout.teach(p.fights), jail = Night.own(player), own = true, best = if p.fights < 3 then 1 else 2,
-		sides = { Queue.me(player), { nick = r.nick, ai = r.ai, bot = true, prompts = prompts, power = math.min(1, 0.85 + 0.45 * k), skill = Story.skill(k) } },
+		kind = "story", place = seat.plot, rung = s.n, conds = s.conds, teach = Bout.teach(p.fights), jail = Night.own(player), own = true, best = if p.fights < 3 then 1 else 2,
+		sides = { Queue.me(player), { nick = s.foe.nick, ai = s.foe.ai, bot = true, prompts = prompts, power = s.power, skill = s.skill } },
 		over = function(_, _, won)
-			if not won or p.rung ~= rung or rung >= #Ladder.rungs then -- лестница пройдена: дальше бои только за токены
+			if not won or p.rung ~= rung then
 				return nil
 			end
 			p.rung += 1
-			if r.boss then
+			if s.boss then
 				p.story += 1
 				p.shadow += 1
-				return { page = r.ch, shadow = 1 }
+				return { page = s.ch, shadow = 1 }
 			end
 			return nil
 		end,
@@ -134,6 +123,8 @@ function Story.play(player: Player)
 		tutorial(player, seat)
 	elseif word then
 		morning(player, seat, p, word)
+	elseif p.rung >= Climb.LAST then -- лестница пройдена, новую модель ещё не собрал
+		Endless.play(player)
 	else
 		climb(player, seat, p)
 	end
@@ -162,11 +153,11 @@ local function answer(prompt: string): any
 		return { rare = true, n = 1 }
 	end
 	solved.new[key] = (solved.new[key] or 0) + 1
-	local list, total = {}, 0
+	local list: { { w: string, n: number } }, total = {}, 0
 	for _, t in { solved.all, solved.new } do
 		for w, n in t do
 			total += n
-			local at = nil
+			local at: { w: string, n: number }? = nil
 			for _, x in list do
 				at = if x.w == w then x else at
 			end
@@ -233,7 +224,7 @@ function Story.step(now: number)
 	solved.read = now + 60
 	local mine, new = solved, solved.new
 	mine.new = {}
-	local store = Store.open("WoP_daily")
+	local store = Store.open("prompts_daily")
 	local ok, all = pcall(function()
 		if not store then
 			return nil

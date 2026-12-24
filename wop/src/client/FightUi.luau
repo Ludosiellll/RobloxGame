@@ -5,16 +5,23 @@ local ContextActionService = game:GetService("ContextActionService")
 local Arena = require("./Arena")
 local Bars = require("./Fight/Bars")
 local Camera = require("./Camera")
+local Caption = require("./Fight/Caption")
+local Dictionary = require("@game/ReplicatedStorage/Shared/core/Words")
 local Fx = require("./Fx")
+local Names = require("./Fight/Names")
 local Orders = require("./Fight/Orders")
 local Panels = require("./Fight/Panels")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Prompt = require("./Prompt")
+local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Share = require("./Fight/Share")
 local Sound = require("./Sound")
 local State = require("./State")
+local Story = require("./Fight/Story")
+local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 local Ui = require("./Ui")
+local Words = require("./Fight/Words")
 
 local FightUi = {}
 local tr = State.tr
@@ -43,6 +50,7 @@ local function clear()
 	Orders.clear()
 	Panels.close()
 	Bars.clear()
+	Caption.clear()
 	unask()
 	Ui.clear(root())
 end
@@ -53,10 +61,10 @@ local function build(d: Arena.Duel)
 	local W = Ui.size()
 	local r = root()
 	Bars.build(r, d, Ui.top(), W)
-	local film = Ui.button(r, W - 88, 68, 80, 44, tr("Снять"), "plain", function()
+	local film = Ui.button(r, W - 100, Words.top + 6, 92, 60, tr("Снять"), "plain", function()
 		Camera.shoot(true)
 		Share.film(true)
-	end, { name = "film", size = 15 })
+	end, { name = "film", size = 20 })
 	film.ZIndex = 2
 end
 
@@ -102,7 +110,7 @@ local function patch(d: Arena.Duel, b: Types.Beat)
 					Panels.close()
 					open()
 				end)
-			end, { icon = "lock", name = "jail", size = 19 })
+			end, { icon = "lock", name = "jail", size = 20 })
 		end
 	end
 	open()
@@ -148,10 +156,30 @@ local function finish(d: Arena.Duel)
 					end
 				end
 			end, function()
-				Fx.float((workspace.CurrentCamera :: Camera).CFrame * Vector3.new(0, 0, -8), tr("Снимок здесь недоступен"), "note")
+				Caption.push(tr("Снимок здесь недоступен"), nil, true)
 			end)
 		end,
 	})
+end
+
+-- каким словом игрок назвал тело; для английского экрана — английское имя того же тела
+local function body(r: Types.Recipe): string?
+	local f: any = Recipe.build(r)
+	local word: string? = nil
+	for _, w in Story.of(r) do
+		if w.what == "body" then
+			local list = Text.tokens(w.text)
+			word = list[#list]
+		end
+	end
+	if State.lang == "en" and word and not Text.latin(word) then
+		word = nil
+		local noun = Dictionary.byId[f.id or ""]
+		for _, s in if noun then noun.stems else {} do
+			word = word or if Text.latin(s) then s else nil
+		end
+	end
+	return word
 end
 
 local function event(d: Arena.Duel, k: string, who: number, v: any)
@@ -164,9 +192,12 @@ local function event(d: Arena.Duel, k: string, who: number, v: any)
 		beat = v
 		Panels.close()
 		Orders.show(r, d, v, W, H)
+		Bars.news(r, d.mine ~= nil)
+		Words.hush()
 	elseif k == "go" then
 		beat = nil
 		Orders.clear()
+		Bars.news(r, false)
 		if d.fx.away then
 			task.spawn(d.fx.away)
 			d.fx.away = nil
@@ -189,8 +220,7 @@ local function event(d: Arena.Duel, k: string, who: number, v: any)
 		beat = v
 		patch(d, v)
 	elseif k == "legend" then
-		local move = (d.F.who[who].f.moves :: any)[v.order]
-		local name = tr(if State.lang == "en" and move.en then move.en else move.name)
+		local name = Names.legend(d.F.who[who].f, body(if who == 1 then d.m.a else d.m.b), v.order, v.el, State.lang)
 		Panels.legend(r, W, H, name, Fx.color(v.el), if v.long then 2.4 else 1.1)
 	elseif k == "win" then
 		result = { win = who, v = v }
@@ -267,6 +297,7 @@ function FightUi.step(dt: number)
 		end
 	end
 	Camera.clean = false
+	Camera.high = if d then (Words.top + (if Orders.open() then 26 else 0)) / select(2, Ui.size()) else 0
 	Camera.low = if Panels.kind ~= "" then Panels.high / select(2, Ui.size()) else 0
 	if d then
 		Camera.clean = Panels.kind == "done"
@@ -276,9 +307,15 @@ function FightUi.step(dt: number)
 		if b and b.kind == "clash" then
 			local W, H = Ui.size()
 			local left = d.beatAt + b.close - State.now()
-			Orders.step(d, left / math.max(0.1, b.close - b.open), W, H)
+			Orders.step(d, left / math.max(0.1, b.close - b.open), W, H, Bars.side)
 		end
 		finish(d)
+	end
+	if d or Camera.film then
+		Caption.low = Panels.high
+		Caption.step(dt, Orders.open() or Panels.kind ~= "" or Prompt.shown or Panels.loud())
+	elseif Caption.text() then
+		Caption.clear()
 	end
 	timer -= dt
 	if timer <= 0 then

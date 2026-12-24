@@ -4,6 +4,7 @@ local Ask = require("@game/ReplicatedStorage/Shared/core/Ask")
 local Cards = require("@game/ReplicatedStorage/Shared/Cards")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
+local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
@@ -67,14 +68,6 @@ function Moves.word(player: Player, raw: any): boolean
 		return true
 	end
 	s.text = text
-	s.hinting = true
-	task.spawn(function()
-		local hint = Filter.hint(text)
-		if s.text == text then
-			s.hint = hint
-		end
-		s.hinting = false
-	end)
 	hand(d, i)
 	return true
 end
@@ -82,7 +75,7 @@ end
 -- Замена слова: победителю раунда — одно, Clawde — ещё одно за матч после сдачи. Тело менять нельзя.
 local function swap(player: Player, old: any, new: any)
 	local d, s, i = mine(player)
-	if not d or not s or d.state ~= "write" or s.checking or not s.text or type(old) ~= "string" then
+	if not d or not s or d.state ~= "write" or s.checking or not s.text or type(old) ~= "string" or #old > 100 then
 		return
 	end
 	local winner = s.kept and not s.swapped
@@ -148,6 +141,7 @@ local function patch(player: Player, raw: any)
 		s.checking = false
 	end
 	if text and d.beat == b then
+		text = Public.patch(text) -- её увидят все
 		choose(player, "patch", { patch = text })
 		local ok, x = pcall(Lexicon.patch, text)
 		if ok and s.input and type(x) == "table" and x.kind then
@@ -236,7 +230,7 @@ function Moves.start()
 		if d and d.state == "done" and d.o.hold then -- между кругами турнира «Дальше» — не выход
 			return
 		end
-		Match.leave(c.player)
+		Match.leave(c.player, true)
 		for _, fn in Moves.leaves do
 			fn(c)
 		end

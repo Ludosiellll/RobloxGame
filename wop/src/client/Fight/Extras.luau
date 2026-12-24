@@ -113,14 +113,7 @@ end
 
 -- Слова разлетаются от бойца и падают
 function Extras.spill(d: D, who: number, words: { string }, color: Color3?)
-	local p = Duel.body(d, who, 0.95)
-	for i, w in words do
-		local t = Words.take(w, p, 0.55 * d.u, color)
-		if t then
-			local a = i / #words * 6.28
-			Words.drop(t, V(math.cos(a) * 3, 6 + i % 3, math.sin(a) * 1.5) * d.u, d.floor + 0.3 * d.u, 2.2)
-		end
-	end
+	Words.heap(words, Duel.body(d, who, 0.95), V(0, 5, 0) * d.u, 0.55 * d.u, d.floor, 2.2, color)
 end
 -- Слово летит к точке за dur и пропадает
 function Extras.fling(d: D, text: string, from: Vector3, to: () -> Vector3, dur: number, h: number, color: Color3?, land: (() -> ())?)

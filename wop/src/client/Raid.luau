@@ -15,6 +15,7 @@ local State = require("./State")
 local Strikes = require("./Fight/Strikes")
 local Stuff = require("./Fight/Stuff")
 local Ui = require("./Ui")
+local Words = require("./Fight/Words")
 
 type Man = { user: number, a: Actor.Actor, home: { number }, r: any, struck: boolean, down: boolean }
 local Raid = {}
@@ -247,13 +248,14 @@ local function screen(v: any?)
 	local left = Ui.top()
 	local w = math.min(W - left - 80, 560)
 	local x = math.max(left, (W - w) / 2)
-	local f = Ui.plate(root, x, 6, w, 74)
-	Ui.text(f, 14, 4, w - 130, 26, tr(v.name or v.key), 20, Ui.C.text, "black")
-	numbers = Ui.text(f, w - 124, 4, 110, 26, "", 15, Ui.C.dim, "bold", Ui.RIGHT)
-	set = (Ui.bar(f, 14, 31, w - 28, 13, Ui.C.bad))
+	local f = Ui.plate(root, x, 6, w, 82)
+	Words.top = 88
+	Ui.text(f, 14, 4, w - 110, 28, tr(v.name or v.key), 24, Ui.C.text, "black")
+	numbers = Ui.text(f, w - 94, 4, 80, 28, "", 20, Ui.C.text, "bold", Ui.RIGHT)
+	set = (Ui.bar(f, 14, 35, w - 28, 16, Ui.C.bad))
 	local weak = tr(v.weak)
-	Ui.text(f, 14, 48, w - 28, 22, weak, Ui.fit(weak, w - 30, 15, "bold", 11), Color3.fromHex("#8fe06a"), "bold")
-	Ui.button(root, W - 66, 7, 54, 48, "", "plain", function()
+	Ui.text(f, 14, 54, w - 28, 24, weak, Ui.fit(weak, w - 30, 18, "bold", 14), Color3.fromHex("#8fe06a"), "bold")
+	Ui.button(root, W - 70, 7, 62, 60, "", "plain", function()
 		State.go("leave")
 	end, { icon = "leave", name = "leave", size = 20 })
 	local lying = table.find(v.down or {}, State.user) ~= nil
@@ -311,7 +313,7 @@ function Raid.step(dt: number)
 	screen(v)
 	if set and numbers then
 		set(hp / math.max(1, v.max))
-		numbers.Text = `{math.floor(hp)}  {Ui.clock(v.till - State.now())}`
+		numbers.Text = Ui.clock(v.till - State.now())
 	end
 	for i = #cues, 1, -1 do
 		local c = cues[i]

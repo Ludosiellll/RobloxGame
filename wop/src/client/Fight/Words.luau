@@ -4,8 +4,8 @@ local Pool = require("./Pool")
 local Ui = require("../Ui")
 
 local Words = {}
+Words.top = 72 -- низ верхней плашки в единицах экрана: выше него надписи не заходят
 local C = Ui.C
-local rnd = Random.new()
 
 local function anchor(): Attachment
 	local a = Instance.new("Attachment")
@@ -14,35 +14,65 @@ local function anchor(): Attachment
 	return a
 end
 
+-- верх кадра занят полосами жизни: надпись опускаем под них. Возвращает, на сколько точек сдвинуть вниз
+local function under(p: Vector3, up: number, half: number): number
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return 0
+	end
+	local s = cam:WorldToViewportPoint(p)
+	return math.clamp((Words.top + 4) * Ui.unit() + half - (s.Y - up), 0, 260)
+end
+
 ------------------------------------------------------------------------- цифры
-type Float = { gui: BillboardGui, label: TextLabel, stroke: UIStroke, spot: Attachment, left: number, life: number, p: Vector3, side: number, kind: string }
+-- key — чья цифра (боец): у каждого стоит одна, новая сменяет старую. Цифры первого уходят влево, второго вправо.
+type Float = { gui: BillboardGui, label: TextLabel, stroke: UIStroke, spot: Attachment, left: number, life: number, p: Vector3, side: number, kind: string, key: any, dx: number, dy: number, low: number, wide: number }
 local floats: { Float } = {}
 local at = 0
-local LOOK: { [string]: { any } } = { -- кегль, шрифт, жизнь, подъём
-	num = { 26, "black", 0.8, 0.5 }, big = { 50, "black", 1.2, 0.35 }, note = { 19, "bold", 1.6, 0.3 }, good = { 30, "black", 1.1, 0.5 }, title = { 25, "black", 1.05, 0.15 },
+local LOOK: { [string]: { any } } = { -- кегль, шрифт, жизнь, подъём в точках, важность
+	num = { 26, "black", 0.8, 26, 1 }, big = { 50, "black", 1.2, 20, 3 }, note = { 20, "bold", 1.6, 16, 1 }, good = { 30, "black", 1.1, 26, 2 }, title = { 25, "black", 1.05, 8, 1 },
 }
+local BOX = 460
 local function float(): Float
 	local spot = anchor()
-	local gui = Ui.make("BillboardGui", nil, { Name = "Float", Adornee = spot, Size = UDim2.fromOffset(420, 70), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, MaxDistance = 130, ResetOnSpawn = false })
+	local gui = Ui.make("BillboardGui", nil, { Name = "Float", Adornee = spot, Size = UDim2.fromOffset(BOX, 70), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, MaxDistance = 130, ResetOnSpawn = false })
 	local label = Ui.text(gui, 0, 0, 0, 0, "", 26, C.text, "black", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
 	local stroke = Ui.make("UIStroke", label, { Color = C.plate, Thickness = 3 })
 	gui.Parent = Pool.folder
-	return { gui = gui, label = label, stroke = stroke, spot = spot, left = 0, life = 1, p = Vector3.zero, side = 0, kind = "num" }
+	return { gui = gui, label = label, stroke = stroke, spot = spot, left = 0, life = 1, p = Vector3.zero, side = 0, kind = "num", key = nil, dx = 0, dy = 0, low = 0, wide = 0 }
 end
-function Words.float(p: Vector3, text: string, kind: string, color: Color3?)
-	at = at % #floats + 1
-	local f = floats[at]
+type Line = { gui: BillboardGui, label: TextLabel, spot: Attachment, left: number, w: number, h: number, dy: number }
+local lines: { [any]: Line } = {}
+
+local function place(f: Float)
+	local k = Ui.unit()
+	local grow = 1 - math.max(0, f.left) / f.life
+	local up = (1 - (1 - grow) ^ 3) * LOOK[f.kind][4] * k - f.low
+	f.dx = f.side * (0.5 + grow * 0.5) * k
+	f.dy = up - under(f.p, up, LOOK[f.kind][1] * 0.6 * k)
+	f.gui.SizeOffset = Vector2.new(f.dx / (BOX * k), f.dy / (70 * k))
+end
+function Words.float(p: Vector3, text: string, kind: string, color: Color3?, key: any?)
 	local look = LOOK[kind]
 	local k = Ui.unit()
-	-- соседние надписи встают лесенкой
 	local lane = 0
 	for _, o in floats do
-		if o ~= f and o.left > o.life * 0.4 and (o.p - p).Magnitude < 5 then
-			lane += 1
+		if o.left > 0 and key and o.key == key then
+			if LOOK[o.kind][5] > look[5] and o.left > o.life * 0.35 then
+				return -- крупную цифру мелочь не перебивает
+			end
+			o.left = 0
+			o.gui.Enabled = false
+		elseif not key and o.left > o.life * 0.4 and (o.p - p).Magnitude < 5 then
+			lane += 1 -- у босса бьют многие: встают лесенкой вниз, к полосе не лезут
 		end
 	end
-	f.life, f.left, f.p, f.kind = look[3], look[3], p, kind
-	f.side = if kind == "num" then (rnd:NextNumber() - 0.5) * 70 else 0
+	at = at % #floats + 1
+	local f = floats[at]
+	f.life, f.left, f.p, f.kind, f.key = look[3], look[3], p, kind, key
+	f.side = if key then (if type(key) == "table" and key.side and key.side > 0 then 42 else -42) else 0
+	local l = if key then lines[key] else nil
+	f.low = if l and l.left > 0 then 56 * k else (lane % 4) * 44 * k -- говорит: цифра ниже реплики
 	f.spot.WorldPosition = p
 	f.label.Text = text
 	f.label.TextSize = look[1] * k
@@ -50,16 +80,14 @@ function Words.float(p: Vector3, text: string, kind: string, color: Color3?)
 	f.label.TextColor3 = color or C.text
 	f.label.TextTransparency, f.stroke.Transparency = 0, 0
 	f.stroke.Thickness = if look[1] > 30 then 4 * k else 3 * k
-	f.label.Position = UDim2.fromOffset(0, -(lane % 4) * 34 * k)
-	f.gui.Size = UDim2.fromOffset(460 * k, 70 * k)
-	f.gui.SizeOffset = Vector2.zero
+	f.wide = Ui.measure(text, look[1], look[2]) * k
+	f.gui.Size = UDim2.fromOffset(BOX * k, 70 * k)
 	f.gui.Enabled = true
+	place(f)
 end
 
 ------------------------------------------------------------------------- реплики
-type Line = { gui: BillboardGui, label: TextLabel, spot: Attachment, left: number }
-local lines: { [any]: Line } = {}
--- who — любой ключ, у каждого своя реплика. mono — говорит ИИ или игрок промптом.
+-- who — чья реплика. Говорит один: новая реплика закрывает чужую.
 function Words.say(who: any, p: Vector3?, text: string?, life: number?)
 	local l = lines[who]
 	if not text or not p then
@@ -69,29 +97,44 @@ function Words.say(who: any, p: Vector3?, text: string?, life: number?)
 		end
 		return
 	end
+	Words.hush()
 	if not l then
 		local spot = anchor()
 		local gui = Ui.make("BillboardGui", nil, { Name = "Line", Adornee = spot, SizeOffset = Vector2.new(0, 0.62), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 160, ResetOnSpawn = false })
 		local back = Ui.make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.label, round = 6 })
-		local label = Ui.text(back, 0, 0, 0, 0, "", 17, C.ink, "mono", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
+		local label = Ui.text(back, 0, 0, 0, 0, "", 20, C.ink, "mono", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
 		gui.Parent = Pool.folder
-		l = { gui = gui, label = label, spot = spot, left = 0 }
+		l = { gui = gui, label = label, spot = spot, left = 0, w = 0, h = 0, dy = 0 }
 		lines[who] = l
 	end
 	local x, k = l :: Line, Ui.unit()
 	local n = utf8.len(text) or 20
 	local wide = n > 26
-	x.gui.Size = UDim2.fromOffset((math.min(n, 26) * 10 + 26) * k, (if wide then 56 else 34) * k)
-	x.label.TextSize = 16 * k
+	x.w, x.h = (math.min(n, 26) * 11.6 + 26) * k, (if wide then 62 else 38) * k
+	x.gui.Size = UDim2.fromOffset(x.w, x.h)
+	x.label.TextSize = 19 * k
 	x.label.Text = text
-	x.spot.WorldPosition = p
 	x.left = life or 2.4
 	x.gui.Enabled = true
+	Words.sayAt(who, p)
+end
+function Words.hush()
+	for _, l in lines do
+		if l.left > 0 then
+			l.left = 0
+			l.gui.Enabled = false
+		end
+	end
 end
 function Words.sayAt(who: any, p: Vector3)
 	local l = lines[who]
 	if l and l.left > 0 then
 		l.spot.WorldPosition = p
+		local dy = l.h * 0.62 - under(p, l.h * 0.62, l.h / 2)
+		if math.abs(dy - l.dy) > 0.5 then
+			l.dy = dy
+			l.gui.SizeOffset = Vector2.new(0, dy / l.h)
+		end
 	end
 end
 
@@ -136,6 +179,98 @@ function Words.drop(t: Tag, v: Vector3, floor: number, life: number)
 	t.fall, t.v, t.floor, t.left = true, v, floor, life
 end
 
+-- Слова промпта горкой: стоят рядами, как были написаны, подпрыгивают и садятся вместе, поэтому читаются до конца.
+type Heap = { tags: { Tag }, off: { Vector2 }, p: Vector3, v: Vector3, floor: number, left: number }
+local heaps: { Heap } = {}
+local ROW = 8 -- ширина ряда в высотах таблички
+local function set(x: Heap)
+	local cam = workspace.CurrentCamera
+	local right = if cam then cam.CFrame.RightVector else Vector3.xAxis
+	for k, t in x.tags do
+		Words.put(t, x.p + right * x.off[k].X + Vector3.new(0, x.off[k].Y, 0))
+	end
+end
+function Words.heap(list: { string }, p: Vector3, v: Vector3, h: number, floor: number, life: number, color: Color3?)
+	local row1: { string } = {}
+	local rows, wide = { row1 }, { 0 }
+	for _, w in list do
+		local size = (utf8.len(w) or 5) * 0.62 + 0.7
+		if wide[#rows] > 0 and wide[#rows] + size > ROW then
+			local more: { string } = {}
+			table.insert(rows, more)
+			table.insert(wide, 0)
+		end
+		table.insert(rows[#rows], w)
+		wide[#rows] += size
+	end
+	h = math.min(h, h * 2.1 / #rows)
+	local heap: Heap = { tags = {}, off = {}, p = Vector3.new(p.X, floor, p.Z), v = v, floor = floor, left = life }
+	for r, row in rows do
+		local x = -wide[r] / 2
+		for _, w in row do
+			local size = (utf8.len(w) or 5) * 0.62 + 0.7
+			local t = Words.take(w, p, h, color)
+			if t then
+				t.gui.AlwaysOnTop = true
+				table.insert(heap.tags, t)
+				table.insert(heap.off, Vector2.new((x + size / 2) * h, (#rows - r + 0.6) * 1.14 * h))
+			end
+			x += size
+		end
+	end
+	set(heap)
+	table.insert(heaps, heap)
+end
+function Words.sweep()
+	for _, heap in heaps do
+		for _, t in heap.tags do
+			Words.free(t)
+		end
+	end
+	table.clear(heaps)
+end
+local function stepHeaps(dt: number)
+	for i = #heaps, 1, -1 do
+		local x = heaps[i]
+		x.left -= dt
+		if x.left <= 0 then
+			for _, t in x.tags do
+				Words.free(t)
+			end
+			table.remove(heaps, i)
+			continue
+		end
+		x.v -= Vector3.new(0, 34 * dt, 0)
+		x.p += x.v * dt
+		if x.p.Y < x.floor then
+			x.p = Vector3.new(x.p.X, x.floor, x.p.Z)
+			x.v = Vector3.new(x.v.X * 0.5, math.abs(x.v.Y) * 0.3, x.v.Z * 0.5)
+		end
+		set(x)
+	end
+end
+
+-- Что написано в мире прямо сейчас, для проверок: место, размер и сдвиг на экране (dy вверх).
+function Words.seen(): { any }
+	local out = {}
+	for _, f in floats do
+		if f.left > 0 then
+			table.insert(out, { text = f.label.Text, p = f.p, w = f.wide, h = LOOK[f.kind][1] * 0.8 * Ui.unit(), dx = f.dx, dy = f.dy, studs = false })
+		end
+	end
+	for _, l in lines do
+		if l.left > 0 then
+			table.insert(out, { text = l.label.Text, p = l.spot.WorldPosition, w = l.w, h = l.h, dx = 0, dy = l.dy, studs = false })
+		end
+	end
+	for _, t in tags do
+		if t.used then
+			table.insert(out, { text = t.label.Text, p = t.p, w = t.gui.Size.X.Scale, h = t.gui.Size.Y.Scale, dx = 0, dy = 0, studs = true, flies = not t.gui.AlwaysOnTop })
+		end
+	end
+	return out
+end
+
 function Words.start()
 	for i = 1, 16 do
 		floats[i] = float()
@@ -150,10 +285,9 @@ function Words.step(dt: number, slow: number)
 		if f.left > 0 then
 			f.left -= dt * (0.4 + slow * 0.6)
 			local k = 1 - math.max(0, f.left) / f.life
-			local rise = LOOK[f.kind][4]
 			-- выскочила, чуть присела, поплыла вверх
 			local pop = if k < 0.1 then 0.6 + k * 6 elseif k < 0.2 then 1.2 - (k - 0.1) * 2 else 1
-			f.gui.SizeOffset = Vector2.new(f.side * k / 460, 0.3 + (1 - (1 - k) ^ 3) * rise)
+			place(f)
 			f.label.TextSize = LOOK[f.kind][1] * Ui.unit() * pop
 			local fade = math.clamp((k - 0.72) / 0.28, 0, 1)
 			f.label.TextTransparency, f.stroke.Transparency = fade, fade
@@ -171,6 +305,7 @@ function Words.step(dt: number, slow: number)
 		end
 	end
 	dt *= slow
+	stepHeaps(dt)
 	for _, t in tags do
 		if t.used and t.fall then
 			t.left -= dt

@@ -14,6 +14,7 @@ export type Who = {
 	shield: number, grow: number, quick: number, help: number, half: number, green: number, wall: boolean, plus: boolean,
 	stars: boolean, boost: { n: number, k: number }?, clone: number, cap: number, legends: number, lost: number, dealt: number,
 	at: { [string]: number }, -- состояние джейлбрейка → до какой стычки держится: cage sleep oneword play fridge
+	burn: { el: string, n: number }?, used: boolean?, -- горит или отравлен; вещь уже ударила
 	skip: boolean, -- бот или запись: решает Fight.bot
 }
 export type F = {

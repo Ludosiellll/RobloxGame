@@ -47,8 +47,10 @@ local looks: { [string]: any } = {
 	["скунс"] = { body = "cat", head = "hd_wolf", ears = { "ea_round", "a", 24, 0.7 }, tail = { "tl_1", "tl_bush", 2, 0.42, "a", "b", 1.35 }, has = { "catears" }, c = { foot = "a" } },
 	["зверь"] = { body = "bulk", head = "hd_wolf", ears = point, eyes = "eye_slit", eyec = "r", onhead = { { "horn_goat", "w" } }, tail = { "tl_1", "tl_spade", 4, 0.28, "a", "c", 0.7, 0.3 }, has = { "catears" }, c = { foot = "a" } },
 	["монстр"] = { body = "bulk", head = "hd_hippo", eyes = "eye_slit", eyec = "y", onhead = { { "horn_bull", "w", 0, 0.02, 0 } }, tail = { "tl_croc", "tl_croc", 3, 0.32, "a", "a", 0.8, 0.8 }, has = { "horns" }, c = { foot = "a" } },
-	["цербер"] = { body = "bulk", head = "hd_wolf", ears = point, eyes = "eye_slit", eyec = "r", tail = { "tl_1", "tl_spade", 4, 0.28, "a", "c", 0.7, 0.3 }, has = { "catears" }, c = { foot = "a" } },
+	["цербер"] = { heads = 3, body = "bulk", head = "hd_wolf", ears = point, eyes = "eye_slit", eyec = "r", tail = { "tl_1", "tl_spade", 4, 0.28, "a", "c", 0.7, 0.3 }, has = { "catears" }, c = { foot = "a" } },
+	["аксолотл"] = { body = "frog", head = "hd_axo", nobrow = true, headk = 0.86, eyes = "eye_wide", ears = { "ea_gill", "c", 0, 0.95, 8 }, tail = { "tl_axo", "tl_axo", 1, 0.45, "a", "a", 1.1 }, c = { foot = "a", belly = "b" }, foot = "fo_frog", stuff = { a = "plastic", b = "plastic", c = "plastic" }, has = { "roundears" } },
 	-- драконы
+	["дракон-трёхголов"] = { heads = 3, head = "hd_dragon", eyes = "eye_slit", eyec = "y", neck = 0.62, headk = 1, has = { "horns" } },
 	["дракон"] = { head = "hd_dragon", eyes = "eye_slit", eyec = "y", has = { "horns" } },
 	["виверн"] = { head = "hd_dragon", eyes = "eye_slit", eyec = "g", armk = 0.7, neck = 0.5, has = { "horns" } },
 	["динозавр"] = { head = "hd_rex", eyes = "eye_slit", eyec = "o", armk = 0.7, neck = 0.3, headk = 1.25, lean = 24 },

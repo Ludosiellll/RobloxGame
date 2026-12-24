@@ -68,7 +68,7 @@ def load(): return json.load(open(IDS)) if os.path.exists(IDS) else {}
 def save(ids): json.dump(ids,open(IDS+'.tmp','w'),indent=0,sort_keys=True,ensure_ascii=False); os.replace(IDS+'.tmp',IDS)
 def mine(n,part):
     if part!='тела': return part in n
-    own=re.sub(r'(_(2|3|l|own|metal|glow|glass))+$','',n); return n not in DECL and own not in DECL and not n.startswith('th_')
+    own=re.sub(r'(_(2|3|l|x|own|metal|glow|glass))+$','',n); return n not in DECL and own not in DECL and not n.startswith('th_')
 def main(part=''):
     from up import upload
     todo=[]; ids=load()

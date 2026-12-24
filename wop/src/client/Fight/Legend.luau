@@ -1,7 +1,9 @@
 --!strict
--- Легендарный приём: 2,5 секунды своей сцены. Свет гаснет, камера у лица, стихия собирается вокруг, тело показывает характер.
+-- Легендарный приём: 2,5 секунды своей сцены. Свет гаснет, камера у лица. Первый приём показывает, кто дерётся (Bodies),
+-- повторный короче, и в нём вокруг бойца собирается стихия.
 local Actor = require("./Actor")
 local Acts = require("./Acts")
+local Bodies = require("./Bodies")
 local Duel = require("./Duel")
 local Fx = require("../Fx")
 local Play = require("./Play")
@@ -255,9 +257,10 @@ Play.legend = function(d: D, who: number, v: any, dur: number)
 	Puppet.mood(a.P, "angry")
 	a.busy, d.A[3 - who].busy = dur + 0.1, dur + 0.1
 	Puppet.mood(d.A[3 - who].P, "scared")
+	local float = a.float
 	local at = d.cf * cf(a.x * d.u, 0, a.z * d.u) * (if d.cam > 0 then CFrame.identity else turn(0, math.pi, 0))
 	Acts.add(d, dur, function(x)
-		local move = (SCENE[el] or SCENE.normal)(x, at, d.u, dur, color)
+		local move = if v.long then Bodies.scene(x, d, who, at, dur, el) else (SCENE[el] or SCENE.normal)(x, at, d.u, dur, color)
 		local puff = 0
 		return function(t: number, k: number, dt: number)
 			move(t, k, dt)
@@ -273,6 +276,7 @@ Play.legend = function(d: D, who: number, v: any, dur: number)
 		end
 	end).done = function()
 		Fx.tint(0, 0, 0, nil, 5)
+		a.float = float
 		if not a.gone then
 			Puppet.scale(a.P, 1)
 		end

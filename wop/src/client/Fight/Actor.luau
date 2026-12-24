@@ -11,11 +11,15 @@ export type Actor = {
 	path: Path?, busy: number, down: boolean, still: boolean, hidden: boolean, gone: boolean, twist: number, spin: { t: number, dur: number, turns: number }?,
 	turned: { z: number, till: number, back: boolean }?, side: number, sway: number, skin: { [string]: any }, held: boolean,
 	trail: Trail?, tip: Part?, cut: number, lift: number, float: number, over: number,
+	stance: string, ease: number, tilt: number, -- hot пританцовывает и наступает, calm стоит ровно
 }
 type Ring = { cf: CFrame, u: number, folder: Folder }
 
 local Actor = {}
 local atan2 = math.atan2
+
+-- лицо покоя бойца решает и стойку
+local HOT: { [string]: boolean } = { angry = true, brave = true, sly = true, joy = true, goofy = true, happy = true, shout = true }
 
 local function measure(a: Actor)
 	local R = Rig.build(a.f)
@@ -51,9 +55,11 @@ function Actor.new(i: number, f: any, ring: Ring): Actor
 		i = i, f = f, own = f, P = nil, family = "biped", x = s * 4.6, y = 0, z = 0, yaw = -s * math.pi / 2, speed = 0, r = 0.8, h = 3,
 		path = nil, busy = 0, down = false, still = false, hidden = true, gone = false, twist = 0, spin = nil, turned = nil, side = s, sway = i * 2.1, skin = {}, held = false,
 		trail = nil, tip = nil, cut = 0, lift = 0, float = 0, over = 0,
+		stance = "calm", ease = 0, tilt = 0,
 	}
 	measure(a)
 	a.P = Puppet.new(f, ring.u, ring.folder)
+	a.stance = if HOT[a.P.moodName] then "hot" else "calm"
 	trail(a, ring)
 	return a
 end
@@ -188,10 +194,14 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 		end
 	end
 	a.sway += dt
+	local free = p == nil and a.busy <= 0 and not a.still and not a.down and a.turned == nil
+	a.ease += ((if free then 1 else 0) - a.ease) * math.min(1, dt * 8)
 	a.lift += (a.float - a.lift) * math.min(1, dt * 3)
-	local up = a.y + a.lift * (1 + math.sin(a.sway * 1.7) * 0.18)
+	local hot = a.stance == "hot"
+	local up = a.y + a.lift * (1 + math.sin(a.sway * 1.7) * 0.18) + (if hot then math.abs(math.sin(a.sway * 5.6)) * 0.17 * a.ease else 0)
 	local u = ring.u
 	local at = CFrame.new(a.x * u, up * u, a.z * u) * CFrame.Angles(0, a.yaw + spun, 0)
+		* CFrame.Angles((if hot then 0.11 else -0.05) * a.ease + a.tilt, 0, math.sin(a.sway * (if hot then 2.8 else 1.1)) * 0.045 * a.ease)
 	local roll = a.over + (if a.lift > 0.05 then math.sin(a.sway * 1.1) * a.lift * 0.3 else 0)
 	if flip ~= 0 or roll ~= 0 then
 		local mid = a.h * 0.5 * u

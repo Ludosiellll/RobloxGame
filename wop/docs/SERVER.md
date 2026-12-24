@@ -63,7 +63,7 @@ Goals.fought(player, { kind = "duel", win = true, prompt = "злой кот", ai
 
 `Goals.fought` звать один раз на игрока в конце матча. Делает сразу всё: счётчики `fights, wins`, альбом, мастерство слов, цели первого дня, очко войны фракций и недели (только `human`, не больше 5 за сутки с одним соперником), аналитику, плату по `Economy.fight`. Возвращает токены для экрана итогов. Кубки, ступень, клетка, обида — твои. Просроченных пленника и обиду убирает Base.
 
-`Daily.point(player, n)` — ещё очки недели (турнир, босс). `Shop.on` не нужен: «Снова на босса», «Моё слово боссу», «Дождь» после оплаты ложатся в запас, спрашивай `Shop.take(player, "bossback" | "bossword" | "rain")` — true, если был и потрачен (слово проверь Filter до этого). `Shop.has(player, "gold")` — пропуск, `Shop.strict(player)` — этому игроку нельзя случайное за деньги.
+`Daily.point(player, n)` — ещё очки недели (турнир, босс). `Shop.on` не нужен: «Снова на босса», «Моё слово боссу», «Дождь» после оплаты ложатся в запас, спрашивай `Shop.take(player, "bossback" | "bossword" | "rain")` — true, если был и потрачен (слово проверь Filter до этого). `Shop.has(player, "gold")` — пропуск, `Shop.strict(player)` — этому игроку нельзя случайное за деньги. `Shop.knows(player, key)` — ответил ли Roblox о пропуске: пока нет, ничего за его отсутствие не отнимай; `Shop.late(fn(player, key))` — пропуск нашёлся уже после входа.
 
 `Goals.count(player, key, n?)` — прибавить дело: `jail, boss, tour, guess, friend, cage`.
 
@@ -71,9 +71,12 @@ Goals.fought(player, { kind = "duel", win = true, prompt = "злой кот", ai
 
 ```
 Base.recipe(player, prompt, hint?, human: boolean): Types.Recipe   -- power, accuracy, heat, patches, stars, fav, skin, seed уже посчитаны
-Base.words(player, human: boolean): number                        -- сколько слов влезает
+Base.words(player, human: boolean): number                        -- сколько слов влезает: на лестнице 5 с первого боя и до 9 уроками
 Filter(player, text, limit?, words?): string?                     -- ждёт. Чистый текст или nil (toast уже послан). Пустое, длинное, решётки — nil
-Filter.hint(text): string?                                        -- ждёт до 4 с. Слово словаря вместо незнакомого; само пишет незнакомое в журнал
+Filter.stored(player, text): string                               -- ждёт. Сохранённый текст перед показом другим: слова словаря и снова фильтр; не прошёл — карточка «огненный рыцарь»
+Filter.peek(player, text): string                                 -- то же сразу: пока фильтр думает — карточка
+Public.text(prompt), Public.patch(text), Public.recipe(recipe)    -- shared/core/Public: что видят другие. Наружу — только через них
+Inbox.send(userId, item), Inbox.read(fn)                          -- вести игроку, которого здесь нет: до трёх, отдаются при входе
 Train.waking(player): string?                                     -- утренний боец ждёт бесплатного боя: его слово; Train.woke(player) — бой сыгран
 ```
 
@@ -83,7 +86,9 @@ Train.waking(player): string?                                     -- утрен�
 | --- | --- |
 | `plot` | номер моего участка |
 | `words` | сколько слов влезает в промпт на лестнице |
-| `next` | три карточки, которые дадут после идущего обучения (видны заранее) |
+| `next` | три карточки, которые дадут после идущего обучения: ровно они и придут. Показывать до оплаты «Доучить»; товары `train10…480` есть в `goods`, только пока идёт обучение |
+| `season` | сезон: `{ n, no, key, name, till, points, step, free, plus, has, today }`. `no` — номер для показа, `step` 0…30, `free` и `plus` — сколько ступеней дорожки уже выдано, `has` — есть ли «Плюс», `today` — очков за сутки из `Season.DAY`. Что на ступени: `Season.reward(n, step, plus)` → `{ kind = tokens / shadow {value} / jail {key} / look {look, key} }`, токены — `Season.tokens(step, rate)` |
+| `endless` | бесконечная лестница: `{ open, run, top, best }` — открыта ли, сколько уже подряд, рекорд сезона, рекорд навсегда |
 | `rush` | секунд ускорения в запасе: снимутся со следующего обучения |
 | `night.more` | второе ночное слово; пока его нет, `nightPick` на месте |
 | `wake` | слово утреннего бойца, ждущего бесплатного боя |
@@ -96,14 +101,28 @@ Train.waking(player): string?                                     -- утрен�
 | `credits` | купленное и не потраченное: `night2, bossback, bossword, rain` |
 | `owns` | пропуска и заслуженное: `war` (корона недели), `starter` |
 | `guards` | места охранников в альбоме, до трёх; `guard` — первый |
-| `models` | сколько раз сделана «Новая модель», +10 % к токенам за каждую; действие `model()`, когда `rung` = 40 |
+| `models` | сколько раз сделана «Новая модель», +10 % к токенам за каждую; действие `model()`, когда `rung` = 48 |
 | `strict` | случайное за деньги этому игроку нельзя |
 
 `stars` — звёзды по ключу словаря: `Lexicon.parse(слово).main.id`. `boost` — до какого времени у Двора двойные токены. `look("fav", "hit" | "guard" | "dodge")` — какой приказ получает звезду. `Plot` тоже несёт `guards`.
 
 `World ("week", { week, till, war = { [ИИ] = очки }, top = { { user, nick, points } }, last = ИИ? })` — война ИИ и таблица недели, раз в 75 с; `last` — победитель прошлой недели, его цвет красит небо.
 
-`Tell ("reward", { kind, … })`: `box {slot, item}`, `floor {floor}`, `bank {tokens}`, `away {tokens}` накоплено без тебя, `gen {gen}`, `lesson {key, card}`, `wake {word}`, `star {word, stars}`, `chore {chore, tokens}`, `daily {tokens, shadow, streak}`, `code {tokens, shadow}`, `goal {key, text, tokens}`, `shop {key}`, `gift {from, till}`, `model {models}`.
+`World ("endless", { season, till, top = { { user, nick, points } } })` — таблица бесконечной лестницы за сезон, раз в 80 с.
+
+`Tell ("offer", { kind = "starter", key = "starter", price })` — набор новичка: одно предложение за всё время, после второй победы, когда игрок уже на базе. Покупка — `shop("starter")`, закрыл — ничего не слать.
+
+`Tell ("reward", { kind, … })`: `box {slot, item}`, `floor {floor}`, `bank {tokens}`, `away {tokens}` накоплено без тебя, `gen {gen}`, `lesson {key, card}`, `wake {word}`, `star {word, stars}`, `chore {chore, tokens}`, `daily {tokens, shadow, streak}`, `code {tokens, shadow}`, `goal {key, text, tokens}`, `shop {key}`, `gift {from, till}`, `model {models}`, `season {step, plus, tokens? / shadow? / jail? / look?, key?}` (облик — `look(look, key)`; уже есть — придут `shadow`), `fight` бесконечной лестницы несёт ещё `run, best, record`.
+
+## Сезон, лестница, помост
+
+- `core/Season` — 28 дней с понедельника по UTC, 30 ступеней по 100 очков, три набора обликов по кругу. Ступени выдаются сами, забирать нечего; `Seasons.add(player, points)` — ещё очки. Бои считает `Goals.fought`, задание, босса и турнир — `Seat.did("puzzle" | "boss" | "tour")`.
+- Новый вид облика `title` (титул): `look("title", key)`, у всех видно в `Plot.looks.title`.
+- `core/Climb` — кто на ступени: `Climb.at(me.models, rung)` → `{ n, ch, boss, foe, conds?, skill, power }`, вся лестница — `Climb.order(me.models)`. При `models` = 0 то же, что `data/Story`; дальше страница лестницы должна брать соперников отсюда. Боссы и страницы истории на своих местах.
+- `Stage.conds` — условия раундов по порядку (после «Новой модели»), `Stage.cond` меняется каждый раунд. `Stage.endless` — бой бесконечной лестницы, `rung` в нём — номер боя.
+- Действие `endless()`: один раунд, проиграл или вышел — назад до вехи (каждые 5). Когда лестница пройдена, `story()` ведёт сюда же.
+- Помост у площадки: `Vip` раз в 0,2 с возвращает к ступенькам всех, кто без «Золотого контейнера».
+- Пять звёзд слова: `Recipe.scene` = ключ слова (`Lexicon` id). Бойцу с ним — своя сцена рождения, её видят все.
 
 ## Проверки
 

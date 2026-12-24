@@ -74,15 +74,15 @@ function Play.hurt(d: D, e: Event, from: number?)
 	local head = Duel.body(d, e.who, 0.82)
 	if v.d >= 0.5 then
 		local mine = d.mine == e.who
-		Fx.float(head, "−" .. math.floor(v.d + 0.5), if v.big or v.legend then "big" else "num", if mine then Color3.fromHex("#ff8a78") else Color3.fromHex("#fff6e6"))
+		Fx.float(head, "−" .. math.floor(v.d + 0.5), if v.big or v.legend then "big" else "num", if mine then Color3.fromHex("#ff8a78") else Color3.fromHex("#fff6e6"), d.A[e.who])
 	end
 	if v.lava then
-		Fx.float(head, tr("Лава"), "note", Fx.color("fire"))
-	elseif v.big and from and d.t - d.lastWhy > 9 then -- причина не чаще раза в несколько стычек, иначе её перестают читать
+		Duel.caption(d, tr("Лава"), Fx.color("fire"))
+	elseif v.big and v.hp > 0 and from and d.t - d.lastWhy > 9 then -- причина не чаще раза в несколько стычек, иначе её перестают читать
 		local why = reason(d, from)
 		if why then
 			d.lastWhy = d.t
-			Fx.float(head, why, "note", Fx.color(d.F.who[from].el))
+			Duel.caption(d, why, Fx.color(d.F.who[from].el))
 		end
 	end
 end
@@ -190,7 +190,7 @@ RUN.turn = function(d: D, s: any)
 end
 RUN.spin = function(d: D, s: any)
 	d.A[s.who].spin = { t = 0, dur = s.dur, turns = s.turns or 1 }
-	Fx.float(Duel.body(d, s.who, 1.1), "★", "good", Color3.fromHex("#ffd23c"))
+	Fx.float(Duel.body(d, s.who, 1.1), "★", "good", Color3.fromHex("#ffd23c"), d.A[s.who])
 end
 RUN.slam = function(d: D, s: any)
 	local a = d.A[s.who]
@@ -433,7 +433,7 @@ function Play.one(d: D, e: Event, more: any?)
 		end
 		return
 	elseif e.k == "heal" then
-		Fx.float(Duel.body(d, e.who, 1.02), "+" .. math.floor(v.d + 0.5), "good", Color3.fromHex("#8fe06a"))
+		Fx.float(Duel.body(d, e.who, 1.02), "+" .. math.floor(v.d + 0.5), "good", Color3.fromHex("#8fe06a"), d.A[e.who])
 		Fx.throw(Fx.chip("box", Enum.Material.Neon, V(0.1, 0.34, 0.1), { grav = -7, up = 5, speed = 2, drag = 1, spin = 0 }), Duel.body(d, e.who, 0.3), V(0, 1, 0), 8, Color3.fromHex("#8fe06a"), d.u)
 		Duel.sound(d, "chime", 1.2, 0.5)
 	elseif e.k == "legend" then
@@ -447,7 +447,7 @@ function Play.one(d: D, e: Event, more: any?)
 		Play.legend(d, e.who, v, dur)
 	elseif e.k == "strike" then
 		if v.star and d.near and d.mine == e.who then
-			Fx.float(Duel.body(d, e.who, 1.3), "★", "num", Color3.fromHex("#ffd23c"))
+			Fx.float(Duel.body(d, e.who, 1.3), "★", "num", Color3.fromHex("#ffd23c"), d.A[e.who])
 		end
 	elseif e.k == "status" and d.near then
 		if v.key == "shield" and v.on then

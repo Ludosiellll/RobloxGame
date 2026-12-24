@@ -7,6 +7,7 @@ local Play = require("./Play")
 local Puppet = require("../Puppet") :: any
 local State = require("../State")
 local Strikes = require("./Strikes")
+local Words = require("./Words")
 
 type D = Duel.Duel
 local Ending = {}
@@ -61,6 +62,7 @@ function Ending.win(d: D, who: number, v: any)
 	end
 	local a, foe = d.A[who], d.A[3 - who]
 	d.phase = "over"
+	Words.sweep() -- дальше говорит итог
 	Duel.show(d, { t = 0, k = "win", who = who, v = v })
 	if not a.gone then
 		a.still = true

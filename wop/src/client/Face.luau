@@ -36,9 +36,18 @@ function Face.apply(R: any, pose: any, e: Expr, yaw: number, pitch: number)
 	end
 end
 
+-- своего рта нет — ближайший из общих
+local NEAR: { [string]: string } = { smirk = "grin", wave = "grit", yawn = "open", mad = "smile", firm = "flat", sweet = "smile", tongue = "open", flat = "grit", smile = "open", grin = "grit" }
 -- какой рот показать: у кого рот один, тот и виден
 function Face.mouth(R: any, e: Expr): string
-	return if R.mouths[e.mouth] then e.mouth else "grin"
+	local name = e.mouth
+	for _ = 1, 4 do
+		if R.mouths[name] then
+			return name
+		end
+		name = NEAR[name] or "grin"
+	end
+	return "grit"
 end
 
 return Face

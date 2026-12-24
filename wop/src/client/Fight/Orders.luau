@@ -1,10 +1,13 @@
 --!strict
 -- Замах врага крупно у его головы, вокруг значка тает кольцо времени. Внизу три кнопки: Бей, Закройся, Обойди.
+-- На каждой написано, что она бьёт. Первые бои светится верный ответ на замах врага; цена и множители приходят позже (Lesson).
 local Duel = require("./Duel")
+local Lesson = require("./Lesson")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
 local State = require("../State")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 local Ui = require("../Ui")
+local Words = require("./Words")
 
 type D = Duel.Duel
 local Orders = {}
@@ -13,6 +16,7 @@ local tr = State.tr
 Orders.icon = { hit = "fight", guard = "guard", dodge = "next" } :: { [string]: string }
 Orders.name = { hit = "Бей", guard = "Закройся", dodge = "Обойди" } :: { [string]: string }
 local WILL: { [string]: string } = { hit = "сейчас ударит", guard = "закроется", dodge = "обойдёт" }
+local RULE: { [string]: string } = { hit = "бьёт Обойди", guard = "гасит Бей", dodge = "проходит Закройся" }
 local LIST = { "hit", "guard", "dodge" }
 
 type Badge = { box: Frame, who: number, ticks: { Frame }, shown: number }
@@ -23,9 +27,9 @@ local N = 22
 
 -- order nil: замах спрятан сбоем
 local function badge(root: Frame, d: D, who: number, order: string?, small: boolean): Badge
-	local size = if small then 52 else 70
+	local size = if small then 52 else 60
 	local text = if order then tr(WILL[order]) else tr("замах скрыт")
-	local font = if small then 15 else 20
+	local font = if small then 16 else 21
 	local w = size + 16 + Ui.measure(text, font, "black")
 	local f = Ui.frame(root, 0, 0, w, size, C.plate, size / 2, { Name = "Intent", BackgroundTransparency = 0.06, AnchorPoint = Vector2.new(0.5, 1) })
 	local ticks = {}
@@ -45,11 +49,19 @@ local function badge(root: Frame, d: D, who: number, order: string?, small: bool
 	return { box = f, who = who, ticks = ticks, shown = N }
 end
 
+-- число из правил, как его пишут на этом языке
+local function times(k: number): string
+	local s = tostring(k)
+	return "×" .. if State.lang == "en" then s else (s:gsub("%.", ","))
+end
+
 local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 	local me = d.mine :: number
 	local mine = d.F.tell[me]
 	local will = d.hud[me].will
 	local star = d.F.who[me].star
+	local look = Lesson.at(State.me.fights)
+	local answer = if look.light then Lesson.answer(b.tells[3 - me].order) else nil
 	local open: { string } = {}
 	for _, o in LIST do
 		if d.m.teach == nil or (d.m.teach :: any)[o] then
@@ -57,18 +69,30 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 		end
 	end
 	local gap = 10
-	local w = math.min(184, (W - 24 - gap * 2) / 3)
-	local h = 80
+	local w = math.min(226, (W - 24 - gap * 2) / 3)
+	local h = 84
 	local x = (W - w * #open - gap * (#open - 1)) / 2
 	for i, o in open do
-		local tell = o == mine
-		local sub = if tell then tr("по замаху ×1,4") elseif will > 0 then tr("минус точка воли") else tr("воли нет: ×0,3")
+		local lit = o == answer
+		local cost = nil :: string?
+		if o == mine then
+			cost = if look.mult then times(Numbers.tell) else nil
+		elseif look.will and will > 0 then
+			cost = tr("−1 воля")
+		elseif look.mult then
+			cost = times(Numbers.tired)
+		end
 		local key = o
-		local button = Ui.button(root, x + (i - 1) * (w + gap), H - h - 12, w, h, tr(Orders.name[o]), if tell then "main" else "plain", function()
+		local button = Ui.button(root, x + (i - 1) * (w + gap), H - h - 12, w, h, tr(Orders.name[o]), if lit then "main" else "plain", function()
 			Orders.press(d, key)
-		end, { icon = Orders.icon[o], size = 24, sub = sub, name = "order-" .. o })
-		if o == star then
-			Ui.icon(button, w - 26, 6, 18, "star", if tell then C.ink else Color3.fromHex("#ffd23c"))
+		end, { icon = Orders.icon[o], size = 24, sub = tr(RULE[o]), name = "order-" .. o })
+		if look.mult and o == star then
+			Ui.icon(button, w - 26, 6, 18, "star", if lit then C.ink else Color3.fromHex("#ffd23c"))
+		end
+		if cost then -- цена ярлычком над кнопкой: на самой кнопке только правило
+			local tw = Ui.measure(cost, 17, "bold") + 20
+			local tag = Ui.frame(button, w / 2, -5, tw, 28, C.plate, 14, { AnchorPoint = Vector2.new(0.5, 1), Name = "Cost" })
+			Ui.text(tag, 0, 0, tw, 28, cost, 17, if o == mine then Color3.fromHex("#ffd23c") else C.text, "bold", Ui.MIDDLE)
 		end
 		Ui.rise(button, 60, (i - 1) * 0.03)
 		buttons[o] = button
@@ -123,8 +147,8 @@ function Orders.open(): boolean
 	return next(buttons) ~= nil and chosen == nil
 end
 
--- left: доля оставшегося времени
-function Orders.step(d: D, left: number, W: number, H: number)
+-- left: доля оставшегося времени; from: левее этого x место занято
+function Orders.step(d: D, left: number, W: number, H: number, from: number)
 	local cam = workspace.CurrentCamera
 	if not cam then
 		return
@@ -135,7 +159,7 @@ function Orders.step(d: D, left: number, W: number, H: number)
 		local k = Ui.unit()
 		local zero = (b.box.Parent :: Frame).AbsolutePosition -- вырез экрана сдвигает слой
 		local half = b.box.Size.X.Offset / 2
-		b.box.Position = UDim2.fromOffset(math.clamp((p.X - zero.X) / k, half + 8, W - half - 8), math.clamp((p.Y - zero.Y) / k, 66 + b.box.Size.Y.Offset, H - 110))
+		b.box.Position = UDim2.fromOffset(math.clamp((p.X - zero.X) / k, math.min(half + math.max(8, from), W - half - 8), W - half - 8), math.clamp((p.Y - zero.Y) / k, Words.top + 6 + b.box.Size.Y.Offset, H - 110))
 		if n ~= b.shown then
 			for i, t in b.ticks do
 				t.BackgroundTransparency = if i <= n then 0 else 0.85

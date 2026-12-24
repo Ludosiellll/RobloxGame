@@ -2,6 +2,7 @@
 -- Сохранение игрока. Токены тратятся, поэтому с двух серверов сразу писать нельзя: запись держит тот сервер, где игрок.
 -- Не загрузилось — играть можно, но старое не трогаем. В Studio без доступа к хранилищу всё живёт до выхода.
 local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
 
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
@@ -15,7 +16,7 @@ export type Page = { p: string, n: number, w: number, ai: string }
 export type Counts = { [string]: number }
 export type Profile = {
 	v: number, ai: string?, aiWeek: number, tokens: number, shadow: number, fame: number, models: number,
-	gen: number, train: { from: number, till: number }?, rush: number, lessons: { Types.Card }?, up: { context: number, params: number, accuracy: number, patches: number }, perks: { string },
+	gen: number, train: Economy.Train?, rush: number, lessons: { Types.Card }?, up: { context: number, params: number, accuracy: number, patches: number }, perks: { string },
 	night: { word: string, till: number, more: string? }?, nights: number, wakes: { string }, -- wakes: утренние бойцы ждут бесплатного боя
 	floors: number, slots: { [string]: string }, free: Counts, bank: number, bankAt: number, cooled: number, -- free: железо из набора, продать нельзя
 	album: { Page }, guards: { string }, words: Counts, wordDay: { day: number, n: Counts },
@@ -23,6 +24,8 @@ export type Profile = {
 	rung: number, story: number, wins: number, fights: number, cups: number, week: number, points: number, warred: number, foes: { day: number, n: Counts },
 	jails: Counts, daily: { day: number, streak: number, gift: number },
 	looks: { [string]: string }, got: { [string]: boolean }, credits: Counts, goals: Counts, codes: { string }, receipts: { string },
+	season: { n: number, points: number, free: number, plus: number, day: number, today: number }, -- free, plus: сколько ступеней дорожки уже выдано
+	endless: { n: number, run: number, top: number, best: number }, -- n: сезон; top — рекорд сезона, best — навсегда
 	step: number, seen: number, more: { [string]: any },
 }
 type Slot = { profile: Profile, canSave: boolean, loaded: boolean, saving: boolean, gone: boolean }
@@ -32,7 +35,7 @@ local NAME, VERSION = "WarOfPrompts_v1", 1
 local TRIES, STALE, AUTOSAVE = 6, 240, 90
 local RECEIPTS = 100
 
-local works, store = false, nil :: DataStore?
+local memory, store = false, nil :: DataStore? -- memory: Studio без хранилища, прогресс живёт до выхода. В настоящей игре такого не бывает: там без записи не продаём
 local slots: { [Player]: Slot } = {}
 local leaving: { [number]: boolean } = {} -- прошлая запись этого человека ещё идёт
 local writing = 0
@@ -50,6 +53,7 @@ function Store.fresh(): Profile
 		album = {}, guards = {}, words = {}, wordDay = { day = 0, n = {} }, prisoner = nil, grudge = nil,
 		rung = 0, story = 0, wins = 0, fights = 0, cups = 0, week = 0, points = 0, warred = 0, foes = { day = 0, n = {} },
 		jails = {}, daily = { day = 0, streak = 0, gift = 0 }, looks = {}, got = {}, credits = {}, goals = {}, codes = {}, receipts = {},
+		season = { n = 0, points = 0, free = 0, plus = 0, day = 0, today = 0 }, endless = { n = 0, run = 0, top = 0, best = 0 },
 		step = 0, seen = now(), more = {},
 	}
 end
@@ -106,7 +110,7 @@ function Store.sanitize(raw: any): Profile
 	out.bankAt, out.seen = math.min(now(), count(raw.bankAt, now())), math.min(now(), count(raw.seen, now()))
 	if type(raw.train) == "table" and count(raw.train.till) > 0 then
 		local till = math.min(count(raw.train.till), now() + Economy.trainMax)
-		out.train = { from = math.min(count(raw.train.from), till - 1), till = till }
+		out.train = { from = math.min(count(raw.train.from), till - 1), till = till, at = count(raw.train.at), work = if raw.train.work then count(raw.train.work) else nil }
 	end
 	for k in out.up :: any do
 		(out.up :: any)[k] = if type(raw.up) == "table" then math.min(Lessons.by[k].max, count(raw.up[k])) else 0
@@ -169,9 +173,15 @@ function Store.sanitize(raw: any): Profile
 	if type(raw.looks) == "table" and (raw.looks.fav == "hit" or raw.looks.fav == "guard" or raw.looks.fav == "dodge") then
 		out.looks.fav = raw.looks.fav
 	end
-	for k, v in if type(raw.got) == "table" then raw.got else {} do
-		if type(k) == "string" and v == true then
-			out.got[k] = true
+	for _, look in Goods.looks do -- заслуженного не больше, чем есть обликов
+		if look.earn and type(raw.got) == "table" and raw.got[look.earn] == true then
+			out.got[look.earn] = true
+		end
+	end
+	for _, name in { "season", "endless" } do
+		local to, from = (out :: any)[name], raw[name]
+		for k in if type(from) == "table" then to else {} do
+			to[k] = count(from[k])
 		end
 	end
 	out.more = if type(raw.more) == "table" then raw.more else {}
@@ -182,7 +192,7 @@ end
 
 local told = false
 local function memoryOnly(reason: string)
-	works, store = false, nil
+	memory, store = true, nil
 	if not told then
 		told = true
 		print(`[Сохранение] хранилище недоступно, прогресс живёт до выхода. {reason}`)
@@ -191,7 +201,7 @@ end
 
 -- Своё хранилище другого модуля; nil — работать без него.
 function Store.open(name: string): DataStore?
-	if not works then
+	if memory then
 		return nil
 	end
 	local ok, result = pcall(function()
@@ -200,7 +210,7 @@ function Store.open(name: string): DataStore?
 	return if ok then result else nil
 end
 function Store.sorted(name: string): OrderedDataStore?
-	if not works then
+	if memory then
 		return nil
 	end
 	local ok, result = pcall(function()
@@ -220,6 +230,7 @@ function Store.load(player: Player): Profile
 		task.wait(0.1)
 	end
 	for attempt = 1, TRIES do
+		store = store or Store.open(NAME)
 		local s = store
 		if not s or slot.gone then
 			break
@@ -248,7 +259,7 @@ function Store.load(player: Player): Profile
 		end
 		if not ok then
 			local reason = tostring(result)
-			if reason:find("403") or reason:lower():find("studio") then
+			if RunService:IsStudio() and (reason:find("403") or reason:lower():find("studio")) then
 				memoryOnly("В Studio закрыт доступ к хранилищу.")
 				break
 			end
@@ -269,14 +280,14 @@ function Store.touch(_player: Player) end
 -- можно ли сейчас писать: покупку без записи не выдаём
 function Store.safe(player: Player): boolean
 	local slot = slots[player]
-	return slot ~= nil and not slot.gone and (slot.canSave or not works)
+	return slot ~= nil and not slot.gone and (slot.canSave or memory)
 end
 
 -- true — записано (или писать некуда: Studio)
 local function write(player: Player, slot: Slot, release: boolean): boolean
 	local s = store
 	if not s then
-		return true
+		return memory
 	end
 	while slot.saving do
 		task.wait(0.1)
@@ -333,17 +344,9 @@ function Store.leave(player: Player)
 end
 
 function Store.start()
-	if game.GameId == 0 then
+	store = if game.GameId ~= 0 then Store.open(NAME) else nil
+	if not store and RunService:IsStudio() then
 		memoryOnly("Место не опубликовано.")
-	else
-		local ok, result = pcall(function()
-			return DataStoreService:GetDataStore(NAME)
-		end)
-		if ok then
-			works, store = true, result
-		else
-			memoryOnly(tostring(result))
-		end
 	end
 	game:BindToClose(function()
 		for player in table.clone(slots) do

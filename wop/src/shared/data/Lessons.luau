@@ -3,7 +3,7 @@
 -- max — сколько раз можно взять; gen — с какого поколения попадается.
 export type Lesson = { key: string, kind: string, rarity: number, name: string, about: string, max: number, gen: number, value: number? }
 local list: { Lesson } = {
-	{ key = "context", kind = "line", rarity = 1, name = "Длинный контекст", about = "Ещё одно слово в промпте на лестнице.", max = 5, gen = 1 },
+	{ key = "context", kind = "line", rarity = 1, name = "Длинный контекст", about = "Ещё одно слово в промпте на лестнице.", max = 4, gen = 1 },
 	{ key = "params", kind = "line", rarity = 1, name = "Больше параметров", about = "На лестнице удары сильнее на 2 %.", max = 10, gen = 1 },
 	{ key = "accuracy", kind = "line", rarity = 1, name = "Меньше выдумок", about = "На лестнице плохие сбои реже.", max = 10, gen = 2 },
 	{ key = "patches", kind = "line", rarity = 2, name = "Ещё карточка дописки", about = "На лестнице карточек дописки больше на одну.", max = 3, gen = 2 },

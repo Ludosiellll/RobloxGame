@@ -18,6 +18,7 @@ local Train = {}
 Train.nightGen = 4 -- с какого поколения ИИ просится учиться ночью
 Train.lastRung = 48 -- вся лестница: дальше «Новая модель»
 
+local away: { [Player]: number } = {} -- сколько секунд человека не было, пока шло обучение: нужно «Ночной смене»
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
@@ -107,17 +108,20 @@ local function start(player: Player, p: Profile)
 	end
 	local k = (if p.ai == "deep" then 0.85 else 1) * (if Base.perk(p, "quick") then 0.9 else 1)
 	local t = now()
-	local need = Economy.trainTime(p.gen, Base.sum(player).compute, k)
+	local compute = Base.sum(player).compute
+	local need = Economy.trainTime(p.gen, compute, k)
 	local skip = math.min(need, p.rush)
 	p.rush -= skip
-	p.train = { from = t, till = t + need - skip }
+	local x: Economy.Train = { from = t, till = t + need, at = t, work = Economy.work(p.gen) * k }
+	Economy.hurry(x, compute, skip)
+	p.train = x
 	Log.funnel(player, 6)
 	Seat.me(player)
 end
 
 local function finish(player: Player, p: Profile)
 	local cards = Train.cards(p, player.UserId)
-	p.train = nil
+	p.train, away[player] = nil, nil
 	p.gen += 1
 	p.lessons = cards
 	Seat.tell(player, "reward", { kind = "gen", gen = p.gen })
@@ -205,6 +209,17 @@ end
 
 ------------------------------------------------------------------------ жизнь модуля
 
+-- «Ночная смена»: пока человека не было, обучение шло вдвое быстрее. Ответ о пропуске может прийти позже входа.
+local function shift(player: Player)
+	local p, seconds = Store.get(player), away[player]
+	if p and p.train and seconds and Shop.has(player, "nightshift") then
+		away[player] = nil
+		Economy.hurry(p.train, Base.sum(player).compute, seconds)
+		Seat.me(player)
+	end
+end
+
+
 function Train.start()
 	Actions.on("train", function(c)
 		start(c.player, c.p)
@@ -214,19 +229,24 @@ function Train.start()
 	Actions.on("night", night)
 	Actions.on("wake", wake)
 	for _, key in { "train10", "train60", "train480" } do
-		Shop.on(key, function(_, p, item)
+		Shop.on(key, function(player, p, item)
 			if p.train then
-				p.train.till -= item.skip or 0
+				Economy.hurry(p.train, Base.sum(player).compute, item.skip or 0)
 			else
 				p.rush += item.skip or 0 -- обучение кончилось, пока шла оплата: пригодится следующему
 			end
 		end)
 	end
+	Shop.late(function(player, key)
+		if key == "nightshift" then
+			shift(player)
+		end
+	end)
 	-- Новая карта ускоряет и то обучение, что уже идёт.
 	table.insert(Base.onCompute, function(_player: Player, p: Profile, was: number, is: number)
 		local t = now()
 		if p.train and p.train.till > t then
-			p.train.till = t + math.min(Economy.trainMax, (p.train.till - t) * was / is)
+			Economy.retrain(p.train, p.gen, was, is, t)
 		end
 	end)
 	Seat.view(function(player, p, me)
@@ -242,11 +262,14 @@ function Train.start()
 	end)
 end
 
--- «Ночная смена»: пока человека не было, обучение шло вдвое быстрее.
 function Train.join(player: Player, _seat: Seat.Seat, p: Profile)
-	if p.train and Shop.has(player, "nightshift") then
-		p.train.till -= math.max(0, now() - math.max(p.seen, p.train.from))
+	if p.train then
+		away[player] = math.max(0, now() - math.max(p.seen, p.train.from))
+		shift(player)
 	end
+end
+function Train.leave(player: Player)
+	away[player] = nil
 end
 
 function Train.step(t: number)

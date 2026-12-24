@@ -4,101 +4,50 @@
 
 Стебли — начала слов, `a-b` — два слова подряд. «Занято» — слово уже ведёт в другое место, его надо оттуда убрать, иначе новое тело не выпадет. Характеристики на глаз, порядок `hp / power / speed / armor`.
 
-## Предметы-тела
+Первая волна (32 предмета и 55 вещей) подключена: тела в `Nouns.luau`, вещи в `Traits.luau`, связи в `Links.luau`. Что каждое достижимо по-русски и по-английски, проверяет `tests/Gear.spec.luau`. Подключил строку отсюда — удали её.
 
-| id | По-русски | По-английски | Сетка | Тип | Цвета | hp/power/speed/armor | Приёмы | Занято |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `фри` | фри картошк-фри картофель-фри | fries french-fries | `th_fries` | предмет | #e4392b #ffd23c #b8860b | 4/6/8/3 | throw горячая соломка; swarm рассыпная порция | фри, картошк-фри, картофель-фри, fries, french-fries → Nouns: фри |
-| `самокат` | скутер мопед | moped motor-scooter vespa | `th_scooter` | предмет | #2fc4b2 #ffd23c #2b2d34 | 5/6/9/4 | charge наезд; beam гудок | скутер, мопед, moped, motor-scooter, vespa → Nouns: самокат |
-| `бак` | бак мусорн-бак помойк | wheelie-bin dumpster | `th_bin` | предмет | #3f8f5a #2f6b45 #2b2d34 | 8/5/3/7 | slam крышкой; throw объедки | бак, мусорн-бак, помойк, wheelie-bin, dumpster → Nouns: бак |
-| `колонк` | колонк динамик сабвуфер | speaker speakers subwoofer boombox | `th_speaker` | предмет | #2b2d34 #ffb02e #5a636b | 7/7/3/6 | beam бас; slam гулкий удар | колонк, динамик, сабвуфер, speaker, speakers, subwoofer, boombox → Nouns: колонк |
-| `геймпад` | геймпад джойстик контроллер | gamepad joystick controller | `th_gamepad` | предмет | #f4f6f8 #2f6fd8 #2b2d34 | 4/7/8/4 | shot комбо; cast читерский код | геймпад, джойстик, контроллер, gamepad, joystick, controller → Nouns: геймпад |
-| `чемодан` | чемодан багаж | suitcase luggage | `th_suitcase` | предмет | #2f9f9a #c98a4a #ffcf33 | 7/5/4/8 | slam перевес; charge на колёсиках | чемодан, багаж, suitcase, luggage → Nouns: чемодан |
-| `будильник` | будильник | alarm-clock sad-clock | `th_sadalarm` | предмет | #7a8fb8 #e9eef6 #2b2d34 | 5/6/6/4 | beam звонок; cast ещё пять минут | будильник, alarm-clock, sad-clock → Nouns: будильник |
-| `энергетик` | энергетик энергос | energy-drink energy-can | `th_energy` | предмет | #1fbf6a #101418 #d9ff3c | 4/7/9/3 | beam шипучка; charge без сна | энергетик, энергос, energy-drink, energy-can → Nouns: энергетик |
-| `суккулент` | суккулент кактус-в-горшке | succulent potted-cactus cactus-pot | `th_cactuspot` | предмет | #5fa84a #c96a3a #ff7fb0 | 6/7/2/7 | shot иголки; slam горшком | суккулент, кактус-в-горшке, succulent, potted-cactus, cactus-pot → Nouns: суккулент |
-| `рюкзак` | рюкзак портфел ранец | backpack rucksack schoolbag | `th_backpack` | предмет | #e4572b #ffcf33 #2b2d34 | 6/5/5/7 | throw учебники; slam лямкой | рюкзак, портфел, ранец, backpack, rucksack, schoolbag → Nouns: рюкзак; рюкзак, портфел, backpack → Traits: backpack; ранец → Traits: jetpack |
-| `вилк` | вилк | fork | `th_fork` | предмет | #c9d2d8 #8f9aa2 #5a636b | 4/8/7/4 | slash зубцы; charge укол | вилк, fork → Nouns: вилк; вилк, fork → Traits: trident |
-| `пельмен-гигант` | пельмен-гигант пельмен вареник | giant-dumpling dumpling gyoza | `th_dumpling` | предмет | #f2dfc0 #fff6e6 #c9a878 | 8/5/3/5 | slam шлепок; beam кипяток | пельмен-гигант, вареник, giant-dumpling, gyoza → Nouns: пельмен-гигант; пельмен, dumpling → Nouns: пельмен |
-| `роутер` | роутер вайфай | router wifi wi-fi | `th_router` | предмет | #22252b #4fe08a #5a636b | 4/6/8/5 | beam сигнал; heal перезагрузка | роутер, вайфай, router, wifi, wi-fi → Nouns: роутер |
-| `скейт` | скейт скейтборд | skateboard skate | `th_skateboard` | предмет | #2b2d34 #ff5f9e #ffcf33 | 4/7/9/3 | charge с разгона; kick трюк | скейт, скейтборд, skateboard, skate → Nouns: скейт |
-| `стул` | стул табурет | chair stool | `th_chair` | предмет | #c98a4a #d8362c #8f5b30 | 6/7/4/6 | slam ножкой; melee спинкой | стул, табурет, chair, stool → Nouns: стул |
-| `ванн` | ванн ванна джакузи | bathtub bath-tub | `th_bathtub` | предмет | #f6f9fb #8fd8f5 #ffc83a | 9/5/2/8 | beam волна; heal пена | ванн, ванна, джакузи, bathtub, bath-tub → Nouns: ванн |
-| `попкорн` | попкорн | popcorn | `th_popcorn` | предмет | #e4392b #fff6e6 #ffd98a | 4/6/7/3 | shot зёрна; swarm взрыв ведра | попкорн, popcorn → Nouns: попкорн |
-| `доширак` | доширак лапш-быстр роллтон | cup-noodles instant-noodles ramen-cup | `th_noodles` | предмет | #e4392b #ffd98a #5fae3f | 5/6/6/4 | slash лапша-хлыст; beam кипяток | доширак, лапш-быстр, роллтон, cup-noodles, instant-noodles, ramen-cup → Nouns: доширак |
-| `авокадо` | авокадо | avocado | `th_avocado` | предмет | #4f7a2a #dbe88a #8a5a2c | 6/6/5/5 | throw косточка; slam кожурой | авокадо, avocado → Nouns: авокадо |
-| `диско-шар` | диско-шар дискошар | disco-ball mirror-ball | `th_discoball` | предмет | #dfe6ee #ff5fb0 #5ce0ff | 5/7/6/5 | beam зайчики; cast танцуй | диско-шар, дискошар, disco-ball, mirror-ball → Nouns: диско-шар |
-| `шин` | шин покрышк | tire tyre | `th_tire` | предмет | #26282d #c3ccd2 #ffcf33 | 7/6/8/6 | charge накат; slam отскок | шин, покрышк, tire, tyre → Nouns: шин |
-| `батарейк` | батарейк аккумулятор | battery batteries | `th_battery` | предмет | #26282d #c98a3a #5fdc6a | 5/8/6/6 | beam разряд; heal зарядка | батарейк, аккумулятор, battery, batteries → Nouns: батарейк |
-| `вентилятор` | вентилятор пропеллер-комнатн | electric-fan desk-fan | `th_fan` | предмет | #5fb0e0 #f4f6f8 #2b2d34 | 5/6/8/4 | beam порыв; slash лопасти | вентилятор, пропеллер-комнатн, electric-fan, desk-fan → Nouns: вентилятор |
-| `принтер` | принтер | printer | `th_printer` | предмет | #e8edf0 #4fb4ff #3b4148 | 6/6/4/6 | throw листы; shot чернила | принтер, printer → Nouns: принтер |
-| `фотоаппарат` | фотоаппарат камер | camera photo-camera | `th_camera` | предмет | #2b2d34 #c9d0d5 #d8362c | 4/7/7/5 | beam вспышка; cast стоп-кадр | фотоаппарат, камер, camera, photo-camera → Nouns: фотоаппарат |
-| `светофор` | светофор | traffic-light stoplight | `th_trafficlight` | предмет | #2b2d34 #ffcf33 #5a636b | 7/6/4/7 | beam красный свет; cast стоять | светофор, traffic-light, stoplight → Nouns: светофор |
-| `бочк` | бочк бочонок | barrel keg | `th_barrel` | предмет | #a5682f #5d656d #4a2f18 | 9/6/4/7 | charge перекат; slam дном | бочк, бочонок, barrel, keg → Nouns: бочк |
-| `калькулятор` | калькулятор | calculator | `th_calculator` | предмет | #f2a03a #fff6e6 #2b2d34 | 4/7/6/5 | cast деление на ноль; shot цифры | калькулятор, calculator → Nouns: калькулятор |
-| `туалетн-бумаг` | туалетн-бумаг рулон | toilet-paper paper-roll | `th_paperroll` | предмет | #fdfdfb #c9a878 #dfe6ea | 5/4/7/3 | cast замотать; throw рулон | туалетн-бумаг, рулон, toilet-paper, paper-roll → Nouns: туалетн-бумаг |
-| `зубн-щетк` | зубн-щетк | toothbrush | `th_toothbrush` | предмет | #3fb8d8 #ffffff #ff5f9e | 4/6/8/4 | slash щетина; beam паста | зубн-щетк, toothbrush → Nouns: зубн-щетк |
-| `песочн-час` | песочн-час | hourglass | `th_hourglass` | предмет | #c98a4a #ffd98a #8f5b30 | 5/6/6/5 | cast время вышло; beam песок | песочн-час, hourglass → Nouns: песочн-час |
-| `копилк` | копилк свинь-копилк | piggy-bank piggybank | `th_piggybank` | предмет | #ff9ab8 #ffc83a #c2486e | 6/5/5/6 | throw монеты; charge с разбега | копилк, свинь-копилк, piggy-bank, piggybank → Nouns: копилк |
+## Вторая волна
 
-## Снаряжение
+24 тела под слова, которые дети пишут первыми. Формы свои, чужих имён, знаков и копий нет. Тела слеплены, виды лежат в `LooksPeople`, `LooksBeasts`, `LooksThings` под теми же `id`, до подключения их проверяют строки `tests/Second.luau`: оттуда же брать `plan`, `colors`, `kit`, `mon`, `role`, `scale`, `fly`. Когда слово появится в `Nouns.luau`, строка в `Second.luau` перестаёт работать сама.
 
-Приказ — какому приказу помогает вещь: `hit`, `guard`, `dodge`. У украшений приказа нет.
+| id | Тело | По-русски | По-английски | plan | Цвета | kit и поля | hp/power/speed/armor | Приёмы | Занято |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `длиннорук` | длиннорукий пушистый великан | длиннорук лохмат-великан пушист-великан обнимашк | long-arms longarm hug-monster furry-giant | biped | #2fae9a #ffd65c #17403c | mon=true scale=1.25 | 7/7/6/5 | melee обнимашка; slam двумя руками | нет |
+| `рупорник` | столб с рупором вместо головы | рупор-голов рупорноголов сирен сиреноголов громкоговорител | siren-head horn-head speaker-head | biped | #8a5a3c #c9b08a #2a1c16 | mon=true scale=1.25 | 6/8/5/5 | beam сирена; summon эхо | сирен → Aliases: русалк; сиреноголов → Aliases: монстр long scary мигалк; siren-head → Aliases: монстр long scary мигалк |
+| `пухляк` | пухлый фиолетовый толстяк | пухляк толстяк фиолетов-толстяк колобок | chubby fatty purple-guy purple-monster blobby | thing | #8a4fd0 #c9a2ff #2c1450 | mon=true | 9/6/3/6 | slam пузом; beam молочный коктейль | толстяк → Aliases: человек fat happy; колобок → Aliases: человек round small bread; fatty → Aliases: fat; purple-guy → Aliases: человек purple; blobby → Aliases: слиз |
+| `зубастик` | ушастый зубастый зверёк | зубастик ушастик зубаст-зверёк ушаст-зверёк | toothy big-ears fluffy-monster plush-monster | biped | #5fb8e8 #ffe3c9 #1f3f5c | mon=true | 4/7/9/3 | bite улыбка; charge прыжок из коробки | нет |
+| `взрывун` | квадратный зелёный тихоня с фитилём | взрывун зелён-взрывун квадратн-взрывун подрывник | exploder boomer green-block creeping-bomb | thing | #5cb04a #ff9a2e #1f3d1a | нет | 5/9/4/4 | charge подкрасться; slam бабах | нет |
+| `акул-кроссовк` | акула на двух ногах, оранжевые кеды | акул-в-кроссовк акул-с-ног акул-кроссовк | shark-shoes shark-sneakers shark-with-legs shark-with-shoes | biped | #5f8fb8 #f2f6f8 #ff6a2a | mon=true | 6/8/9/4 | bite с разбега; kick подошва | нет |
+| `крокодил-самолёт` | крокодил с крыльями, винтами и шасси | крокодил-самолёт крокодил-бомбардировщик летающ-крокодил | crocodile-plane croc-plane flying-crocodile bomber-crocodile | machine | #5a9a44 #c9d2d8 #2b3a24 | fly=true | 7/8/7/5 | charge пике; bite на лету | нет |
+| `кофе-балерин` | чашка вместо головы, пачка, пуанты | кофейн-балерин балерин-кофе балерин-капучин балерин | coffee-ballerina cappuccino-ballerina ballerina-cup ballerina | biped | #fdf6ec #ff8fc0 #5a3420 | tutu role=true | 4/6/9/3 | kick пируэт; beam кипяток | балерин → Aliases: человек dance; ballerina → Aliases: человек dance |
+| `домашк` | тетрадь с бумажными зубами | домашк домашн-задан домашн-работ тетрад дневник | homework home-work exercise-book | thing | #3f7fd0 #ffcf33 #23304a | нет | 6/8/4/5 | bite проглотить вечер; cast двойка | домашк → Aliases: монстр homework paper; домашн-задан → Aliases: монстр homework paper; тетрад → Aliases: книг; дневник → Aliases: книг; homework → Aliases: монстр homework paper |
+| `унитаз-голов` | унитаз, из него голова на шее | унитаз-с-голов голов-из-унитаз голов-в-унитаз | toilet-head head-in-toilet toilet-with-head toilet-man | thing | #f4f7f9 #7fd0f5 #3a2a20 | role=true | 7/6/3/8 | beam смыв; melee лбом | нет |
+| `космонавт-подозрительн` | скафандр-бочонок с широким визором | подозрительн-космонавт подозрительн предател сус | suspicious-astronaut sus impostor imposter crewmate | thing | #ff8a2a #ffd9b0 #7a3410 | нет | 5/7/7/5 | slash исподтишка; cast это не я | предател → Aliases: человек red space; сус → Aliases: человек red space; sus → Aliases: космонавт red; impostor → Aliases: космонавт red; imposter → Aliases: космонавт red; crewmate → Aliases: космонавт red |
+| `дракон-трёхголов` | дракон с тремя шеями | горыныч змей-горыныч трёхголов-дракон | three-headed-dragon 3-headed-dragon | dragon | #7a3fc0 #ffb347 #2a1440 | scale=1.2 | 9/9/5/7 | beam три огня; bite по очереди | горыныч → Aliases: дракон; змей-горыныч → Aliases: дракон |
+| `скейтер-скелет` | скелет в кепке едет на доске | скелет-скейтер скелет-на-скейт скейтер | skater-skeleton skeleton-skater skateboarder skater | biped | #f0ead8 #3b4148 #ff5f9e | cap | 4/6/10/3 | charge с рампы; kick доской | скейтер → Aliases: человек; skateboarder → Aliases: человек; skater → Aliases: человек |
+| `бензопил-человек` | мотор-голова с шиной, вторая пила в руке | человек-бензопил бензопил-человек голов-бензопил | chainsaw-man chainsaw-head chainsaw-guy | biped | #ff7a1f #c23a2e #33425c | chainsaw role=true | 6/10/6/4 | slash цепь; charge завёлся | человек-бензопил → Aliases: человек sharp loud; chainsaw-man → Aliases: человек sharp loud |
+| `король-слиз` | три яруса слизи и корона | король-слиз корол-слайм слизн-корол слайм-корол | slime-king king-slime jelly-king | thing | #45c85a #c6ff8a #1c5a2c | crown scale=1.15 | 9/6/3/7 | slam всей кучей; summon слизнята | нет |
+| `робот-пылесос` | плоский диск, щётки, глаза на ножках | робот-пылесос пылесос-робот | robot-vacuum robo-vacuum vacuum-robot | thing | #e9eef2 #5a636b #2b2d34 | нет | 5/6/8/6 | charge под диван; cast застрял в углу | робот-пылесос → Aliases: дрон; robot-vacuum → Aliases: дрон |
+| `тв-человек` | костюм и старый телевизор вместо головы | телевизор-голов тв-человек человек-телевизор тивимен | tv-man tv-head television-man tv-guy | biped | #2c3040 #c9542e #5fc8e8 | tie role=true | 6/7/5/5 | beam помехи; cast реклама | tv-man → Aliases: человек tv; television-man → Aliases: человек tv |
+| `камер-человек` | камера наблюдения вместо головы | камер-человек человек-камер камерамен | camera-man cameraman camera-head camera-guy | biped | #3a3f4a #20232a #d8362c | role=true | 5/7/7/4 | beam запись; melee штатив | камерамен → Aliases: человек phone; camera-man → Aliases: человек phone; cameraman → Aliases: человек phone |
+| `глаз-летун` | глаз с крыльями летучей мыши | летающ-глаз глаз-с-крыл глаз-летун глазастик | flying-eye eyeball eye-monster winged-eye | blob | #f6efe4 #7a2f8a #c23a4a | fly=true | 4/8/8/2 | beam взгляд; charge не моргая | eyeball → Aliases: сердц |
+| `мимик` | сундук с зубами и языком | мимик сундук-монстр зубаст-сундук | mimic chest-monster chest-mimic | thing | #9a5f2c #b8743a #4a2a14 | нет | 7/8/4/7 | bite крышкой; throw монеты | мимик → Aliases: сундук; mimic → Aliases: сундук |
+| `аксолотл` | розовая улыбка и жабры-перья | аксолотл | axolotl | beast | #ffb3cc #ffe3ec #e8487e | нет | 6/5/7/3 | heal отрастить; beam пузыри | аксолотл → Aliases: лягуш; axolotl → Aliases: лягуш |
+| `заяц-качок` | качок с заячьей головой | заяц-качок качок-заяц кролик-качок накачанн-заяц накачанн-кролик | buff-bunny buff-rabbit muscle-rabbit swole-bunny | biped | #c9b8a4 #e4392b #4a3526 | mon=true scale=1.1 | 7/9/8/4 | slam становая; kick с двух ног | нет |
+| `заводн-зверь` | механический зверь, треснувшая маска, ключ в спине | аниматроник заводн-зверь заводн-медвед робот-медвед | animatronic windup-bear robot-bear pizzeria-bear | biped | #2f8f96 #e8c06a #3a2a1c | bowtie mon=true | 7/8/5/6 | bite железной челюстью; beam песенка | аниматроник → Aliases: медвед robot scary; animatronic → Aliases: медвед robot scary |
+| `поезд-паук` | паровоз на паучьих лапах | поезд-паук паровоз-паук поезд-монстр | spider-train train-spider choo-choo train-monster | machine | #c23a2e #2b2d34 #ffcf33 | scale=1.1 | 8/9/7/6 | charge без рельсов; beam гудок | choo-choo → Aliases: поезд |
 
-| id | По-русски | По-английски | Сетка | Тип | Точка | Цвета | Приказ, вид, приём | Занято |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `trashcrown` | корон-из-мусор мусорн-корон | trash-crown garbage-crown | `trashcrown` | снаряжение | top | главный | украшение | корон-из-мусор, мусорн-корон, trash-crown, garbage-crown → Traits: trashcrown |
-| `paperbag` | пакет-на-голов | paper-bag bag-head | `paperbag` | снаряжение | top | #c99a62 | украшение | пакет-на-голов, paper-bag, bag-head → Traits: paperbag |
-| `headphones` | наушник | headphones earphones headset | `headphones` | снаряжение | top | второй | украшение | наушник, headphones, earphones, headset → Traits: headphones |
-| `conehat` | конус-на-голов | traffic-cone cone-hat | `conehat` | снаряжение | top | #ff7a1f | украшение | конус-на-голов, traffic-cone, cone-hat → Traits: conehat |
-| `propcap` | кепк-с-пропеллер | propeller-hat propeller-cap | `propcap` | снаряжение | top | #e4392b #2f7fe0 | украшение | кепк-с-пропеллер, propeller-hat, propeller-cap → Traits: propcap |
-| `pothat` | кастрюл-на-голов | pot-hat pot-on-head | `pothat` | снаряжение | top | #8d979d | guard, shield: звонкая кастрюля | кастрюл-на-голов, pot-hat, pot-on-head → Traits: pothat |
-| `foilhat` | шапочк-из-фольг | tinfoil-hat foil-hat | `foilhat` | снаряжение | top | #d9dfe2 | guard, shield: фольга | шапочк-из-фольг, tinfoil-hat, foil-hat → Traits: foilhat |
-| `duckhat` | утк-на-голов | duck-hat duck-on-head | `duckhat` | снаряжение | top | #ffd23c | украшение | утк-на-голов, duck-hat, duck-on-head → Traits: duckhat |
-| `vr` | вр-очк виртуальн | vr vr-headset | `vr` | снаряжение | face | второй | украшение | вр-очк, виртуальн, vr, vr-headset → Traits: vr |
-| `gasmask` | противогаз | gas-mask | `gasmask` | снаряжение | face | #5c6b4a | guard, shield: фильтр | противогаз, gas-mask → Traits: gasmask |
-| `monocle` | монокл | monocle | `monocle` | снаряжение | face | #ffc83a | украшение | монокл, monocle → Traits: monocle |
-| `snorkel` | акваланг маск-с-трубк | snorkel diving-mask | `snorkel` | снаряжение | face | #ff8a24 | украшение | акваланг, маск-с-трубк, snorkel, diving-mask → Traits: snorkel |
-| `pixelshades` | пиксельн-очк крут-очк | pixel-shades deal-glasses | `pixelshades` | снаряжение | face | #17181c | украшение | пиксельн-очк, крут-очк, pixel-shades, deal-glasses → Traits: pixelshades |
-| `grillz` | грилз золот-зуб | grillz gold-teeth | `grillz` | снаряжение | face | #ffc83a | украшение | грилз, золот-зуб, grillz, gold-teeth → Traits: grillz |
-| `chainsaw` | бензопил | chainsaw | `chainsaw` | снаряжение | hand | #ff7a1f | hit, slash: бензопила | бензопил, chainsaw → Traits: chainsaw; бензопил, chainsaw → Aliases: молот sharp loud |
-| `bat` | бит битой | baseball-bat bat-club | `bat` | снаряжение | hand | #d9a05a | hit, melee: бита | бит, битой, baseball-bat, bat-club → Traits: bat; baseball-bat → Aliases: молот |
-| `spear` | копь копьё копьем | spear lance | `spear` | снаряжение | hand | #c3ccd2 | hit, charge: укол копьём | копь, копьем, spear, lance → Traits: spear; spear → Aliases: меч |
-| `baguette` | багет | baguette | `baguette` | снаряжение | hand | #e0a04e | hit, melee: чёрствый багет | багет, baguette → Nouns: хлеб; багет, baguette → Traits: baguette |
-| `scythe` | кос косой | scythe | `scythe` | снаряжение | hand | #c3ccd2 | hit, slash: взмах косой | кос, косой, scythe → Traits: scythe; scythe → Aliases: меч |
-| `plunger` | вантуз | plunger | `plunger` | снаряжение | hand | #c23a2f | hit, melee: чпок | вантуз, plunger → Traits: plunger; вантуз, plunger → Aliases: пылесос wood |
-| `mace` | булав | mace morning-star | `mace` | снаряжение | hand | #5d656d | hit, slam: булава | булав, mace, morning-star → Traits: mace; булав, mace → Aliases: молот; morning-star → Aliases: звезд |
-| `nunchucks` | нунчак | nunchucks nunchaku | `nunchucks` | снаряжение | hand | #d8362c | hit, melee: нунчаки | нунчак, nunchucks, nunchaku → Traits: nunchucks; нунчак, nunchucks, nunchaku → Aliases: молот wood |
-| `slingshot` | рогатк | slingshot | `slingshot` | снаряжение | hand | #8f5b30 | dodge, shot: рогатка | рогатк, slingshot → Traits: slingshot; рогатк, slingshot → Aliases: молот wood |
-| `watergun` | водян-пистолет | water-gun squirt-gun | `watergun` | снаряжение | hand | #2fc46a | dodge, shot: струя | водян-пистолет, water-gun, squirt-gun → Traits: watergun; водян-пистолет, water-gun, squirt-gun → Aliases: танк gun |
-| `mic` | микрофон | microphone mic | `mic` | снаряжение | hand | #23242a | guard, beam: куплет | микрофон, microphone, mic → Traits: mic; микрофон, microphone, mic → Aliases: барабан |
-| `megaphone` | мегафон рупор | megaphone bullhorn | `megaphone` | снаряжение | hand | #ff5b2e | guard, beam: рупор | мегафон, рупор, megaphone, bullhorn → Traits: megaphone |
-| `boomerang` | бумеранг | boomerang | `boomerang` | снаряжение | hand | #e08a2e | dodge, throw: бумеранг | бумеранг, boomerang → Traits: boomerang; бумеранг, boomerang → Aliases: молот wood |
-| `katanas` | две-катан двойн-катан катан | katana dual-katanas | `katanas` | снаряжение | hands | #d8362c | hit, slash: две катаны | две-катан, двойн-катан, катан, katana, dual-katanas → Traits: katanas |
-| `bazooka` | базук-с-конфетти хлопушк | confetti-bazooka party-cannon | `bazooka` | снаряжение | hand | #8a4fd1 | dodge, shot: залп конфетти | базук-с-конфетти, хлопушк, confetti-bazooka, party-cannon → Traits: bazooka |
-| `fish` | рыбин рыб-в-рук | fish-slap trout | `fish` | снаряжение | hand | #6fa8c9 | hit, melee: рыбой по лицу | рыбин, рыб-в-рук, fish-slap, trout → Traits: fish |
-| `chicken` | резинов-куриц | rubber-chicken | `chicken` | снаряжение | hand | #ffd84a | hit, melee: писк | резинов-куриц, rubber-chicken → Traits: chicken |
-| `kettlebell` | гир гантел | kettlebell dumbbell | `kettlebell` | снаряжение | hand | #3b4148 | hit, slam: гиря | гир, гантел, kettlebell, dumbbell → Traits: kettlebell |
-| `torch` | факел | torch | `torch` | снаряжение | hand | #ff7a1f | hit, beam: факел | факел, torch → Traits: torch; факел, torch → Aliases: свеч |
-| `slipper` | тапк-в-рук | flip-flop chancla | `slipper` | снаряжение | hand | #ff7fb0 | hit, throw: тапок | тапк-в-рук, flip-flop, chancla → Traits: slipper; flip-flop, chancla → Aliases: тапок |
-| `lidshield` | щит-крышк крышк | lid-shield trash-lid | `lidshield` | снаряжение | hand2 | #8f9a9e | guard, shield: крышка | щит-крышк, крышк, lid-shield, trash-lid → Traits: lidshield |
-| `angelwings` | ангельск-крыл | angel-wings | `angelwings` | снаряжение | back | #fbf7ee | украшение | ангельск-крыл, angel-wings → Traits: angelwings |
-| `batwings` | крыл-летуч-мыш | bat-wings | `batwings` | снаряжение | back | #3a2f4a | украшение | крыл-летуч-мыш, bat-wings → Traits: batwings |
-| `dragonwings` | крыл-дракон | dragon-wings | `dragonwings` | снаряжение | back | главный второй | украшение | крыл-дракон, dragon-wings → Traits: dragonwings |
-| `butterflywings` | крыл-бабочк | butterfly-wings | `butterflywings` | снаряжение | back | главный второй | украшение | крыл-бабочк, butterfly-wings → Traits: butterflywings |
-| `beewings` | крыл-пчел | bee-wings fly-wings | `beewings` | снаряжение | back | #dff4ff | украшение | крыл-пчел, bee-wings, fly-wings → Traits: beewings |
-| `keywings` | крыл-из-клавиатур | keyboard-wings | `keywings` | снаряжение | back | второй главный | украшение | крыл-из-клавиатур, keyboard-wings → Traits: keywings |
-| `goldchain` | золот-цеп цепочк | gold-chain bling | `goldchain` | снаряжение | chest | #ffc83a | украшение | золот-цеп, цепочк, gold-chain, bling → Traits: goldchain |
-| `bowtie` | бабочк-на-ше галстук-бабочк | bow-tie | `bowtie` | снаряжение | chest | #d23b3b | украшение | бабочк-на-ше, галстук-бабочк, bow-tie → Traits: bowtie |
-| `medal` | медал | medal | `medal` | снаряжение | chest | #d8362c | украшение | медал, medal → Traits: medal |
-| `scarf` | шарф | scarf | `scarf` | снаряжение | chest | #d8362c #fff6e6 | украшение | шарф, scarf → Traits: scarf; шарф, scarf → Aliases: штан |
-| `champbelt` | чемпионск-пояс | champion-belt title-belt | `champbelt` | снаряжение | waist | #ffc83a | украшение | чемпионск-пояс, champion-belt, title-belt → Traits: champbelt |
-| `tutu` | балетн-пачк | tutu | `tutu` | снаряжение | waist | #ff8fc0 | украшение | балетн-пачк, tutu → Traits: tutu |
-| `lifebuoy` | спасательн-круг | lifebuoy pool-ring | `lifebuoy` | снаряжение | waist | #ff7a1f | украшение | спасательн-круг, lifebuoy, pool-ring → Traits: lifebuoy |
-| `cattail` | кошач-хвост | cat-tail | `cattail` | снаряжение | tail | главный второй | украшение | кошач-хвост, cat-tail → Traits: cattail |
-| `foxtail` | лисий-хвост лис-хвост | fox-tail | `foxtail` | снаряжение | tail | главный второй | украшение | лисий-хвост, лис-хвост, fox-tail → Traits: foxtail |
-| `deviltail` | хвост-дьявол чертов-хвост | devil-tail | `deviltail` | снаряжение | tail | #d8362c | украшение | хвост-дьявол, чертов-хвост, devil-tail → Traits: deviltail |
-| `dinotail` | хвост-динозавр | dino-tail | `dinotail` | снаряжение | tail | главный третий | украшение | хвост-динозавр, dino-tail → Traits: dinotail |
-| `flippers` | ласт | flippers fins | `flippers` | снаряжение | feet | #1f9fd8 | hit, kick: ластой | ласт, flippers, fins → Traits: flippers |
-| `rollers` | ролик | roller-skates rollerblades | `rollers` | снаряжение | feet | #fbf7ee главный | dodge, charge: на роликах | ролик, roller-skates, rollerblades → Traits: rollers; roller-skates, rollerblades → Aliases: мотоцикл wood |
-| `sneakers` | кроссовк кед | sneakers | `sneakers` | снаряжение | feet | #d8362c | dodge, kick: с разбега | кроссовк → Nouns: тапок; кроссовк, кед, sneakers → Traits: sneakers; кед, sneakers → Aliases: тапок |
+### Признаки тела
+
+| Поле | По-русски | По-английски | Что делает |
+| --- | --- | --- | --- |
+| `f.heads = 2` | двуглав двухголов две-голов с-двумя-голов | two-headed double-headed 2-headed two-heads 2-heads | две головы у любого тела |
+| `f.heads = 3` | трёхголов трехголов тройн-голов три-голов с-тремя-голов 3-голов | three-headed triple-headed 3-headed three-heads 3-heads | три головы |
+| `f.heads = 4` или `5` | четырёхголов пятиголов многоголов | four-headed five-headed many-headed multi-headed | до пяти; если не влезает в вес, головы убавятся сами |
+| `f.eyes = 1` | циклоп одноглаз с-одним-глаз | cyclops one-eyed | один глаз посередине |
+
+У цербера и трёхголового дракона три головы уже стоят в виде. Число из слов игрока сильнее: «двуглавый цербер» получит две.
+
+### Характер
+
+Нрав из слов игрока ставится парой `f.char` и `f.mood`. Кроме прежних теперь есть `mad` (безумн, бешен, чокнут, сумасшедш; crazy, insane, mad), `goofy` (глуп, дурацк, тупеньк; silly, goofy, derpy), `scared` (трусл, испуганн; scared, cowardly), `sleepy` (сонн, ленив; sleepy, lazy), `proud` (горд, важн; proud, fancy), `kind` (добр, милый; kind, gentle).

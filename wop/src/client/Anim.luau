@@ -207,17 +207,22 @@ local function face(lid: number, tilt: number, low: number, brow: number, roll: 
 	return { lid = lid, tilt = tilt, low = low, brow = brow, roll = roll, mouth = mouth, jaw = jaw, gaze = gaze or 0, skew = skew or 0 }
 end
 local FACES: { [string]: Face } = {
-	calm = face(-34, 6, 0, 0, 6, "grin", 3), angry = face(-20, 20, 14, -0.05, 24, "grit", 6), sly = face(-6, 6, 22, 0.02, 12, "grin", 4), happy = face(-40, -8, 34, 0.06, -8, "open", 16),
-	hurt = face(8, -22, 26, 0.03, -26, "grit", 12), scared = face(-58, -10, -20, 0.1, -24, "open", 14, 6), sleepy = face(22, 0, 4, 0.03, -6, "flat", 2, 10), dizzy = face(-4, -12, 6, 0.06, -18, "flat", 12),
+	calm = face(-34, 6, 0, 0, 6, "grin", 3), angry = face(-14, 24, 16, -0.055, 30, "grit", 8), sly = face(-16, 8, 26, 0.0, 16, "smirk", 4, 0, 14), happy = face(-40, -8, 34, 0.06, -8, "open", 16),
+	hurt = face(8, -22, 26, 0.03, -26, "grit", 12), scared = face(-64, -12, -24, 0.07, -30, "wave", 14, 4), sleepy = face(30, -4, 4, 0.02, -10, "yawn", 10, 12), mad = face(-66, 8, -20, 0.02, 16, "mad", 22, 0, 16), dizzy = face(-4, -12, 6, 0.06, -18, "flat", 12),
 	dead = face(52, 0, 8, 0.02, -14, "flat", 18), shout = face(-30, 22, 10, -0.02, 26, "open", 30), blink = face(74, 0, 26, 0, 0, "grin", 0),
 	-- покой: у каждого тела свой нрав (data/Looks)
-	smug = face(4, 2, 20, 0.03, 4, "grin", 2, 0, 18), proud = face(-6, 6, 8, 0.05, 8, "smile", 0, -4), brave = face(-52, -10, 0, 0.09, -20, "grit", 5), joy = face(-44, -8, 26, 0.09, -8, "smile", 14),
-	kind = face(-26, -8, 26, 0.05, -12, "smile", 3), stern = face(-12, 12, 8, -0.02, 15, "flat", 0), glum = face(4, -16, 4, 0.03, -22, "flat", 2, 5), bored = face(14, 0, 6, 0.02, 0, "flat", 0, 3, 6),
-	goofy = face(-40, -4, 4, 0.07, -4, "open", 8, -5, 22),
+	smug = face(-14, 0, 18, 0.02, 8, "smirk", 2, 0, 16), proud = face(-4, 8, 8, 0.045, 12, "firm", 0, 6), brave = face(-44, 8, 4, 0.03, 16, "firm", 5), joy = face(-44, -8, 26, 0.05, -10, "smile", 14),
+	kind = face(-46, -10, 20, 0.05, -18, "sweet", 3), stern = face(-4, 12, 10, -0.045, 14, "firm", 0), glum = face(4, -16, 4, 0.03, -22, "flat", 2, 5), bored = face(14, 0, 6, 0.02, 0, "flat", 0, 3, 6),
+	goofy = face(-48, -6, 0, 0.04, -8, "tongue", 14, -5, 16),
 }
 Anim.faces = FACES
 function Anim.face(mood: string): Face
 	return FACES[mood] or FACES.calm
+end
+-- стойка бойца (R.stance): свой клип покоя или общий idle
+function Anim.stance(family: string, name: string?): string
+	local clip = "idle_" .. (name or "")
+	return if (FAMILIES[family] or FAMILIES.blob).clips[clip] then clip else "idle"
 end
 -- какое лицо просит клип в эту секунду
 function Anim.mood(family: string, clip: string, t: number): string?

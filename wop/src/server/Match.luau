@@ -41,6 +41,7 @@ local function free(d: Live, s: Side)
 end
 
 local Match = {}
+Match.MERCY = 10
 Match.closed = {} :: { [number]: boolean } -- занятые Двором кольца
 local nextId = 0
 
@@ -101,6 +102,7 @@ local function run(d: Live)
 	end
 	while not Bout.out(d) do
 		d.round += 1
+		d.cond = if d.o.conds then d.o.conds[(d.round - 1) % #d.o.conds + 1] else d.cond
 		Bout.write(d)
 		if Bout.out(d) then
 			break
@@ -170,7 +172,7 @@ function Match.begin(o: Options): Live?
 		end
 		humans += if w.player then 1 else 0
 		local s: any = table.clone(w) :: any
-		for k, v in { hinting = false, lost = false, ready = false, kept = false, swapped = false, clawed = false, checking = false, gone = false, acted = false, idle = 0, auto = false, jailed = false, again = false, wins = 0 } :: any do
+		for k, v in { lost = false, ready = false, kept = false, swapped = false, clawed = false, checking = false, gone = false, acted = false, idle = 0, auto = false, jailed = false, again = false, wins = 0 } :: any do
 			s[k] = v
 		end
 		s.lang = if seat then seat.lang else "ru"
@@ -185,8 +187,8 @@ function Match.begin(o: Options): Live?
 	end
 	nextId += 1
 	local d: Live = {
-		id = nextId, place = Match.ring(o.place, o.sides), kind = o.kind, cond = o.cond, state = "cond", till = 0, round = 0, best = o.best or 2, score = { 0, 0 }, sides = sides,
-		o = o, jail = o.jail or {}, guesses = {}, F = nil, beat = nil, at = 0, log = {}, keep = nil, human = humans == 2 or o.kind == "daily" or o.kind == "duel" or o.kind == "tour" or o.kind == "friend" or o.kind == "revenge", win = nil,
+		id = nextId, place = Match.ring(o.place, o.sides), kind = o.kind, cond = o.cond or o.conds and o.conds[1], state = "cond", till = 0, round = 0, best = o.best or 2, score = { 0, 0 }, sides = sides,
+		began = Bout.now(), o = o, jail = o.jail or {}, guesses = {}, F = nil, beat = nil, at = 0, log = {}, keep = nil, human = humans == 2 or o.kind == "daily" or o.kind == "duel" or o.kind == "tour" or o.kind == "friend" or o.kind == "revenge", win = nil,
 	}
 	if not d.cond and not o.plain then
 		d.cond = Conds.list[math.random(#Conds.list)].key
@@ -225,7 +227,8 @@ function Match.at(place: number): Live?
 end
 
 -- Вышел или нажал «Дальше»: пока матч идёт, это поражение, после итога — просто свободен.
-function Match.leave(player: Player)
+-- on: сам нажал. Связь оборвалась в первые секунды — не проигрыш.
+function Match.leave(player: Player, on: boolean?)
 	local d = Bout.inside[player]
 	for i, s in if d then d.sides else {} do
 		if d and s.player == player and not s.gone then
@@ -233,7 +236,9 @@ function Match.leave(player: Player)
 			if d.state == "done" then
 				free(d, s)
 			else
-				Prize.quit(d, i) -- сразу, пока профиль не закрыт: закрыть игру не выгоднее, чем проиграть
+				if on or Bout.now() - d.began >= Match.MERCY then
+					Prize.quit(d, i)
+				end -- сразу, пока профиль не закрыт: закрыть игру не выгоднее, чем проиграть
 			end
 		end
 	end
@@ -241,7 +246,7 @@ end
 -- Вошёл посреди боя: получает всё, что было в этом раунде, и догоняет.
 function Match.join(player: Player)
 	for _, d in Bout.live do
-		Net.get("Match"):FireClient(player, "stage", Bout.view(d))
+		Net.get("Match"):FireClient(player, "stage", Bout.view(d, player))
 		for _, message in d.log do
 			Net.get("Match"):FireClient(player, table.unpack(message))
 		end

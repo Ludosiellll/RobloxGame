@@ -7,12 +7,12 @@ local Places = { "compute", "cool", "power", "decor" }
 local Stage = require("./Stage") :: any
 local process = require("@lune/process") :: any
 
-local IDS = { double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 21, tokens1 = 22, tokens2 = 23, tokens3 = 24, train10 = 25, train60 = 26, night2 = 27, bossback = 28, bossword = 29, rain = 30, gift = 31 }
+local IDS = { plus = "EXP-1", double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 21, tokens1 = 22, tokens2 = 23, tokens3 = 24, train10 = 25, train60 = 26, night2 = 27, bossback = 28, bossword = 29, rain = 30, gift = 31 }
 local PRODUCTS = { "starter", "tokens1", "tokens2", "tokens3", "train10", "train60", "night2", "bossback", "bossword", "rain", "gift" }
 local WORDS = { "огненный", "злой", "гигантская", "кот", "пицца", "дракон", "робот", "с", "мечом", "ice", "duck", "tank", "badword", "абракадабра", "щит", "лечение", "!!!", "42", "без", "ракета", "котопёс", "слонопотам" }
 local NAMES = {
 	"pick", "word", "swap", "order", "patch", "jail", "fix", "story", "daily", "queue", "challenge", "accept", "revenge", "join", "guess", "again", "leave", "buy", "sell", "floor", "collect", "train", "lesson",
-	"night", "wake", "guard", "cage", "deal", "chores", "gift", "code", "look", "shop", "step", "use", "model", "start", "нет такого",
+	"night", "wake", "guard", "cage", "deal", "chores", "gift", "code", "look", "shop", "step", "use", "model", "endless", "start", "нет такого",
 }
 local STUCK = 420 -- дольше не длится ни бой, ни турнир, ни босс
 
@@ -53,15 +53,15 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 			{ "buy", `{floor}-{kind}-{r:NextInteger(1, 6)}`, one(items) or "c_laptop" }, { "buy", `{floor}-compute-{r:NextInteger(1, 6)}`, "c_laptop" }, { "sell", (next(me.base.slots)) }, { "floor" }, { "collect" }, { "train" }, { "lesson", r:NextInteger(1, 3) },
 			{ "night", one(me.nightPick or { "кот" }) }, { "wake" }, { "guard", r:NextInteger(1, math.max(1, #me.album)) }, { "cage", r:NextNumber() < 0.5 }, { "deal", one({ "forget", "please", "fridge", "norules" }) },
 			{ "chores", if me.chore then me.chore.id else 0 }, { "gift" }, { "code", one({ "WAR", "ROOFTOP", "x" }) }, { "look", "skin", one({ "gold", "war", "own" }) }, { "shop", one(PRODUCTS) }, { "use", one({ "bossword", "rain", "bossback" }), text() },
-			{ "pick", one({ "gpd", "claw", "deep", "gem", "grok" }) }, { "model" },
+			{ "pick", one({ "gpd", "claw", "deep", "gem", "grok" }) }, { "model" }, { "endless" }, { "endless" }, { "look", "title", one({ "fuse", "zero" }) },
 		})
 	end
 
 	t.test(`случайная игра: игроков {o.players}, семя {seed}`, function()
-		local e = k.arena({ at = o.at, fps = 10, published = true, patch = { ["src/shared/data/Ids.luau"] = function()
+		local e = k.arena({ at = o.at, fps = 10, published = true, owns = { ["EXP-1"] = true }, patch = { ["src/shared/data/Ids.luau"] = function()
 			local s = ""
 			for key, id in IDS do
-				s ..= `{key} = {id}, `
+				s ..= if type(id) == "string" then `{key} = "{id}", ` else `{key} = {id}, `
 			end
 			return `return \{ {s} }`
 		end } })
@@ -71,7 +71,7 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 				local later = e:serverTime() + 5000
 				k.skilled(e, 100 + i, {
 					tokens = 3000 * i, gen = 3 + i, jails = { forget = 3, please = 2 }, floors = 1 + i % 3, credits = { bossback = 2, rain = 1, bossword = 1 }, shadow = 9,
-					grudge = { p = "злой кот", nick = "Макс", foe = "ледяной дракон", ai = "gem", till = later }, prisoner = { p = "быстрый суп", ai = "grok", nick = "Лена", till = later },
+					grudge = { p = "злой кот", nick = "Макс", foe = "ледяной дракон", ai = "gem", till = later }, prisoner = { p = "быстрый суп", ai = "grok", nick = "Лена", till = later }, models = i // 3,
 				})
 			end
 		end
