@@ -214,9 +214,6 @@ end
 local clash = 0
 local last = 0
 local still = {}
-if o.world then
-	look(r.c, 0, still)
-end
 local jailed = false
 if o.raid then
 	r.raid({ key = o.raid, words = (o.words or "огненный кот,робот,жаба с мечом,ледяной дракон,борщ,рыцарь,акула,пират"):split(","), lose = o.lose ~= nil })
@@ -251,6 +248,9 @@ local frames, log = {}, {}
 local seen, played = "", false
 r.run(to, function(): boolean?
 	local t = r.e.t - start
+	if o.world and #still == 0 and t > 0.3 then -- камера уже наша, ринг развёрнут
+		look(r.c, 0, still)
+	end
 	if t >= next then
 		next += step
 		local f = look(r.c, t)

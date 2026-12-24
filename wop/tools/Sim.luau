@@ -192,13 +192,14 @@ function Sim.patches(n: number): { Row }
 	return out
 end
 
--- Лестница ума: первый против второго при случайных промптах. nil — жмёт наугад
+-- Лестница ума: первый против второго при равных промптах. nil — жмёт наугад
 function Sim.minds(n: number): { Row }
 	local order = { "hit", "guard", "dodge" }
 	local out = {}
 	for _, x in { { "умный против обычного", 1, 0.6 }, { "умный против случайного", 1, nil }, { "обычный против новичка", 0.6, 0.2 }, { "обычный против случайного", 0.6, nil }, { "умный против умного", 1, 1 }, { "0,8 против обычного", 0.8, 0.6 }, { "0,4 против новичка", 0.4, 0.2 } } :: { any } do
 		table.insert(out, { name = x[1], v = rate(n, function()
-			return body(), body(), { skill = x[2], foe = function(F: any, who: number)
+			local same = body() -- промпты равные: решает только ум
+			return same, same, { skill = x[2], foe = function(F: any, who: number)
 				if x[3] then
 					return Fight.bot(F, who, x[3])
 				elseif F.kind == "clash" then

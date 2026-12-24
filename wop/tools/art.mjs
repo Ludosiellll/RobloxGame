@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const { THREE, GLB } = process.env
-const html = `<!DOCTYPE html><meta charset=utf-8><canvas id=out width=1024 height=1024></canvas>
+const CELL = Number(process.env.CELL ?? 204) // 204 — атлас лавки, 600 — картинки для Roblox
+const html = `<!DOCTYPE html><meta charset=utf-8><canvas id=out width=${CELL*5+4} height=${CELL*5+4}></canvas>
 <script type=importmap>{"imports":{"three":"/three/three.module.js","three/addons/":"/jsm/"}}</script>
 <script type=module>
 import * as T from 'three'
@@ -53,14 +54,14 @@ const S={
  plus:async()=>[group([extrude(poly([[-.26,-.8],[.26,-.8],[.26,-.26],[.8,-.26],[.8,.26],[.26,.26],[.26,.8],[-.26,.8],[-.26,.26],[-.8,.26],[-.8,-.26],[-.26,-.26]]),.34,mat('#3fd39b',{roughness:.35}))],-.1,1.1,0,-.25),coin(.85,.42,.6,PI/2-.2,0,-.3),coin(-.95,.063,.6,0,1)],
 }
 window.names=Object.keys(S)
-const R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(408,408);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.25
+const R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(${CELL}*2,${CELL}*2);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.25
 const out=document.getElementById('out').getContext('2d');out.imageSmoothingQuality='high'
 const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');const env=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture
 let i=0;for(const n of window.names){const s=new T.Scene();s.environment=env;s.environmentIntensity=.55;const g=new T.Group();g.add(...(await S[n]()).flat(9));s.add(g);g.updateMatrixWorld(true)
  const b=new T.Box3().setFromObject(g),m=b.getCenter(new T.Vector3()),z=b.getSize(new T.Vector3()),k=Math.max(z.y+z.z*.3,z.x*.95+z.z*.25)
  const sun=new T.DirectionalLight('#fff1dc',2.6);sun.position.set(m.x-2.5,m.y+4,m.z+3.2);sun.target.position.copy(m);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.03;Object.assign(sun.shadow.camera,{left:-2.4,right:2.4,top:2.4,bottom:-2.4});s.add(sun,sun.target);const back=new T.DirectionalLight('#ff9a5c',1.2);back.position.set(m.x+3,m.y+1,m.z-3);back.target.position.copy(m);s.add(back,back.target)
  const c=new T.PerspectiveCamera(22,1,.1,100);c.position.copy(m).add(new T.Vector3(.55,.42,1).normalize().multiplyScalar(k*2.75));c.lookAt(m);R.render(s,c)
- out.drawImage(R.domElement,(i%5)*204+4,Math.floor(i/5)*204+4,196,196);i++}
+ out.drawImage(R.domElement,(i%5)*${CELL}+4,Math.floor(i/5)*${CELL}+4,${CELL}-8,${CELL}-8);i++}
 window.ready=true
 </script>`
 const roots = { three: THREE, jsm: join(THREE, '../examples/jsm'), glb: GLB }

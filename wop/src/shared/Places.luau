@@ -137,15 +137,15 @@ function Places.spot(name: string): CFrame
 end
 
 -- Двор: места в мире, лицом (+Z) к игрокам. Где сегодня торговец — Yard.dealer.
-Places.dealers = { -- за вентиляцией, в пустом лифте, под вывеской, за большим экраном, у бельевой верёвки, за углом базы
+Places.dealers = { -- за вентиляцией, у пустого лифта, под вывеской, за большим экраном, у бельевой верёвки, за углом базы
 	CFrame.new(71, 0, 31) * RIGHT,
-	CFrame.new(-88.5, 0.3, 0) * LEFT,
+	CFrame.new(-81, 0, 0) * LEFT,
 	CFrame.new(82, 0, -8) * RIGHT,
 	CFrame.new(-59, 0, 13) * RIGHT,
 	CFrame.new(-84, 0, -32) * LEFT,
 	CFrame.new(86, 0, -46) * RIGHT,
 }
-Places.lift = CFrame.new(-79, 3, 0) * CFrame.Angles(0, rad(-90), 0) -- сюда выходят из лифта, если своего участка ещё нет
+Places.lift = CFrame.new(-73, 3, 5) * CFrame.Angles(0, rad(-90), 0) -- сюда выходят из лифта, если своего участка ещё нет
 Places.vip = CFrame.new(39.5, 3, 0) * CFrame.Angles(0, rad(90), 0) -- помост для золотых: лицом (-Z) к площадке
 
 -- Зрители вокруг площадки: n с нуля, четыре трибуны по диагоналям, ряды выше к краю.

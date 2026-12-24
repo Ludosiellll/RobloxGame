@@ -37,6 +37,13 @@ local function guess(F: State.F, foe: State.Who, skill: number): { [string]: num
 	for _, o in ORDERS do
 		q[o] /= sum
 	end
+	for _, g in State.glitches(F, foe) do -- сбой оставил врагу один приказ, и это видно
+		local only = g.only and g.only[F.clash]
+		if only then
+			q = { hit = 0, guard = 0, dodge = 0 }
+			q[only] = 1
+		end
+	end
 	return q
 end
 

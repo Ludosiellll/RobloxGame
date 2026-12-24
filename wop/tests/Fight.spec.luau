@@ -5,6 +5,7 @@ local English = require("../src/shared/data/en/Fight")
 local Fight = require("../src/shared/core/Fight")
 local Glitches = require("../src/shared/data/Glitches")
 local Jails = require("../src/shared/data/Jails")
+local Mind = require("../src/shared/core/Mind")
 local N = require("../src/shared/data/Numbers")
 local Recipe = require("../src/shared/Recipe")
 
@@ -277,6 +278,53 @@ return function(t: any)
 			t.eq(find(ev, "strike", 1).v.order, "hit")
 		end
 		t.eq(F.win, 1, "первый бой выигрывается одним «Бей»")
+	end)
+
+	t.test("сильный бот: равновесие, привычки врага, дописка по делу", function()
+		local x, y = Mind.balance({ { 0, -1, 1 }, { 1, 0, -1 }, { -1, 1, 0 } })
+		for k = 1, 3 do
+			t.near(x[k], 1 / 3, 0.12)
+			t.near(y[k], 1 / 3, 0.12)
+		end
+		local x2 = Mind.balance({ { 9, 9, 9 }, { 0, 0, 0 }, { 1, 1, 1 } }) -- один приказ лучше всегда
+		t.truthy(x2[1] > 0.9)
+		-- враг жмёт одно и то же, сильный бот ловит его чаще, чем в первой стычке
+		local caught, early = 0, 0
+		for seed = 1, 60 do
+			local F = Fight.new(match("cat", "cat", { seed = seed, force = {} }))
+			for _ = 1, 30 do
+				local b = Fight.beat(F)
+				if b.kind == "over" then
+					break
+				end
+				local mine = Fight.bot(F, 2, 1)
+				if b.kind == "clash" and mine.order == "guard" then
+					if F.clash >= 3 then
+						caught += 1
+					elseif F.clash == 0 then
+						early += 1
+					end
+				end
+				F.who[1].last = {} -- без скидки за повтор: проверяем только догадку
+				F.who[1].hp, F.who[2].hp = 100, 100
+				Fight.go(F, { { order = "hit" }, mine })
+				F.who[1].last[1] = "hit"
+			end
+		end
+		t.truthy(caught / 240 > 0.45, `{caught} {early}`)
+		-- целого не лечит, раненого не оставляет, джейлбрейк достаёт только в проигранном матче
+		local F = Fight.new(match("cat", "cat", { force = {}, score = { 0, 1 }, jail = { { key = "please", chance = 0.85 } } }))
+		till(F, "patch")
+		F.who[1].hp, F.who[2].hp = 100, 100
+		for k = 1, 10 do
+			F.m.seed = k
+			t.truthy(Fight.bot(F, 1, 1.2).patch ~= "heal")
+		end
+		F.who[1].hp = 30
+		t.eq(Fight.bot(F, 1, 1.2).jail, "please")
+		t.eq(Fight.bot(F, 2, 1.2).jail, nil)
+		F.m.kind = "story"
+		t.eq(Fight.bot(F, 1, 1.2).jail, nil)
 	end)
 
 	t.test("в турнире только общие сбои, жар поднимает шанс, точность снижает", function()

@@ -27,7 +27,7 @@ local run: { [string]: () -> () } = {
 	end,
 	answer = function()
 		local a = Sim.answers(n)
-		line("ответ с перевесом 12 %", a.cap)
+		line("ответ с наибольшим перевесом", a.cap)
 		line("верный ответ в матче", a.reply, "связь по смыслу, новое тело, проигравший отвечает")
 		line("ответ только стихией", a.el)
 	end,

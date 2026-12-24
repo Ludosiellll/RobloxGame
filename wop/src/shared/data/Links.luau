@@ -211,7 +211,6 @@ sharp>soap|Пузырь лопнул|The bubble popped
 sharp>soft|Острое порвало мягкое|Sharp rips soft
 sharp>tree|Дерево спилили|The tree got cut down
 sharp>cloth|Острое режет ткань|Sharp cuts cloth
-bouncy>heavy|От резины всё отскочило|It all bounced off
 soft>round|Мягкое поймало мяч|Soft catches the ball
 sticky>small|Мелочь прилипла|Small ones get stuck
 sticky>runner|Бегун прилип|Runners get stuck
@@ -334,6 +333,7 @@ furry>gift|Зверь залез в коробку|Boxes belong to pets
 furry>cold|Мех греет в холод|Fur keeps the cold out
 bear>human|Медведь сильнее человека|Bears are stronger than people
 space>animal|В космосе нечем дышать|There is no air in space
+bouncy>heavy|От резины всё отскочило|It all bounced off
 heavy>fragile|Тяжёлое раздавило хрупкое|Heavy crushes fragile
 heavy>small|Тяжёлый наступил на мелкого|Heavy ones step on small ones
 heavy>round|Круглое раздавили|Heavy squashes round

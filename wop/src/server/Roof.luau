@@ -194,6 +194,7 @@ local function things(f: Instance, solid: Solid, lamp: Lamp, text: Text)
 			lamp(f, CFrame.new(v[1], 5, v[2]), "#ff9445", 2, 22)
 		end
 	end
+	lamp(f, CFrame.new(-66, 8, -9), "#ffca8a", 3, 22)
 	-- жители: кладовщик у груза возле лифта, Модератор сторожит площадку
 	for name, at in { npc_clerk = face(-70, -13, -40, 0), npc_moderator = face(-43, 7, 0, 0) } :: { [string]: CFrame } do
 		Stock.put(name, at, f, { done = function(m: Model)

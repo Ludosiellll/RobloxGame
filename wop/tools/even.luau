@@ -5,7 +5,7 @@
 local fs = require("@lune/fs") :: any
 local Sim = require("./Sim")
 
-local WEIGHT = { adv = 1.99, build = 0.0033, guard = -0.008, dodge = -0.011 } -- на сколько каждое меняет шанс победы
+local WEIGHT = { adv = 1.99, build = 0.005, guard = -0.012, dodge = -0.017 } -- на сколько каждое меняет шанс победы
 local SLOPE = 1 -- сколько шанса даёт единица поправки
 
 local rows = Sim.mean()

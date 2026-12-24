@@ -27,6 +27,16 @@ return function(t: any)
 		end
 	end)
 
+	t.test("при равных промптах побеждает тот, кто думает", function()
+		local v = {}
+		for _, r in Sim.minds(500) do
+			v[r.name] = r.v
+		end
+		for name, x in { ["умный против обычного"] = { 0.56, 0.7 }, ["умный против случайного"] = { 0.66, 0.8 }, ["обычный против новичка"] = { 0.55, 0.7 }, ["умный против умного"] = { 0.43, 0.57 } } do
+			t.truthy(v[name] >= x[1] and v[name] <= x[2], `{name} {v[name]}`)
+		end
+	end)
+
 	t.test("верный ответ выигрывает чаще, но не всегда", function()
 		local a = Sim.answers(500)
 		t.truthy(a.reply >= 0.55 and a.reply <= 0.7, `{a.reply}`)

@@ -535,7 +535,7 @@ local ROWS: { [string]: Row } = {
 		end
 		Duel.sound(d, "boot")
 		return { own, Acts.add(d, math.huge, function(x) -- огромный мяч скачет по рингу
-			local ball, dot = x.bit("ball", V(1.5, 1.5, 1.5) * d.u, hex("#e4492b")), x.bit("ball", V(0.8, 0.8, 1.52) * d.u, WHITE)
+			local ball, dot = x.bit("ball", V(1.5, 1.5, 1.5) * d.u, hex("#e4492b")), x.bit("cyl", V(1.53, 0.75, 0.75) * d.u, WHITE)
 			return function(t: number)
 				local c = d.cf * cf(V(math.sin(t * 0.9) * 4.6, 0.75 + math.abs(math.sin(t * 3.4)) * 2.6, -d.cam * 1.5) * d.u) * turn(t * 4, t * 2, 0)
 				Acts.move(ball, c)
