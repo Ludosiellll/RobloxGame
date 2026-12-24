@@ -11,7 +11,7 @@
     },
     "StarterGui": { "$className": "StarterGui", "$properties": { "ScreenOrientation": "LandscapeSensor" } },
     "Players": { "$className": "Players", "$properties": { "MaxPlayers": 8, "CharacterAutoLoads": true } },
-    "Lighting": { "$className": "Lighting", "$properties": { "LightingStyle": "Soft", "PrioritizeLightingQuality": true } },
+    "Lighting": { "$className": "Lighting", "$properties": { "LightingStyle": "Realistic", "PrioritizeLightingQuality": true } },
     "Workspace": { "$className": "Workspace", "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -160 } }
   }
 }

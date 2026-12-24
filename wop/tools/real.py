@@ -10,6 +10,8 @@ def build():
         for f in fs:
             p=d+"/"+f; s=open(p).read()
             for n in FAKE: s=s.replace(f'game:GetService("{n}")',f'(require(game.ReplicatedStorage.Real) :: any).{n}')
+            if f=="Seat.luau": assert "folder.Parent = player" in s; s=s.replace("folder.Parent = player","folder.Parent = (player :: any).PlayerGui")
+            if f=="Main.server.luau": assert "not OWN[child.Name]" in s; s=s.replace("local OWN = {","local OWN = { Main = true,")
             if f=="Net.luau": s='local R = require(game.ReplicatedStorage.Real) :: any\nreturn R.Net'
             if f in("Main.server.luau","Main.client.luau"): os.remove(p); p=d+"/Main.luau"; s+="\nreturn nil\n"
             open(p,"w").write(s)

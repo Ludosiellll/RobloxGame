@@ -15,8 +15,8 @@ local crown: any = nil -- чья ИИ выиграла неделю: её цве
 
 -- вечер, ночь
 type Mood = { clock: number, ambient: Color3, outdoor: Color3, bright: number, exposure: number, haze: number, density: number, air: Color3, decay: Color3, glare: number, tint: Color3, contrast: number, bloom: number, rays: number }
-local EVE: Mood = { clock = 17.72, ambient = hex("#4c4657"), outdoor = hex("#756f93"), bright = 2.1, exposure = 0.3, haze = 1.7, density = 0.3, air = hex("#c98f86"), decay = hex("#4d4f86"), glare = 0.32, tint = hex("#fff4ea"), contrast = 0.12, bloom = 0.55, rays = 0.07 }
-local DARK: Mood = { clock = 19.4, ambient = hex("#343650"), outdoor = hex("#4b5280"), bright = 1.3, exposure = 0.45, haze = 1.1, density = 0.31, air = hex("#4a5687"), decay = hex("#1c2147"), glare = 0, tint = hex("#eef2ff"), contrast = 0.15, bloom = 0.8, rays = 0 }
+local EVE: Mood = { clock = 17.72, ambient = hex("#675f73"), outdoor = hex("#9a92b8"), bright = 2.4, exposure = 0.45, haze = 1.7, density = 0.3, air = hex("#c98f86"), decay = hex("#4d4f86"), glare = 0.32, tint = hex("#fff4ea"), contrast = 0.12, bloom = 0.55, rays = 0.07 }
+local DARK: Mood = { clock = 19.4, ambient = hex("#464a6b"), outdoor = hex("#6670a3"), bright = 1.6, exposure = 0.6, haze = 1.1, density = 0.31, air = hex("#4a5687"), decay = hex("#1c2147"), glare = 0, tint = hex("#eef2ff"), contrast = 0.15, bloom = 0.8, rays = 0 }
 
 local air: Atmosphere, bloom: BloomEffect, tint: ColorCorrectionEffect, rays: SunRaysEffect
 local function make(class: string, name: string, parent: Instance): any

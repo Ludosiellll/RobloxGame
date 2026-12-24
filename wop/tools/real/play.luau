@@ -9,7 +9,7 @@ task.spawn(function() local ok, e = pcall(require, RS.Client.Main) if not ok the
 local State = require(RS.Client.State) :: any
 local function wait(what, s, f) local till = os.clock() + s while os.clock() < till do if f() then return true end task.wait(0.1) end say("НЕ ДОЖДАЛСЯ:", what, "экран", State.screen) return false end
 local function perf(name) say(name, "| экран", State.screen, "| кадр средний", string.format("%.2f мс, худший %.1f мс", Real.spent / math.max(1, Real.frames) * 1000, Real.slow * 1000), "| кадров", Real.frames, "| экземпляров", #me.PlayerGui:GetDescendants(), #workspace:GetDescendants()) Real.slow, Real.frames, Real.spent = 0, 0, 0 end
-wait("письмо Me", 20, function() return State.me end)
+if not wait("письмо Me", 20, function() return State.me end) then return "нет письма" end
 wait("выбор ИИ", 10, function() return State.screen == "pick" end) task.wait(3) perf("выбор")
 State.go("pick", "claw") wait("ИИ выбрана", 10, function() return State.me and State.me.ai end)
 local beats, went = 0, 0
@@ -25,7 +25,7 @@ local function fight(n)
 	State.go("word", words[n])
 	wait("бой начался", 25, function() return State.screen == "fight" end)
 	local was = went
-	if not wait("бой закончился", 150, function() if State.screen == "write" and went > was then task.wait(0.4) State.go("word", words[n % 4 + 1]) was = went end return State.screen == "base" end) then State.go("skip") end
+	if not wait("бой закончился", 100, function() if State.screen == "write" and went > was then task.wait(0.4) State.go("word", words[n % 4 + 1]) was = went end return State.screen == "base" end) then State.go("skip") end
 	say("тактов", beats, "развязок", went, "боёв", State.me.fights, "побед", State.me.wins, "токенов", State.me.tokens) perf("бой")
 end
 fight(1)
