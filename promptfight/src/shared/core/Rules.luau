@@ -78,7 +78,7 @@ function Rules.elementOf(s: string): string?
 end
 
 local function hex(c: any): boolean
-	return type(c) == "string" and c:match("^#%x%x%x%x%x%x$") ~= nil
+	return type(c) == "string" and (c :: string):match("^#%x%x%x%x%x%x$") ~= nil
 end
 
 function Rules.normalize(raw: any, size: number, name: string?): Fighter

@@ -734,7 +734,10 @@ end
 IM.GetMouseDelta = function()
 	return v2(0, 0)
 end
-IM.GetFocusedTextBox = none
+IM.GetFocusedTextBox = function(d: any)
+	local box = d.world.focused
+	return if box and box.live ~= false then box.proxy else nil
+end
 IM.GetStringForKeyCode = function(_: any, key: any)
 	return if #key.Name == 1 then key.Name else ""
 end
@@ -1009,6 +1012,71 @@ TeM.GetFamilyInfoAsync = function(d: any, id: any)
 	end
 	return { Name = tostring(id), Faces = faces }
 end
+-- Фильтр: слово «badword» заменяется решётками, остальное проходит. options.filterFails — служба не отвечает.
+TeM.FilterStringAsync = function(d: any, text: any, _from: any, _context: any)
+	serverOnly(d, "TextService:FilterStringAsync")
+	wait(d.world, 0.15)
+	if d.world.engine.options.filterFails then
+		error("Filter service is unavailable", 0)
+	end
+	local r = Instances.make(d.world, "TextFilterResult")
+	r.text = text:gsub("badword", "#######")
+	return r.proxy
+end
+local FiM = Instances.class("TextFilterResult")
+for _, name in { "GetNonChatStringForBroadcastAsync", "GetNonChatStringForUserAsync", "GetChatForUserAsync" } do
+	FiM[name] = function(d: any)
+		wait(d.world, 0.05)
+		return d.text
+	end
+end
+-- options.generator(prompt) → ответ; без неё служба падает, как при исчерпанном лимите.
+Instances.class("TextGenerator").GenerateTextAsync = function(d: any, request: any)
+	serverOnly(d, "TextGenerator:GenerateTextAsync")
+	wait(d.world, 0.6)
+	local fn = d.world.engine.options.generator
+	if not fn then
+		error("HTTP 429 (Too Many Requests)", 0)
+	end
+	return { GeneratedText = fn(request.UserPrompt), ContextToken = "", Model = "mock" }
+end
+
+-- Покупки: options.owns = { [id] = true }; окна покупки складываются в engine.prompts.
+local MaM = Instances.class("MarketplaceService")
+MaM.UserOwnsGamePassAsync = function(d: any, _user: any, id: any)
+	wait(d.world, 0.1)
+	return (d.world.engine.options.owns or {})[id] == true
+end
+MaM.GetUserSubscriptionStatusAsync = function(d: any, _player: any, id: any)
+	serverOnly(d, "MarketplaceService:GetUserSubscriptionStatusAsync")
+	wait(d.world, 0.1)
+	return { IsSubscribed = (d.world.engine.options.owns or {})[id] == true, IsRenewing = true }
+end
+for _, name in { "PromptGamePassPurchase", "PromptSubscriptionPurchase", "PromptProductPurchase" } do
+	MaM[name] = function(d: any, player: any, id: any)
+		local e = d.world.engine
+		e.prompts = e.prompts or {}
+		table.insert(e.prompts, { kind = name, player = player._, id = id })
+	end
+end
+
+-- Поле ввода: фокус один на экран.
+local BoM = Instances.class("TextBox")
+BoM.CaptureFocus = function(d: any)
+	clientOnly(d, "TextBox:CaptureFocus")
+	d.world.focused = d
+	emit(d, "Focused")
+end
+BoM.ReleaseFocus = function(d: any, submitted: any)
+	if d.world.focused == d then
+		d.world.focused = nil
+		emit(d, "FocusLost", submitted == true)
+	end
+end
+BoM.IsFocused = function(d: any)
+	return d.world.focused == d
+end
+
 local LoM, LoG = Instances.class("LocalizationService")
 LoG.RobloxLocaleId = function(d: any)
 	return if d.world.isServer then "en-us" else d.world.client.locale

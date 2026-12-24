@@ -351,6 +351,22 @@ function Client.lift(self: any, finger: any)
 	Scheduler.drain(self.world)
 end
 
+-- Напечатать в поле и, если просят, нажать Enter.
+function Client.type(self: any, box: any, text: string, enter: boolean?)
+	box.proxy:CaptureFocus()
+	Instances.write(box, "Text", text)
+	Scheduler.drain(self.world)
+	if enter then
+		box.proxy:ReleaseFocus(true)
+		Scheduler.drain(self.world)
+	end
+end
+-- Клавиша E у подсказки.
+function Client.trigger(self: any, prompt: any)
+	Instances.emit(prompt, "Triggered", self.world:service("Players").proxy.LocalPlayer)
+	Scheduler.drain(self.world)
+end
+
 function Client.walk(self: any, direction: any)
 	self.device.walk = direction
 end
@@ -386,7 +402,10 @@ end
 
 -- Элементы экрана по классу или имени; только видимые.
 function Client.find(self: any, test: (any) -> boolean): { any }
-		local out = {}
+	local out = {}
+	if not self.world.playerGui then -- клиент ещё грузится
+		return out
+	end
 	Instances.eachBelow(self.world.playerGui, function(d: any)
 		if d.desc.isa.GuiObject and test(d) and Gui.shown(d) then
 			table.insert(out, d)

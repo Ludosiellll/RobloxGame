@@ -160,7 +160,7 @@ local CHECKS: { (p: string) -> boolean } = {
 		if #x.items > 0 or x.main and x.main.fly then
 			return false
 		end
-		for _, k in if x.main then x.main.kit else {} do
+		for _, k in if x.main then (x.main :: any).kit else {} do
 			if ARMS[k] then
 				return false
 			end

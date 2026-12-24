@@ -71,7 +71,7 @@ function Text.clean(s: any, n: number): string
 	if type(s) ~= "string" or #s > n * 8 or not utf8.len(s) then
 		return ""
 	end
-	return Text.cut(Text.trim((s:gsub("%c", " "):gsub("%s+", " "))), n)
+	return Text.cut(Text.trim(((s :: string):gsub("%c", " "):gsub("%s+", " "))), n)
 end
 
 function Text.latin(w: string): boolean
