@@ -15,7 +15,15 @@ Text.set = set
 local FREE = set("с со в во на и из к от для без а но у о за под над the a an of and with in on to")
 Text.FREE = FREE
 
--- строчные буквы, «ё» как «е»; всё, что не буква и не цифра, разделяет слова
+-- буквы соседних языков ведут на свои: «é» → «e», «і» → «и»
+local LIKE: { [number]: number } = { [0x401] = 0x435, [0x451] = 0x435, [0x404] = 0x435, [0x454] = 0x435, [0x406] = 0x438, [0x456] = 0x438, [0x407] = 0x438, [0x457] = 0x438, [0x40E] = 0x443, [0x45E] = 0x443 }
+for from, list in { [97] = "àáâãäåÀÁÂÃÄÅ", [99] = "çÇ", [101] = "èéêëÈÉÊË", [105] = "ìíîïÌÍÎÏ", [110] = "ñÑ", [111] = "òóôõöøÒÓÔÕÖØ", [117] = "ùúûüÙÚÛÜ", [121] = "ýÿÝ" } do
+	for _, c in utf8.codes(list) do
+		LIKE[c] = from
+	end
+end
+
+-- строчные буквы, «ё» как «е»; значок-картинка — отдельное слово; остальное разделяет слова
 function Text.tokens(s: string): { string }
 	local out, word = {}, {}
 	if not utf8.len(s) then
@@ -24,14 +32,19 @@ function Text.tokens(s: string): { string }
 	for _, c in utf8.codes(s) do
 		if c >= 0x410 and c <= 0x42F or c >= 65 and c <= 90 then
 			c += 32
-		elseif c == 0x401 or c == 0x451 then
-			c = 0x435
+		else
+			c = LIKE[c] or c
 		end
 		if c >= 0x430 and c <= 0x44F or c >= 97 and c <= 122 or c >= 48 and c <= 57 then
 			table.insert(word, utf8.char(c))
-		elseif #word > 0 then
-			table.insert(out, table.concat(word))
-			table.clear(word)
+		elseif c ~= 0xFE0F and c ~= 0x200D and (c < 0x1F3FB or c > 0x1F3FF) then
+			if #word > 0 then
+				table.insert(out, table.concat(word))
+				table.clear(word)
+			end
+			if c >= 0x2600 and c < 0x2800 or c >= 0x1F300 then
+				table.insert(out, utf8.char(c))
+			end
 		end
 	end
 	if #word > 0 then

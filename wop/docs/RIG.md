@@ -91,7 +91,7 @@ Anim.strike(kind): string                    -- melee shot beam slam swarm shiel
 ## Materials
 
 ```lua
-Materials.get(слово): Look?   -- { key, mat: Enum.Material, refl, trans, color: string?, el: string? }
+Materials.get(слово): Look?   -- { key, mat: имя Enum.Material, refl, trans, color: string?, el: string? }
 Materials.keys: { string }    -- железо → iron, шоколадный → chocolate
 ```
 

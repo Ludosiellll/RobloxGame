@@ -1,0 +1,481 @@
+--!strict
+-- Играет расписание стычки: шаги из Moves превращает в клипы, рывки, снаряды, остановку кадра, осколки и цифры.
+local Actor = require("./Actor")
+local Duel = require("./Duel")
+local Fx = require("../Fx")
+local Moves = require("./Moves")
+local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
+local Puppet = require("../Puppet") :: any
+local State = require("../State")
+local Strikes = require("./Strikes")
+local Stuff = require("./Stuff")
+local Things = require("./Things")
+local Types = require("@game/ReplicatedStorage/Shared/Types")
+
+type D = Duel.Duel
+type Event = Types.Event
+local Play = {}
+Play.legend = function(_d: D, _who: number, _v: any, _dur: number) end -- ставит Fight/Legend
+Play.ko = function(_d: D, _who: number, _dir: Vector3) end -- ставит Fight/Ending
+local V, WHITE = Vector3.new, Color3.new(1, 1, 1)
+local DUST = Color3.fromHex("#efe6d6")
+local tr = State.tr
+
+local function kindOf(d: D, i: number, order: string?): string
+	local m = d.F.who[i].f.moves
+	return if order and m[order] then m[order].kind else "melee"
+end
+local function elOf(d: D, i: number, order: string?): string
+	local m = d.F.who[i].f.moves
+	return if order and m[order] and m[order].el ~= "normal" then m[order].el else d.F.who[i].el
+end
+
+----------------------------------------------------------------------- удар дошёл
+local WAY = { fire = "fire", water = "water", ice = "ice", electric = "electric", nature = "nature", metal = "hit_metal", dark = "dark", light = "light", poison = "poison", wind = "wind" }
+-- power: 0.3 тычок … 1.5 приём, 2 легенда
+function Play.land(d: D, on: number, dir: Vector3, power: number, el: string, k: number?)
+	local a = d.A[on]
+	local p = Duel.body(d, on, k or 0.58) - dir * a.r * 0.6 * d.u
+	if d.near then
+		Fx.hit(a.f, p, dir, power, el, d.u)
+		Puppet.flash(a.P)
+		Puppet.shake(a.P, 0.4 + power * 0.6)
+		Puppet.squash(a.P, 0.2 + power * 0.35)
+		Duel.freeze(d, if power < 0.45 then 0.03 else math.clamp(0.045 + power * 0.045, 0.06, 0.12))
+		Duel.punch(d, dir, power)
+		local stuff = Stuff.of(a.f)
+		Duel.sound(d, stuff.sound, 1.08 - power * 0.12, 0.5 + power * 0.4)
+		if power > 0.7 then
+			Duel.sound(d, "heavy", nil, 0.55 + power * 0.2)
+		end
+		if el ~= "normal" and power > 0.5 then
+			Duel.sound(d, WAY[el] or el, nil, 0.7)
+		end
+	else
+		Fx.star(p, Fx.color(el), d.u * power)
+	end
+end
+
+local function reason(d: D, by: number): string?
+	for _, w in d.F.why do
+		if w.who == by then
+			return tr(w.text)
+		end
+	end
+	return nil
+end
+
+-- урон из события: цифра, полоса, причина
+function Play.hurt(d: D, e: Event, from: number?)
+	local v = e.v
+	Duel.show(d, e)
+	local head = Duel.body(d, e.who, 1.02)
+	if v.d >= 0.5 then
+		local mine = d.mine == e.who
+		Fx.float(head, "−" .. math.floor(v.d + 0.5), if v.big or v.legend then "big" else "num", if mine then Color3.fromHex("#ff8a78") else Color3.fromHex("#fff6e6"))
+	end
+	if v.lava then
+		Fx.float(head, tr("Лава"), "note", Fx.color("fire"))
+	elseif v.big and from and d.t - d.lastWhy > 9 then -- причина не чаще раза в несколько стычек, иначе её перестают читать
+		local why = reason(d, from)
+		if why then
+			d.lastWhy = d.t
+			Fx.float(head, why, "note", Fx.color(d.F.who[from].el))
+		end
+	end
+end
+
+local function release(d: D, by: number, dir: Vector3, power: number)
+	for _, e in d.pending[by] do
+		Play.hurt(d, e, by)
+		if e.v.hp <= 0 then
+			d.last = true
+		end
+	end
+	table.clear(d.pending[by])
+end
+
+------------------------------------------------------------------------- шаги
+local function dirOf(d: D, from: number, to: number): Vector3
+	local a, b = d.A[from], d.A[to]
+	local x = d.cf:VectorToWorldSpace(V(b.x - a.x, 0, (b.z - a.z) * 0.7))
+	return if x.Magnitude > 0.05 then x.Unit else d.cf:VectorToWorldSpace(V(-b.side * -1, 0, 0))
+end
+local function hand(d: D, i: number): Vector3
+	local a = d.A[i]
+	local f = a.f
+	return Actor.at(a, if f.plan == "biped" or f.plan == "thing" then "hand" else "face").Position
+end
+local function chest(d: D, i: number): () -> Vector3
+	return function()
+		return Duel.body(d, i, 0.55)
+	end
+end
+
+-- s: шаг из Moves, more: приказы, сила и легенда сторон
+local RUN: { [string]: (d: D, s: any, more: any) -> () } = {}
+RUN.go = function(d: D, s: any)
+	local a = d.A[s.who]
+	Actor.go(a, s.x, s.z, s.dur, s.up, s.turns)
+	if d.near then
+		if (s.up or 0) > 0.8 then
+			Duel.sound(d, "slide", 1.2, 0.35)
+		elseif s.dur < 0.45 then
+			Duel.sound(d, "swing", 0.8, 0.3)
+		end
+		Fx.puff(Duel.point(d, a.x, 0.15, a.z), 3, DUST, d.u, 0.7, 0.8)
+	end
+end
+RUN.clip = function(d: D, s: any, more: any)
+	-- сюда попадаем заранее: more.after — сколько до удара
+	Duel.clip(d, s.who, s.clip, more.after, { hold = s.hold, cut = s.clip ~= "guard" and s.clip ~= "stun" and s.clip ~= "taunt" and s.clip ~= "dodge" })
+	if s.clip == "bite" then
+		Duel.sound(d, "roar", 1.1, 0.5)
+	end
+end
+RUN.hit = function(d: D, s: any, more: any)
+	local on = s.on
+	local dir = dirOf(d, s.who, on)
+	local power = s.power * more.power[s.who]
+	local order = more.orders[s.who]
+	Play.land(d, on, dir, power, elOf(d, s.who, order))
+	if more.legend[s.who] and d.near then
+		Fx.element(elOf(d, s.who, order), Duel.body(d, on, 0.5), dir, 2.4, d.u)
+		Fx.ring(Duel.point(d, d.A[on].x, 0.1, d.A[on].z), Fx.color(d.F.who[s.who].el), 4 * d.u, 0.5)
+		Duel.sound(d, "boom", nil, 0.9)
+	end
+	local a = d.A[on]
+	if not a.still then
+		Duel.clip(d, on, if power > 0.75 then "hurt_big" else "hurt", 0)
+	end
+	Puppet.mood(a.P, "hurt")
+	release(d, s.who, dir, power)
+	if d.last and d.hud[on].hp <= 0 then
+		Play.ko(d, on, dir)
+	end
+end
+RUN.fall = function(d: D, s: any)
+	local a = d.A[s.who]
+	Duel.cue(d, s.dur, function()
+		if a.gone then
+			return
+		end
+		if d.near then
+			local p = Duel.point(d, a.x, 0.12, a.z)
+			Fx.puff(p, 7, DUST, d.u, 1, 1.2)
+			Duel.punch(d, V(0, -0.5, 0), 0.35)
+			Duel.sound(d, "thud", nil, 0.7)
+		end
+		if d.hud[s.who].hp <= 0 then
+			return
+		end
+		a.down = true
+		Actor.play(a, "knockdown", { fade = 0.05, speed = 1.6, hold = true })
+		Puppet.mood(a.P, "dizzy")
+		Duel.cue(d, 0.42, function()
+			a.down = false
+			a.busy = 0.35
+			Actor.play(a, "getup", { fade = 0.08, speed = 1.4 })
+			Puppet.mood(a.P, "angry")
+		end)
+	end)
+end
+RUN.back = function(d: D, s: any)
+	d.A[s.who].turned = { z = 0, till = s.dur, back = false }
+end
+RUN.turn = function(d: D, s: any)
+	d.A[s.who].turned = { z = s.z, till = s.dur, back = false }
+end
+RUN.spin = function(d: D, s: any)
+	d.A[s.who].spin = { t = 0, dur = s.dur, turns = s.turns or 1 }
+	Fx.float(Duel.body(d, s.who, 1.1), "★", "good", Color3.fromHex("#ffd23c"))
+end
+RUN.slam = function(d: D, s: any)
+	local a = d.A[s.who]
+	Actor.go(a, a.x, a.z, s.dur, 0, 0, true)
+	Duel.cue(d, s.dur, function()
+		if d.near then
+			local p = Duel.point(d, a.x, 0.08, a.z)
+			Fx.ring(p, DUST, 2.4 * d.u, 0.3)
+			Fx.puff(p, 9, DUST, d.u, 1.1, 1.6)
+			Duel.sound(d, "thud", 0.8, 1)
+			Duel.punch(d, V(0, -1, 0), 0.8)
+			Puppet.squash(a.P, 0.9)
+		end
+	end)
+end
+RUN.lift = function(d: D, s: any)
+	Actor.go(d.A[s.who], s.x, 0, s.dur, s.arc or 0.4, 0, true, s.up)
+	d.A[s.who].busy = s.dur + 0.05
+end
+RUN.drop = function(d: D, s: any)
+	Actor.go(d.A[s.who], s.x, 0, s.dur, 0, 0, true)
+end
+RUN.bounce = function(d: D, s: any)
+	Actor.go(d.A[s.who], s.x, 0, s.dur, s.up, s.turns)
+end
+RUN.squash = function(d: D, s: any)
+	Puppet.squash(d.A[s.who].P, 1.3)
+	d.A[s.who].busy = 0.8
+	Duel.sound(d, "boot", nil, 0.7)
+end
+RUN.block = function(d: D, s: any)
+	local a = d.A[s.who]
+	local p = Actor.at(a, "hand2").Position:Lerp(Duel.body(d, s.who, 0.6), 0.4)
+	local dir = -dirOf(d, s.who, 3 - s.who)
+	Duel.sound(d, "block", nil, 0.9)
+	Duel.freeze(d, 0.05)
+	Duel.punch(d, dir, 0.4)
+	Puppet.squash(a.P, 0.35)
+	if d.near then
+		Fx.star(p, WHITE, d.u * 0.9 * (s.power or 1), 7)
+		Fx.throw(Stuff.spark, p, -dir, 7, WHITE, d.u)
+		Fx.puff(Duel.point(d, a.x, 0.1, a.z), 4, DUST, d.u, 0.8)
+	end
+	Actor.go(a, a.x - (if d.A[3 - s.who].x > a.x then 1 else -1) * 0.35, a.z, 0.1)
+	if (s.power or 1) >= 0.8 then
+		Duel.show(d, { t = 0, k = "block", who = s.who, v = {} })
+	end
+end
+RUN.clash = function(d: D, s: any)
+	local p = Duel.point(d, s.x, 1.9, 0)
+	local power = s.power
+	Duel.freeze(d, 0.11)
+	Duel.punch(d, V(0, 0.4, 0), power)
+	Duel.sound(d, "crash", nil, 0.9)
+	Duel.sound(d, "heavy", 0.9, 0.8)
+	if d.near then
+		for i = 1, 2 do
+			Fx.star(p, Fx.color(d.F.who[i].el), d.u * (1.3 + i * 0.5) * power, 11)
+			Fx.element(d.F.who[i].el, p, dirOf(d, i, 3 - i) + V(0, 0.4, 0), power, d.u)
+		end
+		Fx.ring(Duel.point(d, s.x, 0.1, 0), WHITE, 3.6 * d.u, 0.4)
+	end
+end
+RUN.bump = function(d: D, s: any)
+	Duel.sound(d, "hit_rubber", 0.8, 0.8)
+	Duel.freeze(d, 0.05)
+	for _, a in d.A do
+		Puppet.squash(a.P, 0.7)
+	end
+	Fx.star(Duel.point(d, s.x, 1.6, 0), WHITE, d.u * 0.8, 6)
+end
+RUN.shot = function(d: D, s: any, more: any)
+	local kind, by = s.kind, s.who
+	local el = elOf(d, by, more.orders[by])
+	local to = if s.on == 0 or not s.on then function()
+		return Duel.point(d, s.x or 0, 1.6, s.z or 0)
+	end else chest(d, s.on)
+	if kind == "cast" or kind == "heal" then
+		Strikes.wave(el, Duel.body(d, by, 0), to, s.dur, d.u, d.floor)
+		Duel.sound(d, el, 0.9, 0.7)
+	else
+		Strikes.shot(kind, el, hand(d, by), to, s.dur, d.u, { up = s.up, miss = s.k == "stray" and s.on ~= 0, seed = d.m.seed + by })
+		Duel.sound(d, if kind == "throw" then "swing" else "shot", 1.1, 0.6)
+		Fx.light(hand(d, by), Fx.color(el), 1.4, 6 * d.u, 0.12)
+	end
+end
+RUN.stray = RUN.shot
+RUN["return"] = function(d: D, s: any, more: any)
+	local foe = s.on
+	local kind = if s.kind == "cast" or s.kind == "beam" then "shot" else s.kind
+	local el = elOf(d, foe, more.orders[foe])
+	if kind == "swarm" then
+		Strikes.swarm(el, Duel.body(d, s.who, 0.6), chest(d, foe), s.dur, d.u)
+	else
+		Strikes.shot(kind, el, Duel.body(d, s.who, 0.6), chest(d, foe), s.dur, d.u, { seed = d.m.seed + foe })
+	end
+	Duel.sound(d, "swing", 1.4, 0.7)
+end
+RUN.beam = function(d: D, s: any, more: any)
+	local by = s.who
+	local el = elOf(d, by, more.orders[by])
+	local to = if not s.on or s.on == 0 then function()
+		return Duel.point(d, s.x or 0, 1.6, 0)
+	end else chest(d, s.on)
+	Strikes.beam(el, function()
+		return hand(d, by)
+	end, to, s.dur, d.u)
+	Duel.sound(d, "laser", nil, 0.7)
+end
+RUN.swarm = function(d: D, s: any, more: any)
+	Strikes.swarm(elOf(d, s.who, more.orders[s.who]), Duel.body(d, s.who, 0.9), chest(d, s.on), s.dur, d.u)
+	Duel.sound(d, "wind", 1.5, 0.5)
+end
+RUN.pass = function(d: D, s: any) -- прошёл насквозь
+	Puppet.flash(d.A[s.who].P, Color3.fromHex("#bfe9ff"))
+	Duel.sound(d, "glitch", 1.3, 0.6)
+end
+RUN.say = function(d: D, s: any)
+	Fx.say(d.A[s.who], Duel.body(d, s.who, 1.05), s.text, 1)
+end
+RUN.load = function(d: D)
+	Duel.show(d, { t = 0, k = "load", who = 0, v = {} })
+end
+RUN.name = function(d: D, s: any)
+	d.fx.name = s.text
+end
+
+---------------------------------------------------------------------- развязка целиком
+-- ждать до начала — after секунд показа
+function Play.clash(d: D, events: { Event }, after: number)
+	local more: any = { orders = { "hit", "hit" }, power = { 1, 1 }, legend = { false, false } }
+	local win, why, start = 0, nil :: string?, 0
+	d.pending = { {}, {} }
+	d.last = false
+	local rest: { Event } = {}
+	for _, e in events do
+		local v = e.v
+		if e.k == "strike" then
+			more.orders[e.who], start = v.order, e.t
+			more.power[e.who] = (if v.power >= 1.2 then 1.12 elseif v.power < 0.8 then 0.8 else 1) * (if v.legend then 1.6 else 1)
+			more.legend[e.who] = v.legend == true
+			table.insert(rest, e)
+		elseif e.k == "miss" and v.why == "ghosting" then
+			win, why = e.who, "ghosting"
+			table.insert(rest, e)
+		elseif e.k == "draw" and v.mute then
+			why = "mute"
+			table.insert(rest, e)
+		elseif e.k == "hurt" and v.order and not v.own then
+			table.insert(d.pending[3 - e.who], e)
+			if v.big then
+				win = 3 - e.who
+			end
+		elseif e.k == "hurt" and v.legend then
+			table.insert(rest, e)
+		elseif e.k ~= "block" and e.k ~= "ko" and e.k ~= "win" then
+			table.insert(rest, e)
+		end
+	end
+	if win == 0 and more.orders[1] ~= more.orders[2] and why == nil then -- победный приказ без урона (вылечил, пьеса): всё равно показываем
+		win = if Numbers.beats[more.orders[1]] == more.orders[2] then 1 else 2
+	end
+	local bodies: { Moves.Body } = {}
+	for i, a in d.A do
+		local kind = kindOf(d, i, more.orders[i])
+		if more.orders[i] == "guard" or more.orders[i] == "dodge" then -- ответный удар ближним или своим дальним
+			kind = if kind == "shield" or kind == "counter" then "melee" else kind
+		end
+		bodies[i] = { x = a.side * (2.4 + a.r * 0.4), z = 0, r = a.r, h = a.h, kind = kind, far = Moves.FAR[kind] == true, still = a.still }
+	end
+	d.pick += 1 + d.m.seed % 3
+	local plan = Moves.plan(win, more.orders, bodies, d.pick, why)
+	Duel.cue(d, after, function()
+		for _, a in d.A do
+			a.busy = math.max(a.busy, start + plan.done + 0.1)
+		end
+		d.busy = d.t + start + plan.done + 0.2
+		d.phase = "act"
+	end)
+	for _, s in plan.steps do
+		if s.k == "clip" then
+			local lead = math.min(0.5, s.t)
+			Duel.cue(d, after + start + s.t - lead, function()
+				RUN.clip(d, s, { after = lead })
+			end)
+		else
+			local run = RUN[s.k]
+			Duel.cue(d, after + start + s.t, function()
+				run(d, s, more)
+			end)
+		end
+	end
+	for _, e in rest do
+		-- шкала и лечение — после удара; всё остальное — по времени ядра
+		local at = if e.k == "meter" and e.t > start + 0.5 then start + plan.hit + 0.35 else e.t
+		Duel.cue(d, after + at, function()
+			Play.one(d, e, more)
+		end)
+	end
+	Duel.cue(d, after + start + plan.done + 0.05, function() -- на случай, если постановка не добила
+		for by = 1, 2 do
+			if #d.pending[by] > 0 then
+				release(d, by, V(0, 0, 0), 1)
+				if d.hud[3 - by].hp <= 0 then
+					Play.ko(d, 3 - by, dirOf(d, by, 3 - by))
+				end
+			end
+		end
+	end)
+end
+
+-- событие вне постановки
+function Play.one(d: D, e: Event, more: any?)
+	local v = e.v
+	if e.k == "hurt" then
+		local dir = dirOf(d, 3 - e.who, e.who)
+		if v.own or v.lava then
+			Play.land(d, e.who, V(0, 1, 0), 0.4, v.el, 0.15)
+		else
+			Play.land(d, e.who, dir, if v.legend then 1.5 elseif v.big then 1.3 else 0.35, v.el)
+			if not d.A[e.who].still and not d.A[e.who].path then
+				Duel.clip(d, e.who, "hurt", 0)
+			end
+		end
+		Play.hurt(d, e, 3 - e.who)
+		if d.hud[e.who].hp <= 0 then
+			Play.ko(d, e.who, dir)
+		end
+		return
+	elseif e.k == "heal" then
+		Fx.float(Duel.body(d, e.who, 1.02), "+" .. math.floor(v.d + 0.5), "good", Color3.fromHex("#8fe06a"))
+		Fx.throw(Fx.chip("box", Enum.Material.Neon, V(0.1, 0.34, 0.1), { grav = -7, up = 5, speed = 2, drag = 1, spin = 0 }), Duel.body(d, e.who, 0.3), V(0, 1, 0), 8, Color3.fromHex("#8fe06a"), d.u)
+		Duel.sound(d, "chime", 1.2, 0.5)
+	elseif e.k == "legend" then
+		local dur = 1.2
+		for _, x in d.F.ev do
+			if x.k == "meter" and x.who == e.who and x.v.v == 0 and x.t > e.t then
+				dur = x.t - e.t
+				break
+			end
+		end
+		Play.legend(d, e.who, v, dur)
+	elseif e.k == "strike" then
+		if v.star and d.near and d.mine == e.who then
+			Fx.float(Duel.body(d, e.who, 1.3), "★", "num", Color3.fromHex("#ffd23c"))
+		end
+	elseif e.k == "status" and d.near then
+		if v.key == "shield" and v.on then
+			Fx.star(Duel.body(d, e.who, 0.5), Color3.fromHex("#8fd0ff"), 2 * d.u, 8)
+			Duel.sound(d, "block", 1.3, 0.5)
+		end
+	end
+	Duel.show(d, e)
+end
+
+-- обычные удары на сближении
+function Play.jabs(d: D, events: { Event }, after: number)
+	d.home = 1.05 + (d.A[1].r + d.A[2].r) * 0.35
+	for _, e in events do
+		Duel.cue(d, after + e.t, function()
+			if d.last then
+				return
+			end
+			if e.k == "hurt" and e.v.jab then
+				local by = 3 - e.who
+				if not e.v.clone then
+					Duel.sound(d, "hit_skin", 1.3, 0.3)
+				end
+				Play.land(d, e.who, dirOf(d, by, e.who), 0.32, "normal")
+				Duel.clip(d, e.who, "hurt", 0, { fade = 0.04 })
+				Play.hurt(d, e)
+			elseif e.k ~= "move" then
+				Play.one(d, e)
+			end
+		end)
+		if e.k == "move" then
+			Duel.cue(d, after + math.max(0, e.t - 0.1), function()
+				Duel.clip(d, e.who, "jab", 0.25, { cut = true })
+				Duel.sound(d, "swing", 1.2, 0.35)
+			end)
+		end
+	end
+	Duel.cue(d, after + 0.98, function()
+		d.home = 2.6
+	end)
+end
+
+Play.things = Things
+Play.dir, Play.hand, Play.el = dirOf, hand, elOf
+return Play

@@ -1,0 +1,302 @@
+--!strict
+-- Поиск слова в словаре: точно, по началу, по списку других имён, с опечаткой и слитно. Что слово значит в промпте, решает Lexicon.
+local Aliases = require("../data/Aliases")
+local Nouns = require("../data/Nouns")
+local Text = require("./Text")
+local Traits = require("../data/Traits")
+
+export type Found = { noun: any?, trait: any?, item: any?, nv: number, tv: number, iv: number, more: { string }? } -- v: насколько слово похоже; more — что ещё значит это имя
+type Entry = { w: string, n: number, latin: boolean, slot: string, e: any, more: { string }? }
+local Words = {}
+
+local latin, len = Text.latin, Text.len
+local dict: { [string]: { Entry } } = {} -- слово или начало слова
+local pairsOf: { [string]: { Entry } } = {} -- «ice-cream»
+local heads: { [string]: boolean } = {}
+local near: { [string]: { Entry } } = {} -- первая буква и длина: для опечаток
+local byId: { [string]: any } = {}
+local END: { [string]: boolean } = {}
+Words.byId = byId
+
+local function first(w: string): string
+	return Text.cut(w, 1)
+end
+local function add(w: string, slot: string, e: any, more: { string }?)
+	local isLatin = latin((w:gsub("%-", "")))
+	local x: Entry = { w = w, n = len(w), latin = isLatin, slot = slot, e = e, more = more }
+	local into = if w:find("-", 1, true) then pairsOf else dict
+	into[w] = into[w] or {}
+	table.insert(into[w], x)
+	if into == pairsOf then
+		heads[(w:match("^[^-]+")) :: string] = true
+	elseif x.n >= 4 then
+		local key = first(w) .. x.n
+		near[key] = near[key] or {}
+		table.insert(near[key], x)
+	end
+end
+
+for _, e in Traits.ends do
+	END[e] = true
+end
+for _, e in Nouns do
+	byId[e.id] = e
+	add(e.id:gsub("ё", "е"), "noun", e)
+	for _, s in e.stems do
+		add(s, "noun", e)
+	end
+end
+for _, t in Traits.all do
+	for _, s in t.stems do
+		if s ~= "" then
+			add(s, if t.slot == "item" then "item" else "trait", t)
+		end
+	end
+end
+
+-- окончания, которые можно снять: «драконами» → «дракон», «cats» → «cat»
+local function forms(w: string): { string }
+	local out = { w }
+	if latin(w) then
+		for k = 1, 3 do
+			local s = w:sub(1, -k - 1)
+			if #s >= (if k == 1 and w:sub(-1) == "s" then 2 else 3) and END[w:sub(-k)] then
+				table.insert(out, s)
+			end
+		end
+	else
+		local n = len(w)
+		for k = 1, math.min(5, n - 2) do
+			local at = utf8.offset(w, n - k + 1) :: number
+			if END[w:sub(at)] then
+				table.insert(out, w:sub(1, at - 1))
+			end
+		end
+	end
+	return out
+end
+Words.forms = forms
+
+local function put(f: Found, x: Entry, v: number)
+	if x.slot == "noun" then
+		if v > f.nv then
+			f.noun, f.nv, f.more = x.e, v, x.more
+		end
+	elseif x.slot == "item" then
+		if v > f.iv then
+			f.item, f.iv = x.e, v
+			if v > f.nv then
+				f.more = nil
+			end
+		end
+	elseif v > f.tv then
+		f.trait, f.tv = x.e, v
+	end
+end
+
+local function empty(): Found
+	return { nv = 0, tv = 0, iv = 0 }
+end
+local function found(f: Found): boolean
+	return f.nv > 0 or f.tv > 0 or f.iv > 0
+end
+
+function Words.look(w: string, strict: boolean?): Found?
+	local f = empty()
+	for k, s in forms(w) do
+		for _, x in dict[s] or {} do
+			put(f, x, (if k == 1 then 100 else 50) + x.n)
+		end
+	end
+	if not latin(w) and not strict then -- длинное русское начало подходит с любым концом
+		local n = len(w)
+		for k = 5, n - 1 do
+			for _, x in dict[Text.cut(w, k)] or {} do
+				put(f, x, k)
+			end
+		end
+	end
+	return if found(f) then f else nil
+end
+
+-- два или три слова подряд; вторым — сколько слов съедено
+function Words.phrase(ws: { string }, i: number): (Found?, number)
+	local headsOf = {}
+	for _, s in forms(ws[i]) do
+		if heads[s] then
+			table.insert(headsOf, s)
+		end
+	end
+	if #headsOf == 0 then
+		return nil, 1
+	end
+	for size = 4, 2, -1 do
+		if ws[i + size - 1] then
+			local mid = ""
+			for k = 1, size - 2 do
+				mid ..= ws[i + k] .. "-"
+			end
+			for _, h in headsOf do
+				for _, t in forms(ws[i + size - 1]) do
+					local list = pairsOf[h .. "-" .. mid .. t]
+					if list then
+						local f = empty()
+						for _, x in list do
+							put(f, x, 200 + x.n)
+						end
+						return f, size
+					end
+				end
+			end
+		end
+	end
+	return nil, 1
+end
+
+-- другие имена: «pikachu» → мышь, электрическая, жёлтая
+for line in Aliases.text:gmatch("[^\n]+") do
+	local to, list = line:match("^(.-): (.+)$")
+	local parts = (to :: string):split(" ")
+	local head = byId[parts[1]]
+	local slot, e = "noun", head
+	if not head then
+		local f = Words.look((parts[1]:gsub("ё", "е"))) or error(`Aliases: нет слова {parts[1]}`)
+		if f.trait and f.tv >= f.nv then
+			slot, e = "trait", f.trait
+		else
+			e = f.noun
+		end
+	end
+	table.remove(parts, 1)
+	for w in (list :: string):gmatch("%S+") do
+		add(w, slot, e, if #parts > 0 then parts else nil)
+	end
+end
+local emoji: { [string]: string } = {}
+do
+	local was: string? = nil
+	for w in Aliases.emoji:gmatch("%S+") do
+		if was then
+			emoji[was] = w
+			was = nil
+		else
+			was = w
+		end
+	end
+end
+Words.emoji = emoji
+
+local function letters(s: string): { number }
+	local out = {}
+	for _, c in utf8.codes(s) do
+		table.insert(out, c)
+	end
+	return out
+end
+-- отличаются на одну букву или на перестановку соседних
+local function close(a: { number }, b: { number }): boolean
+	local an, bn = #a, #b
+	local i, j, d = 1, 1, 0
+	while i <= an and j <= bn do
+		if a[i] == b[j] then
+			i += 1
+			j += 1
+			continue
+		end
+		d += 1
+		if d > 1 then
+			return false
+		end
+		if an > bn then
+			i += 1
+		elseif an < bn then
+			j += 1
+		elseif i < an and a[i + 1] == b[j] and a[i] == b[j + 1] then
+			i += 2
+			j += 2
+		else
+			i += 1
+			j += 1
+		end
+	end
+	return d + (an - i + 1) + (bn - j + 1) <= 1
+end
+
+function Words.typo(w: string): Found?
+	local best: Entry?, top = nil, 0
+	for _, s in forms(w) do
+		local a = letters(s)
+		if #a >= 5 or #a == 4 and s == w then
+			for n = #a - 1, #a + 1 do
+				for _, x in near[first(s) .. n] or {} do
+					-- короткое слово прощаем только за перестановку и двойную букву
+					local v = x.n + (if s == w then 0.5 else 0) + (if x.slot == "noun" then 0.2 else 0)
+					if v > top and (#a > 4 or x.n == 4 and x.latin) and close(a, letters(x.w)) then
+						if #a > 4 or table.concat(a, " "):len() > 0 and Words.shuffle(a, letters(x.w)) then
+							best, top = x, v
+						end
+					end
+				end
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	local f = empty()
+	put(f, best, 60 + best.n)
+	return f
+end
+
+function Words.shuffle(a: { number }, b: { number }): boolean
+	local x, y = table.clone(a), table.clone(b)
+	table.sort(x)
+	table.sort(y)
+	return table.concat(x, " ") == table.concat(y, " ")
+end
+
+-- «doggooo», «c4t», «firedragon», «котопёс»: другие написания того же слова или два слова слитно
+function Words.mend(w: string): { string }?
+	local s = w
+	if latin(w) and w:find("%d") and w:find("%a") then
+		s = w:gsub("%d", { ["0"] = "o", ["1"] = "i", ["3"] = "e", ["4"] = "a", ["5"] = "s", ["7"] = "t", ["8"] = "b" } :: any)
+		if Words.look(s) then
+			return { s }
+		end
+	end
+	local a = letters(s)
+	for keep = 2, 1, -1 do -- повторы букв
+		local out, run = {}, 0
+		for k, c in a do
+			run = if a[k - 1] == c then run + 1 else 1
+			if run <= keep then
+				table.insert(out, utf8.char(c))
+			end
+		end
+		local t = table.concat(out)
+		if t ~= s and Words.look(t) then
+			return { t }
+		end
+	end
+	local n = #a
+	local best, top = nil, 0
+	for k = 3, n - 3 do
+		local at = utf8.offset(s, k + 1) :: number
+		local l, r = s:sub(1, at - 1), s:sub(at)
+		local x = Words.look(l, true)
+		if x and math.max(x.nv, x.tv, x.iv) >= 100 or not latin(l) and x then
+			for _, rest in { r, if latin(r) then "" else r:gsub("^[ое]", "") } do
+				local y = if len(rest) >= 3 then Words.look(rest, true) else nil
+				if y then
+					local v = math.min(k, len(rest))
+					if v > top then
+						best, top = { l, rest }, v
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+return Words

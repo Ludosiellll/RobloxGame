@@ -128,6 +128,20 @@ class G:
         bpy.context.view_layer.update(); q=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); n=sum(len(p.vertices)-2 for p in q.polygons)
         if n>tris: d=o.modifiers.new('d','DECIMATE'); d.ratio=tris/n; bpy.context.view_layer.update(); q=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
         s.mesh(c,[v.co.copy() for v in q.vertices],[list(p.vertices) for p in q.polygons],at,rot,75); bpy.data.objects.remove(o); return s
+    def N(s,c,f,nu,nv,t=.03,at=(0,0,0),rot=(0,0,0),ang=60,wrap=False):
+        """лист с толщиной: f(u,v) → точка, u и v от 0 до 1"""
+        g=[[V(f(i/nu,j/nv)) for j in range(nv+1)] for i in range(nu if wrap else nu+1)]; n=len(g); vs=[]
+        for sg in(1,-1):
+            for i in range(n):
+                for j in range(nv+1):
+                    a=g[(i+1)%n if wrap else min(n-1,i+1)][j]-g[i-1 if wrap else max(0,i-1)][j]; b=g[i][min(nv,j+1)]-g[i][max(0,j-1)]; m=a.cross(b); m=m.normalized() if m.length>1e-9 else V((0,1,0)); vs.append(g[i][j]+m*t/2*sg)
+        q=n*(nv+1); I=lambda i,j,k:(i%n)*(nv+1)+j+k*q; fs=[]
+        for i in range(n if wrap else n-1):
+            for j in range(nv): fs+=[[I(i,j,0),I(i+1,j,0),I(i+1,j+1,0),I(i,j+1,0)],[I(i,j,1),I(i,j+1,1),I(i+1,j+1,1),I(i+1,j,1)]]
+            fs+=[[I(i,0,0),I(i,0,1),I(i+1,0,1),I(i+1,0,0)],[I(i,nv,0),I(i+1,nv,0),I(i+1,nv,1),I(i,nv,1)]]
+        if not wrap:
+            for j in range(nv): fs+=[[I(0,j,0),I(0,j+1,0),I(0,j+1,1),I(0,j,1)],[I(n-1,j,0),I(n-1,j,1),I(n-1,j+1,1),I(n-1,j+1,0)]]
+        return s.mesh(c,vs,fs,at,rot,ang)
     def copy(s,k,ms):
         """повторить грани с номера k ещё раз под матрицами ms"""
         f0,v0=k; fs=s.f[f0:]; vs=s.v[v0:]; c,sl,an=s.fc[f0:],s.fs[f0:],s.fa[f0:]
@@ -196,7 +210,7 @@ class G:
             if not m.node_tree.nodes.get('vc'): n=m.node_tree.nodes.new('ShaderNodeVertexColor'); n.name='vc'; n.layer_name='Col'; m.node_tree.links.new(n.outputs[0],m.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
             o.data.materials.clear(); o.data.materials.append(m); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
             with _quiet(): bpy.ops.export_scene.gltf(filepath=f'{p}/{j["n"]}.glb',use_selection=True,export_format='GLB',export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
-            json.dump(dict(name=j['n'],lo=j['lo'],hi=j['hi'],tris=j['tris'],meta=dict(s.meta,of=s.name,slot=j['k'])),open(f'{p}/{j["n"]}.json','w'))
+            json.dump(dict(name=j['n'],lo=j['lo'],hi=j['hi'],tris=j['tris'],meta=s.meta if j is s.out[0] else {}),open(f'{p}/{j["n"]}.json','w'))
 class _At:
     def __init__(s,g,m): s.g=g; s.m=m
     def __enter__(s): s.g.M.append(s.g.M[-1]@s.m); return s.g
@@ -204,24 +218,27 @@ class _At:
 class _quiet:
     def __enter__(s): s.d=os.dup(1); n=os.open(os.devnull,os.O_WRONLY); os.dup2(n,1); os.close(n)
     def __exit__(s,*a): os.dup2(s.d,1); os.close(s.d)
-# ---- лист для просмотра
+# ---- лист для просмотра; серые болванки — голова, кулак, торс, на которых сидит вещь
+H_=((.475,.45,.45),); GHOST=dict(top=((H_[0],(0,0,-.42)),),face=((H_[0],(0,.45,0)),),hand=(((.19,.2,.16),(0,0,0)),),hands=(((.19,.2,.16),(0,0,0)),),hand2=(((.19,.2,.16),(0,0,0)),),back=(((.55,.38,.5),(0,.0-.36,-.1)),),chest=(((.55,.38,.5),(0,.36,-.05)),),waist=(((.425,.32,.3),(0,0,0)),),body=(((.5,.5,.5),(0,0,0)),),shoulder=(((.23,.23,.23),(0,0,0)),),feet=(((.16,.3,.12),(0,-.06,.12)),),neck=(((.17,.17,.17),(0,0,.05)),((.56,.36,.4),(0,0,-.4))),tail=(((.42,.35,.3),(0,-.33,0)),),roof=(((.8,1.1,.45),(0,0,-.45)),),rear=(((.8,1.1,.45),(0,-1.1,-.2)),),front=(((.8,1.1,.45),(0,1.1,.2)),))
 def _mat(k,col):
     import kit; m,n,l,b=kit.newmat(k); c=n.new('ShaderNodeVertexColor'); c.layer_name='Col'; mx=n.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; mx.inputs[7].default_value=kit.hexc(col); l.new(c.outputs[0],mx.inputs[6]); l.new(mx.outputs[2],b.inputs['Base Color']); b.inputs['Roughness'].default_value={'m':.3,'t':.08}.get(k,.42); b.inputs['Metallic'].default_value=1 if k=='m' else 0
     if k=='g': l.new(mx.outputs[2],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=1.4
     if k=='t': b.inputs['Alpha'].default_value=.45
     return m
-def sheet(gs,path,cols=6,w=1100,h=620,spp=16,yaw=-28,faces=False,bg='#c9cdd2'):
+def sheet(gs,path,cols=6,w=1100,h=620,spp=16,yaw=-28,back=False,faces=False,bg='#6f7c8c'):
     import kit; rows=math.ceil(len(gs)/cols); cw=2.0; ch=cw*cols*h/w/rows; q=min(cw,ch)
     for i,g in enumerate(gs):
-        cx=(i%cols-(cols-1)/2)*cw; cz=((rows-1)/2-i//cols)*ch; lo,hi=g.lo,g.hi; d=hi-lo; a=math.radians(yaw); wx=abs(d[0]*math.cos(a))+abs(d[1]*math.sin(a)); k=min(cw*.9/wx,ch*.86/(d[2]+.25*(d[1]+d[0]*.4)*.6)); mid=V((lo+hi)/2)
+        cx=(i%cols-(cols-1)/2)*cw; cz=((rows-1)/2-i//cols)*ch; lo,hi=np.array(g.lo),np.array(g.hi); [(lo.__setitem__(slice(None),np.minimum(lo,np.array(c)-r)),hi.__setitem__(slice(None),np.maximum(hi,np.array(c)+r))) for r,c in GHOST.get(g.on,())]; d=hi-lo; a=math.radians(yaw+(180 if g.on=='back' else 0)); wx=abs(d[0]*math.cos(a))+abs(d[1]*math.sin(a)); k=min(cw*.9/wx,ch*.86/(d[2]+.25*(d[1]+d[0]*.4)*.6)); mid=V((lo+hi)/2)
         e=bpy.data.objects.new('e',None); bpy.context.scene.collection.objects.link(e); e.matrix_world=Matrix.Translation((cx,0,cz))@Matrix.Rotation(math.radians(14),4,'X')@Matrix.Rotation(a,4,'Z')@Matrix.Scale(k,4)@Matrix.Translation(-mid)
+        import kit as K0; gm=K0.M('#c99a7c',.6,0,0)
+        for r,at in GHOST.get(g.on,()): K0.ball(1,gm,at,e,r,n=28)
         for o,j in zip(g.objs,g.out): o.parent=e; o.data.materials.clear(); o.data.materials.append(_mat(j['k'],g.paint.get(j['k'],'#ffffff') if j['k'] in 'ABC' else '#ffffff'))
         if faces and g.meta.get('face'):
             import kit as K; f=g.meta['face']; u=g.meta['facew']/2; W=K.M('#ffffff',.15,0,0); D=K.M('#0c0c10',.15,0,0)
             for x in(-1,1): K.ball(u*.62,W,(x*u,f[1],f[2]),e,(1,.6,1.1),n=16); K.ball(u*.34,D,(x*u*.95,f[1]-u*.3,f[2]),e,(1,.5,1.1),n=12); K.ball(.09,D,tuple(V(g.meta['arm'])*1) if x>0 else (-g.meta['arm'][0],*g.meta['arm'][1:]),e,n=10); K.ball(.09,D,(x*g.meta['leg'][0],g.meta['leg'][1],0),e,n=10)
             K.tube([(-u*.7,f[1]-.01,f[2]-u*1.25),(0,f[1]-.03,f[2]-u*1.5),(u*.7,f[1]-.01,f[2]-u*1.25)],.022,D,e)
     W=cw*cols; b=kit.plane(W*3,W*3,kit.M(bg,.9,0,0),(0,2.2,0)); kit.area((-W*.4,-W*.6,W*.7),(0,0,0),W*.5,W*W*9,'#fff2e2'); kit.area((W*.6,-W*.5,W*.15),(0,0,0),W*.5,W*W*3.2,'#cfe0ff'); kit.world('#dfe6ee',.55)
-    c=kit.cam((0,-60,0),(0,0,0),50); c.data.type='ORTHO'; c.data.ortho_scale=W; kit.render(path,w,h,spp,.25,'AgX - Base Contrast',4)
+    c=kit.cam((0,-60,0),(0,0,0),50); c.data.type='ORTHO'; c.data.ortho_scale=W; kit.render(path,w,h,spp,.1,'AgX - Medium High Contrast',4)
     try:
         from PIL import Image,ImageDraw; im=Image.open(path).convert('RGB'); d=ImageDraw.Draw(im)
         for i,g in enumerate(gs): d.text((i%cols*w/cols+6,(i//cols+1)*h/rows-14),f'{g.name} {g.tris}',fill=(20,20,30))

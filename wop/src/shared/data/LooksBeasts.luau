@@ -1,0 +1,76 @@
+--!strict
+-- Звери, птицы, драконы: id из Nouns → вид. ears = { деталь, краска, наклон, масштаб }, tail = { звено, конец, сколько, шаг, краска, краска конца, толщина, сужение }.
+local point = { "ea_point", "a", 12 }
+local function long(c: string?, k: number?, last: string?): { any }
+	return { "tl_1", last or "tl_1", 4, 0.27, "a", c, k or 0.72, 0.25 }
+end
+local tuft = { "tl_1", "tl_tuft", 3, 0.24, "a", "c", 0.5, 0.2 }
+local short = { "tl_1", "tl_short", 1, 0.3, "a", "a", 1 }
+local looks: { [string]: any } = {
+	["кот"] = { body = "cat", head = "hd_cat", ears = point, eyes = "eye_slit", eyec = "g", tail = long("b"), has = { "catears", "whiskers" } },
+	["собак"] = { body = "cat", head = "hd_dog", ears = { "ea_flop", "c", 6 }, tail = long(nil, 0.75), has = { "dogears" } },
+	["такс"] = { body = "long", head = "hd_wolf", ears = { "ea_point", "a", 16, 1.15 }, tail = short, has = { "catears" } },
+	["волк"] = { body = "cat", head = "hd_wolf", ears = point, eyec = "y", eyes = "eye_slit", tail = { "tl_1", "tl_bush", 2, 0.26, "a", "a", 0.9 }, has = { "catears" } },
+	["лис"] = { body = "cat", head = "hd_wolf", ears = { "ea_point", "a", 16, 1.2 }, tail = { "tl_1", "tl_bush", 2, 0.28, "a", "b", 1.05 }, c = { foot = "c" }, has = { "catears" } },
+	["медвед"] = { body = "bulk", head = "hd_bear", ears = { "ea_round", "a", 24, 0.95 }, tail = short, has = { "roundears" }, c = { foot = "a" } },
+	["панд"] = { body = "bulk", head = "hd_bear", head2 = "a", ears = { "ea_round", "c", 24, 0.95 }, tail = short, has = { "roundears" }, c = { leg = "c", foot = "c", belly = "a", neck = "c" } },
+	["лев"] = { body = "cat", head = "hd_lion", onhead = { { "mane_lion", "c" } }, ears = { "ea_round", "a", 24, 0.8 }, tail = tuft, has = { "mane" } },
+	["тигр"] = { body = "cat", head = "hd_lion", ears = { "ea_round", "a", 24, 0.9 }, tail = long("c", 0.8), eyes = "eye_slit", eyec = "y", has = { "roundears" } },
+	["коров"] = { body = "cow", head = "hd_cow", head2 = "p", ears = { "ea_side", "c", 12 }, onhead = { { "horn_cow", "w" } }, tail = tuft, c = { foot = "w" }, has = { "horns" } },
+	["бык"] = { body = "cow", head = "hd_cow", ears = { "ea_side", "a", 16 }, onhead = { { "horn_bull", "w" } }, tail = tuft, eyec = "r", c = { foot = "w" }, has = { "bullhorns" } },
+	["свин"] = { body = "pig", head = "hd_pig", ears = { "ea_flop", "a", -8, 0.72 }, tail = { "tl_1", "tl_1", 2, 0.18, "a", "a", 0.35 }, c = { foot = "w" }, has = { "pignose", "dogears" } },
+	["овц"] = { body = "pig", head = "hd_goat", ears = { "ea_side", "b", 14, 0.9 }, tail = short, c = { foot = "w" }, has = { "horns" } },
+	["коз"] = { body = "pig", head = "hd_goat", ears = { "ea_side", "a", 14, 0.9 }, onhead = { { "horn_goat", "w" }, { "goatee", "b" } }, tail = short, eyes = "eye_slit", eyec = "y", c = { foot = "w" }, has = { "horns" } },
+	["лошад"] = { body = "horse", head = "hd_horse", ears = { "ea_point", "a", 8, 0.72 }, onhead = { { "mane_horse", "c" } }, maneneck = "c", tail = { "tl_1", "tl_horse", 1, 0.3, "c", "c", 1 }, c = { foot = "w" }, has = { "catears", "horsemane" } },
+	["единорог"] = { body = "horse", head = "hd_horse", ears = { "ea_point", "a", 8, 0.72 }, onhead = { { "mane_horse", "b" }, { "horn_uni", "w" } }, maneneck = "b", tail = { "tl_1", "tl_horse", 1, 0.3, "b", "b", 1 }, c = { foot = "w" }, has = { "unihorn", "horsemane" } },
+	["зебр"] = { body = "horse", head = "hd_horse", head2 = "c", ears = { "ea_point", "a", 8, 0.8 }, onhead = { { "mane_horse", "c" } }, maneneck = "c", tail = tuft, c = { foot = "w" }, has = { "catears", "horsemane" } },
+	["олен"] = { body = "horse", head = "hd_horse", ears = { "ea_side", "a", -24, 0.8 }, tail = short, c = { foot = "w" }, has = { "dogears" } },
+	["кролик"] = { body = "small", head = "hd_rabbit", ears = { "ea_long", "a", 12 }, tail = { "tl_1", "tl_short", 1, 0.3, "b", "b", 1 }, has = { "longears", "bigteeth" } },
+	["мыш"] = { body = "small", head = "hd_mouse", ears = { "ea_round", "a", 26, 1.35 }, tail = { "tl_1", "tl_1", 4, 0.26, "p", "p", 0.4, 0.5 }, has = { "roundears", "whiskers" } },
+	["крыс"] = { body = "small", head = "hd_mouse", ears = { "ea_round", "a", 26, 1.05 }, eyec = "r", tail = { "tl_1", "tl_1", 4, 0.3, "p", "p", 0.45, 0.5 }, has = { "roundears", "whiskers" } },
+	["хомяк"] = { body = "small", head = "hd_rabbit", ears = { "ea_round", "a", 30, 0.8 }, tail = short, has = { "roundears", "bigteeth" } },
+	["белк"] = { body = "small", head = "hd_rabbit", ears = { "ea_point", "a", 8, 0.9 }, tail = { "tl_1", "tl_bush", 2, 0.4, "a", "a", 1.35 }, has = { "catears", "bigteeth" } },
+	["ёж"] = { body = "small", head = "hd_mouse", ears = { "ea_round", "a", 26, 0.75 }, onback = { { "quill_back", "w", 0, 0.05, -0.06, 0, nil, nil, 0.86 } }, has = { "quills" } },
+	["слон"] = { body = "eleph", head = "hd_eleph", ears = { "ea_big", "a", 4, 1.1, 24 }, trunk = true, onhead = { { "tusk", "w" } }, tail = tuft, c = { foot = "a", belly = "a" }, has = { "bigears", "trunk", "tusks" } },
+	["мамонт"] = { body = "eleph", head = "hd_eleph", ears = { "ea_big", "a", 8, 0.72, 24 }, trunk = true, onhead = { { "tusk", "w", 0, 0.02, 0, 0, 0, 0, 1.25 } }, onback = { { "hump", "c", 0, 0.42, 0.2 } }, tail = tuft, c = { foot = "a", belly = "a" }, has = { "bigears", "trunk", "tusks", "hump" } },
+	["носорог"] = { body = "eleph", head = "hd_rhino", ears = { "ea_point", "a", 20, 0.6 }, tail = tuft, c = { foot = "a", belly = "a" }, has = { "rhinohorn", "dogears" } },
+	["бегемот"] = { body = "eleph", head = "hd_hippo", ears = { "ea_round", "a", 24, 0.55 }, tail = short, c = { foot = "a" }, has = { "roundears", "bigteeth" } },
+	["капибар"] = { body = "pig", head = "hd_bear", headk = 0.95, ears = { "ea_round", "c", 24, 0.62 }, tail = false, c = { foot = "c" }, foot = "fo_paw", has = { "roundears" } },
+	["крокодил"] = { body = "croc", head = "hd_croc", eyes = "eye_slit", eyec = "y", tail = { "tl_croc", "tl_croc", 4, 0.32, "a", "a", 1, 0.8 }, c = { foot = "a" }, has = { "bigteeth", "quills" } },
+	["черепах"] = { body = "turtle", head = "hd_turtle", onback = { { "shell_back", "b", 0, 0.12, -0.02, 0, nil, nil, 0.92 } }, tail = { "tl_1", "tl_1", 1, 0.2, "a", "a", 0.7 }, belly = false, c = { foot = "a" }, has = { "shell" } },
+	["жираф"] = { body = "horse", head = "hd_horse", ears = { "ea_side", "a", 0, 0.7 }, onhead = { { "ossi", "a" } }, maneneck = "c", tail = tuft, c = { foot = "w" }, has = { "horns" } },
+	["верблюд"] = { body = "horse", head = "hd_horse", ears = { "ea_round", "a", 24, 0.55 }, onback = { { "hump", "a", 0, 0.42, -0.05 } }, tail = tuft, has = { "dogears", "hump" }, c = { foot = "a" } },
+	["лам"] = { body = "horse", head = "hd_goat", ears = { "ea_long", "a", 12, 0.6 }, tail = short, c = { foot = "w" }, has = { "longears" } },
+	["енот"] = { body = "cat", head = "hd_wolf", ears = { "ea_round", "a", 24, 0.8 }, tail = { "tl_1", "tl_bush", 2, 0.28, "a", "c", 1 }, c = { foot = "c" }, has = { "roundears" } },
+	["лягуш"] = { body = "frog", head = "hd_frog", tail = false, c = { foot = "a", belly = "b" }, has = { "roundears" } },
+	["коал"] = { body = "small", head = "hd_bear", head2 = "b", ears = { "ea_round", "a", 36, 1.45 }, tail = short, has = { "bigears" } },
+	["скунс"] = { body = "cat", head = "hd_wolf", ears = { "ea_round", "a", 24, 0.7 }, tail = { "tl_1", "tl_bush", 2, 0.42, "a", "b", 1.35 }, has = { "catears" }, c = { foot = "a" } },
+	["зверь"] = { body = "bulk", head = "hd_wolf", ears = point, eyes = "eye_slit", eyec = "r", onhead = { { "horn_goat", "w" } }, tail = { "tl_1", "tl_spade", 4, 0.28, "a", "c", 0.7, 0.3 }, has = { "catears" }, c = { foot = "a" } },
+	["монстр"] = { body = "bulk", head = "hd_hippo", eyes = "eye_slit", eyec = "y", onhead = { { "horn_bull", "w", 0, 0.02, 0 } }, tail = { "tl_croc", "tl_croc", 3, 0.32, "a", "a", 0.8, 0.8 }, has = { "horns" }, c = { foot = "a" } },
+	["цербер"] = { body = "bulk", head = "hd_wolf", ears = point, eyes = "eye_slit", eyec = "r", tail = { "tl_1", "tl_spade", 4, 0.28, "a", "c", 0.7, 0.3 }, has = { "catears" }, c = { foot = "a" } },
+	-- драконы
+	["дракон"] = { head = "hd_dragon", eyes = "eye_slit", eyec = "y", has = { "horns" } },
+	["виверн"] = { head = "hd_dragon", eyes = "eye_slit", eyec = "g", armk = 0.7, neck = 0.5, has = { "horns" } },
+	["динозавр"] = { head = "hd_rex", eyes = "eye_slit", eyec = "o", armk = 0.7, neck = 0.3, headk = 1.25, lean = 24 },
+	["годзилл"] = { head = "hd_rex", eyes = "eye_slit", eyec = "r", armk = 0.95, neck = 0.34, headk = 1.0, lean = 8, spikes = true },
+	["ящериц"] = { head = "hd_rex", eyes = "eye_slit", eyec = "g", armk = 0.9, neck = 0.3, headk = 1.0, lean = 18 },
+	-- птицы
+	["утк"] = { body = "duck", head = "hd_duck", foot = "bl_web" },
+	["гус"] = { body = "duck", head = "hd_duck", foot = "bl_web" },
+	["кур"] = { body = "bird", head = "hd_chick", has = { "comb" } },
+	["пингвин"] = { body = "penguin", head = "hd_peng", foot = "bl_web", wings = "flip", wingc2 = "a", fan = false },
+	["орёл"] = { body = "eagle", head = "hd_eagle", eyec = "y", eyes = "eye_slit", c = { head = "b", neck = "b", thigh = "a", leg = "y" }, wingc2 = "c" },
+	["птиц"] = { body = "bird", head = "hd_crow", wingc2 = "b" },
+	["сов"] = { body = "owl", head = "hd_owl", eyec = "y", has = { "catears" }, wingc2 = "c" },
+	["попуга"] = { body = "bird", head = "hd_parrot", wingc2 = "b" },
+	["голуб"] = { body = "bird", head = "hd_crow" },
+	["ворон"] = { body = "bird", head = "hd_crow", eyec = "r", c = { leg = "k" } },
+	["чайк"] = { body = "duck", head = "hd_eagle", foot = "bl_web", wingc2 = "c" },
+	["феникс"] = { body = "eagle", head = "hd_eagle", eyec = "y", fan = "tl_peacock", c = { leg = "y", fan2 = "y" } },
+	["фламинго"] = { body = "tall", head = "hd_flam", c = { leg = "a" } },
+	["страус"] = { body = "tall", head = "hd_duck", c = { neck = "p", head = "p", leg = "p" }, foot = "bl_foot" },
+	["павлин"] = { body = "bird", head = "hd_crow", fan = "tl_peacock", has = { "crown" }, onhead = { { "crest_pea", "b" } } },
+	["летуч-мыш"] = { body = "bat", head = "hd_mouse", ears = { "ea_point", "a", 20, 1.4 }, wings = "skin", wingc2 = "a", fan = false, fangs = true, c = { leg = "a" }, has = { "bigears" } },
+	-- запасной вид
+}
+return looks

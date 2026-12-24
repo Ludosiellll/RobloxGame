@@ -1,51 +1,27 @@
 --!strict
--- Боец: из любого описания получается годный. Тот же код, что prototypes/prompt-fight/core.js; сверка — tests/Golden.spec.luau.
-local Kits = require("../data/Kits")
-local Numbers = require("../data/Numbers") :: any
+-- Боец: тип и сборка из описания, которое собрал Lexicon. Из любого описания получается годный, общая сила у всех одна.
+local N = require("../data/Numbers")
 local Text = require("./Text")
-local Traits = require("../data/Traits") :: any
+local Traits = require("../data/Traits")
+local Types = require("../Types")
 
-export type Part = { s: string, on: string, at: { number }, size: { number }, rot: { number }, c: string, glow: boolean }
-export type Attack = { name: string, kind: string, el: string }
-export type Stats = { hp: number, power: number, speed: number, armor: number }
+type Order = Types.Order
+export type Move = { key: string, kind: string, el: string, name: string, en: string } -- kind — вид движения, список в docs/EVENTS.md
+export type Orders = { hit: number, guard: number, dodge: number }
 export type Fighter = {
-	name: string, plan: string, fly: boolean, scale: number, wide: number, neck: number, nowings: boolean, body: string, skin: string?, eyes: number,
-	element: string, colors: { string }, kit: { string }, extra: { Part }, stats: Stats, attacks: { Attack }, edge: number, tune: number, glitches: { string },
-	headless: string?, derp: boolean?, flip: boolean?, limp: boolean?, headScale: number?,
+	name: string, id: string?, plan: string, body: string?, fly: boolean, nowings: boolean, scale: number, wide: number, neck: number, eyes: number, skin: string?,
+	colors: { string }, kit: { string }, mat: string?, stuff: string?, element: string, char: string?, mood: string, place: string?, count: number,
+	unknown: string?, guess: boolean, typo: boolean, words: number, tags: { [string]: boolean },
+	moves: { hit: Move, guard: Move, dodge: Move }, star: Order, lean: Orders, build: number, hp: number, plus: Orders, cost: number,
 }
-export type Levels = { context: number, size: number, training: number, gpu: number }
 
 local Rules = {}
 local PLANS = Text.set("beast dragon biped bird serpent blob machine thing")
-local KINDS = Text.set("melee shot beam slam swarm shield heal")
-local ELEMENTS, STRONG, UP = Numbers.elements, Numbers.strong, Numbers.upgrades
-local KEYS = { "hp", "power", "speed", "armor" }
-Rules.KEYS = KEYS
-
-local function clamp(v: number, a: number, b: number): number
-	return math.min(b, math.max(a, v))
-end
-local function num(v: any, d: number): number
-	return if type(v) == "number" and v == v and math.abs(v) < math.huge then v else d
-end
--- как Math.round: половина вверх
-local function round(v: number): number
-	return math.floor(v + 0.5)
-end
-Rules.round = round
-
-function Rules.against(a: string, b: string): number
-	return if table.find(STRONG[a] or {}, b) then 1.2 elseif table.find(STRONG[b] or {}, a) then 0.87 else 1
-end
-
--- величина линии прокачки на уровне 0–4
-function Rules.value(line: string, level: number): number
-	return UP[line].val[level + 1]
-end
-
-function Rules.maxWords(ai: string, up: Levels): number
-	return Rules.value("context", up.context) + (if ai == "claw" then 2 else 0)
-end
+local ELEMENTS: { [string]: any } = N.elements
+-- чем боец отвечает на удар и как уходит в сторону
+local GUARD = Text.set("shield heal")
+local FAR = Text.set("shot throw beam cast swarm")
+Rules.FAR = FAR
 
 function Rules.elementOfWord(w: string): string?
 	for _, k in Traits.notElements do
@@ -53,13 +29,13 @@ function Rules.elementOfWord(w: string): string?
 			return nil
 		end
 	end
-	local n = Text.len(w)
+	local n, latin = Text.len(w), Text.latin(w)
 	for _, row in Traits.elementStems do
-		for _, k in row[2] do
+		for _, k in row[2] :: { string } do
 			if Text.starts(w, k) then
 				local kn = Text.len(k)
-				if kn >= 4 or n <= kn + 5 and not (k == "лав" and n < 4) then
-					return row[1]
+				if n == kn or kn >= 4 and (not latin or n <= kn + 6) or not latin and n <= kn + 4 and not (k == "лав" and n < 4) then
+					return row[1] :: string
 				end
 			end
 		end
@@ -77,99 +53,75 @@ function Rules.elementOf(s: string): string?
 	return nil
 end
 
-local function hex(c: any): boolean
-	return type(c) == "string" and (c :: string):match("^#%x%x%x%x%x%x$") ~= nil
+-- три приёма тела разложены по приказам: самый сильный — «Бей», защита или стойка — «Закройся», оставшийся — «Обойди»
+function Rules.moves(list: { any }, el: string): { hit: Move, guard: Move, dodge: Move }
+	local all: { Move } = {}
+	for k, a in list do
+		all[k] = { key = a.key or a.en, kind = a.kind, el = a.element or el, name = a.name, en = a.en }
+	end
+	local function take(fit: (Move) -> boolean): Move?
+		for k, a in all do
+			if fit(a) then
+				return table.remove(all, k)
+			end
+		end
+		return nil
+	end
+	local guard = take(function(a)
+		return GUARD[a.kind] == true
+	end)
+	local hit = take(function(a)
+		return not FAR[a.kind]
+	end) or table.remove(all, 1) or { key = "headbutt", kind = "melee", el = el, name = "бодание", en = "headbutt" }
+	local dodge = table.remove(all, 1) or { key = "dash", kind = "charge", el = el, name = "рывок сбоку", en = "side dash" }
+	guard = guard or table.remove(all, 1) or { key = "counter", kind = "counter", el = el, name = "ответный удар", en = "counter" }
+	return { hit = hit, guard = guard :: Move, dodge = dodge }
 end
 
-function Rules.normalize(raw: any, size: number, name: string?): Fighter
-	raw = if type(raw) == "table" then raw else {}
-	local st = raw.stats or {}
-	local s, sum = {}, 0
-	for i, k in KEYS do
-		s[i] = clamp(num(st[k], 5), 1, 10)
-		sum += s[i]
+-- звезда и телосложение от тела: крепкий держит, сильный бьёт, быстрый обходит
+local MEAN = { hit = 6.7, guard = 5.2, dodge = 5.8 }
+local ORDERS: { Order } = { "hit", "guard", "dodge" }
+function Rules.shape(s: any): (Order, number)
+	local by = { hit = s.power / MEAN.hit, guard = (s.hp + s.armor) / 2 / MEAN.guard, dodge = s.speed / MEAN.dodge }
+	local best: Order = "hit"
+	for _, o in ORDERS do
+		if (by :: any)[o] > (by :: any)[best] then
+			best = o
+		end
 	end
-	local budget = Numbers.budget[size + 1]
-	local k, mean = budget / sum, budget / 4
-	local stats: any = {}
-	for i, key in KEYS do
-		stats[key] = clamp(mean + (s[i] * k - mean) * 0.7, 1, 10) -- крайности сглажены: слово помогает, но не решает бой
-	end
-	local element = if ELEMENTS[raw.element] then raw.element else "normal"
+	local tough = (s.hp + s.armor - s.power - s.speed + 1.8) * 1.1
+	return best, math.clamp(math.floor(100 + tough + 0.5), N.build[1], N.build[2])
+end
+
+function Rules.fighter(raw: any): Fighter
+	local el = if ELEMENTS[raw.element] then raw.element else "normal"
+	local star, build = Rules.shape(raw.stats)
 	local colors = {}
-	for i, d in { ELEMENTS[element][2], "#fff6e6", "#2b2b33" } do
-		local c = raw.colors and raw.colors[i]
-		colors[i] = if hex(c) then c else d
+	for i, d in { ELEMENTS[el][2], "#fff6e6", "#2b2b33" } do
+		colors[i] = raw.colors[i] or d
 	end
-	local extra: { Part } = {}
-	local function add(p: any, on: string)
-		local at = if hex(p.c) then p.c else colors[(tonumber(p.c) or 1) + 1] or colors[2]
-		table.insert(extra, { s = p.s, on = on, at = p.at, size = p.size, rot = p.rot, c = at, glow = p.glow == true })
+	local moves = Rules.moves(raw.attacks, el)
+	for _, m in raw.moves or {} do -- приём из слова меняет один приказ
+		(moves :: any)[m.order] = { key = m.key or m.en, kind = m.kind, el = m.element or el, name = m.name, en = m.en }
 	end
-	for _, p in raw.base or {} do
-		add(p, "body")
-	end
-	local kit: { string } = {}
-	for _, name in raw.kit or {} do -- вещей тем больше, чем крупнее модель
-		if #kit < Rules.value("size", size) and Kits[name] and not table.find(kit, name) then
-			table.insert(kit, name)
-		end
-	end
-	for _, name in kit do
-		for _, p in Kits[name].parts do
-			add(p, Kits[name].on)
-		end
-	end
-	local attacks: { Attack }, hits = {}, false
-	for _, a in raw.attacks or {} do
-		if #attacks < 3 and KINDS[a.kind] then
-			table.insert(attacks, { name = Text.cut(a.name or "удар", 28), kind = a.kind, el = if ELEMENTS[a.element] then a.element else element })
-			hits = hits or a.kind ~= "shield" and a.kind ~= "heal"
-		end
-	end
-	if not hits then
-		table.insert(attacks, 1, { name = "удар с разбега", kind = "melee", el = element })
-	end
-	if #attacks < 2 then
-		table.insert(attacks, { name = "прыжок", kind = "slam", el = element })
-	end
-	attacks[4] = nil
-	return {
-		name = Text.cut(raw.name or name or "Боец", 26), plan = if PLANS[raw.plan] then raw.plan else "blob", fly = raw.fly == true,
-		scale = clamp(num(raw.scale, 1), 0.65, 1.6), wide = clamp(num(raw.wide, 1), 0.8, 1.4), neck = clamp(num(raw.neck, 0), 0, 1.4),
-		nowings = raw.nowings == true, body = if raw.body == "fish" or raw.body == "puddle" then raw.body else "round", skin = if hex(raw.skin) then raw.skin else nil,
-		eyes = if raw.eyes == 3 then 3 else 2, element = element, colors = colors, kit = kit, extra = extra, stats = stats, attacks = attacks,
-		edge = 0, tune = clamp(num(raw.tune, 0), -0.4, 0.5), glitches = {},
+	local f: Fighter = {
+		name = Text.cut(raw.name, 26), id = raw.id, plan = if PLANS[raw.plan] then raw.plan else "blob", body = raw.body, fly = raw.fly == true, nowings = raw.nowings == true,
+		scale = math.clamp(raw.scale or 1, 0.65, 1.6), wide = math.clamp(raw.wide or 1, 0.8, 1.4), neck = math.clamp(raw.neck or 0, 0, 1.4), eyes = raw.eyes or 2, skin = raw.skin,
+		colors = colors, kit = raw.kit, mat = raw.mat, stuff = raw.stuff, element = el, char = raw.char, mood = raw.mood or "calm", place = raw.place, count = raw.count or 1,
+		unknown = raw.unknown, guess = raw.guess == true, typo = raw.typo == true, words = raw.words or 1, tags = raw.tags,
+		moves = moves, star = star, lean = raw.lean or { hit = 1, guard = 1, dodge = 1 }, build = build, hp = 0, plus = raw.plus or { hit = 0, guard = 0, dodge = 0 }, cost = raw.cost or 0,
 	}
-end
-
--- ошибки ИИ видно на бойце
-local GLITCHES: { { any } } = {
-	{ "вместо головы дорожный конус", function(f: Fighter) f.headless = "cone" end },
-	{ "вместо головы тостер", function(f: Fighter) f.headless = "toaster" end },
-	{ "лишняя нога на спине", function(f: Fighter)
-		table.insert(f.extra, { s = "cyl", on = "body", at = { 0.1, 2.05, -0.2 }, size = { 0.24, 0.9, 0.24 }, rot = { 0, 0, 12 }, c = f.colors[1], glow = false })
-		table.insert(f.extra, { s = "box", on = "body", at = { 0, 2.5, -0.1 }, size = { 0.3, 0.16, 0.46 }, rot = { 0, 0, 12 }, c = f.colors[2], glow = false })
-	end },
-	{ "глаза смотрят в разные стороны", function(f: Fighter) f.derp = true end },
-	{ "голова перевёрнута", function(f: Fighter) f.flip = true end },
-	{ "три глаза", function(f: Fighter) f.eyes = 3 end },
-	{ "половина бойца розовая", function(f: Fighter) f.colors = { f.colors[1], "#ff8fc0", "#ff8fc0" } end },
-	{ "ноги разной длины", function(f: Fighter) f.limp = true end },
-	{ "крошечная голова", function(f: Fighter) f.headScale = 0.5 end },
-	{ "огромная голова", function(f: Fighter) f.headScale = 1.6 end },
-}
-
-function Rules.hallucinate(f: Fighter, ai: string, training: number, r: () -> number): Fighter
-	local want = Rules.value("training", training) + (if ai == "gpd" then 0.5 else 0)
-	local pool = table.clone(GLITCHES)
-	while want > 0 and #pool > 0 do
-		if r() < math.min(1, want) then
-			local g = table.remove(pool, math.floor(r() * #pool) + 1) :: any
-			g[2](f)
-			table.insert(f.glitches, g[1])
-		end
-		want -= 1
+	f.hp = N.hp * build / 100 - f.cost
+	local t = f.tags
+	t[el] = true
+	t.flying = t.flying or f.fly
+	t.small = t.small or f.scale <= 0.8
+	t.giant = t.giant or f.scale >= 1.35
+	t.heavy = t.heavy or f.scale >= 1.25
+	if FAR[moves.hit.kind] or FAR[moves.dodge.kind] and FAR[moves.guard.kind] then
+		t.shooter = true
+	else
+		t.close = true
 	end
 	return f
 end

@@ -1,0 +1,167 @@
+--!strict
+-- Кто за каким участком и чем занят. Отсюда же снимки: Me хозяину, участок всем.
+local Net = require("@game/ReplicatedStorage/Shared/Net")
+local Places = require("@game/ReplicatedStorage/Shared/Places")
+local Say = require("@game/ReplicatedStorage/Shared/Say")
+local Store = require("./Store")
+
+-- busy: чем занят; пока занят, новое дело не начать
+export type Seat = { player: Player, plot: number, lang: string, ready: boolean, busy: string?, cups: IntValue, gen: IntValue, sent: any }
+
+local Seat = {}
+local seats: { [Player]: Seat } = {}
+local taken: { [number]: Seat } = {}
+local dirty: { [Player]: boolean } = {}
+local views: { (Player, Store.Profile, any) -> () } = {}
+local heard: { (Player, string, number) -> () } = {}
+
+-- Модули дописывают свои поля в Me.
+function Seat.view(fn: (Player, Store.Profile, any) -> ())
+	table.insert(views, fn)
+end
+-- «Игрок сделал дело»: модули говорят, цели слушают.
+function Seat.did(player: Player, key: string, n: number?)
+	for _, fn in heard do
+		fn(player, key, n or 1)
+	end
+end
+function Seat.onDid(fn: (Player, string, number) -> ())
+	table.insert(heard, fn)
+end
+
+function Seat.of(player: Player): Seat?
+	return seats[player]
+end
+function Seat.at(plot: number): Seat?
+	return taken[plot]
+end
+function Seat.user(id: number): Seat?
+	for player, s in seats do
+		if player.UserId == id then
+			return s
+		end
+	end
+	return nil
+end
+function Seat.list(): { Seat }
+	local out: { Seat } = {}
+	for i = 1, Places.PLOTS do
+		local s = taken[i]
+		if s and s.ready then
+			table.insert(out, s)
+		end
+	end
+	return out
+end
+function Seat.nick(player: Player): string
+	return if player.DisplayName ~= "" then player.DisplayName else player.Name
+end
+
+function Seat.tell(player: Player, kind: string, ...: any)
+	Net.get("Tell"):FireClient(player, kind, ...)
+end
+function Seat.toast(player: Player, text: string, args: any?)
+	Net.get("Tell"):FireClient(player, "toast", text, args)
+end
+function Seat.shout(text: string, args: any?)
+	Net.get("Tell"):FireAllClients("toast", text, args)
+end
+
+function Seat.sit(player: Player): Seat?
+	for i = 1, Places.PLOTS do
+		if not taken[i] then
+			local folder = Instance.new("Folder")
+			folder.Name = "leaderstats"
+			local cups, gen = Instance.new("IntValue"), Instance.new("IntValue")
+			cups.Name, gen.Name = "Cups", "Gen"
+			cups.Parent, gen.Parent = folder, folder
+			folder.Parent = player
+			local s: Seat = { player = player, plot = i, lang = if Say.russian(player.LocaleId) then "ru" else "en", ready = false, busy = nil, cups = cups, gen = gen, sent = nil }
+			seats[player], taken[i] = s, s
+			return s
+		end
+	end
+	return nil
+end
+
+function Seat.leave(player: Player)
+	local s = seats[player]
+	if s then
+		seats[player], taken[s.plot], dirty[player] = nil, nil, nil
+		Net.get("World"):FireAllClients("plot", s.plot, nil)
+	end
+end
+
+function Seat.me(player: Player)
+	dirty[player] = true
+end
+function Seat.busy(player: Player, what: string?)
+	local s = seats[player]
+	if s and s.busy ~= what then
+		s.busy = what
+		dirty[player] = true
+	end
+end
+
+-- Новичку на сервере — всё, что уже стоит на крыше.
+function Seat.greet(player: Player)
+	for i, s in taken do
+		if s.sent then
+			Net.get("World"):FireClient(player, "plot", i, s.sent)
+		end
+	end
+end
+
+local function same(a: any, b: any): boolean
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return a == b
+	end
+	for k, v in a do
+		if not same(v, b[k]) then
+			return false
+		end
+	end
+	for k in b do
+		if a[k] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+local function send(s: Seat, p: Store.Profile)
+	local player = s.player
+	s.cups.Value, s.gen.Value = p.cups, p.gen
+	local me: any = {
+		ready = true, plot = s.plot, lang = s.lang, busy = s.busy, ai = p.ai, tokens = p.tokens, shadow = p.shadow, fame = p.fame,
+		gen = p.gen, train = p.train, lessons = p.lessons, up = p.up, perks = p.perks, night = p.night,
+		album = p.album, prisoner = p.prisoner, grudge = p.grudge,
+		rung = p.rung, story = p.story, wins = p.wins, fights = p.fights, cups = p.cups, week = p.week, points = p.points,
+		jails = p.jails, looks = p.looks, step = p.step, codes = p.codes, credits = p.credits, models = p.models,
+	}
+	for _, fn in views do
+		fn(player, p, me)
+	end
+	Net.get("Me"):FireClient(player, me)
+	local plot = {
+		user = player.UserId, nick = Seat.nick(player), ai = p.ai, gen = p.gen, floors = p.floors, slots = table.clone(p.slots), looks = table.clone(p.looks),
+		guard = p.guards[1], guards = table.clone(p.guards), prisoner = if p.prisoner then p.prisoner.p else nil, fame = me.fame, busy = s.busy,
+	}
+	if not same(plot, s.sent) then
+		s.sent = plot
+		Net.get("World"):FireAllClients("plot", s.plot, plot)
+	end
+end
+
+-- Раз в кадр: сколько бы раз ни просили, письмо одно.
+function Seat.flush()
+	for player in dirty do
+		dirty[player] = nil
+		local s, p = seats[player], Store.get(player)
+		if s and p and s.ready then
+			send(s, p)
+		end
+	end
+end
+
+return Seat

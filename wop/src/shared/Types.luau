@@ -1,7 +1,7 @@
 --!strict
 -- Договор между сервером, клиентом и правилами. Меняет только тот, кто собирает игру целиком.
 export type Order = "hit" | "guard" | "dodge"
-export type Side = 1 | 2
+export type Side = number -- 1 или 2
 
 -- Из рецепта у всех получается один и тот же боец.
 export type Recipe = {

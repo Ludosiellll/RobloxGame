@@ -1,0 +1,97 @@
+--!strict
+-- Чертёж бойца: узлы скелета, детали набора на них и точки крепления. Ничего не создаёт — это делает client/Puppet.
+-- Имена узлов, семейства и договор: docs/RIG.md. Лицом в +Z, ступни на Y = 0.
+local Build = require("./rig/Build")
+local Biped = require("./rig/Biped")
+local Animals = require("./rig/Animals")
+local Others = require("./rig/Others")
+
+export type Look = Build.Look
+export type Node = Build.Node
+export type Piece = Build.Piece
+export type Leg = Build.Leg
+export type Rig = Build.Rig
+-- поза: узел → { rx, ry, rz, x, y, z }, градусы и единицы; step* — куда ушла стопа от своего места
+export type Pose = { [string]: { number } }
+
+local Rig = {}
+local FAMILY: { [string]: (Build.Builder) -> () } = {
+	biped = Biped.build, thing = Others.thing, machine = Others.machine, blob = Others.blob, serpent = Others.serpent,
+	beast = Animals.beast, bird = Animals.bird, dragon = Animals.dragon,
+}
+local rad = math.rad
+
+function Rig.build(f: Look): Rig
+	local family = if FAMILY[f.plan] then f.plan else "blob"
+	local B = Build.new(f, family)
+	FAMILY[family](B)
+	return Build.finish(B)
+end
+
+-- Места узлов без движения.
+function Rig.rest(R: Rig): { CFrame }
+	return Rig.pose(R, {})
+end
+
+local function turned(v: { number }): CFrame
+	return CFrame.new(v[4] or 0, v[5] or 0, v[6] or 0) * CFrame.Angles(0, rad(v[2]), 0) * CFrame.Angles(rad(v[1]), 0, 0) * CFrame.Angles(0, 0, rad(v[3]))
+end
+
+-- Нога из двух костей: стопа стоит там, куда её поставили, колено находит место само.
+local function bend(R: Rig, F: { CFrame }, leg: Leg, pose: Pose)
+	local step = pose[leg.step]
+	local hip = F[R.nodes[leg.hip].p] * R.nodes[leg.hip].at
+	local own = pose[R.nodes[leg.hip].name]
+	local foot = CFrame.new(leg.rest)
+	if step then
+		foot = CFrame.new(leg.rest + Vector3.new(step[4] or 0, step[5] or 0, step[6] or 0)) * CFrame.Angles(0, rad(step[2]), 0) * CFrame.Angles(rad(step[1]), 0, rad(step[3]))
+	end
+	foot = F[1] * foot
+	local d = foot.Position - hip.Position
+	local far = math.max(d.Magnitude, 1e-3)
+	local reach = (leg.a + leg.b) * 0.999
+	if far > reach then
+		d *= reach / far
+		foot = CFrame.new(hip.Position + d) * foot.Rotation
+		far = reach
+	end
+	local short = math.abs(leg.a - leg.b) + 0.02
+	local dist = math.max(far, short)
+	-- вперёд колено смотрит туда же, куда таз, с поправкой на разворот стопы
+	local front = (hip.LookVector * -1 + foot.LookVector * -1) * leg.bend
+	if own then
+		front = (hip * CFrame.Angles(0, rad(own[2]), rad(own[3]))).LookVector * -leg.bend
+	end
+	local down = d.Unit
+	front -= down * front:Dot(down)
+	front = if front.Magnitude < 1e-3 then hip.UpVector * leg.bend else front.Unit
+	local along = (leg.a * leg.a - leg.b * leg.b + dist * dist) / (2 * dist)
+	local side = math.sqrt(math.max(0, leg.a * leg.a - along * along))
+	local knee = hip.Position + down * along + front * side
+	local function aim(from: Vector3, to: Vector3): CFrame
+		local up = (from - to).Unit
+		local z = front * leg.bend
+		z = (z - up * z:Dot(up)).Unit
+		return CFrame.fromMatrix(from, up:Cross(z), up, z)
+	end
+	F[leg.hip] = aim(hip.Position, knee)
+	F[leg.knee] = aim(knee, foot.Position)
+	F[leg.foot] = foot
+end
+
+-- Поза → места всех узлов относительно ступней. out переиспользуется каждый кадр.
+function Rig.pose(R: Rig, pose: Pose, out: { CFrame }?): { CFrame }
+	local F = out or {}
+	for i, n in R.nodes do
+		if not n.leg then
+			local at = if n.p == 0 then n.at else F[n.p] * n.at
+			local v = pose[n.name]
+			F[i] = if v then at * turned(v) else at
+		elseif n.leg.hip == i then
+			bend(R, F, n.leg, pose)
+		end
+	end
+	return F
+end
+
+return Rig

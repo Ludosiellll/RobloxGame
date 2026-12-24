@@ -33,14 +33,27 @@ def lua(v):
     if isinstance(v,str): return json.dumps(v,ensure_ascii=False)
     if isinstance(v,(list,tuple)): return '{ '+', '.join(map(lua,v))+' }'
     return '{ '+', '.join(f'{k} = {lua(x)}' for k,x in v.items())+' }'
+def marks(n,p):
+    """Пометки детали: свой json (и его meta) плюс точка крепления и краски из @k(…) в gear.py и things.py."""
+    j=json.load(open(p)) if os.path.exists(p) else {}; e={**{k:x for k,x in j.items() if k!='meta'},**j.get('meta',{})}
+    if n in DECL and 'on' not in e: e.update(DECL[n])
+    return {k:x for k,x in e.items() if x is not None and k not in('name','tris','lo','hi','id','size','at','hash')}
+def decl():
+    out={}
+    for f in('gear','things'):
+        if not os.path.exists(f'{H}/{f}.py'): continue
+        for on,a,n in re.findall(r"@k\('(\w+)'([^\n]*)\)\s*\n(?:@[^\n]*\n)*def (\w+)",open(f'{H}/{f}.py').read()):
+            d=dict(on=on); d.update({q.lower():v for q,v in re.findall(r"\b([ABC])='([^']*)'",a)}); out[n.rstrip('_')]=d
+    return out
+DECL=decl()
 def write(ids):
     L=['--!strict','-- Файл создаёт models/publish_kit.py. Руками не менять.','-- id — сетка, size — размер, at — середина сетки от сустава или точки крепления; остальное — пометки детали.',
        'export type Part = { id: string, size: Vector3, at: Vector3, tris: number, [string]: any }','local v = Vector3.new','local kit: { [string]: any } = {']; total=0
     for p in sorted(glob.glob(H+'/kit/*.glb')):
         n=os.path.basename(p)[:-4]; lo,hi,tris=bounds(p); total+=1; e=ids.get(n) or {}
         if n.startswith('t_'): continue
-        q=lambda a:'v('+', '.join(lua(round(x,4)) for x in a)+')'; j=p[:-4]+'.json'; extra=json.load(open(j)) if os.path.exists(j) else {}
-        t=''.join(f', {k} = {lua(x)}' for k,x in extra.items() if k not in('name','tris','lo','hi','id','size','at','hash'))
+        q=lambda a:'v('+', '.join(lua(round(x,4)) for x in a)+')'; extra=marks(n,p[:-4]+'.json')
+        t=''.join(f', {k} = {lua(x)}' for k,x in extra.items())
         L.append(f'\t["{n}"] = {{ id = "{"rbxassetid://"+e["mesh"] if e.get("mesh") else ""}", size = {q([hi[i]-lo[i] for i in range(3)])}, at = {q([(hi[i]+lo[i])/2 for i in range(3)])}, tris = {tris}{t} }},')
     L+=['}','return kit','']; open(OUT,'w').write('\n'.join(L)); print('Kit.luau: деталей',total)
 def load(): return json.load(open(IDS)) if os.path.exists(IDS) else {}
@@ -53,7 +66,7 @@ def main(part=''):
         if part in n and not n.startswith('t_') and (ids.get(n) or {}).get('hash')!=h: todo.append((n,p,h))
     print('грузить',len(todo))
     with ThreadPoolExecutor(5) as ex:
-        jobs={ex.submit(upload,p,'wop '+n):(n,h) for n,p,h in todo}
+        jobs={ex.submit(upload,p,'prompts '+n):(n,h) for n,p,h in todo}
         for j in as_completed(jobs):
             n,h=jobs[j]; a,r=j.result()
             if a: ids=load(); ids[n]=dict(hash=h,asset=str(a)); save(ids)

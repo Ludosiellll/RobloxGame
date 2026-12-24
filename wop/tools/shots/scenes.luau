@@ -1,0 +1,234 @@
+--!strict
+-- Сцены для снимков: до какого места доиграть и что нажать.
+local fs = require("@lune/fs") :: any
+local process = require("@lune/process") :: any
+local Kit = require("../../tests/PlayKit") :: any
+
+local RICH: any = {
+	ai = "claw", gen = 6, tokens = 4310, shadow = 9, floors = 2, rung = 7, story = 1, fights = 31, wins = 19, cups = 84, points = 14, step = 60,
+	up = { context = 2, params = 3, accuracy = 1, patches = 0 }, perks = { "miner" },
+	slots = { ["1-compute-1"] = "c_gaming", ["1-compute-2"] = "c_mine", ["1-compute-3"] = "c_tower", ["1-power-1"] = "w_panel", ["1-cool-1"] = "k_ac", ["1-decor-1"] = "d_poster", ["1-decor-2"] = "d_plant", ["2-compute-1"] = "c_mine", ["2-cool-1"] = "k_fan" },
+	bank = 860, goals = { win = 1, card = 1, train = 1, collect = 1, chore = 1, duel = 1, floor = 1, night = 1 },
+	jails = { please = 2, grandma = 1 }, words = { ["кот"] = 17, ["дракон"] = 6 }, daily = { day = 0, streak = 3, gift = 0 },
+	album = {
+		{ p = "огненный дракон с мечом", n = 5, w = 4, ai = "claw" }, { p = "сонный кот в шапке", n = 3, w = 2, ai = "claw" }, { p = "робот с лазером", n = 2, w = 1, ai = "claw" }, { p = "гигантская пицца", n = 1, w = 1, ai = "claw" },
+		{ p = "акула пират", n = 4, w = 2, ai = "claw" }, { p = "ледяной единорог", n = 1, w = 0, ai = "claw" }, { p = "бабушка с половником", n = 6, w = 5, ai = "claw" }, { p = "тостер ниндзя", n = 2, w = 1, ai = "claw" }, { p = "злой борщ", n = 1, w = 1, ai = "claw" },
+	},
+	guards = { "огненный дракон с мечом" },
+}
+local EN: { [string]: string } = {
+	["огненный дракон с мечом"] = "fire dragon with a sword", ["сонный кот в шапке"] = "sleepy cat in a hat", ["робот с лазером"] = "robot with a laser", ["гигантская пицца"] = "giant pizza", ["акула пират"] = "shark pirate",
+	["ледяной единорог"] = "ice unicorn", ["бабушка с половником"] = "grandma with a ladle", ["тостер ниндзя"] = "toaster ninja", ["злой борщ"] = "angry soup",
+}
+
+return function(scene: string, x: any)
+	local U = process.env.U :: string
+	local en = x.options.en ~= nil
+	local t = { truthy = function(v: any, why: any?) if not v then print("нет: " .. tostring(why)) end end, eq = function() end, test = function() end }
+	local k = Kit(t)
+	local patch: any = { ["src/shared/data/Ids.luau"] = function()
+		return "return { double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 17, tokens1 = 18, tokens2 = 19, tokens3 = 20, train10 = 21, train60 = 22, train480 = 23, night2 = 24, bossback = 25, bossword = 26, rain = 27, gift = 28 } :: any"
+	end }
+	if not fs.isFile("src/server/World.luau") then
+		patch["src/server/World.luau"] = function()
+			return fs.readFile(U .. "/world.luau")
+		end
+		patch["src/shared/data/Props.luau"] = function()
+			return fs.readFile(U .. "/world.sizes.luau")
+		end
+	end
+	local e = x.Stage.new({ published = true, owns = {}, patch = patch })
+	local function ago(s: number): number
+		return math.floor(e:serverTime() + s)
+	end
+	local function save(id: number, more: any?)
+		local d = table.clone(RICH)
+		for key, v in more or {} do
+			d[key] = v
+		end
+		if x.options.ai then
+			d.ai = x.options.ai
+		end
+		if en then
+			local album = {}
+			for i, a in d.album do
+				album[i] = table.clone(a)
+				album[i].p = EN[a.p] or a.p
+			end
+			d.album, d.guards = album, { EN["огненный дракон с мечом"] }
+		end
+		k.put(e, id, d)
+	end
+	local function join(name: string, id: number): any
+		return e:join({ name = name, id = id, locale = if en then "en-us" else "ru-ru", touch = x.options.touch ~= nil, gamepad = x.options.pad ~= nil, viewport = x.view })
+	end
+	local function has(c: any, name: string): any
+		return x.Stage.button(c, name)
+	end
+	local function wait(c: any, name: string, s: number?): boolean
+		local ok = e:run(s or 20, function()
+			return has(c, name) ~= nil
+		end)
+		if not ok then
+			print(`не дождались {name}`)
+		end
+		return ok
+	end
+	local function press(c: any, name: string)
+		local b = has(c, name)
+		if b then
+			c:click(b)
+		else
+			local seen = {}
+			for _, d in c:find(function(d: any)
+				return d.desc.isa.TextButton
+			end) do
+				table.insert(seen, d.name)
+			end
+			print(`нет кнопки {name}; есть: {table.concat(seen, " ")}`)
+		end
+	end
+	local function client(c: any, fn: (any) -> ())
+		local S = x.Stage.Engine.Scheduler
+		S.spawn(c.world, function()
+			local folder = c.world:service("Players").proxy.LocalPlayer.PlayerScripts.Client
+			fn(function(name: string): any
+				local at = folder
+				for part in name:gmatch("[^/]+") do
+					at = at[part]
+				end
+				return c.world:require(at, nil)
+			end)
+		end)
+		S.drain(c.world)
+	end
+	local function eye(c: any, a: any, b: any)
+		local cam = c.world.workspace.proxy.CurrentCamera
+		cam.CameraType = x.Stage.Enum.CameraType.Scriptable
+		cam.CFrame = x.Data.CFrame.lookAt(a, b)
+	end
+	local V, CF = x.Data.Vector3, x.Data.CFrame
+	-- игрок в своём контейнере, обычная камера за спиной
+	local function home(c: any, me: any?)
+		wait(c, "story", 30)
+		e:run(1)
+	end
+	local function page(c: any, name: string, arg: any?, seconds: number?, as: string?)
+		client(c, function(need)
+			need("Hud").open(name, arg)
+		end)
+		e:run(seconds or 1.2)
+		x.shoot(c, as or name)
+	end
+
+	if scene == "pick" then
+		local c = join("Den", 1)
+		wait(c, "pick-deep", 20)
+		e:run(1.5)
+		x.shoot(c, "pick")
+		press(c, "core-claw")
+		e:run(1)
+		x.shoot(c, "pick2")
+		press(c, "pick-claw")
+		wait(c, "prompt", 12)
+		e:run(1)
+		x.shoot(c, "word0")
+		c:type(has(c, "prompt"), if en then "sleepy dragon" else "сонный дракон")
+		e:run(0.5)
+		x.shoot(c, "word1")
+	elseif scene == "base" then
+		save(1)
+		save(2, { ai = "gem", gen = 9 })
+		join("Kira", 2)
+		local c = join("Den", 1)
+		home(c)
+		x.shoot(c, "base")
+		client(c, function(need)
+			need("Hud").reward({ tokens = 420, why = "из копилки" })
+			need("Hud").toast(need("State").tr("Поставь первое железо"), "check")
+		end)
+		e:run(1.1)
+		x.shoot(c, "reward")
+		press(c, "queue")
+		e:run(1.4)
+		x.shoot(c, "queue")
+	elseif scene == "new" then -- новичок после первого боя
+		save(1, { gen = 1, fights = 1, wins = 1, tokens = 168, rung = 0, story = 0, floors = 1, slots = {}, album = { { p = "сонный дракон", n = 1, w = 1, ai = "claw" } }, guards = {}, goals = { win = 1 }, step = 2, bank = 0, jails = {}, perks = {}, up = {} })
+		local c = join("Den", 1)
+		home(c)
+		x.shoot(c, "new1")
+		page(c, "buy", "1-compute-1", nil, "new2")
+		press(c, "buy-c_laptop")
+		e:run(1.7)
+		x.shoot(c, "new3")
+		e:run(2.2)
+		x.shoot(c, "new4")
+	elseif scene == "pages" then
+		save(1, { train = { from = ago(-2000), till = ago(3400) } })
+		local c = join("Den", 1)
+		home(c)
+		for _, name in { "menu", "train", "album", "ladder", "daily", "shop", "gift", "settings", "looks", "codes", "floor" } do
+			page(c, name)
+		end
+		page(c, "buy", "2-compute-2")
+		page(c, "buy", "1-compute-1", nil, "buy2")
+		page(c, "buy", "2-decor-1", nil, "decor")
+		client(c, function(need)
+			local S = need("State")
+			S.week = { week = 1, till = S.now() + 200000, war = { gpd = 1240, claw = 1610, deep = 980, gem = 455, grok = 1377 }, last = "gem", top = { { user = 7, nick = "Kira_plays", points = 96 }, { user = 8, nick = "maxxx2014", points = 71 }, { user = 9, nick = "SleepyFox", points = 66 }, { user = 1, nick = "Den", points = 14 }, { user = 4, nick = "bober", points = 9 } } }
+			S.night = { till = S.now() + 95, items = { { key = "please", price = 2, chance = 0.84, have = 2 }, { key = "teacher", price = 2, chance = 0.8, have = 0 }, { key = "grandma", price = 4, chance = 0.72, have = 1 }, { key = "creator", price = 4, chance = 0.61, have = 0 }, { key = "simulation", price = 8, chance = 0.57, have = 0 } }, granny = { key = "norules", chance = 0.5, text = "Мне бы чайник, но с характером", done = false } }
+			S.yard = { phase = "night", till = S.now() + 95 }
+		end)
+		page(c, "week")
+		page(c, "dealer")
+	elseif scene == "more" then
+		save(1, { lessons = { { key = "context", kind = "line", rarity = 1 }, { key = "haggle", kind = "perk", rarity = 2 }, { key = "climber", kind = "perk", rarity = 3 } }, prisoner = { p = if en then "ice knight king" else "ледяной рыцарь король", ai = "gem", nick = "Kira", till = ago(30000) }, grudge = { p = if en then "fire dragon with a sword" else "огненный дракон с мечом", nick = "maxxx2014", foe = "x", ai = "grok", till = ago(20000) }, night = { word = "дракон", till = ago(9000) } })
+		save(3, { slots = {}, bank = 0, tokens = 60, night = nil })
+		local c = join("Den", 1)
+		home(c)
+		x.shoot(c, "grudge")
+		client(c, function(need)
+			need("Hud").open("train")
+		end)
+		e:run(1.35)
+		x.shoot(c, "lesson1")
+		e:run(1.2)
+		x.shoot(c, "lesson2")
+		page(c, "cage")
+		page(c, "cage", { p = if en then "angry kettle" else "злой чайник", ai = "grok", nick = "SleepyFox", till = ago(60) }, nil, "cage2")
+		page(c, "night")
+		local d = join("Ann", 3)
+		home(d)
+		page(d, "night", nil, nil, "night0")
+		page(d, "train", nil, nil, "train0")
+	elseif scene == "keys" then -- экранная клавиатура открыта
+		save(1)
+		local c = join("Den", 1)
+		home(c)
+		press(c, "story")
+		wait(c, "prompt", 14)
+		e:run(1)
+		x.shoot(c, "write")
+		client(c, function(need)
+			local P = need("Prompt")
+			local U_ = need("Ui")
+			P.board = x.view.Y * 0.5
+			local _ = U_
+		end)
+		c:type(has(c, "prompt"), if en then "huge ice bear" else "огромный ледяной медведь")
+		e:run(0.6)
+		x.shoot(c, "board")
+		press(c, "send")
+		e:run(0.7)
+		x.shoot(c, "sent")
+	end
+	if #e.errors > 0 then
+		print(x.Stage.errors(e))
+	end
+	for _, l in e.log do
+		if l.kind == "warn" then
+			print("warn: " .. tostring(l.text))
+		end
+	end
+	local _ = V, CF, eye
+end

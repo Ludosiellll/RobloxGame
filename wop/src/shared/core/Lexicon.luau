@@ -1,235 +1,212 @@
 --!strict
--- Из слов игрока собирает описание бойца. Тот же код, что prototypes/prompt-fight/lexicon.js.
-local Nouns = require("../data/Nouns")
-local Numbers = require("../data/Numbers") :: any
+-- Из слов игрока — описание бойца. Кто главный, что при нём, из чего он, какой по характеру. Незнакомое слово не ломает: тело берётся из похожего.
+local N = require("../data/Numbers")
 local Rng = require("./Rng")
 local Rules = require("./Rules")
 local Text = require("./Text")
-local Traits = require("../data/Traits") :: any
+local Traits = require("../data/Traits")
+local Words = require("./Words")
 
-local starts, len, latin = Text.starts, Text.len, Text.latin
+local latin = Text.latin
 local Lexicon = {}
+Lexicon.byId = Words.byId
 
-type Stem = { s: string, second: string?, n: number, latin: boolean, e: any }
-export type Parsed = { main: any, second: any, secondWord: string?, secondLead: boolean, items: { any }, traits: { { t: any, prep: boolean } }, el: string?, en: boolean, known: number, typo: boolean, unknown: { string } }
+export type Parsed = {
+	main: any, second: any, secondWord: string?, secondLead: boolean, items: { any }, traits: { { t: any, prep: boolean } }, el: string?,
+	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, count: number?, -- only: тело не названо, взято по признаку
+}
+type Token = { more: { string }?, w: string, noun: any?, mod: any?, prep: boolean, lead: boolean, extra: boolean, nv: number, mv: number }
 
-local function index(list: { any }): { Stem }
-	local out = {}
-	for _, e in list do
-		for _, stem in e.stems do
-			local two = stem:split("-")
-			table.insert(out, { s = two[1], second = two[2], n = len(two[1]), latin = latin(two[1]), e = e })
+local PREP = Text.set("с со в во на из от под with in on of from wearing holding riding has have having using who that which whose carrying inside made un una con de который которая которое которые у about by at")
+local HELD = Text.set("с со with holding wearing carrying has have having using")
+local NOT = Text.set("без without no не not")
+local FILL = Text.set("s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort one 1 headed living alive ever literal один одна одно world мире мира most")
+
+-- Слова промпта вместе с тем, что они значат
+local function tokens(text: string): ({ Token }, { string }, boolean, boolean)
+	local raw, ws = Text.tokens(text), {}
+	local en = #raw > 0
+	for _, w in raw do
+		if Words.emoji[w] then
+			for part in Words.emoji[w]:gmatch("[^-]+") do
+				table.insert(ws, part)
+			end
+		else
+			en = en and latin(w)
+			table.insert(ws, w)
 		end
 	end
-	return out
-end
-local W, T, I = index(Nouns), index(Traits.traits), index(Traits.items)
-local END: { [string]: boolean } = {}
-for _, e in Traits.ends do
-	END[e] = true
-end
-local byId: { [string]: any } = {}
-for _, e in Nouns do
-	byId[e.id] = e
-end
-Lexicon.byId = byId
-
--- насколько слово похоже на основу: 0 — не похоже
-local function fit(w: string, x: Stem): number
-	if w == x.s then
-		return 100 + x.n
-	elseif not starts(w, x.s) then
-		return 0
-	elseif END[w:sub(#x.s + 1)] then
-		return 50 + x.n
-	end
-	return if x.n >= 5 and not latin(w) then x.n else 0
-end
-local function find(list: { Stem }, ws: { string }, i: number): (any, number, number)
-	local best, top, n = nil, 0, 1
-	for _, x in list do
-		local v = fit(ws[i], x)
-		if v > 0 and x.second then
-			v = if ws[i + 1] and starts(ws[i + 1], x.second) then v + 200 else 0
+	local out: { Token }, unknown, typo = {}, {}, false
+	local prep, held, skip, was, object = false, false, false, false, false
+	local i, bodies = 1, 0
+	while i <= #ws do
+		local w = ws[i]
+		local f, size = Words.phrase(ws, i)
+		if not f then
+			if NOT[w] then
+				skip = true
+				i += 1
+				continue
+			elseif PREP[w] then
+				prep, was, held = true, true, HELD[w] == true
+				i += 1
+				continue
+			elseif (w == "и" or w == "and" or w == "n") and was then
+				prep = true
+				i += 1
+				continue
+			elseif FILL[w] or Text.FREE[w] then
+				i += 1
+				continue
+			end
+			f = Words.look(w)
+			if not f then
+				if w:match("^%d+$") then
+					f = { nv = 0, iv = 0, tv = 100, trait = Traits.by.many }
+				else
+					local fixed = if Text.len(w) >= 3 then Words.mend(w) else nil
+					if fixed then
+						ws[i] = fixed[1]
+						if fixed[2] then
+							table.insert(ws, i + 1, fixed[2])
+						end
+						continue
+					end
+					f = Words.typo(w)
+					typo = typo or f ~= nil
+				end
+			end
 		end
-		if v > top then
-			top, best, n = v, x.e, if x.second then 2 else 1
-		end
-	end
-	return best, top, n
-end
-
-local function letters(s: string): { number }
-	local out = {}
-	for _, c in utf8.codes(s) do
-		table.insert(out, c)
-	end
-	return out
-end
--- отличаются не больше чем на одну букву
-local function near(a: { number }, an: number, b: { number }): boolean
-	local bn = #b
-	if math.abs(an - bn) > 1 then
-		return false
-	end
-	local i, j, d = 1, 1, 0
-	while i <= an and j <= bn do
-		if a[i] == b[j] then
-			i += 1
-			j += 1
+		i += size
+		if not f then
+			table.insert(unknown, w)
+			prep = false
 			continue
 		end
-		d += 1
-		if d > 1 then
-			return false
+		local mod, mv = f.trait, f.tv
+		if f.item and (f.iv > mv or prep and f.iv >= mv - 60) then
+			mod, mv = f.item, f.iv
 		end
-		if an > bn then
-			i += 1
-		elseif an < bn then
-			j += 1
-		elseif i < an and a[i + 1] == b[j] and a[i] == b[j + 1] then
-			i += 2
-			j += 2
-		else
-			i += 1
-			j += 1
+		if skip then -- «без головы»: слово упомянуто, но на бойца не влияет
+			skip = false
+			continue
+		end
+		local noun, nv = f.noun, f.nv
+		if noun and mod then -- точное слово важнее похожего начала
+			if nv >= 100 and mv < 100 then
+				mod = nil
+			elseif mv >= 100 and nv < 100 then
+				noun = nil
+			elseif prep and held and noun and mod.slot == "color" then
+				mod = nil
+			end
+		end
+		local tk: Token = { more = f.more, w = w, noun = noun, mod = mod, prep = prep, lead = object and bodies > 0 and not prep, extra = false, nv = nv, mv = mv }
+		table.insert(out, tk)
+		if noun and not mod then
+			bodies += 1
+		end
+		was = prep
+		prep = false
+		if mod and not noun and mod.verb then
+			object = true
+		elseif noun and object and bodies > 0 then
+			object = false
 		end
 	end
-	return d + (an - i + 1) + (bn - j + 1) <= 1
+	return out, unknown, en, typo
 end
-local function typo(w: string): any
-	local wl = letters(w)
-	if #wl < 5 then
+
+-- Тело, когда названы только признаки: «огненный», «из космоса», «золотой»
+local BY_EL = { fire = "огон", water = "вода", ice = "снежинк", electric = "робот", nature = "дерев", metal = "голем", dark = "призрак", light = "солнц", poison = "слиз", wind = "торнадо" }
+local BY_SLOT = { mat = "голем", char = "монстр", move = "человек", size = "монстр", count = "человек", misc = "человек", color = "слиз", item = "человек" }
+local BY_PLACE = { hell = "демон", heaven = "ангел", space = "пришелец", ocean = "рыб", jungle = "дерев", desert = "муми", north = "йети", school = "школьник", kitchen = "повар", dump = "мусор", future = "робот", past = "рыцар", dream = "облак", game = "нуб", city = "человек" }
+local function stand(out: Parsed): any
+	local x = out.traits[1] and out.traits[1].t or out.items[1]
+	if not x then
 		return nil
 	end
-	local best, top, isLatin = nil, 0, latin(w)
-	for _, x in W do
-		if x.second or x.n < 5 or x.n <= top or x.latin ~= isLatin then
-			continue
-		end
-		local b = letters(x.s)
-		for n = x.n - 1, x.n + 1 do
-			if n <= #wl and END[w:sub(utf8.offset(w, n + 1) or #w + 1)] and near(wl, n, b) then
-				best, top = x.e, x.n
-				break
-			end
-		end
-	end
-	return best
+	local by: any = Words.byId
+	return if x.place then by[(BY_PLACE :: any)[x.place] or "человек"] elseif out.el and x.slot ~= "item" then by[(BY_EL :: any)[out.el]] else by[(BY_SLOT :: any)[x.slot] or "человек"]
 end
 
-local PREP = Text.set("с со в во на из with in on of from wearing holding riding")
-local NOT = Text.set("без without no не")
-
 function Lexicon.parse(text: string): Parsed
-	local ws = Text.tokens(text)
-	local out: Parsed = { main = nil, second = nil, secondWord = nil, secondLead = false, items = {}, traits = {}, el = nil, en = #ws > 0, known = 0, typo = false, unknown = {} }
-	for _, w in ws do
-		out.en = out.en and latin(w)
+	local list, unknown, en, typo = tokens(text)
+	local out: Parsed = { main = nil, second = nil, secondWord = nil, secondLead = false, items = {}, traits = {}, el = nil, en = en, known = 0, typo = typo, unknown = unknown, only = false }
+	-- слово с двумя смыслами («меч», «огонь») — тело, только если другого тела нет
+	local solid, both = false, nil :: Token?
+	for _, k in list do
+		if not k.extra and k.noun and not k.prep and not k.lead then
+			if not k.mod then
+				solid = true
+			elseif not both or en then
+				both = k
+			end
+		end
 	end
-	local prep, was, skip, lead = false, false, false, nil
-	local nouns: { any } = {}
-	local i = 0
-	while i < #ws do
-		i += 1
-		local w = ws[i]
-		if NOT[w] then
-			skip = true
-			continue
-		end
-		if PREP[w] then
-			prep, was = true, true
-			continue
-		end
-		if (w == "и" or w == "and") and was then
-			prep = true
-			continue
-		end
-		if Text.FREE[w] then
-			continue
-		end
-		local tr, trv = find(T, ws, i)
-		local it, itv = nil, 0
-		if prep then
-			it, itv = find(I, ws, i)
-		end
-		local no, nov, non = find(W, ws, i)
-		local el = Rules.elementOfWord(w)
-		if skip then
-			if no or it then
-				skip = false
+	local nouns: { Token } = {}
+	local n = #list
+	for at, k in list do -- list растёт: другие имена дописывают в конец свои признаки
+		local body = k.noun and (not k.mod or not solid and k == both)
+		if at <= n and k.more and (body or not k.noun) then
+			for _, m in k.more do
+				local g = Words.look(m)
+				if g then
+					local isBody = g.nv > math.max(g.tv, g.iv)
+					table.insert(list, { w = m, noun = if isBody then g.noun else nil, mod = if isBody then nil else (g.trait or g.item), prep = isBody, lead = false, extra = true, nv = g.nv, mv = g.tv })
+				end
 			end
-		elseif it and itv >= nov - 60 then
-			table.insert(out.items, it)
-			out.known += 1
-			prep = false
-		elseif tr and trv >= nov then
-			table.insert(out.traits, { t = tr, prep = prep })
-			if el and not prep then
-				out.el = out.el or el
-			end
-			out.known += 1
-			if #tr.attacks > 0 then
-				lead = tr
-			end
-		elseif no and not (el and nov < 50) then
-			table.insert(nouns, { e = no, w = w, prep = prep, lead = lead ~= nil and not prep and #nouns > 0 })
-			lead = nil
-			i += non - 1
-			was = prep
-			prep = false
-			out.known += 1
-		elseif el then
-			out.el = out.el or el
-			out.known += 1
-		else
-			local t = typo(w)
-			if t then
-				table.insert(nouns, { e = t, w = w, prep = prep, lead = false })
-				prep = false
-				out.typo = true
+		end
+		if body then
+			table.insert(nouns, k)
+		elseif k.mod then
+			if k.mod.slot == "item" then
+				table.insert(out.items, k.mod)
 			else
-				table.insert(out.unknown, w)
+				table.insert(out.traits, { t = k.mod, prep = k.prep })
+				if k.mod.element and not k.prep then
+					out.el = out.el or k.mod.element
+				end
+				out.count = out.count or k.mod.count
 			end
 		end
+		if not k.extra then
+			out.known += 1
+		end
 	end
-	local pool = {}
-	for _, n in nouns do
-		if not n.prep and not n.lead then
-			table.insert(pool, n)
+	local pool: { Token } = {}
+	for _, k in nouns do
+		if not k.prep and not k.lead then
+			table.insert(pool, k)
 		end
 	end
 	if #pool == 0 then
 		pool = nouns
 	end
-	local main = pool[1]
-	for _, n in pool do
-		if not n.e.role then
-			main = n
+	-- профессия уступает зверю и предмету; по-английски главное слово последнее, по-русски первое
+	local main = pool[if en then #pool else 1]
+	for k = 1, #pool do
+		local x = pool[if en then #pool + 1 - k else k]
+		if not (x.noun :: any).role then
+			main = x
 			break
 		end
 	end
-	if out.en and #pool > 1 and not pool[1].e.role then -- по-английски главное слово последнее
-		for k = #pool, 1, -1 do
-			if not pool[k].e.role then
-				main = pool[k]
-				break
-			end
-		end
-	end
 	if main then
-		out.main = main.e
+		out.main = main.noun
+	elseif #unknown == 0 then
+		out.main, out.only = stand(out), true
 	end
-	for _, n in nouns do
-		if n ~= main and n.e ~= main.e then
-			out.second, out.secondWord, out.secondLead = n.e, n.w, n.lead
+	for _, k in nouns do
+		if k ~= main and k.noun ~= out.main then
+			out.second, out.secondWord, out.secondLead = k.noun, k.w, k.lead
 			break
 		end
 	end
 	return out
 end
 
-local EL_KIT = { fire = "flames", ice = "icicles", electric = "sparks", water = "bubbles", nature = "sprouts", metal = "plates", dark = "shadow", light = "halo", poison = "ooze", wind = "swirl" }
+local EL_KIT: { [string]: string } = { fire = "flames", ice = "icicles", electric = "sparks", water = "bubbles", nature = "sprouts", metal = "plates", dark = "shadow", light = "halo", poison = "ooze", wind = "swirl" }
 local SKINS, HAIR = { "#f0c9a0", "#e0a878", "#b57a4c", "#8a5636" }, { "#3a2418", "#6b3f1f", "#d9a441", "#2b2b33", "#a8402a" }
 local function light(c: string): boolean
 	local n = tonumber(c:sub(2), 16) :: number
@@ -243,26 +220,38 @@ local function stranger(r: () -> number): any
 	end
 	local plan = pick({ "blob", "biped", "beast", "serpent", "bird", "dragon" })
 	local colors = { pick({ "#d9573f", "#3f9b8e", "#e0a83a", "#7d5bb0", "#4d86d1", "#ff7fb0", "#5fae3f" }), pick({ "#fff1da", "#ffd23c", "#bfe8ff", "#ff9f5a" }), "#2b2b33" }
-	local hp, power, speed, armor = 3 + r() * 6, 3 + r() * 6, 3 + r() * 6, 3 + r() * 6
+	local stats = { hp = 3 + r() * 6, power = 3 + r() * 6, speed = 3 + r() * 6, armor = 3 + r() * 6 }
 	local attack = pick({ { name = "странный звук", en = "weird noise", kind = "beam" }, { name = "плевок", en = "spit", kind = "shot" }, { name = "прыжок", en = "jump", kind = "slam" }, { name = "малыши", en = "little ones", kind = "swarm" } })
 	local top = pick({ "catears", "horns", "antenna", "feelers", "mohawk", "tuft", "roundears", "unihorn", "leaves", "bullhorns", "propeller", "longears" })
 	local more = pick({ "quills", "shell", "glasses", "bigteeth", "cape", "fin", "spots", "tusks", "mustache", "shades" })
-	return { plan = plan, colors = colors, stats = { hp = hp, power = power, speed = speed, armor = armor }, attacks = { { name = "бодание", en = "headbutt", kind = "melee" }, attack }, kit = { top, more }, extra = {}, eyes = if r() < 0.25 then 3 else 2 }
+	return { plan = plan, colors = colors, stats = stats, attacks = { { name = "бодание", en = "headbutt", kind = "melee" }, attack }, kit = { top, more }, eyes = if r() < 0.25 then 3 else 2, tags = "monster" }
+end
+
+local function mark(tags: { [string]: boolean }, list: string)
+	for t in list:gmatch("%S+") do
+		tags[t] = true
+	end
 end
 
 -- hint: слово словаря, которое подсказала нейросеть вместо незнакомого
 function Lexicon.fromWords(text: string, hint: string?): any
 	local p = Lexicon.parse(text)
-	local h = Rng.hash(table.concat(Text.tokens(text), " "))
-	local known = p.main or if hint then byId[hint] else nil
+	local ws = Text.tokens(text)
+	local h = Rng.hash(table.concat(ws, " "))
+	local known = p.main or if hint then Words.byId[hint] else nil
 	local m, s = known or stranger(Rng.new(h)), p.second
 	local f: any = {
-		name = Text.cut(Text.trim(text), 26), plan = m.plan, fly = m.fly == true, scale = m.scale or 1, wide = 1, neck = m.neck or 0, nowings = m.nowings == true, body = m.body, eyes = m.eyes or 2,
-		element = m.element, colors = table.clone(m.colors), stats = table.clone(m.stats), base = m.extra, tune = if known then m.tune else 0, guess = p.main == nil, typo = p.typo,
+		name = Text.trim(text), id = m.id, plan = m.plan, fly = m.fly == true, scale = m.scale or 1, wide = 1, neck = m.neck, nowings = m.nowings, body = m.body, eyes = m.eyes or 2,
+		element = m.element, colors = table.clone(m.colors), stats = table.clone(m.stats), attacks = m.attacks, stuff = m.stuff,
+		guess = p.main == nil, typo = p.typo, unknown = p.unknown[1], count = p.count, tags = {}, moves = {}, plus = { hit = 0, guard = 0, dodge = 0 }, cost = 0,
 	}
 	if f.name == "" then
 		f.name = "Нечто"
 	end
+	for _, w in ws do
+		f.words = (f.words or 0) + if Text.FREE[w] then 0 else 1
+	end
+	mark(f.tags, m.tags)
 	if m.role then
 		if m.mon then
 			f.skin = m.colors[1]
@@ -273,41 +262,59 @@ function Lexicon.fromWords(text: string, hint: string?): any
 			f.skin = SKINS[bit32.rshift(h, 3) % 4 + 1]
 		end
 	end
-	local own, given, add = m.kit, {}, {}
-	for _, it in p.items do
-		if it.kit == "WINGS" then
-			f.fly = true
-		else
-			table.insert(given, it.kit)
+	local given = {}
+	local slots: { [string]: boolean } = {}
+	-- вещь, материал и приём: каждый вид один раз усиливает один приказ
+	local function boost(slot: string, order: string?, move: any?)
+		if order and not slots[slot] then
+			slots[slot] = true
+			f.plus[order] += N.plus
+			f.cost += N.plusCost
 		end
-		table.move(it.attacks, 1, #it.attacks, #add + 1, add)
+		if order and move and not slots[order] then
+			slots[order] = true
+			table.insert(f.moves, { order = order, name = move.name, en = move.en, kind = move.kind, element = move.element })
+		end
 	end
+	for _, it in p.items do
+		f.fly = f.fly or it.fly == true
+		table.move(it.kit, 1, #it.kit, #given + 1, given)
+		mark(f.tags, it.tags)
+		boost("item", it.order, it.move)
+	end
+	local painted = false
 	for _, x in p.traits do
 		local t = x.t
-		for k, v in t.add do
-			f.stats[k] = math.max(1, f.stats[k] + v)
-		end
-		if t.color and not x.prep then
+		if t.color and not x.prep and (not painted or t.slot == "color") then
+			painted = true
 			f.colors[1] = t.color
 			if m.mon then
 				f.skin = t.color
 			end
 		end
-		if t.color2 then
-			f.colors[2] = t.color2
-		end
+		f.colors[2] = t.color2 or f.colors[2]
 		f.scale *= t.scale or 1
 		f.wide *= t.wide or 1
 		f.fly = f.fly or t.fly == true
-		if t.element then
-			p.el = p.el or t.element
-		end
+		f.mat, f.stuff = f.mat or t.mat, if t.stuff and not f.mat then t.stuff else f.stuff
+		f.char, f.mood, f.lean = f.char or (t.lean and t.id), f.mood or t.mood, f.lean or t.lean
+		f.place = f.place or t.place
+		p.el = p.el or t.element
 		table.move(t.kit, 1, #t.kit, #given + 1, given)
-		if not (p.secondLead and #t.attacks > 0) then
-			table.move(t.attacks, 1, #t.attacks, #add + 1, add)
+		mark(f.tags, t.tags)
+		if t.slot == "mat" then
+			boost("mat", t.order)
+		elseif t.slot == "move" then
+			if p.secondLead and Rules.FAR[t.move.kind] and p.secondWord then -- «стреляет бананами»
+				boost("move", t.order, { name = "залп " .. p.secondWord, en = p.secondWord .. " volley", kind = "throw", element = p.second.element })
+			else
+				boost("move", t.order, t.move)
+			end
+		elseif t.order then
+			boost("item", t.order)
 		end
 	end
-	if s then -- второе слово отдаёт вещь, приём и цвет: «кот робот», «торнадо из коров»
+	if s then -- второе слово отдаёт вещи, приём и цвет: «кот робот», «торнадо из коров»
 		for k, name in s.kit do
 			if s.role or k <= 2 then
 				table.insert(given, name)
@@ -315,49 +322,83 @@ function Lexicon.fromWords(text: string, hint: string?): any
 		end
 		f.colors[2] = s.colors[1]
 		local a = s.attacks[1]
-		if p.secondLead then
-			table.insert(add, { name = "залп " .. (p.secondWord :: string), en = (p.secondWord :: string) .. " volley", kind = "shot", element = s.element })
-		else
-			table.insert(add, { name = a.name, en = a.en, kind = a.kind, element = a.element or s.element })
-		end
+		boost("move", "dodge", { name = a.name, en = a.en, kind = a.kind, element = a.element or s.element })
 		f.element = f.element or s.element
-		for _, k in Rules.KEYS do
-			f.stats[k] = f.stats[k] * 0.65 + s.stats[k] * 0.35
+		for key, v in f.stats do
+			f.stats[key] = v * 0.65 + s.stats[key] * 0.35
 		end
-		if s.fly and s.plan ~= "thing" then
-			f.fly = true
-		end
+		f.fly = f.fly or s.fly == true and s.plan ~= "thing"
+		mark(f.tags, s.tags)
 	end
-	local first = table.clone(m.attacks[1])
 	if p.el then
-		local paint = Numbers.elements[p.el][2]
-		if not m.element then
-			f.colors[2] = paint
-		elseif m.element ~= p.el then
-			f.colors[1] = paint
+		local paint = N.elements[p.el][2]
+		if not painted then
+			f.colors[if m.element and m.element ~= p.el then 1 else 2] = paint
 		end
 		f.element = p.el
-		first.element = p.el
-		if p.el == "metal" then
-			f.stats.armor += 2
-		end
-		if m.element ~= p.el or #own == 0 then
-			table.insert(given, 1, (EL_KIT :: any)[p.el])
+		if m.element ~= p.el or #m.kit == 0 then
+			table.insert(given, 1, EL_KIT[p.el])
 		end
 	end
-	local all = { first }
-	table.move(add, 1, #add, 2, all)
-	table.move(m.attacks, 2, #m.attacks, #all + 1, all)
-	f.attacks = {}
-	for k = 1, math.min(3, #all) do
-		f.attacks[k] = { name = if p.en and all[k].en then all[k].en else all[k].name, kind = all[k].kind, element = all[k].element }
+	if not f.mood then
+		f.mood = if f.tags.cute then "happy" elseif f.tags.sly then "sly" elseif f.tags.scary or f.tags.monster or f.tags.predator then "angry" else "calm"
 	end
-	f.kit = { own[1] }
-	table.move(given, 1, #given, #f.kit + 1, f.kit)
-	table.move(own, 2, #own, #f.kit + 1, f.kit)
-	f.scale = math.min(1.6, math.max(0.65, f.scale))
-	f.unknown = p.unknown
+	local kit, seen = {}, {}
+	local function wear(name: string?)
+		if name and name ~= "" and not seen[name] and #kit < 7 then
+			seen[name] = true
+			table.insert(kit, name)
+		end
+	end
+	wear(m.kit[1])
+	for _, name in given do
+		wear(name)
+	end
+	for k = 2, #m.kit do
+		wear(m.kit[k])
+	end
+	f.kit = kit
 	return f
+end
+
+-- Дописка: что случится от этих слов. Одна и та же функция у поля ввода и у боя.
+export type Patch = { kind: string, el: string?, mat: string?, kit: string?, body: string? }
+function Lexicon.patch(text: string): Patch
+	local p = Lexicon.parse(text)
+	local out: Patch = { kind = "hat" }
+	for _, w in Text.tokens(text) do
+		for _, r in Traits.patches do
+			for _, s in r.stems :: { string } do
+				if out.kind == "hat" and Text.starts(w, s) and (Text.len(s) > 3 or Text.len(w) <= Text.len(s) + 3) then
+					out.kind = r.kind
+				end
+			end
+		end
+	end
+	out.el = p.el or Rules.elementOf(text)
+	local item = p.items[1]
+	local t = p.traits[1] and p.traits[1].t
+	out.kit = item and item.kit[1]
+	for _, x in p.traits do
+		out.mat = out.mat or x.t.mat
+	end
+	if out.kind ~= "hat" then
+		return out
+	end
+	if item then
+		out.kind = if item.fly then "speed" elseif item.order == "guard" then "shield" elseif item.order then "strike" else "hat"
+	elseif p.main and not p.only then
+		if out.el and p.main.tags:find("hot flame", 1, true) or p.main.id == "вода" then
+			out.kind = "element"
+		else
+			out.kind, out.body = "help", p.main.id
+		end
+	elseif out.el then
+		out.kind = "element"
+	elseif t then
+		out.kind = if t.slot == "count" then "help" elseif t.slot == "mat" then "shield" elseif t.slot == "move" then "strike" elseif t.id == "tiny" or t.id == "fast" then "speed" elseif t.slot == "size" or t.slot == "char" then "grow" else "hat"
+	end
+	return out
 end
 
 return Lexicon
