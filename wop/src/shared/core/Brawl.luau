@@ -18,7 +18,7 @@ export type Turn = { n: number, open: number, close: number, dur: number, foe: {
 export type Call = { order: Order?, n: number, of: number }
 export type Result = { order: { [number]: Order }, team: { Call }, ev: { Types.Event }, hp: { [number]: number }, left: { number } }
 export type Fight = {
-	men: { Man }, r: () -> number, n: number, turn: Turn?, ev: { Types.Event }, win: number?, by: string?, calls: { { Order } }, moments: { Moment }, things: number,
+	men: { Man }, seed: number, r: () -> number, n: number, turn: Turn?, ev: { Types.Event }, win: number?, by: string?, calls: { { Order } }, moments: { Moment }, things: number,
 }
 -- до боя: ai — чей ИИ, living — человек, power — опыт: чем делить поровну; team — команда уже решена
 export type Who = { ai: string, living: boolean, power: number, team: number? }
@@ -105,7 +105,7 @@ function Brawl.new(seed: number, list: { { team: number, seat: number, nick: str
 	end
 	local men: { Man } = {}
 	for i, x in list do
-		local even = (size[3 - x.team] / size[x.team]) ^ 0.55
+		local even = (size[3 - x.team] / size[x.team]) ^ (B.even * (math.min(size[1], size[2]) - 1))
 		local k = math.clamp(100 / x.f.build * x.f.even * (x.power or 1), 1 / B.most, B.most)
 		local max = math.floor(math.clamp(x.f.hp, 94, 106) * even + 0.5)
 		men[i] = {
@@ -113,7 +113,7 @@ function Brawl.new(seed: number, list: { { team: number, seat: number, nick: str
 			hp = max, max = max, k = k * even, slip = 1, down = false, last = {}, dealt = 0, acted = 0, idle = 0, held = false, foe = 0,
 		}
 	end
-	return { men = men, r = Rng.new(seed), n = 0, turn = nil, ev = {}, win = nil, by = nil, calls = { {}, {} }, moments = {}, things = seed % #B.things }
+	return { men = men, seed = seed, r = Rng.new(seed), n = 0, turn = nil, ev = {}, win = nil, by = nil, calls = { {}, {} }, moments = {}, things = seed % #B.things }
 end
 
 -- сколько в командах стоит на ногах
@@ -132,6 +132,24 @@ local function push(F: Fight, t: number, k: string, who: number, v: any)
 	table.insert(F.ev, { t = cent(t), k = k, who = who, v = v })
 end
 
+-- Кто за кем выбирает цель и бьёт: через одного, команды начинают по очереди. Иначе первая команда чаще побеждает
+local function row(F: Fight): { Man }
+	local side: { { Man } } = { {}, {} }
+	for _, m in F.men do
+		table.insert(side[m.team], m)
+	end
+	local first = (F.n + F.seed) % 2 + 1
+	local out = {}
+	for k = 1, math.max(#side[1], #side[2]) do
+		for _, i in { first, 3 - first } do
+			if side[i][k] then
+				table.insert(out, side[i][k])
+			end
+		end
+	end
+	return out
+end
+
 -- Начать ход: кто на кого смотрит и кто чем замахнулся. nil — бой кончен.
 function Brawl.turn(F: Fight): Turn?
 	if F.win then
@@ -139,12 +157,12 @@ function Brawl.turn(F: Fight): Turn?
 	end
 	F.n += 1
 	local foe: { [number]: number }, tell: { [number]: Order }, busy: { [number]: number } = {}, {}, {}
-	for _, me in F.men do
+	for _, me in row(F) do
 		local best, low = 0, math.huge
 		for _, x in F.men do
 			if x.team ~= me.team and not x.down then
-				-- стоящие делят врагов поровну и держатся своей пары; лежащему всё равно, в кого кидать
-				local v = if me.down then F.r() else (busy[x.i] or 0) * 10 + math.abs(x.seat - me.seat) - (if foe[x.i] == me.i then 8 else 0) - (if me.foe == x.i then 0.5 else 0)
+				-- стоящие держатся своей пары, но на побитого идут вдвоём; лежащему всё равно, в кого кидать
+				local v = if me.down then F.r() else (busy[x.i] or 0) * 10 - (1 - x.hp / x.max) * B.focus + math.abs(x.seat - me.seat) - (if foe[x.i] == me.i then 8 else 0) - (if me.foe == x.i then 0.5 else 0)
 				if v < low then
 					best, low = x.i, v
 				end
@@ -184,10 +202,10 @@ function Brawl.major(votes: { [number]: Order }): (Order?, number)
 	return best, top
 end
 
--- бот и запись: то слушают живых из своей команды, то отвечают на замах врага, то просто бьют, чем замахнулись
-local function think(F: Fight, me: Man, turn: Turn, call: Order?): Order
+-- бот и запись: чаще слушают живых из своей команды (без живых — своего капитана), иначе отвечают на замах врага, то просто бьют, чем замахнулись
+local function think(F: Fight, me: Man, turn: Turn, call: Order?, listen: number): Order
 	local a, b, c, any = F.r(), F.r(), F.r(), ORDERS[math.floor(F.r() * 3) + 1]
-	if call and a < B.listen then
+	if call and a < listen then
 		return call
 	elseif me.down then
 		return any
@@ -240,15 +258,40 @@ end
 local function bored(last: { Order }, o: Order): number
 	return if last[1] == o and last[2] == o then B.bored else 1
 end
--- самый целый (sign = 1) или самый побитый (−1) из стоящих в команде
-local function pick(F: Fight, team: number, sign: number): Man?
+-- самый побитый из стоящих в команде: своему помогают, чужого добивают
+local function pick(F: Fight, team: number): Man?
 	local out: Man? = nil
 	for _, x in F.men do
-		if x.team == team and not x.down and (not out or (x.hp / x.max - out.hp / out.max) * sign > 0) then
+		if x.team == team and not x.down and (not out or x.hp / x.max < out.hp / out.max) then
 			out = x
 		end
 	end
 	return out
+end
+-- Чей приказ подхватят боты: большинство живых; разошлись поровну — кто-то из них; живых нет — капитан, самый меткий из стоящих ботов.
+local function lead(F: Fight, turn: Turn, team: number, votes: { [number]: Order }): (Order?, number)
+	local o = (Brawl.major(votes))
+	local x = F.r()
+	if o then
+		return o, B.listen
+	end
+	local said: { Order } = {}
+	for _, m in F.men do
+		local v = votes[m.i]
+		if v then
+			table.insert(said, v)
+		end
+	end
+	if #said > 0 then
+		return said[math.floor(x * #said) + 1], B.listen
+	end
+	local best: Man? = nil
+	for _, m in F.men do
+		if m.team == team and not m.down and not m.living and (not best or m.skill > best.skill) then
+			best = m
+		end
+	end
+	return if best then think(F, best, turn, nil, 0) else nil, B.band
 end
 
 -- Время вышло: побеждает команда, у которой осталась большая доля здоровья.
@@ -267,7 +310,7 @@ end
 function Brawl.go(F: Fight, want: { [number]: Order? }): Result
 	local turn = F.turn :: Turn
 	F.ev = {}
-	local late = if turn.late then B.late else 1
+	local late = 1 + B.late * math.max(0, F.n - B.lateFrom + 1)
 	local order: { [number]: Order } = {}
 	local votes: { { [number]: Order } } = { {}, {} }
 	for _, me in F.men do
@@ -292,16 +335,21 @@ function Brawl.go(F: Fight, want: { [number]: Order? }): Result
 	for i = 1, 2 do
 		rage[i] = 1 + B.rage * math.max(0, share[3 - i] - share[i])
 	end
-	local calls: { [number]: Order? } = { [1] = (Brawl.major(votes[1])), [2] = (Brawl.major(votes[2])) }
+	local calls: { [number]: Order? }, listen = {}, { 0, 0 }
+	for i = 1, 2 do
+		calls[i], listen[i] = lead(F, turn, i, votes[i])
+	end
 	for _, me in F.men do
-		if not me.living or me.idle >= B.quiet then -- промолчал второй ход подряд — за него решает бот, пока не нажмёт
-			votes[me.team][me.i] = think(F, me, turn, calls[me.team])
+		if not me.living then
+			votes[me.team][me.i] = think(F, me, turn, calls[me.team], listen[me.team])
 		end
-		order[me.i] = votes[me.team][me.i] or turn.tell[me.i] or "hit"
+		order[me.i] = votes[me.team][me.i]
+			or (if me.idle >= B.quiet then think(F, me, turn, nil, 0) else turn.tell[me.i]) -- промолчал второй ход подряд — решает бот, но в приказ команды молчание не идёт
+			or "hit"
 	end
 	-- стычки: все бьют разом, поэтому упавший в этом ходу свой удар ещё наносит
 	local up: { Man } = {}
-	for _, me in F.men do
+	for _, me in row(F) do
 		if not me.down then
 			table.insert(up, me)
 		end
@@ -330,7 +378,7 @@ function Brawl.go(F: Fight, want: { [number]: Order? }): Result
 	end
 	-- лежащие кидают вещи; упавший в этом ходу ещё падает
 	local n = 0
-	for _, me in F.men do
+	for _, me in row(F) do
 		if not me.down or table.find(up, me) then
 			continue
 		end
@@ -339,7 +387,8 @@ function Brawl.go(F: Fight, want: { [number]: Order? }): Result
 		n += 1
 		F.things += 1
 		local thing = B.things[F.things % #B.things + 1]
-		local foe, ally = F.men[turn.foe[me.i]], pick(F, me.team, -1)
+		local foe, ally = F.men[turn.foe[me.i]], pick(F, me.team)
+		foe = if foe.down then pick(F, 3 - me.team) or foe else foe -- того, в кого целил, уже сбили: летит в самого побитого
 		if o == "guard" and ally then
 			push(F, t, "toss", me.i, { thing = thing, ally = ally.i, order = o })
 			local low = ally.hp <= ally.max * 0.15
@@ -359,9 +408,10 @@ function Brawl.go(F: Fight, want: { [number]: Order? }): Result
 			end
 		end
 	end
-	-- общий удар: приказ, который дала больше чем половина команды; достаётся самому целому врагу
+	-- общий удар: приказ, который дала больше чем половина команды; добивает самого побитого врага
 	local team: { Call } = {}
-	for i = 1, 2 do
+	for k = 1, 2 do
+		local i = if (F.n + F.seed) % 2 == 0 then k else 3 - k
 		local of = 0
 		for _, m in F.men do
 			of += if m.team == i then 1 else 0
@@ -369,9 +419,9 @@ function Brawl.go(F: Fight, want: { [number]: Order? }): Result
 		local o, count = Brawl.major(votes[i])
 		o = if count * 2 > of then o else nil
 		team[i] = { order = o, n = count, of = of }
-		local foe = pick(F, 3 - i, 1)
+		local foe = pick(F, 3 - i)
 		if o and of > 1 and foe and Brawl.left(F)[i] > 0 then
-			local t = 1.05 + (i - 1) * 0.08
+			local t = 1.05 + (k - 1) * 0.08
 			push(F, t, "team", 0, { team = i, order = o, foe = foe.i, n = count })
 			hurt(F, foe, B.team * late * rage[i] * count / of * bored(F.calls[i], o) * (if N.beats[o] == order[foe.i] then B.teamWin else 1), t + 0.2, { team = true, el = "normal", big = true })
 		end

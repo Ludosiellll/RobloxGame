@@ -6,7 +6,7 @@ local Beasts = require("./LooksBeasts") :: { [string]: any }
 local Things = require("./LooksThings") :: { [string]: any }
 
 local Looks = {}
-Looks.all = {} :: { [string]: any }
+Looks.all = { dream = {} } :: { [string]: any } -- dream: тело — модель от Roblox (rig/Fit), своего вида нет
 for _, list in { People, Beasts, Things } do
 	for id, look in list do
 		Looks.all[id] = look

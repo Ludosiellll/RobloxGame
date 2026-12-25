@@ -1,8 +1,10 @@
 --!strict
 -- Из слов игрока — описание бойца. Кто главный, что при нём, из чего он, какой по характеру. Незнакомое слово не ломает: тело берётся из похожего.
 local N = require("../data/Numbers")
+local Lang = require("./Lang")
 local Rng = require("./Rng")
 local Rules = require("./Rules")
+local Sculpt = require("./Sculpt")
 local Shot = require("./Shot")
 local Text = require("./Text")
 local Titles = require("../data/Titles")
@@ -18,8 +20,9 @@ export type Parsed = {
 	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, dual: any?, count: number?, heads: number?, eyes: number?, -- only: тело не названо, взято по признаку
 	ammo: { w: string, thing: string?, noun: any?, el: string?, beam: any? }?, doubt: Doubt?, -- чем кидается
 	mount: string?, pair: string?, me: boolean?, -- на ком едет; вещь, которых две; промпт про самого игрока
+	exact: boolean, phrase: string?, -- понято ли главное слово точно; что лепить нейросети (docs/CONTRACT.md)
 }
-type Token = { hurl: string?, ammo: string?, on: boolean?, prey: boolean?, pair: number?, more: { string }?, w: string, noun: any?, mod: any?, prep: boolean, lead: boolean, extra: boolean, nv: number, mv: number }
+type Token = { fixed: string?, own: string?, src: string?, from: number?, to: number?, hurl: string?, ammo: string?, on: boolean?, prey: boolean?, pair: number?, more: { string }?, w: string, noun: any?, mod: any?, prep: boolean, lead: boolean, extra: boolean, nv: number, mv: number }
 
 local PREP = Text.set("с со в во на из от под with in on of from wearing holding riding has have having using who that which whose carrying inside made un una con de который которая которое которые у about by at")
 local HELD = Text.set("с со with holding wearing carrying has have having using")
@@ -39,7 +42,7 @@ local FILL = Text.set("превратился превратилась стал 
 
 -- Слова промпта вместе с тем, что они значат
 type Doubt = { word: string, fixed: string, what: any, noun: boolean }
-local function tokens(text: string): ({ Token }, { string }, boolean, boolean, boolean, Doubt?)
+local function tokens(text: string): ({ Token }, { string }, boolean, boolean, boolean, Doubt?, { string })
 	local raw, ws = Text.tokens(text), {}
 	local en = #raw > 0
 	for _, w in raw do
@@ -53,6 +56,10 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 		end
 	end
 	local out: { Token }, unknown, typo = {}, {}, false
+	local plain, pos = table.clone(ws), {} -- как написал игрок и где это слово стояло: исправления сдвигают ws
+	for k in ws do
+		pos[k] = k
+	end
 	local prep, held, skip, was, object, on, rides, me, prey = false, false, false, false, false, false, false, false, false
 	local hurl: string? = nil
 	local i, bodies = 1, 0
@@ -103,6 +110,7 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 						ws[i] = fixed[1]
 						if fixed[2] then
 							table.insert(ws, i + 1, fixed[2])
+							table.insert(pos, i + 1, pos[i])
 						end
 						continue
 					end
@@ -123,6 +131,7 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 				end
 			end
 		end
+		local from = pos[i]
 		i += size
 		if not f then
 			table.insert(unknown, w)
@@ -147,7 +156,7 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 				mod = nil
 			end
 		end
-		local tk: Token = { more = if f.nv > 0 and not noun then nil else f.more, w = w, noun = noun, mod = mod, prep = prep, lead = object and bodies > 0 and not prep, extra = false, nv = nv, mv = mv }
+		local tk: Token = { fixed = f.fixed, own = if noun then f.own else nil, src = plain[from], from = from, to = pos[i - 1], more = if f.nv > 0 and not noun then nil else f.more, w = w, noun = noun, mod = mod, prep = prep, lead = object and bodies > 0 and not prep, extra = false, nv = nv, mv = mv }
 		tk.on = prep and on or rides and tk.lead
 		tk.prey = tk.lead and prey
 		if hurl and not prep and (noun or mod and (not mod.verb or mod.id == "lasereyes") and not (mod.slot == "color" and mod.id ~= "rainbow" or mod.slot == "size" or mod.slot == "char" or mod.slot == "count")) then
@@ -170,7 +179,7 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 			object, rides = false, false
 		end
 	end
-	return out, unknown, en, typo, me, doubt
+	return out, unknown, en, typo, me, doubt, plain
 end
 
 -- Тело, когда названы только признаки: «огненный», «из космоса», «золотой»
@@ -186,9 +195,63 @@ local function stand(out: Parsed): any
 	return if x.place then by[(BY_PLACE :: any)[x.place] or "человек"] elseif out.el and x.slot ~= "item" then by[(BY_EL :: any)[out.el]] elseif x.eyes or x.id == "angry" or x.id == "evil" or x.id == "scary" then by["монстр"] else by[(BY_SLOT :: any)[x.slot] or "человек"]
 end
 
+-- Точно ли слово игрока значит это тело. «saxophone» ведёт на барабан, «taxes» — на такси: не точно.
+local function sure(k: Token): boolean
+	if k.own and Lang.rough(k.own) then
+		return false
+	end
+	local w = k.src or k.w
+	if k.nv >= 100 and w == k.w or k.nv >= 200 then
+		return true
+	end
+	local f = Lang.word(w)
+	if not f then -- такого слова в языке нет: имя или опечатка
+		return true
+	end
+	local same = if latin(w) then Lang.lemmas(w) else f.en:split(" ")
+	for _, s in same do
+		local g = Words.look(s)
+		if g and g.noun == k.noun and g.nv >= 100 and not Lang.rough(g.own :: string) then
+			return true
+		end
+	end
+	return not latin(w) and w == k.w and not k.fixed and k.nv >= 50 -- «драконами»: снято только окончание
+end
+
+local function exact(out: Parsed, main: Token?, list: { Token }, at: Sculpt.Phrase?): boolean
+	if out.only and not at then -- прозвище без своего тела: «gigachad»
+		for _, k in list do
+			if k.mv >= 100 and k.src and not Lang.word(k.src) and k.mod.slot ~= "count" then
+				return true
+			end
+		end
+	end
+	if out.only or not out.main then
+		return false
+	elseif not main then
+		return true -- сам игрок или едет верхом
+	elseif not sure(main) or main.prep then
+		return false
+	end
+	if at and at.thing then -- «dragon tooth»: дракон понятен, но назван зуб
+		for _, k in list do
+			if k.from and k.from <= at.at and at.at <= k.to :: number then
+				if at.pair and k.from == k.to then -- «американские горки»: «горки» сами по себе — гора
+					local en = at.pair:split(" ")
+					local g = Words.phrase(en, 1) or Words.look(en[#en])
+					return g ~= nil and g.noun == out.main and not Lang.rough(g.own :: string)
+				end
+				return if k.noun then sure(k) else not (k.mod and k.mod.slot == "item")
+			end
+		end
+		return false
+	end
+	return true
+end
+
 function Lexicon.parse(text: string): Parsed
-	local list, unknown, en, typo, me, doubt = tokens(text)
-	local out: Parsed = { doubt = doubt, main = nil, second = nil, secondWord = nil, secondLead = false, items = {}, traits = {}, el = nil, en = en, known = 0, typo = typo, unknown = unknown, only = false }
+	local list, unknown, en, typo, me, doubt, typed = tokens(text)
+	local out: Parsed = { exact = false, phrase = nil, doubt = doubt, main = nil, second = nil, secondWord = nil, secondLead = false, items = {}, traits = {}, el = nil, en = en, known = 0, typo = typo, unknown = unknown, only = false }
 	-- слово с двумя смыслами («меч», «огонь») — тело, только если другого тела нет
 	local solid, both = false, nil :: Token?
 	for _, k in list do
@@ -301,6 +364,22 @@ function Lexicon.parse(text: string): Parsed
 			break
 		end
 	end
+	local names: { [number]: boolean } = {} -- «shrek»: имя, а не опечатка в слове «shred»
+	for _, k in list do -- «saxofone»: опечатку уже исправил словарь
+		local w = if k.from then typed[k.from] else nil
+		if w and not Lang.word(w) then
+			local fixed = k.fixed or k.w
+			local half = w:find(fixed, 1, true) ~= nil and Text.len(w) > Text.len(fixed) + 2 -- «dreamhouse»: в list только половина слова
+			if k.from == k.to and fixed ~= w and not half and Lang.word(fixed) then
+				typed[k.from :: number] = fixed
+			elseif math.max(k.nv, k.mv) >= 100 then
+				names[k.from :: number] = true
+			end
+		end
+	end
+	local sculpt = Sculpt.phrase(typed, names)
+	out.phrase = if sculpt then sculpt.en else nil
+	out.exact = exact(out, main, list, sculpt)
 	return out
 end
 

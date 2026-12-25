@@ -7,12 +7,14 @@ local Dance = require("./Dance")
 local Duel = require("./Duel")
 local Fx = require("../Fx")
 local Items = require("./Items")
+local Lite = require("./Lite")
 local Moves = require("./Moves")
 local Plan = require("./BrawlPlan")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Pool = require("./Pool")
 local Puppet = require("../Puppet") :: any
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
+local Rig = require("@game/ReplicatedStorage/Shared/Rig") :: any
 local Rim = require("./Rim")
 local State = require("../State")
 local Strikes = require("./Strikes")
@@ -20,10 +22,10 @@ local Stuff = require("./Stuff")
 local Things = require("./Things")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
-export type Man = { i: number, team: number, seat: number, n: number, left: boolean, front: number, nick: string, ai: string, r: any, hp: number, max: number, down: boolean, home: Plan.Spot, out: Plan.Spot, mark: Pool.Bit?, own: Pool.Bit?, mine: boolean }
+export type Man = { i: number, team: number, seat: number, n: number, left: boolean, front: number, nick: string, ai: string, r: any, hp: number, max: number, down: boolean, home: Plan.Spot, out: Plan.Spot, mark: Pool.Bit?, own: Pool.Bit?, disc: Pool.Bit?, mine: boolean }
 export type Pit = any -- поля Duel плюс men, log, turn, colors, view
 local Stage = {}
-local V, WHITE = Vector3.new, Color3.new(1, 1, 1)
+local V, WHITE, OWN = Vector3.new, Color3.new(1, 1, 1), Color3.fromHex("#ffd23c")
 local DUST = Color3.fromHex("#efe6d6")
 local SIDE = { Color3.fromHex("#3f8cff"), Color3.fromHex("#ff8a2b") } -- команды не по ИИ
 Stage.on = function(_p: Pit, _k: string, _who: number, _v: any) end -- ставит client/Brawl: полосы, подписи, звук итога
@@ -38,7 +40,7 @@ local function build(p: Pit)
 	local X, Z = Plan.X, Plan.Z
 	local dark = Color3.fromHex("#20303a")
 	for k, s in { -1, 1 } do
-		local half = Pool.take("box", V(X, 0.05, Z * 2) * p.u, p.colors[if p.flip then 3 - k else k]:Lerp(dark, 0.72), nil, nil, true) :: Pool.Bit
+		local half = Pool.take("box", V(X, 0.05, Z * 2) * p.u, p.colors[if p.flip then 3 - k else k]:Lerp(dark, 0.45), nil, nil, true) :: Pool.Bit
 		Pool.move(half, p.cf * CFrame.new(V(s * X / 2, 0.02, 0) * p.u))
 		table.insert(p.set, half)
 	end
@@ -61,6 +63,78 @@ local function build(p: Pit)
 	end
 end
 
+-- Рост в Свалке ровнее, чем в обычном бою: кот и великан оба видны с телефона, но великан всё равно выше
+Stage.LOW, Stage.HIGH = 3.4, 4.2
+local function grown(f: any): any
+	local R = Rig.build(f)
+	local h = math.max(0.6, (if R.height > 0 then R.height else 3) * (R.scale or 1))
+	local wide = math.max(0.6, (if R.width > 0 then R.width else 1.6) * (R.scale or 1))
+	local k = math.clamp(h * 1.25, Stage.LOW, Stage.HIGH) / h
+	local g = table.clone(f)
+	g.scale = (f.scale or 1) * math.min(k, math.max(1, 4.6 / wide))
+	return g
+end
+-- Телефон: на всю Свалку вместе с брызгами не больше 300 деталей. Свой боец целый, остальные проще, лежащие совсем простые
+Stage.PARTS = 300
+local NEAR, BACK, LYING = 26, 20, 13
+Stage.others = function(): number -- детали зрителей: ставит client/Brawl
+	return 0
+end
+local function thin(p: Pit, i: number)
+	if Pool.small then
+		local m = p.men[i]
+		local n = if m.down then (if m.mine then NEAR else LYING) elseif m.mine then 60 elseif m.home.z < 0 then BACK else NEAR
+		Lite.cut(p.A[i].P, n)
+	end
+end
+local function budget(p: Pit)
+	if Pool.small then
+		local n = Stage.others()
+		for _, a in p.A do
+			n += (if a.gone then 0 else #a.P.parts) + if a.tip then 1 else 0
+		end
+		Pool.cap = Stage.PARTS - 12 - n -- дюжина в запасе: крупные вещи сцены появляются всегда
+	end
+end
+-- Всё, что за рингом, темнее: три прозрачные тёмные стены буквой П стоят за канатами. Так гаснут и трибуны, и вывески, и окна, а ринг остаётся ярким.
+-- Взгляд изнутри проходит ровно одну стену. Камера сбоку (телефон стоймя) — стена одна, поперёк взгляда
+local NIGHT = Color3.fromHex("#0b0a14")
+local SIDE_X, BACK_Z, HIGH, LONG = Plan.OUT + 1.8, Plan.Z + 1.1, 60, 60
+local WALLS = {
+	{ size = V(SIDE_X * 2, HIGH, 0.05), at = CFrame.new(0, HIGH / 2 - 6, -BACK_Z) },
+	{ size = V(0.05, HIGH, LONG), at = CFrame.new(-SIDE_X, HIGH / 2 - 6, LONG / 2 - BACK_Z) },
+	{ size = V(0.05, HIGH, LONG), at = CFrame.new(SIDE_X, HIGH / 2 - 6, LONG / 2 - BACK_Z) },
+}
+local function shade(p: Pit)
+	local cam = workspace.CurrentCamera
+	if not p.held or not cam then
+		for _, b in p.walls do
+			Pool.give(b)
+		end
+		table.clear(p.walls)
+		return
+	end
+	local eye = p.cf:PointToObjectSpace(cam.CFrame.Position) / p.u
+	local across = math.abs(eye.X) > SIDE_X - 1 or eye.Z < 0
+	if across == p.across and #p.walls > 0 and not across then
+		return -- стоят, двигать нечего
+	end
+	p.across = across
+	for i, w in WALLS do
+		local b = p.walls[i] or Pool.take("box", V(1, 1, 1), NIGHT, nil, 0.36, true) :: Pool.Bit
+		p.walls[i] = b
+		if across then
+			local dir = (eye * V(-1, 0, -1)).Unit
+			Pool.size(b, V(160, 65, 0.2) * p.u)
+			local at = p.cf:PointToWorldSpace(dir * (math.abs(dir.X) * SIDE_X + math.abs(dir.Z) * BACK_Z) * p.u)
+			Pool.move(b, if i == 1 then CFrame.lookAt(at, at + p.cf:VectorToWorldSpace(dir)) else Pool.AWAY)
+		else
+			Pool.size(b, w.size * p.u)
+			Pool.move(b, p.cf * CFrame.new(w.at.Position * p.u))
+		end
+	end
+end
+
 -- m — письмо "open"; mine — номер своего бойца
 function Stage.new(m: any, mine: number?): Pit
 	local folder = Instance.new("Folder")
@@ -72,7 +146,7 @@ function Stage.new(m: any, mine: number?): Pit
 	local p: Pit = {
 		id = m.id, m = m, place = m.place, cf = cf, u = u, folder = folder, mine = mine, own = own, flip = own == 2, A = {}, men = {} :: { Man }, set = {},
 		t = 0, rate = 1, stop = 0, slow = nil, cues = {}, kick = Vector3.zero, shake = 0, cam = 1, near = true, main = true, last = false,
-		fx = { walk = {} } :: any, floor = cf.Position.Y, phase = "open", home = 2.6, turn = nil, log = {}, foe = {} :: { [number]: number }, view = nil, tick = 0, replaying = false, win = nil,
+		fx = { walk = {} } :: any, floor = cf.Position.Y, phase = "open", home = 2.6, turn = nil, log = {}, foe = {} :: { [number]: number }, view = nil, held = false, walls = {} :: { Pool.Bit }, across = false, till = 0, beat = 0, tick = 0, replaying = false, win = nil,
 		colors = { if m.teams[1].ai then State.color(m.teams[1].ai) else SIDE[1], if m.teams[2].ai then State.color(m.teams[2].ai) else SIDE[2] },
 	}
 	build(p)
@@ -82,16 +156,20 @@ function Stage.new(m: any, mine: number?): Pit
 	end
 	for i, f in m.f do
 		local left = f.team == own
-		local a = Actor.new(if left then 1 else 2, Recipe.build(f.r), { cf = cf, u = u, folder = folder })
+		local a = Actor.new(if left then 1 else 2, grown(Recipe.build(f.r)), { cf = cf, u = u, folder = folder })
 		local seat = Plan.lane(f.seat, if mine then m.f[mine].seat else 0, n[f.team])
 		local home, out = Plan.home(seat, n[f.team], left), Plan.out(seat, n[f.team], left)
 		a.x, a.z = out.x, out.z
 		p.A[i] = a
-		p.men[i] = { i = i, team = f.team, seat = f.seat, n = n[f.team], left = left, front = a.front, nick = f.nick, ai = f.ai, r = f.r, hp = f.hp, max = f.max, down = f.down == true, home = home, out = out, mark = nil, own = nil, mine = i == mine }
+		p.men[i] = { i = i, team = f.team, seat = f.seat, n = n[f.team], left = left, front = a.front, nick = f.nick, ai = f.ai, r = f.r, hp = f.hp, max = f.max, down = f.down == true, home = home, out = out, mark = nil, own = nil, disc = nil, mine = i == mine }
 		local x = p.men[i]
 		x.mark = Pool.take("ring", V(0.1, 0.1, 0.1), p.colors[f.team], Enum.Material.Neon, nil, true)
 		if i == mine then
-			x.own = Pool.take("ring", V(0.1, 0.1, 0.1), WHITE, Enum.Material.Neon, nil, true)
+			x.own = Pool.take("ring", V(0.1, 0.1, 0.1), OWN, Enum.Material.Neon, nil, true)
+			x.disc = Pool.take("cyl", V(0.05, 0.1, 0.1), OWN, Enum.Material.Neon, 0, true)
+		elseif Pool.small and a.tip then -- след от оружия на телефоне только у своего
+			a.tip:Destroy()
+			a.tip, a.trail = nil, nil
 		end
 	end
 	for i, x in p.men do -- до первого хода смотрят на того, кто напротив
@@ -101,6 +179,10 @@ function Stage.new(m: any, mine: number?): Pit
 			end
 		end
 	end
+	for i in p.men do
+		thin(p, i)
+	end
+	budget(p)
 	return p
 end
 function Stage.destroy(p: Pit)
@@ -108,13 +190,18 @@ function Stage.destroy(p: Pit)
 	for i, x in p.men do
 		Fx.say(p.A[i], nil)
 		Actor.destroy(p.A[i])
-		for _, b in { x.mark, x.own } :: { any } do
-			Pool.give(b)
+		for _, b in { x.mark or false, x.own or false, x.disc or false } :: { any } do
+			if b then
+				Pool.give(b)
+			end
 		end
 	end
 	for _, b in p.set do
 		Pool.give(b)
 	end
+	p.held = false
+	shade(p)
+	Pool.cap = math.huge
 	table.clear(p.cues)
 	p.folder:Destroy()
 end
@@ -125,6 +212,7 @@ local function lay(p: Pit, i: number) -- лежит за канатами и п�
 	m.down, a.down, a.hidden, a.path = true, true, false, nil
 	a.x, a.z, a.y = m.out.x, m.out.z, 0
 	Puppet.mood(a.P, "dizzy")
+	thin(p, i)
 end
 function Stage.enter(p: Pit, after: number)
 	for i, m in p.men do
@@ -227,7 +315,9 @@ RUN.strike = function(p: any, e: any, o: any)
 			Duel.sound(p, if kind == "throw" then "swing" else "shot", 1.1, 0.35)
 		end)
 	else
-		Actor.go(a, spot.x, spot.z, 0.26, if dodge then 1.1 else 0.35, if dodge then 1 else 0)
+		local to = o.spot[foe]
+		local over = (spot.x - to.x) * (a.x - p.A[foe].x) < 0 -- заходит врагу за спину: перепрыгивает
+		Actor.go(a, spot.x, spot.z, 0.26, if over then 2.4 elseif dodge then 1.1 else 0.35, if dodge or over then 1 else 0)
 		Duel.clip(p, i, clip, 0.3, { cut = true })
 		Duel.sound(p, "swing", 0.9, 0.3)
 	end
@@ -277,7 +367,7 @@ RUN.hurt = function(p: any, e: any, o: any)
 		end
 	end
 	local own = p.mine ~= nil and (i == p.mine or by == p.mine)
-	if v.d >= 0.5 and (own or v.team or v.hp <= 0) then -- чужие тычки числами не засыпаем
+	if v.d >= 0.5 and (own or v.team or v.hp <= 0) and not p.replaying then -- чужие тычки числами не засыпаем
 		Fx.float(Duel.body(p, i, 0.85), "−" .. math.floor(v.d + 0.5), if big and own then "big" else "num", if i == p.mine then Color3.fromHex("#ff8a78") elseif by == p.mine then Color3.fromHex("#ffd23c") else nil, a)
 	end
 	if not p.replaying then
@@ -349,13 +439,14 @@ RUN.hold = function(p: any, e: any)
 	Puppet.mood(p.A[e.who].P, "angry")
 	Stage.on(p, "hold", e.who, e.v)
 end
-RUN.ko = function(p: any, e: any) -- вылетел за канаты
+RUN.ko = function(p: any, e: any, o: any) -- вылетел за канаты
 	local i = e.who
 	local a, m = p.A[i], p.men[i]
 	a.busy = 2
 	Duel.cue(p, 0.06, function()
 		a.path, a.y = nil, math.max(0, a.y)
-		Actor.go(a, m.out.x, m.out.z, 0.62, 2.6, 2)
+		local to: Plan.Spot = o.out or m.out
+		Actor.go(a, to.x, to.z, 0.62, 2.6, 2)
 		Actor.play(a, "hurt_big", { fade = 0.03 })
 		Duel.sound(p, "slide", 0.8, 0.6)
 		Duel.cue(p, 0.62, function()
@@ -368,6 +459,7 @@ RUN.ko = function(p: any, e: any) -- вылетел за канаты
 			Duel.cue(p, 0.6, function()
 				if a.down and not p.replaying then
 					Actor.play(a, "getup", { fade = 0.1 })
+					thin(p, i)
 				end
 			end)
 		end)
@@ -378,8 +470,8 @@ RUN.ko = function(p: any, e: any) -- вылетел за канаты
 	end
 end
 
-local function perform(p: Pit, ev: { Types.Event }, after: number, spot: { Plan.Spot }, big: any)
-	local o = { spot = spot, big = big }
+local function perform(p: Pit, ev: { Types.Event }, after: number, spot: { Plan.Spot }, big: any, out: Plan.Spot?)
+	local o = { spot = spot, big = big, out = out }
 	for _, e in ev do
 		local run = RUN[e.k]
 		if run then
@@ -424,10 +516,21 @@ function Stage.go(p: Pit, g: any)
 		Stage.on(p, "go", 0, g)
 	end)
 	perform(p, g.ev, after, spots(p, g.ev), Plan.big(g.ev, p.mine))
+	for _, e in g.ev do
+		p.till = math.max(p.till, p.t + after + e.t + 0.4)
+	end
 	local at, who, by = Plan.look(g.ev, p.mine)
 	if at then
+		local more, fell = {}, false -- кто ещё бьёт его вблизи: «двое на одного» видно целиком
+		for _, e in g.ev do
+			local v: any = e.v
+			if e.k == "strike" and v.foe == who and e.who ~= by and not FAR[v.move.kind] then
+				table.insert(more, e.who)
+			end
+			fell = fell or e.k == "ko" and e.who == who
+		end
 		Duel.cue(p, after + math.max(0, at - 0.28), function()
-			p.view = { who = who, by = by, till = p.t + 0.85 }
+			p.view = { who = who, by = by, more = more, fell = fell, till = p.t + (if fell then 1.1 else 0.85) } -- падение досматриваем до земли
 		end)
 	end
 	Duel.cue(p, after + 2, function() -- показ и счёт сервера сошлись
@@ -457,10 +560,71 @@ local function cheer(p: Pit, win: number)
 		end
 	end
 end
-Stage.WIN, Stage.REPLAY = 1.15, 2.1 -- сколько радуются до повтора и сколько он идёт
+Stage.WIN, Stage.LEAD, Stage.HOLD = 0.85, 0.5, 0.75 -- сколько радуются до повтора; герой крупно до удара; после удара
+Stage.SLOW = { k = 0.2, left = 0.65 } -- миг удара
+-- Лучший момент снят заново: на ринге только герой и тот, кого он достал. Герой крупно, бросок или удар, замедленная отдача, полёт
+local function again(p: Pit, m: any, log: any, ev: { Types.Event })
+	p.replaying = true
+	Acts.clear(p)
+	local hero, foe = p.men[m.i], if m.foe then p.men[m.foe] else nil
+	local h = p.A[m.i]
+	local first, hit, far = math.huge, nil :: number?, false
+	local big: any = {}
+	for _, e in ev do
+		big[e] = e.k == "hurt"
+		first = math.min(first, e.t)
+		if e.k == "hurt" or e.k == "heal" then
+			hit = hit or e.t
+		elseif e.k == "strike" and e.who == m.i then
+			far = FAR[(e.v :: any).move.kind] == true
+		end
+	end
+	local reach = if m.foe then h.front + p.A[m.foe].front + 0.3 else 2
+	-- помогает своему: тот стоит ближе к середине, оба смотрят друг на друга
+	local at, to, out = Plan.pair(hero.left, log.down[m.i], reach, far)
+	local spot: { Plan.Spot } = {}
+	for i, x in p.men do
+		local a = p.A[i]
+		local on = i == m.i or i == m.foe
+		a.path, a.spin, a.frozen, a.kick, a.wind, a.busy = nil, nil, nil, nil, nil, 6
+		a.hidden = not on
+		a.P.skip = 2 -- далёких кукла двигает раз в три кадра; спрятать надо сразу
+		spot[i] = if i == m.foe then to else at
+		if on then
+			a.x, a.z, a.y = spot[i].x, spot[i].z, 0
+			a.down = i == m.i and log.down[i]
+			Puppet.mood(a.P, if a.down then "angry" else a.P.rig.mood)
+			if not a.down then
+				Puppet.stop(a.P)
+				if i == m.i and not far then -- разбег
+					a.x += (if x.left then -1 else 1) * 2.4
+				end
+			end
+		end
+	end
+	if m.foe then
+		p.foe[m.i], p.foe[m.foe] = m.foe, m.i
+	end
+	p.view, p.cut = { who = m.i, by = nil, solo = true, till = math.huge }, true
+	perform(p, ev, Stage.LEAD - first, spot, big, out)
+	local when = Stage.LEAD + (hit or first) - first
+	if foe then
+		Duel.cue(p, math.max(Stage.LEAD, when - 0.2), function()
+			p.view = { who = m.foe, by = m.i, pair = true, till = math.huge }
+		end)
+	end
+	Duel.cue(p, when + 0.02, function()
+		p.stop = 0
+		p.slow = { k = Stage.SLOW.k, left = Stage.SLOW.left }
+	end)
+	Stage.on(p, "replay", m.i, m)
+	return when
+end
 function Stage.over(p: Pit, o: any)
 	p.win = o.win
-	Duel.cue(p, 0.05, function()
+	-- остановки кадра копятся, и показ отстаёт от писем: сперва доигрываем последний удар
+	local wait = math.clamp(p.till - p.t, 0.05, 0.8)
+	Duel.cue(p, wait, function()
 		p.phase, p.turn = "over", nil
 		p.view = { team = o.win, till = math.huge }
 		cheer(p, o.win)
@@ -468,48 +632,28 @@ function Stage.over(p: Pit, o: any)
 	end)
 	local m = o.moment
 	local log = m and p.log[m.n]
-	if not log then
-		return
-	end
-	local ev = Plan.replay(log.g.ev, m)
+	local ev = if log then Plan.replay(log.g.ev, m) else {}
 	if #ev == 0 then
 		return
 	end
-	Duel.cue(p, Stage.WIN, function()
-		p.replaying = true
-		Acts.clear(p)
-		for i, x in p.men do -- все на местах того хода
-			local a = p.A[i]
-			a.path, a.spin, a.frozen, a.busy = nil, nil, nil, 3
-			if log.down[i] then
-				a.x, a.z, a.y, a.down = x.out.x, x.out.z, 0, true
-			else
-				a.x, a.z, a.y, a.down = x.home.x, x.home.z, 0, false
-				Puppet.stop(a.P)
+	Duel.cue(p, wait + Stage.WIN - 0.05, function()
+		local foe = table.clone(p.foe)
+		Duel.cue(p, again(p, m, log, ev) + Stage.HOLD, function()
+			p.replaying, p.slow, p.foe = false, nil, foe
+			Acts.clear(p)
+			for i, x in p.men do
+				local a = p.A[i]
+				a.hidden, a.path, a.spin, a.y = false, nil, nil, 0
+				if x.down then
+					lay(p, i)
+				else
+					a.x, a.z, a.down = x.home.x, x.home.z, false
+				end
 			end
-		end
-		p.view = { who = m.foe or m.i, by = m.i, till = math.huge }
-		p.slow = { k = 0.6, left = Stage.REPLAY }
-		local big: any, first = {}, math.huge
-		for _, e in ev do
-			big[e] = e.k == "hurt"
-			first = math.min(first, e.t)
-		end
-		perform(p, ev, 0.35 - first, spots(p, ev), big)
-		Stage.on(p, "replay", m.i, m)
-	end)
-	Duel.cue(p, Stage.WIN + Stage.REPLAY * 0.6 + 0.1, function()
-		p.replaying = false
-		for i, x in p.men do
-			if x.down then
-				lay(p, i)
-			else
-				p.A[i].x, p.A[i].z, p.A[i].down = x.home.x, x.home.z, false
-			end
-		end
-		p.view = { team = o.win, till = math.huge }
-		cheer(p, o.win)
-		Stage.on(p, "end", 0, o)
+			p.view, p.cut = { team = o.win, till = math.huge }, true
+			cheer(p, o.win)
+			Stage.on(p, "end", 0, o)
+		end)
 	end)
 end
 
@@ -548,9 +692,14 @@ function Stage.step(p: Pit, dt: number)
 	p.tick += s
 	half = (half + 1) % 2
 	local turn = p.turn
+	p.beat += 1
+	if p.beat % 12 == 0 then
+		budget(p)
+	end
+	shade(p)
 	for i, m in p.men do
 		local a = p.A[i]
-		local skip = Pool.small and i % 2 ~= half and i ~= p.mine -- телефон: чужих двигаем через кадр
+		local skip = Pool.small and i % 2 ~= half and i ~= p.mine and not p.cut -- телефон: чужих двигаем через кадр, а при склейке всех разом
 		if not skip then
 			local k = if Pool.small and i ~= p.mine then s * 2 else s
 			local x: Dance.Pose = { dx = 0, dz = 0, bend = 0, roll = 0, hop = 0 }
@@ -571,10 +720,12 @@ function Stage.step(p: Pit, dt: number)
 			Pool.size(m.mark, V(r, r, 0.5 * p.u))
 			Pool.move(m.mark, spot)
 		end
-		if m.own then
-			local w = r * (1.24 + 0.06 * math.sin(p.t * 5))
-			Pool.size(m.own, V(w, w, 0.4 * p.u))
+		if m.own and m.disc then -- свой: жёлтый круг пошире командного и свет под ногами
+			local w = r * (1.3 + 0.07 * math.sin(p.t * 5))
+			Pool.size(m.own, V(w, w, 1.1 * p.u))
 			Pool.move(m.own, spot)
+			Pool.size(m.disc, V(0.04, r * 0.96, r * 0.96))
+			Pool.move(m.disc, spot * CFrame.Angles(0, math.pi / 2, 0) * CFrame.new(0.03, 0, 0))
 		end
 		if not a.gone then
 			Fx.sayAt(a, Duel.body(p, i, 1.12))
@@ -592,7 +743,7 @@ function Stage.shot(p: Pit, tall: boolean): ({ Vector3 }, number, number, number
 	local pts: { Vector3 } = {}
 	local function body(i: number, low: number, high: number, more: number)
 		local a = p.A[i]
-		local at = math.clamp(a.x, -Plan.X, Plan.X) -- вылетел за канаты: камера за ним не пятится
+		local at = if p.replaying or i == p.mine then a.x else math.clamp(a.x, -Plan.X, Plan.X) -- вылетел за канаты: камера за ним не пятится
 		for _, x in { -a.r - more, a.r + more } do
 			for _, y in { low, high } do
 				table.insert(pts, (p.cf:PointToWorldSpace(V(at + x, math.min(1, a.y * 0.6) + a.h * y, a.z) * p.u)))
@@ -604,35 +755,45 @@ function Stage.shot(p: Pit, tall: boolean): ({ Vector3 }, number, number, number
 	if v and v.till < p.t then
 		p.view, v = nil, nil
 	end
-	if v and v.who then
-		body(v.who, 0, 1.2, 0.5)
+	if v and v.solo then -- герой повтора крупно, чуть из-под его взгляда
+		body(v.who, 0, 1.1, 0.3)
+		return pts, side + (if p.men[v.who].left then 0.45 else -0.45) * (if tall then 0.4 else 1), 0.1, 34, 9
+	elseif v and v.who then
+		body(v.who, 0, 1.2, 0.4)
 		if v.by and v.by ~= v.who then
-			body(v.by, 0, 1.2, 0.5)
+			body(v.by, 0, 1.2, 0.4)
+		end
+		for _, i in v.more or {} do
+			body(i, 0, 1, 0)
 		end
 		local a, b = p.A[v.who], p.A[v.by or v.who]
-		local lean = if p.men[v.who].left then -0.36 else 0.36
-		local back = math.clamp((3.3 - (a.z + b.z) / 2) / 6.6, 0, 1) -- дальняя дорожка: смотрим сверху, поверх тех, кто ближе
+		if v.pair then -- вдвоём на пустом ринге: сбоку и низко. Улетает — шире угол, а не дальше камера: сзади мачты и трибуны
+			local gap = math.clamp((math.abs(a.x - b.x) - 5) / 6, 0, 1)
+			return pts, side + (if tall then 0.6 elseif p.men[v.who].left then -0.16 else 0.16), 0.1, 38 + gap * 22, 9
+		end
+		local lean = if p.men[v.who].left == (v.fell == true) then 0.3 else -0.3 -- падает: смотрим от середины ринга, лежащие у канатов остаются позади него
+		local back = math.clamp((3.3 - (a.z + b.z) / 2) / 6.6, 0, 1) -- дальний ряд: смотрим сверху, поверх тех, кто ближе
 		local wide = math.clamp((math.abs(a.x - b.x) - 3) / 7, 0, 1) -- стоят далеко друг от друга: шире угол, а не дальше камера
-		return pts, side + (if tall then 0.6 else lean * (1 - wide * 0.6)), 0.14 + back * 0.28, 38 + wide * 14, 8
+		return pts, side + (if tall then 0.6 else lean * (1 - wide * 0.6)), 0.14 + back * 0.3, 38 + wide * 12, 8
 	elseif v and v.team then
 		for i, m in p.men do
 			if m.team == v.team then -- вся команда, и те, кто у канатов
-				body(i, 0, 1.15, 0.2)
+				body(i, 0, 1.12, 0.1)
 			end
 		end
 		if #pts > 0 then
-			return pts, side + (if p.flip == (v.team == 2) then -0.35 else 0.35), 0.16, 44, 4
+			return pts, side + (if p.flip == (v.team == 2) then -0.2 else 0.2), 0.2, 44, 4
 		end
 	end
 	for i, m in p.men do
-		if not m.down then
-			body(i, 0, 1.15, 0.3)
+		if not m.down or m.mine then -- свой и лёжа в кадре: выбирает, что кинуть, и кидает
+			body(i, 0, if p.phase == "choose" then 1.04 else 1.1, 0)
 		end
 	end
 	for _, x in { -Plan.X, Plan.X } do -- канаты всегда в кадре: видно и тех, кто за ними
-		table.insert(pts, (p.cf:PointToWorldSpace(V(x * (if tall then 0.9 else 1.08), 0.4, 0.4) * p.u)))
+		table.insert(pts, (p.cf:PointToWorldSpace(V(x * (if tall then 0.9 else 1.06), 0.4, 0.4) * p.u)))
 	end
-	return pts, side + (if tall then 0.95 else math.sin(State.now() * 0.2) * 0.12), if tall then 0.42 else 0.25, 52, 3.4
+	return pts, side + (if tall then 0.95 else math.sin(State.now() * 0.2) * 0.08), if tall then 0.42 else 0.27, 42, 3.4
 end
 
 Stage.run = RUN

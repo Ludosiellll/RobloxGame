@@ -1,0 +1,290 @@
+diff --git a/wop/src/server/Base.luau b/wop/src/server/Base.luau
+index 9caeb8b..9a68674 100644
+--- a/wop/src/server/Base.luau
++++ b/wop/src/server/Base.luau
+@@ -11,6 +11,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
+ 
+ local Actions = require("./Actions")
+ local Avatar = require("./Avatar")
++local Dream = require("./Dream")
+ local Log = require("./Log")
+ local Poster = require("./Poster")
+ local Seat = require("./Seat")
+@@ -240,7 +241,7 @@ function Base.recipe(player: Player, prompt: string, hint: string?, human: boole
+ 		accuracy = if human then 0.5 else math.min(1, 0.3 + p.up.accuracy * 0.07),
+ 		heat = s.hot * (if Base.perk(p, "calm") then 0.5 else 1),
+ 		patches = if human then 3 else 3 + p.up.patches,
+-		seed = math.random(1, 2 ^ 30), avatar = Avatar.of(player) :: any,
++		seed = math.random(1, 2 ^ 30), avatar = Avatar.of(player) :: any, dream = Dream.key(prompt),
+ 	} :: any)
+ end
+ 
+diff --git a/wop/src/server/Boss.luau b/wop/src/server/Boss.luau
+index afee928..a8e77cd 100644
+--- a/wop/src/server/Boss.luau
++++ b/wop/src/server/Boss.luau
+@@ -13,6 +13,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
+ local Base = require("./Base")
+ local Bout = require("./Bout")
+ local Daily = require("./Daily")
++local Dream = require("./Dream")
+ local Filter = require("./Filter")
+ local Goals = require("./Goals")
+ local Match = require("./Match")
+@@ -166,6 +167,7 @@ function Boss.write(player: Player, raw: any): boolean
+ 		return true
+ 	end
+ 	f.text = text
++	Dream.order(player, text)
+ 	f.recipe = Base.recipe(player, text, nil, true)
+ 	f.words += 1
+ 	grow(f)
+diff --git a/wop/src/server/Bout.luau b/wop/src/server/Bout.luau
+index 23957e0..aa1c4eb 100644
+--- a/wop/src/server/Bout.luau
++++ b/wop/src/server/Bout.luau
+@@ -15,6 +15,7 @@ local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
+ local Types = require("@game/ReplicatedStorage/Shared/Types")
+ 
+ local Base = require("./Base") :: any
++local Dream = require("./Dream")
+ local Store = require("./Store")
+ 
+ -- Кто дерётся: игрок, запись (ghost) или бот. prompts — чем дерётся бот по раундам; power и skill — его сила и ум
+@@ -259,9 +260,41 @@ function Bout.fight(d: Live): (number, any)
+ 	d.F = Fight.new(m)
+ 	d.log = {}
+ 	local at = Bout.now() + Config.lead
+-	Bout.phase(d, "born", Config.born)
++	-- чьей модели ещё нет: рождение тянется, но не дольше Dream.BIRTH; не дождались — модель придёт между стычками
++	local late: { [number]: string }, wait: { [number]: string } = {}, {}
++	for i, s in d.sides do
++		local key = (s.recipe :: any).dream
++		local state = if key then Dream.state(key) else nil
++		if state and state ~= "ready" then
++			late[i] = key
++			wait[i] = if state == "busy" then key else nil :: any
++		end
++	end
++	Bout.phase(d, "born", if next(wait) then Dream.BIRTH + Dream.GROW else Config.born)
+ 	open(d, m, at)
++	local edge = at + Dream.BIRTH
++	for i in wait do
++		Bout.send(d, "dream", d.id, i, "wait", edge)
++	end
+ 	at += Config.born
++	Bout.pause(d, function()
++		return if next(wait) then edge - Config.lead else at - Config.lead
++	end, function()
++		for i, key in wait do
++			local state = Dream.state(key)
++			if state ~= "busy" then
++				local out = Bout.now() + Config.lead
++				wait[i], late[i] = nil :: any, if state == "queue" then key else nil :: any
++				Bout.send(d, "dream", d.id, i, "out", out, state == "ready")
++				at = math.max(at, out + Dream.GROW)
++			end
++		end
++		return false
++	end)
++	for i in wait do
++		Bout.send(d, "dream", d.id, i, "out", edge, false)
++		at = math.max(at, edge + Dream.GROW)
++	end
+ 	Bout.pause(d, function()
+ 		return at - Config.lead
+ 	end)
+@@ -272,6 +305,13 @@ function Bout.fight(d: Live): (number, any)
+ 		for _, s in d.sides do
+ 			s.input = nil
+ 		end
++		for i, key in late do
++			local state = Dream.state(key)
++			if state == "ready" and beat.kind ~= "over" then
++				Bout.send(d, "dream", d.id, i, "swap", at)
++			end
++			late[i] = if state == nil or state == "ready" then nil :: any else key
++		end
+ 		d.beat, d.at = beat, at
+ 		Bout.send(d, "beat", d.id, beat, at)
+ 		if beat.kind == "over" then
+diff --git a/wop/src/server/Filter.luau b/wop/src/server/Filter.luau
+index a8e89c3..2e6d80c 100644
+--- a/wop/src/server/Filter.luau
++++ b/wop/src/server/Filter.luau
+@@ -30,6 +30,12 @@ local function ask(player: Player, text: string): string?
+ 	return nil
+ end
+ 
++-- Прошло ли целиком, без слов игроку: true, false — есть решётки, nil — Roblox не ответил.
++function Filter.pass(player: Player, text: string): boolean?
++	local out = ask(player, text)
++	return if out then out == text else nil
++end
++
+ local waiting: { [Player]: boolean } = {}
+ local SILENT = "Проверка слов не ответила. Отправь ещё раз."
+ local BANNED = "Roblox не пропустил этот промпт. Напиши иначе."
+diff --git a/wop/src/server/Melee.luau b/wop/src/server/Melee.luau
+index 755b73f..6becf26 100644
+--- a/wop/src/server/Melee.luau
++++ b/wop/src/server/Melee.luau
+@@ -11,6 +11,7 @@ local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
+ local Types = require("@game/ReplicatedStorage/Shared/Types")
+ 
+ local Base = require("./Base")
++local Dream = require("./Dream")
+ local Ghosts = require("./Ghosts")
+ local Goals = require("./Goals")
+ local Match = require("./Match")
+@@ -128,8 +129,11 @@ local function run(people: { Match.Who }, team: { number }, ais: { string }?, th
+ 		f[i] = { team = k, seat = seat[k], user = if w.player then w.player.UserId elseif w.ghost then w.user or 0 else 0, nick = w.nick, ai = w.ai, kind = Rivals.kind(w), r = r, down = false }
+ 	end
+ 	local F = Brawl.new(math.random(1, 2 ^ 30), list)
++	local late: { [number]: string } = {} -- модель ещё делается: подменит тело перед ходом
+ 	for i, m in F.men do
+ 		f[i].hp, f[i].max = m.hp, m.max
++		local key = f[i].r.dream
++		late[i] = if key and Dream.state(key) ~= "ready" then key else nil :: any
+ 	end
+ 	nextId += 1
+ 	local at = now() + T.lead
+@@ -152,6 +156,13 @@ local function run(people: { Match.Who }, team: { number }, ais: { string }?, th
+ 		local turn: any = table.clone(b)
+ 		turn.at = at
+ 		d.want, d.turn, m.turn = {}, turn, turn
++		for i, key in late do
++			local state = Dream.state(key)
++			if state == "ready" then
++				all("dream", d.id, i, "swap", at)
++			end
++			late[i] = if state == nil or state == "ready" then nil :: any else key
++		end
+ 		all("turn", d.id, turn)
+ 		sleep(at + b.close + Config.grace)
+ 		for i, x in F.men do
+diff --git a/wop/src/server/Moves.luau b/wop/src/server/Moves.luau
+index 0a8fa54..a7c2c9f 100644
+--- a/wop/src/server/Moves.luau
++++ b/wop/src/server/Moves.luau
+@@ -13,6 +13,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
+ local Actions = require("./Actions")
+ local Base = require("./Base")
+ local Bout = require("./Bout")
++local Dream = require("./Dream")
+ local Filter = require("./Filter")
+ local Goals = require("./Goals")
+ local Match = require("./Match")
+@@ -74,6 +75,7 @@ function Moves.word(player: Player, raw: any): boolean
+ 		return true
+ 	end
+ 	s.text = text
++	Dream.order(player, text) -- сразу: пока соперник думает, модель уже делается
+ 	hand(d, i)
+ 	return true
+ end
+@@ -110,6 +112,7 @@ local function swap(player: Player, old: any, new: any)
+ 		return
+ 	end
+ 	s.text = clean
++	Dream.order(player, clean)
+ 	if winner then
+ 		s.swapped = true
+ 	else
+diff --git a/wop/src/server/Party.luau b/wop/src/server/Party.luau
+index c6a1cf5..bdfd81c 100644
+--- a/wop/src/server/Party.luau
++++ b/wop/src/server/Party.luau
+@@ -13,6 +13,7 @@ local Themes = require("@game/ReplicatedStorage/Shared/data/Themes")
+ local Avatar = require("./Avatar")
+ local Base = require("./Base")
+ local Bout = require("./Bout")
++local Dream = require("./Dream")
+ local Filter = require("./Filter")
+ local Goals = require("./Goals")
+ local Match = require("./Match")
+@@ -216,6 +217,7 @@ function Party.write(player: Player, raw: any): boolean
+ 		return true
+ 	end
+ 	texts[player] = text
++	Dream.order(player, text)
+ 	names()
+ 	return true
+ end
+diff --git a/wop/src/shared/Types.luau b/wop/src/shared/Types.luau
+index 4a7c860..541e0c8 100644
+--- a/wop/src/shared/Types.luau
++++ b/wop/src/shared/Types.luau
+@@ -13,6 +13,7 @@ export type Recipe = {
+ 	poster: string?, -- слово на плакатах толпы за этого бойца (server/Poster)
+ 	skin: string?, power: number, -- 1 против людей, до 1.2 на лестнице
+ 	accuracy: number, heat: number, patches: number, -- 0…1, 0…1, сколько карточек дописки
++	dream: string?, -- модель вместо тела: ReplicatedStorage.Dreams[dream] (server/Dream)
+ 	seed: number, fresh: boolean?, -- fresh: собран в этом раунде
+ }
+ 
+diff --git a/wop/tests/FightKit.luau b/wop/tests/FightKit.luau
+index 3ebd192..ed9e19b 100644
+--- a/wop/tests/FightKit.luau
++++ b/wop/tests/FightKit.luau
+@@ -92,8 +92,8 @@ return function(t: any): any
+ 					later(0.3 + id * 0.1, "word", c.boss(b, id))
+ 				end
+ 			end)
+-			net.Match.OnClientEvent:Connect(function(kind: string, a: any, b: any, at: any)
+-				table.insert(c.log, { kind, a, b, at, t = e.t })
++			net.Match.OnClientEvent:Connect(function(kind: string, a: any, b: any, at: any, x: any, y: any)
++				table.insert(c.log, { kind, a, b, at, x, y, t = e.t })
+ 				if kind == "stage" then
+ 					c.stages[a.id] = a
+ 				elseif kind == "close" then
+diff --git a/wop/tests/PlayKit.luau b/wop/tests/PlayKit.luau
+index e73cd56..bf4da01 100644
+--- a/wop/tests/PlayKit.luau
++++ b/wop/tests/PlayKit.luau
+@@ -103,7 +103,7 @@ end
+ 
+ ----------------------------------------------------------------------------------- набор
+ 
+-local MINE = { "Actions", "Ads", "Avatar", "Badges", "Base", "Board", "Chores", "Codes", "Daily", "Filter", "Friends", "Goals", "Inbox", "Invites", "Log", "Main.server", "Marks", "Offers", "Poster", "Push", "Rooms", "Seasons", "Seat", "Shop", "Store", "Train", "Weekly", "Words" }
++local MINE = { "Actions", "Ads", "Avatar", "Badges", "Base", "Board", "Chores", "Codes", "Daily", "Dream", "Filter", "Friends", "Goals", "Inbox", "Invites", "Log", "Main.server", "Marks", "Offers", "Poster", "Push", "Rooms", "Seasons", "Seat", "Shop", "Store", "Train", "Weekly", "Words" }
+ 
+ return function(t: any): any
+ 	local k: any = {}
+diff --git a/wop/tests/Stage.luau b/wop/tests/Stage.luau
+index 3527c97..6e0f1c6 100644
+--- a/wop/tests/Stage.luau
++++ b/wop/tests/Stage.luau
+@@ -3,7 +3,32 @@
+ local fs = require("@lune/fs") :: any
+ local serde = require("@lune/serde") :: any
+ 
++-- Служба моделей. options.dream(фраза, n) → секунд до ответа, ошибка?; без неё — предел. Заказы складываются в engine.dreams.
++local Api = require("../../roblox/tests/engine/api") :: any
++Api.classes.GenerationService = {
++	base = "Instance", create = false, service = true,
++	methods = { GenerateModelAsync = "Dictionary,Dictionary,Dictionary?|y" }, props = {}, defaults = { ClassName = "GenerationService", Name = "GenerationService" },
++}
+ local Engine = require("../../roblox/tests/engine/Engine") :: any
++Engine.Instances.class("GenerationService").GenerateModelAsync = function(d: any, inputs: any, schema: any): any
++	local e, S = d.world.engine, Engine.Scheduler
++	e.dreams = e.dreams or {}
++	table.insert(e.dreams, { p = inputs.TextPrompt, t = e.t })
++	assert(schema.PredefinedSchema == "Body1" and inputs.MaxTriangles <= 5000 and inputs.Size.X > 0, "GenerateModelAsync")
++	local wait, err = 0.1, "Rate limit exceeded"
++	if e.options.dream then
++		wait, err = e.options.dream(inputs.TextPrompt, #e.dreams)
++	end
++	S.sleep(d.world, coroutine.running(), wait, false)
++	coroutine.yield()
++	if err then
++		error(err, 0)
++	end
++	local model, mesh = Engine.Instances.make(d.world, "Model"), Engine.Instances.make(d.world, "MeshPart")
++	mesh.proxy.Size = d.world.globals.Vector3.new(0.9, 1.9, 0.9)
++	mesh.proxy.Parent = model.proxy
++	return model.proxy
++end
+ local Stage = {}
+ Stage.Engine = Engine
+ Stage.Enum, Stage.Random = Engine.Data.Enum, Engine.Data.Random

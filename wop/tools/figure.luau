@@ -8,12 +8,26 @@ local Rigs = require("../tests/Rigs") :: any
 local Rig, Anim, Nouns = Rigs.load("src/shared/Rig"), Rigs.load("src/client/Anim"), Rigs.load("src/shared/data/Nouns")
 local Face = Rigs.load("src/client/Face")
 local Ride = Rigs.load("src/client/Ride")
+local Fit = Rigs.load("src/shared/rig/Fit")
+local Shapes = require("../tests/Shapes") :: any -- «~пончик+tophat»: чужая форма вместо тела (Fit)
+local shape: { [string]: any } = {}
 
 local out = {}
 local last: any = nil
 for i = 2, #process.args do
 	local a = process.args[i]:split("|")
-	local f = Rigs.fighter(Nouns, a[1], a[5])
+	local odd = a[1]:match("^~([^+]+)")
+	local f = Rigs.fighter(Nouns, if odd then "слиз" .. a[1]:sub(#odd + 2) else a[1], a[5])
+	if odd then
+		if not shape[odd] then
+			local x = Shapes.get(odd)
+			local was = os.clock()
+			Fit.seats[odd], shape[odd] = Fit.find(x.cast, x.size), x
+			local s = Fit.seats[odd]
+			print(odd, s.kind, `{math.round(s.wide * 100)}×{math.round(s.high * 100)}×{math.round(s.deep * 100)}`, `лицо {s.s}, {x.tris} тр., {math.round((os.clock() - was) * 1000)} мс`)
+		end
+		f.dream, f.name = odd, odd
+	end
 	if a[4] and a[4] ~= "" then -- названный нрав лепит и сборку
 		f.char, f.mood = "лист", a[4]
 	end
@@ -58,7 +72,7 @@ for i = 2, #process.args do
 	for _, q in R.pieces do
 		if not q.tag or q.tag:sub(1, 6) ~= "mouth:" or q.tag == "mouth:" .. mouth then
 			local cf = F[q.node] * q.cf
-			table.insert(parts, { n = q.part, cf = { cf:GetComponents() }, size = { q.size.X, q.size.Y, q.size.Z }, c = { q.color.R, q.color.G, q.color.B }, mat = q.mat, refl = q.refl, trans = q.trans, shape = q.shape })
+			table.insert(parts, { n = if q.dream then `dream:{shape[q.dream].body}:{table.concat(shape[q.dream].turn, ",")}:{table.concat(shape[q.dream].colors, ",")}` else q.part, tint = q.tint and { q.tint.R, q.tint.G, q.tint.B, q.much }, cf = { cf:GetComponents() }, size = { q.size.X, q.size.Y, q.size.Z }, c = { q.color.R, q.color.G, q.color.B }, mat = q.mat, refl = q.refl, trans = q.trans, shape = q.shape })
 		end
 	end
 	table.insert(out, { name = a[1], clip = if clip:sub(1, 4) == "idle" then "idle" else clip, t = t, scale = R.scale, height = R.height, width = R.width, parts = parts })

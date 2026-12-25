@@ -76,6 +76,7 @@ local function quit()
 	end
 	free()
 end
+Stage.others = Crowd.parts
 View.send = function(o: string)
 	State.go("order", o)
 end
@@ -195,6 +196,7 @@ local function letter(k: string, a: any, b: any, c: any, d: any)
 	elseif k == "call" then
 		if p.turn and p.turn.n == b and c == p.own and Brawl.open() then
 			p.votes = d
+			Caption.clear() -- уже нажали: на месте строки встают голоса
 			View.votes(p, d)
 		end
 	elseif k == "go" then
@@ -229,6 +231,7 @@ function Brawl.step(dt: number)
 		View.build(p)
 	end
 	local cam = workspace.CurrentCamera
+	p.held = held ~= nil
 	p.near = held ~= nil or cam ~= nil and (cam.CFrame.Position - p.cf.Position).Magnitude < FAR
 	skip = (skip + 1) % 3
 	if p.near then
@@ -239,8 +242,11 @@ function Brawl.step(dt: number)
 	if held and pit == p then
 		View.step(p)
 		local _, H = Ui.size()
-		Camera.high = (if p.phase == "over" then (if p.replaying then 108 else 70) else 124) / H
-		Camera.low = if View.open() then 118 / H elseif p.replaying then 70 / H else 0
+		Camera.high = (if p.phase == "over" then (if p.replaying then 108 else 70) else 92) / H -- под именем своего бойца, чужие имена ниже него
+		Camera.low = if View.open() then 104 / H elseif p.replaying then 66 / H else 0
+		if p.cut then -- камера в этом кадре уже отработала: при склейке ставим её заново, иначе мелькнёт лишний кадр
+			Camera.step(0)
+		end
 	end
 end
 

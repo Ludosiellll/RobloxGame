@@ -5,6 +5,7 @@ local Build = require("./rig/Build")
 local Biped = require("./rig/Biped")
 local Animals = require("./rig/Animals")
 local Others = require("./rig/Others")
+local Fit = require("./rig/Fit")
 local Ride = require("./rig/Ride")
 
 export type Look = Build.Look
@@ -62,6 +63,10 @@ end
 -- near — чертёж соседа: лицо и стойка будут другими
 function Rig.build(from: Look, near: Rig?): Rig
 	local f = if from.me or from.avatar then likeMe(from) else from
+	if f.dream and Fit.seats[f.dream] then -- модель от Roblox уже здесь и примерена: тело — она, вещи и стихия прежние
+		f = table.clone(f)
+		f.id, f.plan, f.body, f.skin, f.headless = "dream", "thing", nil, nil, nil
+	end
 	if f.kit and Ride.thing(f) == "broom" then -- на метле уже сидят, вторая в руке не нужна
 		f = table.clone(f)
 		local kit: { string } = {}

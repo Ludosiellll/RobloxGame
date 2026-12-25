@@ -13,12 +13,12 @@ export type Look = {
 }
 export type Leg = { hip: number, knee: number, foot: number, step: string, a: number, b: number, bend: number, rest: Vector3, up: boolean? }
 export type Node = { name: string, p: number, at: CFrame, k: number, leg: Leg? }
-export type Piece = { node: number, part: string, cf: CFrame, size: Vector3, color: Color3, mat: string, refl: number, trans: number, tag: string?, shape: string }
+export type Piece = { node: number, part: string, cf: CFrame, size: Vector3, color: Color3, mat: string, refl: number, trans: number, tag: string?, shape: string, dream: string?, tint: Color3?, much: number? } -- dream: своя сетка (rig/Fit) и оттенок поверх её текстуры
 export type Mount = { node: number, cf: CFrame, k: any } -- k у точки body — размер тела
 export type Rig = {
 	f: Look, look: any, family: string, nodes: { Node }, index: { [string]: number }, pieces: { Piece }, mounts: { [string]: Mount }, legs: { Leg },
 	height: number, width: number, scale: number, mouths: { [string]: boolean }, jaw: boolean, jawpart: any, mood: string, stance: string, glide: boolean?, wings: { any }?,
-	under: any, ghost: boolean?, -- на ком едет (rig/Ride) и невидимка: тело почти прозрачно, Puppet рисует контур
+	dream: string?, under: any, ghost: boolean?, -- на ком едет (rig/Ride) и невидимка: тело почти прозрачно, Puppet рисует контур
 }
 export type Builder = { f: Look, look: any, R: Rig, wide: number, paint: { [string]: Color3 }, stuff: { [string]: string }, word: any, glow: Color3?, lit: number }
 export type Opt = { at: CFrame?, k: any, c: any, tag: string?, left: boolean?, mat: string?, only: boolean? }

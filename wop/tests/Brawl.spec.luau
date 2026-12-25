@@ -144,17 +144,74 @@ return function(t: any)
 		t.eq(trace(), trace())
 	end)
 
-	t.test("почти все бои кончаются нокаутом команды, а не по времени", function()
-		local fell, ko, turns = 0, 0, 0
-		for seed = 1, 300 do
-			local F = fight(seed * 13, 4, 4)
-			local left = Brawl.left(F)
-			fell += 8 - left[1] - left[2]
-			ko += if F.by == "ko" then 1 else 0
-			turns += F.n
+	t.test("рисунок боя: падают по очереди с 3–5-го хода, упавшие успевают кинуть, лидер меняется, конец до лимита", function()
+		local RUNS = 500
+		for _, living in { 1, 3, 8 } do -- один живой с ботами, трое, полный сервер
+			local s = { early = 0, fell = 0, twice = 0, swap = 0, ko = 0, crowd = 0, first = 0, call = 0, press = 0 }
+			for run = 1, RUNS do
+				local seed = run * 7919
+				local function rnd(): number
+					seed = (seed * 1103515245 + 12345) % 2147483648
+					return (seed // 65536) % 1000 / 1000
+				end
+				local prompts = Themes.list[run % #Themes.list + 1].prompts
+				local list = {}
+				for i = 1, 8 do
+					list[i] = man((i - 1) % 2 + 1, (i + 1) // 2, prompts[(i + run) % #prompts + 1][(i + run) % 2 + 1], { living = i <= living, skill = 0.2 + rnd() * 0.3 })
+				end
+				local F = Brawl.new(run * 101, list)
+				local toss: any, down: any, ahead, swapped, opened = {}, {}, 0, false, 0
+				while true do
+					local turn = Brawl.turn(F)
+					if not turn then
+						break
+					end
+					local want: any = {}
+					for i = 1, living do
+						local x = rnd()
+						want[i] = if x < 0.5 and not F.men[i].down then N.counter[turn.tell[turn.foe[i]]] elseif x < 0.92 then ORDERS[math.floor(rnd() * 3) + 1] else nil
+					end
+					local r, falls = Brawl.go(F, want), {}
+					for _, e in r.ev do
+						if e.k == "toss" then
+							toss[e.who] = (toss[e.who] or 0) + 1
+						elseif e.k == "ko" then
+							down[e.who] = true
+							table.insert(falls, e.who)
+						end
+					end
+					s.crowd += if #falls > 2 then 1 else 0
+					if #falls > 0 and opened == 0 then
+						opened = turn.n
+						for _, i in falls do
+							s.first += if i <= living then 1 / #falls else 0
+						end
+					end
+					local d = math.sign(r.left[1] - r.left[2])
+					swapped = swapped or d * ahead < 0
+					ahead = if d ~= 0 then d else ahead
+					if want[1] then
+						s.press += 1
+						s.call += if r.team[1].order == want[1] then 1 else 0
+					end
+				end
+				s.early += if opened >= 3 and opened <= 5 then 1 else 0
+				s.swap += if swapped then 1 else 0
+				s.ko += if F.by == "ko" then 1 else 0
+				for i in down do
+					s.fell += 1
+					s.twice += if (toss[i] or 0) >= 2 then 1 else 0
+				end
+			end
+			local text = string.format(
+				"живых %d: первый на 3–5-м %.0f %%, дважды кинули %.0f %%, лидер сменился %.0f %%, нокаутом %.0f %%, по трое падали %.0f %%, живой первым %.0f %%, приказ игрока общий %.0f %%",
+				living, s.early / RUNS * 100, s.twice / s.fell * 100, s.swap / RUNS * 100, s.ko / RUNS * 100, s.crowd / RUNS * 100, s.first / RUNS * 100, s.call / s.press * 100
+			)
+			t.truthy(s.early / RUNS > 0.85 and s.twice / s.fell >= 0.5 and s.crowd / RUNS < 0.2, text)
+			t.truthy(s.swap / RUNS > 0.28 and s.ko / RUNS > 0.8, text)
+			t.truthy(living == 8 or s.first / RUNS <= living / 8 + 0.02, text)
+			t.truthy(living > 1 or s.call / s.press > 0.75, text)
 		end
-		local text = string.format("упало %.1f, нокаутом %.0f %%, ходов %.1f", fell / 300, ko / 3, turns / 300)
-		t.truthy(fell / 300 >= 3.5 and fell / 300 <= 6.6 and ko / 300 > 0.8 and turns / 300 > 8.5, text)
 	end)
 
 	t.test("команды равны; неравные числом тоже", function()
@@ -239,7 +296,7 @@ return function(t: any)
 		for _, o in { "hit", "guard", "dodge", "" } do
 			local F = Brawl.new(9, { man(1, 1, "кот", { living = true }), man(1, 2, "пёс"), man(2, 1, "дракон"), man(2, 2, "робот") })
 			F.men[1].hp, F.men[1].down = 0, true
-			F.men[2].hp, F.men[3].hp, F.men[4].hp = 60, 20, 30
+			F.men[2].hp, F.men[3].hp, F.men[4].hp = 60, 30, 30 -- доли здоровья команд равны: прибавки проигрывающим нет
 			Brawl.turn(F)
 			local r = Brawl.go(F, if o == "" then {} else { o })
 			local got: any = {}

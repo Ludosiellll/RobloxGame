@@ -1,5 +1,5 @@
 --!strict
--- Экран Свалки: сверху здоровье двух команд, над своим бойцом имя, над чужими только полоски, внизу те же три кнопки. Лежащему кнопки говорят, что он кинет.
+-- Экран Свалки: сверху здоровье двух команд, над своим бойцом крупное имя на жёлтом, над чужими мелкие имена с полосками, внизу те же три кнопки. Лежащему кнопки говорят, что он кинет.
 -- Над кнопками видно, сколько своих нажали то же: больше половины — общий удар.
 local Lesson = require("./Lesson")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
@@ -10,7 +10,7 @@ local State = require("../State")
 local Ui = require("../Ui")
 local Words = require("./Words")
 
-type Tag = { box: Frame, set: (number) -> (), high: number }
+type Tag = { box: Frame, set: (number) -> (), high: number, name: TextLabel? }
 local BrawlUi = {}
 local C, tr = Ui.C, State.tr
 local LIST = { "hit", "guard", "dodge" }
@@ -18,6 +18,7 @@ local RULE: { [string]: string } = { hit = "бьёт Обойди", guard = "г�
 local WILL: { [string]: string } = { hit = "сейчас ударит", guard = "закроется", dodge = "обойдёт" }
 local DOWN: { [string]: { string } } = { hit = { "Кинь", "во врага" }, guard = { "Помоги", "самому слабому своему" }, dodge = { "Подложи", "врагу под ноги" } }
 local HIGH = 84
+local GOLD = Color3.fromHex("#ffd23c")
 local buttons: { [string]: TextButton } = {}
 local counts: { [string]: Frame } = {}
 local tags: { Tag } = {}
@@ -73,14 +74,16 @@ local function tag(p: any, i: number): Tag
 	local m = p.men[i]
 	local color = p.colors[m.team]
 	if i ~= p.mine then
-		local f = Ui.frame(root(), 0, 0, 54, 9, C.plate, 4, { Name = "Hp", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 0.25 })
-		return { box = f, set = (Ui.bar(f, 2, 2, 50, 5, color)), high = 9 }
+		local f = Ui.frame(root(), 0, 0, 58, 22, C.plate, 4, { Name = "Hp", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
+		local l = Ui.text(f, -10, 0, 78, 14, m.nick, 12, C.text, "bold", Ui.MIDDLE)
+		l.Name = "Nick"
+		Ui.make("UIStroke", l, { Color = C.plate, Thickness = 1.5 })
+		return { box = f, set = (Ui.bar(f, 4, 15, 50, 5, color)), high = 22, name = l }
 	end
-	local w = math.clamp(Ui.measure(m.nick, 18, "black") + 22, 90, 190)
-	local f = Ui.frame(root(), 0, 0, w, 36, C.plate, 8, { Name = "Mine", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 0.06 })
-	Ui.make("UIStroke", f, { Color = color, Thickness = 2 })
-	Ui.text(f, 6, 0, w - 12, 25, m.nick, Ui.fit(m.nick, w - 14, 18, "black", 12), C.text, "black", Ui.MIDDLE)
-	return { box = f, set = (Ui.bar(f, 8, 26, w - 16, 6, color)), high = 36 }
+	local w = math.clamp(Ui.measure(m.nick, 20, "black") + 24, 96, 200)
+	local f = Ui.frame(root(), 0, 0, w, 38, GOLD, 8, { Name = "Mine", AnchorPoint = Vector2.new(0.5, 1), ZIndex = 3 })
+	Ui.text(f, 6, 0, w - 12, 27, m.nick, Ui.fit(m.nick, w - 14, 20, "black", 13), C.ink, "black", Ui.MIDDLE)
+	return { box = f, set = (Ui.bar(f, 8, 28, w - 16, 6, color)), high = 38, name = nil }
 end
 
 function BrawlUi.sync(p: any)
@@ -277,6 +280,19 @@ function BrawlUi.step(p: any)
 			on(cam, Stage.head(p, i), t.box, W, H)
 		end
 	end
+	for i, t in tags do -- имена не ложатся друг на друга: остаётся тот, кто ближе к камере, у остальных одна полоска
+		local q = t.box.Position
+		local free = t.box.Visible
+		for j, o in tags do
+			local z = o.box.Position
+			if j ~= i and o.box.Visible and math.abs(q.X.Offset - z.X.Offset) < 58 and math.abs(q.Y.Offset - z.Y.Offset) < 18 and (p.A[j].z > p.A[i].z or p.A[j].z == p.A[i].z and j < i) then
+				free = false
+			end
+		end
+		if t.name then
+			t.name.Visible = free
+		end
+	end
 	local mineTag = if p.mine then tags[p.mine] else nil
 	if mineTag and mineTag.box.Visible then -- чужая полоска не ложится на своё имя
 		local at, size = mineTag.box.Position, mineTag.box.Size
@@ -291,6 +307,7 @@ function BrawlUi.step(p: any)
 	if b then
 		local up = if tags[b.who] then tags[b.who].high + 5 else 0
 		on(cam, Stage.head(p, b.who), b.box, W, H)
+		b.box.Visible = b.box.Visible and not Shout.text() -- «Общий удар!» прошлого хода ещё договаривает
 		b.box.Position -= UDim2.fromOffset(0, up)
 		b.box.Position = UDim2.fromOffset(b.box.Position.X.Offset, math.max(b.box.Position.Y.Offset, Words.top + 4 + 42))
 	end

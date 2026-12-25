@@ -1,6 +1,7 @@
 """Обложки и значок игры: настоящие бойцы (tools/figure.luau) в настоящем мире (scene.json).
 <bpy-python> cover.py кадр.json выход.png ширина высота проб
-кадр: {"cam":[x,y,z],"to":[x,y,z],"fov":50,"night":0,"exposure":.8,"figs":[{"f":номер,"file":"a.json","at":[x,y,z],"yaw":градусы,"tilt":[rx,ry],"k":1}],"lights":[{"at":[],"rgb":[],"e":1000,"s":2}],"hide":["имя"],"dof":0}
+кадр: {"cam":[x,y,z],"to":[x,y,z],"fov":50,"night":0,"exposure":.8,"figs":[{"f":номер,"file":"a.json","at":[x,y,z],"yaw":градусы,"tilt":[rx,ry],"k":1}],"lights":[{"at":[],"rgb":[],"e":1000,"s":2}],"hide":["имя"],"dof":0,"mute":true — без вывесок,
+ "tubes":[{"a":[],"b":[],"w":.2,"rgb":[],"e":0}] — канаты и столбы,"rings":[{"at":[],"r":2,"w":.1,"rgb":[],"e":3}] — круги на полу}
 Оси как в игре: x вправо, y вверх, z к зрителю."""
 import sys,json,os,math
 H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H); sys.argv,A=[sys.argv[0]],sys.argv
@@ -10,7 +11,7 @@ lab="cu.body=d[10][0] or ' '"; assert lab in src
 src=src.replace(lab,"cu.body=LABEL(nm,d[10][0]) or ' '")
 Q=json.load(open(A[1])); D=os.path.dirname(os.path.abspath(A[1]))
 BRANDS=('deepsik','chatgpd','clawde','grokk','gemeni') # выдуманных имён ИИ на картинках магазина быть не должно
-def LABEL(nm,t): return '' if t.lower() in BRANDS else ('' if nm.startswith('screen_main') else Q.get('sign','YOUR BASE')) if t=='Label' else t
+def LABEL(nm,t): return '' if Q.get('mute') or t.lower() in BRANDS else ('' if nm.startswith('screen_main') else Q.get('sign','YOUR BASE')) if t=='Label' else t
 def HOOK(sc):
     import figure as F, bpy
     from mathutils import Matrix,Vector
@@ -18,6 +19,11 @@ def HOOK(sc):
     for g in Q['figs']:
         f=json.load(open(f"{D}/{g.get('file','a.json')}"))[g['f']]; x,y,z=g['at']; f['scale']*=g.get('k',1); n=set(bpy.data.objects); F.put_figure(f,(x,-z,y),math.radians(g.get('yaw',0)))
         rx,ry=g.get('tilt',(0,0)); e=[o for o in bpy.data.objects if o not in n and o.parent is None][0]; e.rotation_euler=(math.radians(rx),math.radians(ry),e.rotation_euler[2])
+    def paint(q):
+        m=bpy.data.materials.new('q'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; c=(*q['rgb'],1); b.inputs['Base Color'].default_value=c; b.inputs['Roughness'].default_value=.5; b.inputs['Emission Color'].default_value=c; b.inputs['Emission Strength'].default_value=q.get('e',0); return m
+    for q in Q.get('tubes',[]):
+        a,b=[Vector((p[0],-p[2],p[1])) for p in(q['a'],q['b'])]; bpy.ops.mesh.primitive_cylinder_add(vertices=20,radius=q['w']/2,depth=(b-a).length,location=(a+b)/2,rotation=(b-a).to_track_quat('Z','Y').to_euler()); bpy.ops.object.shade_smooth(); bpy.context.object.data.materials.append(paint(q))
+    for q in Q.get('rings',[]): x,y,z=q['at']; bpy.ops.mesh.primitive_torus_add(location=(x,-z,y),major_radius=q['r'],minor_radius=q['w'],major_segments=64); bpy.context.object.scale=(1,1,.35); bpy.context.object.data.materials.append(paint(q))
     for l in Q.get('lights',[]):
         L=bpy.data.lights.new('x','AREA'); L.energy=l['e']; L.color=l['rgb']; L.size=l.get('s',2); o=bpy.data.objects.new('x',L); x,y,z=l['at']; o.location=(x,-z,y); t=l.get('to',Q['to']); o.rotation_euler=(Vector((t[0],-t[2],t[1]))-o.location).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o)
     for t in Q.get('texts',[]): # надпись, которой нет среди деталей: экран монитора

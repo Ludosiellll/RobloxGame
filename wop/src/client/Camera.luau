@@ -78,6 +78,15 @@ local function heading(cf: CFrame): number
 	return math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
 end
 
+-- Сколько градусов нужно, чтобы не отъезжать дальше гирлянд и столбов: великана берём углом, а не отъездом
+local function near(pts: { Vector3 }, a: number, e: number, f: number, b: Frame.Box, where: number, k: number?): number
+	local size = (Workspace.CurrentCamera :: Camera).ViewportSize
+	while f < 72 and select(2, Frame.fit(pts, a, e, f, size.X / math.max(1, size.Y), b)) > (if where == 0 then 28 else 15) * (k or 1) do
+		f += 4
+	end
+	return f
+end
+
 local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number, number, boolean, number)
 	local pts: { Vector3 } = {}
 	local s = d.shot
@@ -120,11 +129,7 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 		end
 		local lean = -math.asin(math.clamp((low + high) / 2 / 7, -0.7, 0.7)) * d.cam
 		local a, f = side + lean + turn * 0.35, 36 + 24 * math.clamp((1.15 - (b.t - b.b)) / 0.6, 0, 1)
-		local size = (Workspace.CurrentCamera :: Camera).ViewportSize
-		while f < 72 and select(2, Frame.fit(pts, a, 0.35, f, size.X / math.max(1, size.Y), b)) > (if d.place == 0 then 28 else 15) do
-			f += 4 -- дальше гирлянды и столбы: великана берём углом, а не отъездом
-		end
-		return pts, a + math.sin(clock * 0.4) * 0.1, 0.2, f, false, 4
+		return pts, a + math.sin(clock * 0.4) * 0.1, 0.2, near(pts, a, 0.35, f, b, d.place), false, 4
 	elseif kind == "birth" and not (d.birth and d.birth.t > 1.7) then
 		for i, a in d.A do
 			local x = a.side * (if tall then 4.4 else 5.4)
@@ -335,7 +340,9 @@ function Camera.step(dt: number)
 		local pts: { Vector3 }, a: number, e: number, f: number, cut: boolean, speed: number
 		if frame then
 			pts, a, e, f, speed = (frame :: any)(d, tall)
-			cut = false
+			cut = (d :: any).cut == true -- повтор начинается и кончается склейкой
+			;(d :: any).cut = false
+			f = near(pts, a, e, f, box(tall), d.place, if (d :: any).view then 1 else 1.25) -- общий план дальше крупного, но тоже перед гирляндами
 		else
 			pts, a, e, f, cut, speed = want(d, tall)
 		end

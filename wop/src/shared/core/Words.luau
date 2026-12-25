@@ -6,7 +6,7 @@ local Shots = require("../data/Shots")
 local Text = require("./Text")
 local Traits = require("../data/Traits")
 
-export type Found = { noun: any?, trait: any?, item: any?, nv: number, tv: number, iv: number, more: { string }?, fixed: string?, unsure: boolean? } -- v: насколько слово похоже; more — что ещё значит это имя; fixed — исправленное слово, unsure — догадка слабая, стоит переспросить
+export type Found = { noun: any?, trait: any?, item: any?, nv: number, tv: number, iv: number, more: { string }?, fixed: string?, unsure: boolean?, own: string? } -- v: насколько слово похоже; own — какая запись словаря дала тело; more — что ещё значит это имя; fixed — исправленное слово, unsure — догадка слабая, стоит переспросить
 type Entry = { w: string, n: number, latin: boolean, slot: string, e: any, more: { string }?, code: { number }? }
 local Words = {}
 
@@ -91,7 +91,7 @@ Words.forms = forms
 local function put(f: Found, x: Entry, v: number)
 	if x.slot == "noun" then
 		if v > f.nv then
-			f.noun, f.nv, f.more = x.e, v, x.more
+			f.noun, f.nv, f.more, f.own = x.e, v, x.more, x.w
 		end
 	elseif x.slot == "item" then
 		if v > f.iv then

@@ -18,6 +18,8 @@ export type Bit = { part: BasePart, shape: Shape, at: CFrame, size: Vector3, use
 local free: { [string]: { Bit } } = { box = {}, ball = {}, cyl = {}, wedge = {}, ring = {} }
 local parts: { BasePart }, frames: { CFrame } = {}, {}
 Pool.count = 0
+Pool.used = 0 -- сколько сейчас в деле
+Pool.cap = math.huge -- больше этого мелочь не появляется: Свалка на телефоне держит общий счёт деталей
 local KEEP, spare = 20, 0 -- столько деталей лепки ждёт следующего броска (рой из двух сеток — 18), лишние удаляем: запас не растёт
 
 -- кольцо: старая сетка самого Roblox, размер снят с файла
@@ -109,6 +111,9 @@ end
 
 -- Запас кончился — nil: мелочь просто не появится. must — создать ещё, это крупная вещь сцены.
 function Pool.take(shape: Shape, size: Vector3, color: Color3, material: Enum.Material?, trans: number?, must: boolean?): Bit?
+	if not must and Pool.used >= Pool.cap then
+		return nil
+	end
 	free[shape] = free[shape] or {}
 	local b = table.remove(free[shape])
 	if not b then
@@ -121,6 +126,7 @@ function Pool.take(shape: Shape, size: Vector3, color: Color3, material: Enum.Ma
 	end
 	local x = b :: Bit
 	x.used = true
+	Pool.used += 1
 	Pool.size(x, size)
 	Pool.paint(x, color, material, trans)
 	return x
@@ -128,6 +134,7 @@ end
 function Pool.give(b: Bit)
 	if b.used then
 		b.used = false
+		Pool.used -= 1
 		if b.shape:sub(1, 4) == "kit:" then
 			if spare >= KEEP then
 				Pool.count -= 1

@@ -120,10 +120,28 @@ local function make()
 	end
 end
 
+-- Свалка на телефоне: бойцов восемь, и зрителей остаётся шестеро — за дальним краем, где их видно
+local FEW = { 3, 22, 7, 18, 11, 14 } -- места трибун по обе стороны от середины
+local function few(): boolean
+	return Pool.small and seen ~= nil and seen == Arena.brawl
+end
+-- сколько деталей сейчас занимают зрители
+function Crowd.parts(): number
+	local n = 0
+	for i, f in fans do
+		n += if f.away or f.home.Position.Y < -100 then 0 else #f.parts
+	end
+	return n + #boards
+end
+
 -- Рассадка. У ринга базы — буквой П: за дальним от камеры краем и по бокам, у площадки — по трибунам.
 local function sit(place: number, ring: CFrame, cam: number)
 	for i, f in fans do
-		if place == 0 then
+		if few() and i > #FEW then
+			f.home = Pool.AWAY
+		elseif place == 0 and few() then
+			f.home = Places.seat(FEW[i]) * CFrame.Angles(0, math.pi, 0)
+		elseif place == 0 then
 			f.home = Places.seat((i * 7) % Places.SEATS) * CFrame.Angles(0, math.pi, 0) -- у места вперёд -Z, у фигуры лицо +Z
 		else
 			local face = ring * CFrame.Angles(0, if cam > 0 then 0 else math.pi, 0)
@@ -235,13 +253,13 @@ function Crowd.step(dt: number)
 	if d and d.place > 0 and not d.mine and not d.near then
 		d = nil
 	end
-	local yard = State.yard
-	local raid = d == nil and yard ~= nil and yard.boss ~= nil
-	local key = if d then `{d.place} {d.cam}` elseif raid then "raid" else ""
 	if d ~= seen then
 		seen = d
 		show(d)
 	end
+	local yard = State.yard
+	local raid = d == nil and yard ~= nil and yard.boss ~= nil
+	local key = if d then `{d.place} {d.cam}{if few() then " few" else ""}` elseif raid then "raid" else ""
 	if key ~= where then
 		where = key
 		if key == "" then

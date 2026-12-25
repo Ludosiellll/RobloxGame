@@ -3,7 +3,7 @@
 import json,math,os,re,sys
 H=os.path.dirname(os.path.abspath(__file__)); W=H+'/..'; OUT=os.environ.get('WOP_OUT','/tmp/claude-0/s/824812745451/scratchpad/blender/out'); DUMP=OUT+'/scene.json'
 def bundle():
-    src={'Places':'shared/Places','Props':'shared/data/Props','Factions':'shared/data/Factions','Hardware':'shared/data/Hardware','Stock':'server/Stock','Roof':'server/Roof','World':'server/World'}
+    src={'Places':'shared/Places','Props':'shared/data/Props','Factions':'shared/data/Factions','Hardware':'shared/data/Hardware','Stock':'server/Stock','Config':'shared/Config','Annex':'server/Annex','Roof':'server/Roof','World':'server/World'}
     L=['local mods,done={},{}','local function need(n) if done[n]==nil then done[n]=mods[n]() end return done[n] end','mods.Seat=function() local S={sent={}} S.at=function(i) local v=S.sent[i] return v and {sent=v} end return S end']
     for n,f in src.items():
         s=open(f'{W}/src/{f}.luau').read(); s=re.sub(r'require\("[^"]*?([A-Za-z]+)"\)',r'need("\1")',s); L.append(f'mods.{n}=function()\n{s}\nend')

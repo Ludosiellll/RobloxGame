@@ -361,7 +361,7 @@ function FightUi.step(dt: number)
 	Again.step(d ~= nil and Panels.kind == "done" and Again.fits(stage(d), d.mine))
 	Loud.step(dt)
 	if d or Camera.film or Brawl.on() then
-		Caption.low = if Orders.live() or Brawl.open() then 132 else Panels.high -- над кнопками и ценниками
+		Caption.low = if Orders.live() then 132 elseif Brawl.open() then 84 else Panels.high -- над кнопками и ценниками
 		Shout.step(dt)
 		Caption.step(dt, Orders.open() or Brawl.open() or Panels.kind ~= "" or Prompt.shown or Panels.loud())
 	elseif Caption.text() or Shout.text() then

@@ -6,6 +6,7 @@ local Nouns = require("../src/shared/data/Nouns")
 local Public = require("../src/shared/core/Public") :: any
 local Recipe = require("../src/shared/Recipe")
 local Rigs = require("./Rigs") :: any
+local Kit = Rigs.load("src/shared/data/Kit")
 local Second = require("./Second") :: { any }
 local Things = require("../src/shared/data/Things") :: { [string]: any }
 local Traits = require("../src/shared/data/Traits")
@@ -237,5 +238,16 @@ return function(t: any)
 			end
 		end
 		t.eq(table.concat(bad, "; "), "")
+	end)
+
+	t.test("предметы арен: стоят на полу, до полутора тысяч треугольников, загружены", function()
+		for name, high in { set_reed = 4.89, set_vine = 5.98, set_stove = 4.92, set_throne = 6.45, set_palm = 6.94, set_igloo = 2.43, set_planet = 3.49 } do
+			local e = Kit[name]
+			t.truthy(e and e.id ~= "" and e.tris <= 1500, name)
+			t.truthy(math.abs(e.size.Y - high) < 0.02, `{name}: рост {e.size.Y}`)
+			t.truthy(math.abs(e.at.Y - e.size.Y / 2) < 0.01, `{name}: низ не в нуле`)
+			t.truthy(math.abs(e.at.X) < 0.8 and math.abs(e.at.Z) < 0.3, `{name}: опора сбоку`)
+		end
+		t.truthy(Kit.set_glove.id ~= "" and Kit.set_glove.tris <= 1500)
 	end)
 end

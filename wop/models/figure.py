@@ -2,8 +2,19 @@
 from sculpt import *
 import sys,json
 LOAD={}
+def whole(n): # чужая форма: все детали одной сеткой, свои краски, поворот вокруг x и y, как её повернул тест
+    _,body,turn,cols=n.split(':'); rx,ry=[math.radians(float(x)) for x in turn.split(',')]; cols=cols.split(','); bm=bmesh.new(); lay=None; R=Matrix.Rotation(ry,4,'Z')@Matrix.Rotation(rx,4,'X')
+    for s,c in (('',cols[0]),('_2',cols[1]),('_3',cols[2]),('_own','#ffffff'),('_metal','#c4ccd4'),('_glow','#ffd84a'),('_glass','#bfe3f5')):
+        p=f'{HERE}/kit/{body}{s}.glb'
+        if not os.path.exists(p): continue
+        b=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=p); new=[o for o in bpy.data.objects if o not in b]; me=[o for o in new if o.type=='MESH'][0].data; [bpy.data.objects.remove(o) for o in new]
+        k=[int(c[i:i+2],16)/255 for i in (1,3,5)]; a=me.color_attributes.active_color
+        for d in a.data: d.color_srgb=(*[x*y for x,y in zip(d.color_srgb[:3],k)],1)
+        a.name='Color'; bm.from_mesh(me)
+    me=bpy.data.meshes.new('whole'); bm.to_mesh(me); bm.free(); me.transform(R); c=np.array([v.co for v in me.vertices]); lo,hi=c.min(0),c.max(0); me.transform(Matrix.Diagonal((*[1/max(x,1e-4) for x in hi-lo],1))@Matrix.Translation(-Vector((lo+hi)/2))); LOAD[n]=me; return me
 def mesh(n,shape):
     if n in LOAD: return LOAD[n]
+    if n.startswith('dream:'): return whole(n)
     p=f'{HERE}/kit/{n}.glb'
     if shape=='mesh' and os.path.exists(p):
         b=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=p); new=[o for o in bpy.data.objects if o not in b]; me=[o for o in new if o.type=='MESH'][0].data; [bpy.data.objects.remove(o) for o in new]
@@ -14,9 +25,11 @@ def mesh(n,shape):
     LOAD[n]=me; return me
 MAT={'SmoothPlastic':(.38,0),'Plastic':(.42,0),'Metal':(.32,.92,9,.12),'Foil':(.22,1,14,.1),'CorrodedMetal':(.75,.5,6,.45),'DiamondPlate':(.35,.9,20,.2),'Fabric':(.9,0,70,.14),'Carpet':(1,0,45,.4),'Rubber':(.62,0,20,.05),'Wood':(.55,0,'wood',.35),'WoodPlanks':(.6,0,'wood',.4),'Ice':(.12,0,4,.12),'Glass':(.06,0),'Neon':(.5,0),'Slate':(.85,0,5,.3),'Marble':(.25,0,3,.14),'Snow':(.95,0,20,.08),'Leather':(.55,0,30,.15),'CrackedLava':(.8,0,3.5,.75),'Cardboard':(.85,0,12,.08),'ForceField':(.2,0)}
 def mat(q):
-    key=(tuple(round(x,3) for x in q['c']),q['mat'],q['refl'],q['trans'])
+    key=(q.get('tint') and tuple(q['tint']),q['n'][:6]=='dream:',tuple(round(x,3) for x in q['c']),q['mat'],q['refl'],q['trans'])
     if key in MATS: return MATS[key]
     k=MAT.get(q['mat'],(.6,0,6,.15)); m,n,l,b=newmat('f'); MATS[key]=m; c=n.new('ShaderNodeVertexColor'); c.layer_name='Color'; mx=n.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1
+    own=q['n'][:6]=='dream:'
+    if own: q=dict(q,c=[1,1,1]) # цвет даёт сама модель
     lin=tuple(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in q['c']); mx.inputs[7].default_value=(*lin,1); l.new(c.outputs[0],mx.inputs[6]); out=mx.outputs[2]; b.inputs['Roughness'].default_value=max(.05,k[0]-q['refl']); b.inputs['Metallic'].default_value=k[1]
     if len(k)>2:
         tc=n.new('ShaderNodeTexCoord'); mp=n.new('ShaderNodeMapping'); l.new(tc.outputs['Object'],mp.inputs[0]); no=n.new('ShaderNodeTexNoise'); no.inputs['Detail'].default_value=8
@@ -24,6 +37,8 @@ def mat(q):
         else: no.inputs['Scale'].default_value=k[2]/2
         l.new(mp.outputs[0],no.inputs[0]); rg=n.new('ShaderNodeMapRange'); rg.inputs[1].default_value=.3; rg.inputs[2].default_value=.7; rg.inputs[3].default_value=1-k[3]*1.4; rg.inputs[4].default_value=1+k[3]*.3; l.new(no.outputs[0],rg.inputs[0]); m2=n.new('ShaderNodeMix'); m2.data_type='RGBA'; m2.blend_type='MULTIPLY'; m2.inputs[0].default_value=1; l.new(out,m2.inputs[6]); l.new(rg.outputs[0],m2.inputs[7]); out=m2.outputs[2]
         bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.3; bp.inputs['Distance'].default_value=.02; l.new(no.outputs[0],bp.inputs['Height']); l.new(bp.outputs[0],b.inputs['Normal'])
+    if own and q.get('tint'): # оттенок поверх текстуры (в игре Highlight)
+        t=q['tint']; m3=n.new('ShaderNodeMix'); m3.data_type='RGBA'; m3.inputs[0].default_value=t[3]; m3.inputs[7].default_value=(*[x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in t[:3]],1); l.new(out,m3.inputs[6]); out=m3.outputs[2]
     l.new(out,b.inputs['Base Color'])
     if q['mat']=='Neon': l.new(out,b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=2.2
     if q['mat']=='CrackedLava': b.inputs['Emission Color'].default_value=(1,.2,.02,1); b.inputs['Emission Strength'].default_value=.35
