@@ -12,6 +12,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
 local Actions = require("./Actions")
 local Avatar = require("./Avatar")
 local Log = require("./Log")
+local Poster = require("./Poster")
 local Seat = require("./Seat")
 local Shop = require("./Shop")
 local Store = require("./Store")
@@ -234,7 +235,7 @@ function Base.recipe(player: Player, prompt: string, hint: string?, human: boole
 	return Public.recipe({
 		prompt = prompt, hint = hint, ai = p.ai or "gpd", nick = Seat.nick(player), user = player.UserId, bot = false, ghost = false,
 		fav = p.looks.fav :: any, stars = stars, scene = scene(stars), skin = p.looks.skin,
-		birth = worn(p, "birth"), cheer = worn(p, "cheer"),
+		birth = worn(p, "birth"), cheer = worn(p, "cheer"), poster = Poster.text(player),
 		power = if human then 1 else math.min(1.2, 1 + p.up.params * 0.02),
 		accuracy = if human then 0.5 else math.min(1, 0.3 + p.up.accuracy * 0.07),
 		heat = s.hot * (if Base.perk(p, "calm") then 0.5 else 1),

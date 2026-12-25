@@ -33,6 +33,7 @@ local function fight(r: any, a: string, b: string, order: string, more: any?)
 	r.fight(x)
 end
 
+local HINT = { ["Похоже, врёт: попробуй то же"] = "one", ["Глаза бегают? Попробуй третью"] = "two" } :: { [string]: string }
 return function(t: any)
 	t.test("вещь приёма берётся из названия, а поле thing главнее", function()
 		local r = Ring.new()
@@ -133,7 +134,7 @@ return function(t: any)
 		t.eq(shout, "Огромный молот!")
 		t.eq(Stage.errors(r.e), "")
 	end)
-	t.test("ложный замах: примета до окна, первые два раза за игру правило и верная кнопка, потом только примета", function()
+	t.test("ложный замах: примета до окна, первые два раза за игру совет без подсветки, потом только примета", function()
 		local r = Ring.new()
 		r.client().State.me.fights = 30
 		fight(r, "робот", "хитрый кот", "guard", { lie = 1, seed = 3 })
@@ -155,10 +156,10 @@ return function(t: any)
 				t.eq(d.A[2].P.moodName, T.Tell.ways[d.beat.tells[2].cue].mood)
 			end
 			was = on
-			local rule = T.Caption.text() == "Выдал себя — жми то же"
+			local rule = HINT[T.Caption.text() or ""] ~= nil
 			if rule and not said then
 				rules += 1
-				lit = d.fx.read == d.n
+				lit = d.fx.read.n == d.n
 			end
 			said = rule
 			return d.phase == "over"
@@ -177,7 +178,7 @@ return function(t: any)
 		fight(s, "робот", "хитрый кот", "guard", { lie = 1, seed = 3 })
 		local told = false
 		s.run(60, function()
-			told = told or s.client().Caption.text() == "Выдал себя — жми то же"
+			told = told or HINT[s.client().Caption.text() or ""] ~= nil
 			local d = s.client().Arena.mine()
 			return d ~= nil and d.phase == "over"
 		end)

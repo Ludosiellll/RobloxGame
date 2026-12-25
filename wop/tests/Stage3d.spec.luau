@@ -120,7 +120,8 @@ return function(t: any)
 				local r = Ring.new({ w = x.w, h = x.h, touch = x.touch, fps = 20, crowd = true })
 				r.run(2)
 				local T = r.client()
-				r.fight({ a = "ниндзя с телепортом", b = "ледяной дракон", place = place, seed = place, stay = true })
+				local cond = ({ nil :: any, "kitchen", "jungle", "swamp" } :: any)[place] or if x.touch then nil else "castle" -- с условием арены вокруг ринга ещё и его вещи
+				r.fight({ a = "ниндзя с телепортом", b = "ледяной дракон", place = place, seed = place, stay = true, cond = cond, poster = if cond then "непобедимый суперпомидор" else nil, posterB = if cond then "электросамокатчик" else nil })
 				local most, fans, hidden, frames, n = 0, 0, 0, 0, 0
 				r.run(70, function()
 					local d = T.Arena.mine()
@@ -133,7 +134,7 @@ return function(t: any)
 					for _, p in r.c.world.workspace.proxy:GetDescendants() do
 						if p:IsA("BasePart") and p.Position.Y > -100 then
 							all += 1
-							if p.Name:sub(1, 4) == "fan_" or p:FindFirstChildOfClass("SurfaceGui") and p.Size.X > 3.7 and p.Size.X < 3.9 and p.Size.Y < 1.6 then
+							if p.Name:sub(1, 4) == "fan_" or p:FindFirstChildOfClass("SurfaceGui") and p.Size.X > 3.7 and p.Size.X < 5.5 and p.Size.Y == 1.5 then
 								table.insert(crowd, p)
 							end
 						end
@@ -176,7 +177,7 @@ return function(t: any)
 				t.eq(Stage.errors(r.e), "", name)
 				t.truthy(fans > 20, name)
 				t.eq(hidden, 0, name)
-				t.truthy(most < (if x.touch then 250 else 300), name)
+				t.truthy(most < (if x.touch then 250 else 300) + (if cond then 40 else 0), name)
 			end
 		end
 	end)

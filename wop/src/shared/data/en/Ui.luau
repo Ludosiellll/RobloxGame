@@ -55,7 +55,7 @@ local en: { [string]: string } = {
 	-- учёба
 	["Поколение {n}: чему научить?"] = "Generation {n}: what to teach?", ["Слово «{w}»"] = "Word “{w}”", ["Сразу +{n} к мастерству слова"] = "+{n} word mastery right away", ["редкий урок"] = "rare lesson", ["необычный урок"] = "uncommon lesson", ["Научить"] = "Teach",
 	["ИИ выучила: {name}"] = "Your AI learned: {name}", ["Чему уже научилась"] = "Learned so far", ["умений: {n}"] = "skills: {n}", ["Учит поколение {n}"] = "Training generation {n}",
-	["Учится и без тебя. Поставишь железо сильнее — закончит раньше."] = "It trains without you too. Stronger hardware finishes sooner.", ["доучить сейчас"] = "finish now", ["минус {t}"] = "skip {t}",
+	["Учится и без тебя. Поставишь железо сильнее — закончит раньше."] = "It trains without you too. Stronger hardware finishes sooner.", ["Доучить сейчас"] = "Finish now", ["минус {t}"] = "skip {t}",
 	["Вся лестница пройдена"] = "You cleared the whole ladder", ["Собрать новую модель"] = "Build a new model",
 	["Собери новую модель: поколение, уроки и лестница начнутся заново. База, облики и слова останутся, а токенов навсегда будет на 10 % больше."] = "Build a new model: generation, lessons and ladder start over. Your base, looks and words stay, and you earn 10% more tokens forever.",
 	["столько займёт учёба при {n} вычислений"] = "training time with {n} compute", ["Часть железа стоит без света"] = "Some hardware has no power", ["Жарко: вычислений меньше на {n} %"] = "Too hot: {n}% less compute", ["Учить"] = "Train",
@@ -117,7 +117,7 @@ local en: { [string]: string } = {
 	["Приходи каждый день: подарок растёт. На седьмой день будут теневые монеты."] = "Come back every day: the gift grows. Day seven adds shadow coins.", ["Следующий через {t}"] = "Next in {t}",
 	["ИИ сядет над ним до утра. Уходить из игры можно."] = "Your AI studies it until morning. You can leave the game.", ["Сменить ИИ можно раз в неделю"] = "You can switch AI once a week", ["Написать"] = "Type it", ["Вся лавка"] = "All items",
 	["обычный"] = "common", ["необычный"] = "uncommon", ["редкий"] = "rare", ["Это слово сразу станет сильнее"] = "This word gets stronger right away", ["Чему научить ИИ?"] = "What to teach your AI?", ["Что умеет ИИ"] = "AI skills",
-	["Уроки с умениями попадутся на следующих поколениях."] = "Skill lessons show up in later generations.", ["ИИ учится"] = "Your AI is training", ["Доучится, и выберешь одно из трёх"] = "When it's done, you pick one of these", ["Учится и без тебя"] = "It trains without you too", ["доучить быстрее"] = "speed up",
+	["Уроки с умениями попадутся на следующих поколениях."] = "Skill lessons show up in later generations.", ["ИИ учится"] = "Your AI is training", ["Доучится, и выберешь одно из трёх"] = "When it's done, you pick one of these", ["Учится и без тебя"] = "It trains without you too", ["Доучить быстрее"] = "Speed up",
 	["Поколение {n} будет готово через"] = "Generation {n} will be ready in", ["Жарко: учится медленнее"] = "Too hot: it learns slower",
 
 	-- турнир
@@ -154,7 +154,13 @@ local en: { [string]: string } = {
 	["Следующий раунд можно созвать через"] = "You can start the next round in", ["Созвал: {n}"] = "Started by {n}", ["Созвал и выбрал тему: {n}"] = "Theme picked by {n}", ["Кто-то доигрывает бой, подождём"] = "Someone is finishing a fight, hold on",
 	["Тема"] = "Theme", ["Тема выпадет случайно"] = "A random theme", ["В прошлый раз: {t}"] = "Last time: {t}", ["Выбрать тему"] = "Pick a theme", ["Другая тема"] = "Another theme", ["Своя тема"] = "Your own theme", ["Выбери тему"] = "Pick a theme",
 	["Сыграть с записями"] = "Play with replays", ["Сейчас здесь только ты. Соперники: записи и боты."] = "You're the only one here. Rivals: replays and bots.",
-	["Позовём всех, кто здесь. 25 секунд на промпт, потом голоса."] = "Everyone here gets invited. 25 seconds to write, then a vote.",
+	["600 токенов, вывеска, плащ"] = "600 tokens, a sign, a coat", ["копит 10 часов вместо 2"] = "saves up 10 hours, not 2", ["Лужа глюков"] = "Glitch puddle", ["новое рождение бойца"] = "a new way to be born",
+	["Переиграть"] = "Replay",
+	["огненный кот"] = "fire cat", ["Одно или два слова из словаря игры. Имена и выдуманные слова не подойдут."] = "One or two words from the game's dictionary. Names and made-up words won't work.", ["Такого слова в словаре нет. Возьми другое."] = "That word isn't in the dictionary. Try another one.",
+	["Сейчас висит «{w}», ещё дней: {n}"] = "Now showing: “{w}”, days left: {n}", ["Висит неделю во всех твоих боях."] = "Stays up for a week in all your fights.", ["Слово на плакат"] = "Poster word", ["Повесить"] = "Put it up", ["слово для плаката"] = "a word for the poster", ["Плакат «{w}» уже у толпы"] = "The crowd now holds “{w}”",
+	["Пары"] = "Pairs", ["Все на одном ринге, две команды. 25 секунд на промпт."] = "Everyone in one ring, two teams. 25 seconds to write.", ["Бои один на один. 25 секунд на промпт, потом голоса."] = "One on one fights. 25 seconds to write, then a vote.",
+	["Твоя команда"] = "Your team", ["Против вас"] = "Against you", ["Команда {n}"] = "Team {n}", ["свободно"] = "open", ["Твоя команда победила"] = "Your team won", ["Твоя команда проиграла"] = "Your team lost", ["Победа: {name}"] = "Winner: {name}", ["Победила команда {n}"] = "Team {n} won",
+	["Следующий раунд"] = "Next round", ["Новый раунд через"] = "New round in", ["Ударил сильнее всех"] = "Dealt the most damage", ["Лучший момент раунда: +{n} токенов"] = "Best moment of the round: +{n} tokens",
 	["После боя"] = "After this fight", ["Записан, после боя"] = "Booked for after this", ["Тебя ждут"] = "They're waiting",
 	["Свободных баз пока нет"] = "No free base yet", ["нажми: что можно сейчас"] = "tap: what you can do now", ["Пока без базы"] = "No base yet",
 	["Твоя база появится сама, как только место освободится. Всё остальное уже работает."] = "Your base shows up as soon as a spot opens. Everything else already works.",

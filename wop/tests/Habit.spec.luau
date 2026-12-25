@@ -6,9 +6,13 @@ local Fight = require("../src/shared/core/Fight")
 local Foes = require("../src/shared/data/Foes") :: any
 local Habit = require("../src/shared/core/Habit")
 local Habits = require("../src/shared/data/Habits")
+local Manner = require("../src/shared/core/Manner")
+local N = require("../src/shared/data/Numbers") :: any
 local Pace = require("../src/shared/core/Pace")
 local Paces = require("../src/shared/data/Paces")
 local Recipe = require("../src/shared/Recipe")
+local Sim = require("../tools/Sim") :: any
+local State = require("../src/shared/core/State")
 
 local function match(n: number, more: any?, foe: any?): any
 	local b: any = { bot = true }
@@ -91,31 +95,67 @@ return function(t: any)
 		end
 	end)
 
-	t.test("новое приходит по одному: с одиннадцатой слабеет примета, с четырнадцатой крепнет привычка", function()
-		local seen: { number } = {}
-		for rung = 8, 18 do
-			local lie, fakes, cues = Bot.lies(Climb.at(0, rung - 1).skill), 0, 0
-			for n = 1, 150 do
+	t.test("примета есть почти у каждого обмана на всех ступенях, вне часа привычки врёт не чаще трети, оба вида обмана в ходу", function()
+		for _, rung in { 6, 8, 13, 14, 20, 36, 48 } do
+			local s = Climb.at(0, rung - 1)
+			local lie, fakes, cues, double, off, offLie = Bot.lies(s.skill), 0, 0, 0, 0, 0
+			for n = 1, 260 do
 				run(match(n, nil, { lie = lie, habit = "sore" }), function(F, b)
-					if b.kind == "clash" and F.who[2].fake then
+					if b.kind ~= "clash" or not b.tells[2].order then
+						return
+					end
+					local me = F.who[2]
+					if not (Habit.sly(me) and Habit.plan(F, me)) then
+						off += 1
+						offLie += if me.fake then 1 else 0
+					end
+					if me.fake then
 						fakes += 1
 						cues += if b.tells[2].cue then 1 else 0
+						double += if me.plan == N.counter[F.tell[2]] then 1 else 0
 					end
+				end, function(F) -- играет по-разному, манеры у него нет
+					return ({ "hit", "guard", "dodge" })[State.aside(F, 5)() * 3 // 1 + 1]
 				end)
 			end
-			seen[rung] = cues / fakes
+			t.truthy(cues / fakes > 0.86, `ступень {rung}: примета у {cues} из {fakes}`)
+			t.truthy(offLie / off < 0.34, `ступень {rung}: вне часа {offLie} из {off}`)
+			t.truthy(if rung < 14 then double / fakes < 0.1 elseif rung >= 20 then double / fakes > 0.25 and double / fakes < 0.75 else true, `ступень {rung}: двойных {double} из {fakes}`)
+		end
+	end)
+
+	t.test("привычка крепнет с четырнадцатой по восемнадцатую", function()
+		for rung = 8, 18 do
+			local lie = Bot.lies(Climb.at(0, rung - 1).skill)
 			local grown = if Habit.sly({ lie = lie } :: any) then Habit.grown({ lie = lie } :: any) else 0
 			t.truthy(if rung < 14 then grown == 0 elseif rung < 18 then grown > 0.35 and grown < 1 else grown == 1, `ступень {rung}: {grown}`)
 		end
-		t.truthy(seen[8] > 0.85 and seen[10] > 0.85, `{seen[8]} {seen[10]}`)
-		t.truthy(seen[11] < seen[10] and seen[12] < seen[11] and seen[13] < seen[12] and seen[13] > 0.35, `{seen[11]} {seen[12]} {seen[13]}`)
 	end)
 
-	t.test("поправка соперников: только с девятой ступени и небольшая", function()
+	t.test("манеру видно из боя: кто жмёт по одному правилу, того узнают за три стычки", function()
+		for name, manner in Sim.manners do
+			local sure, n = 0, 0
+			for k = 1, 60 do
+				run(match(k, nil, { lie = 0.9 }), function(F, b)
+					if b.kind == "clash" and F.clash >= 4 then
+						local button, x = Manner.next(F, F.who[1])
+						n += 1
+						sure += if button == manner(F, 1) then x else 0
+					end
+				end, function(F)
+					return manner(F, 1)
+				end)
+			end
+			-- «ответ на прошлую кнопку врага» часто совпадает с другими правилами; выиграть он всё равно не помогает (Balance.spec)
+			t.truthy(sure / n > (if name == "hisback" then 0.2 else 0.45), `{name}: {sure / n}`)
+		end
+	end)
+
+	t.test("поправка соперников: с шестой ступени и небольшая", function()
 		for rung = 1, 48 do
 			local own = Foes[Climb.at(0, rung - 1).foe.nick]
 			t.eq(own ~= nil, rung > Climb.EASY, `ступень {rung}`)
-			t.truthy(not own or math.abs(own.power) < 0.1 and own.lie >= 0.5 and own.lie <= 1.05, `ступень {rung}`)
+			t.truthy(not own or math.abs(own.power) <= 0.2 and own.wit >= 0 and own.wit <= 2, `ступень {rung}`)
 		end
 	end)
 

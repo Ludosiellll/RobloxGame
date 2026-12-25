@@ -10,6 +10,7 @@ local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Kit = require("@game/ReplicatedStorage/Shared/data/Kit") :: any
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Pool = require("./Fight/Pool")
+local Poster = require("./Fight/Poster")
 local State = require("./State")
 local Ui = require("./Ui")
 
@@ -163,7 +164,7 @@ local function show(d: Arena.Duel?)
 	if d then
 		for i, b in boards do
 			local r = if i % 2 == 1 then d.m.a else d.m.b
-			b.label.Text = r.prompt
+			Poster.put(b.part, b.label, r.prompt, r.poster)
 			b.part.Color = Color3.fromHex("#f2efe8"):Lerp(State.color(r.ai), 0.25)
 		end
 	end

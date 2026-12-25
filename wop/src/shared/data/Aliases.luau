@@ -17,7 +17,7 @@ local text = [[
 маг white: gojo satoru gojo-satoru satoru-gojo годжо
 призрак invisible: nothing nothingness emptiness ничто ничего пустота the-void void
 dark: infinite-void domain-expansion расширен-территор
-длиннорук: huggy-wuggy huggy huggywuggy huggie-wuggie poppy-playtime playtime хагги хагги-вагги хаги-ваги вагги кисси-мисси kissy-missy hugging-monster монстр-обнимашк long-armed-monster
+длиннорук: huggy-wuggy huggy huggywuggy huggie-wuggie poppy-playtime playtime хагги хагги-вагги хаги-ваги вагги кисси-мисси kissy-missy hugging-monster монстр-обнимашк long-armed-monster рука рук кисть-руки ладон кулак палец пальц hand palm fist finger fingers giant-hand
 рупорник: siren-head sirenhead сиреноголов сиреноголовый sirens-head speakerman speaker-man спикермен titan-speakerman рупорноголовый megaphone-head
 пухляк: grimace grimace-shake гримас гримейс толстяч пухляш колобк колоб purpleguy blobby fatties фиолетов-монстр
 зубастик: labubu labubus fuggler furby gizmo gremlin-cute лабубу лабуб ферби toothy-monster зубастики
@@ -79,8 +79,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 коров space: la-vaca-saturno-saturnita vaca-saturno saturnita
 зверь cute: adopt-me-pet adopt-me adopt
 цвет: grow-a-garden garden gardens огород
-сундук: blox-fruits
-дом: brookhaven брукхейвен
+дом: brookhaven брукхейвен школ
 человек cool: gyatt fanum-tax
 корол: trump donald-trump трамп путин putin biden байден зеленск zelensky obama обама лукашенк
 ламп: люкскей
@@ -255,7 +254,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 королев: queens princesses princes empress duchess cinderella ariel elsa rapunzel snow-white princess-peach belle jasmine barbie moana mulan bride princesa evil-queen queen-elizabeth lady-king золушк белоснежк рапунцел барби невест эльза царица цариц герцогин
 королев ice: elsa-frozen snow-queen ice-queen снежн-королев снегурочк снегурк
 королев doll: doll dolls annabelle chucky evil-doll m3gan megan bratz lol-doll voodoo-doll кукл аннабель матрешк чаки
-пират: pirates jack-sparrow captain-jack blackbeard captain-hook davy-jones buccaneer captain-pirate pirat pyrate сильвер джек-воробей капитан-джек капитан-крюк черн-бород
+пират: pirates jack-sparrow captain-jack blackbeard captain-hook davy-jones buccaneer captain-pirate pirat pyrate сильвер джек-воробей капитан-джек капитан-крюк черн-бород blox-fruits blox-fruit блокс-фрутс
 пират red happy: one-piece shanks ван-пис
 ковбо: rider riders jockey всадник наездник cowboys cowgirl outlaw bandit-cowboy arthur-morgan john-wayne woody western gunslinger-man lone-ranger red-dead ковбойск вуди
 викинг: vikings barbarian barbarians berserker berserk ragnar leif norse norseman viking-warrior варвар берсерк нордман норд
@@ -341,19 +340,19 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 нуб: noobs newbie nooby roblox-noob noob-guy roblox-character robloxian robloxians roblox-player bacon-hair bacon-hairs baconhair roblox-guy guest guest-666 1x1x1x1 builderman john-doe jane-doe нубик нубы нубас нубяра бекон-роблокс роблоксер лох дно крестик-нуб чайник-игр
 нуб cool: pro pros gamer gamers pro-gamer pro-player progamer профи прошник геймер геймеры игрок игроки киберспортсмен про
 нуб serious: discord-mod reddit-mod moderator mod mods admin admins administrator discord redditor reddit owner модератор модер админ админы дискорд
-курьер: delivery-guy delivery-man deliveryman postman mailman mail-man pizza-guy doordash uber-eats dasher почтальон курьеры самокатчик печкин яндекс-курьер разносчик
+курьер: delivery-guy delivery-man deliveryman postman mailman mail-man pizza-guy doordash uber-eats dasher почтальон курьеры самокатчик печкин яндекс-курьер разносчик pizza-delivery-guy pizza-delivery-man pizza-delivery pizza-delivery-driver pizza-boy
 пугал: scarecrows straw-man strawman chimney-sweep страшила
 спанчбоб: spongebob sponge-bob spongbob spunchbob sponge-bob-squarepants spongebob-squarepants губка-боб спанч спанч-боб мочалк
 рыб star pink: patrick patrick-star патрик
 шпион: spies james-bond bond 007 secret-agent double-agent agent-47 perry secret-service tom-cruise ethan-hunt kim-possible шпионы тайный-агент джеймс-бонд секретный-агент разведчик штирлиц
 танк: tanks panzer tiger-tank t34 t-34 abrams sherman leopard-tank war-tank battle-tank tonk apc cannon-tank т34 т-34 танчик танки танк-т34 бтр броневик катюш самоходк
-машин: cars truck-car vehicle automobile sedan suv jeep van minivan toyota honda bmw audi mercedes benz tesla tesla-car cybertruck cyber-truck ford mustang-car chevy subaru volkswagen vw prius civic nissan kia hyundai volvo mini-cooper herbie carz limo limousine convertible hatchback go-kart gokart kart golf-cart тачил лада приор девятк семерк бмв мерс мерседес ауди тойот волг запорожец уаз нива джип внедорожник лимузин тесла картинг ведро-с-болтами
+машин: cars truck-car vehicle automobile sedan suv jeep van minivan toyota honda bmw audi mercedes benz tesla tesla-car cybertruck cyber-truck ford mustang-car chevy subaru volkswagen vw prius civic nissan kia hyundai volvo mini-cooper herbie carz limo limousine convertible hatchback go-kart gokart kart golf-cart тачил лада приор девятк семерк бмв мерс мерседес ауди тойот волг запорожец уаз нива джип внедорожник лимузин тесла картинг ведро-с-болтами гелик гелендваген гелентваген порш ламборгини ламба феррари бугатти жигул копейк porsche lamborghini lambo ferrari bugatti g-wagon gwagon
 гоночн: race-car racecars racing-car sports-car sportscar supercar super-car lamborghini lambo bugatti porsche mclaren lighting-mcqueen lightning-mcqueen mcqueen ka-chow formula-1 formula-one f1 f1-car hot-wheels hotwheels nascar koenigsegg corvette camaro dodge-charger gtr drift-car ferrarri маккуин молни-маккуин ламборгин ламба феррари порш бугатти спортивн-машин гоночн-машин формул-1
 грузовик: trucks lorries semi semi-truck semitruck pickup pickup-truck monster-truck monstertruck monster-trucks dump-truck food-truck big-rig garbage-truck fire-truck firetruck fire-engine tow-truck трак монстр-трак грузовички мусоровоз газель пожарн-машин фура
 автобус: buses school-bus schoolbus busses magic-school-bus battle-bus double-decker troll-bus автобусы школьн-автобус пазик газелька
 поезд: trains locomotive steam-train thomas thomas-the-tank thomas-the-train subway metro bullet-train monorail поезда метро локомотив тепловоз сапсан трамвай томас паровозик
 трактор: tractors combine-harvester harvester lawnmower lawn-mower lawnmover plow белаз трактор-беларус газонокосилк
-экскаватор: digger backhoe steamroller steam-roller crane-truck forklift fork-lift cement-mixer construction-vehicle loader wrecking-ball каток погрузчик кран подъемный-кран бетономешалк экскаваторы самосвал
+экскаватор: digger backhoe steamroller steam-roller crane-truck forklift fork-lift cement-mixer construction-vehicle loader wrecking-ball каток погрузчик кран подъемный-кран бетономешалк экскаваторы самосвал асфальтоукладчик асфальтоукладк асфальтоуклад грейдер бетоноукладчик дорожн-каток дорожн-машин дорожн-техник бурильн-установк ямобур road-roller asphalt-paver paver grader jackhammer-truck crane
 такси: taxis cab uber lyft taxi-driver яндекс-такси
 скор: ambulances скорая-помощ скорую
 мотоцикл: motorbike motor-bike dirt-bike dirtbike motorcycles harley-davidson quad-bike atv quad мотик квадроцикл моцик
@@ -367,7 +366,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 нло: ufos flying-saucer saucer mothership alien-ship тарелк летающ-тарелка звездолет-чуж
 дрон: drones quadcopter quad-copter spy-drone predator-drone satellite sputnik hubble satelite спутник спутники дроны мкс
 холодильник: fridges refridgerator refrigirator frige freezers ice-box icebox air-conditioner ac mini-fridge vending-machine vending кондиционер холодос морозильник торгов-автомат автомат-с-газировк cooling-fan
-тостер: toasters toster toast тост тосты гренк бутерброд бутер sandwich sandwiches sandwhich grilled-cheese panini subway-sandwich blt sub сэндвич сандвич бутики
+тостер: toasters toster toast тост тосты гренк grilled-cheese panini subway-sandwich blt sub бутики
 чайник: teapots kettles tea-pot tea boba bubble-tea чай чаек заварк самоварчик кипяток teacup
 кружк: mugs cups coffee-cup coffee-mug latte espresso cappuccino frappuccino starbucks hot-chocolate cocoa beaker cofee coffe кофеек капучин латте эспрессо какао стаканчик бокал чашка
 кактус: cacti cactuses prickly-pear cactuss saguaro cactus-man кактусы колючк
@@ -390,7 +389,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 пончик: donuts doughnuts dunkin krispy-kreme bagel bagels pretzel pretzels donut-man бублик баранк бараночк крендел сушк-баранк донат пончики
 морожен: ice-creams icecreams ice-cream-cone ice-cream-man popsicle popsicles sundae gelato frozen-yogurt snowcone sorbet milkshake milk-shake smoothie smoothy icecream-cone icee slushie slurpee эскимо рожок мороженка коктейл молочн-коктейл смузи фруктов-лед
 яйц: eggs egg-man eggman humpty humpty-dumpty gudetama easter-egg fried-egg scrambled-eggs omelette omelet huevo dr-eggman eggs-benedict яичко омлет глазунь эггман киндер киндер-сюрприз
-хлеб: breads breadstick bun buns garlic-bread loaf-of-bread loaves french-toast flatbread naan pita brioche breadman bready pan-de хлебушек булочк буханк хлебец лаваш лепешк сухар батончик-хлеб бурекас чебурек чебурек-жирн беляш самса хачапур сырок-хлеб чиабатт
+хлеб: breads breadstick bun buns garlic-bread loaf-of-bread loaves french-toast flatbread naan pita brioche breadman bready pan-de хлебушек булочк буханк хлебец лаваш лепешк сухар батончик-хлеб бурекас чебурек чебурек-жирн беляш самса хачапур сырок-хлеб чиабатт бутерброд бутер sandwich sandwiches sandwhich сэндвич сандвич
 сыр: cheeses cheddar mozzarella parmesan swiss-cheese cheez string-cheese gouda feta queso сырок сырк плавленый-сыр моцарелл пармезан творог творож сырник чеддер
 морков: carrots carot baby-carrot carrott морковочк морковк
 огур: cucumbers pickles pickle-rick zuchini gherkin cuke picle огурчик соленый-огурец соленые-огурц корнишон огурцы
@@ -403,7 +402,9 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 блин: pancakes waffle waffles crepe crepes flapjack pancake-stack hotcakes syrup maple-syrup блинчик оладуш оладьи блины блинч вафли
 шоколад: chocolates chocolate-bar kitkat kit-kat snickers hershey hersheys twix mars-bar nutella reeses reese milky-way-bar choclate choco-bar wonka-bar шоколадка сникерс твикс марс-батончик баунти нутелл милка аленк киткат
 шоколад soft: peanut-butter peanutbutter peanut-butter-jelly peanut-butter-and-jelly pbj peanut peanuts pb-and-j nut nuts walnut almond cashew арахис орех орешек орешк арахисов-паст семечк семк миндал фундук
-конфет: candies candy-cane candycane gummy gummies gumball skittles skittle lollipops jelly-bean jellybean jellybeans jawbreaker sour-patch sour-patch-kids sourpatch m-and-m jolly-rancher gum-drop taffy caramel-candy sugar-cube mentos bubble-gum-candy конфетк карамельк чупа-чупс чупачупс мармелад мармеладк ириск жвачк жвачка жевательн-резинк жува скитлс рафаэлк
+дышит gun: огнемет огнемёт flamethrower flame-thrower
+космонавт: скафандр spacesuit space-suit
+конфет: candies candy-cane candycane gummy gummies gumball skittles skittle lollipops jelly-bean jellybean jellybeans jawbreaker sour-patch sour-patch-kids sourpatch m-and-m jolly-rancher gum-drop taffy caramel-candy sugar-cube mentos bubble-gum-candy конфетк карамельк чупа-чупс чупачупс мармелад мармеладк ириск жвачк жвачка жевательн-резинк жува скитлс рафаэлк ментос mentos sprinkles
 кол: пиво пива пивом пивко beer beers лимонад лимонада лимонадом soda-can sodas coca-cola cocacola coke-can pepsi sprite-soda fanta dr-pepper drpepper mountain-dew mtn-dew mtndew root-beer lemonade juice juice-box juicebox orange-juice apple-juice prime prime-bottle prime-drink gatorade capri-sun koolaid kool-aid kool-aid-man soda-bottle soup-can bottle bottles water-bottle can-of-soda газиров кока-кол кокакол пепси спрайт фанта лимонадик квас сок соки морс компот бутылк банка байкал-лимонад дюшес тархун буратино-лимонад добрый-кол
 молок: milk-carton milks yogurt yoghurt yogourt whipped-cream cream butter mayo mayonnaise mayonaise sour-cream-milk mustard-bottle ranch hot-sauce sauce sriracha tabasco молочко йогурт ряженк сметан сливк масло майонез майонезик соус горчиц сгущенк кефирчик айран простокваш
 дерев: trees willow maple bonsai redwood sequoia palm-tree palmtree oak-tree whomping-willow ent-tree bamboo-tree log logs stump wood-log bush bushes branch branches stick sticks twig plank planks wooden-stick деревья пальма ива клен осин ясень рябин бревн полено полен пенек пень куст кустик палка палк ветк ветка доска досок дубин-дерев баобаб дровин дров
@@ -468,7 +469,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 рыцар light: jedi jedis luke-skywalker luke obi-wan obiwan anakin anakin-skywalker darth-maul sith джедай джедаи ситх люк-скайуокер энакин оби-ван
 молот: hammers mjolnir mjölnir sledgehammer sledge-hammer mallet jackhammer jack-hammer drill drills screwdriver screwdrivers wrench wrenches toolbox tool-box tool tools nail nails saw power-drill sledge club clubs bat baton shovel shovels pickaxe pickaxes pick-axe diamond-pickaxe crowbar pliers молотки молоточек кувалд дрель перфоратор отвертк гаечн-ключ инструмент гвозд гвоздь болт шуруп шурупов лопат лопата лом монтировк дубинк кайло бур стамеск рубанок рулетк
 молот sharp loud: chainsaws-man buzzsaw saw-blade sawblade circular-saw пила болгарк циркулярк
-танк gun: gun guns pistol pistols rifle rifles shotgun shotguns machine-gun machinegun minigun mini-gun ak47 ak-47 ak glock deagle desert-eagle revolver uzi awp m16 ar15 bazooka rpg rocket-launcher cannon cannons canon turret turrets sentry sentry-gun laser-gun laser-guns raygun ray-gun nerf-gun nerfgun flamethrower flame-thrower catapult trebuchet weapon weapons blaster blasters laser lasers laser-cannon railgun плазмомет огнемет пистолет пистолетик автомат калаш калашников ружь ружье дробовик винтовк пулемет миномет базук гранатомет пушка пушк турель турел катапульт лазер лазерн-пушк бластер оружие гаубиц зенитк нерф
+танк gun: gun guns pistol pistols rifle rifles shotgun shotguns machine-gun machinegun minigun mini-gun ak47 ak-47 ak glock deagle desert-eagle revolver uzi awp m16 ar15 bazooka rpg rocket-launcher cannon cannons canon turret turrets sentry sentry-gun laser-gun laser-guns raygun ray-gun nerf-gun nerfgun catapult trebuchet weapon weapons blaster blasters laser lasers laser-cannon railgun плазмомет пистолет пистолетик автомат калаш калашников ружь ружье дробовик винтовк пулемет миномет базук гранатомет пушка пушк турель турел катапульт лазер лазерн-пушк бластер оружие гаубиц зенитк нерф
 рыцар shield: shield shields captain-america-shield щит щиты
 рыцар armor: armor armour diamond-armor netherite-armor gold-armor iron-armor suit-of-armor доспехи доспех брон броня
 молот wood: bow bows bow-and-arrow bow-and-arrows crossbow longbow арбалет удочк fishing-rod whip кнут

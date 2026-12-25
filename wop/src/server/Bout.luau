@@ -26,7 +26,7 @@ export type Who = {
 export type Side = Who & {
 	lang: string, text: string?, recipe: Types.Recipe?, last: string?, body: string?, lost: boolean, bodies: { string }, texts: { string }, -- bodies, texts: чем дрался по раундам
 	ready: boolean, kept: boolean, swapped: boolean, clawed: boolean, checking: boolean, gone: boolean, acted: boolean, idle: number, auto: boolean,
-	input: Types.Input?, used: { [string]: boolean }, jailed: boolean, again: boolean, wins: number,
+	input: Types.Input?, pressed: number?, used: { [string]: boolean }, jailed: boolean, again: boolean, wins: number,
 }
 export type Options = {
 	kind: string, sides: { Who }, place: number?, best: number?, -- best: сколько побед нужно
@@ -35,6 +35,7 @@ export type Options = {
 	teach: { [string]: boolean }?, rule: { ask: Ask.Ask, text: string, samples: { { string } } }?, write: number?, limit: number?, seed: ((m: Types.Match) -> number)?,
 	over: ((d: any, i: number, won: boolean) -> any)?, again: ((d: any) -> ())?, -- over: модуль даёт свою награду стороне i и дописывает её в письмо; again: чем заменить реванш
 	conds: { string }?, endless: boolean?, -- conds: условие каждого раунда; endless: бесконечная лестница
+	back: { score: { number }, keep: number, cond: string?, last: { string? } }?, -- back: не с начала, а с этого счёта (Retry)
 	done: number?, rung: number?, hold: boolean?, -- hold: победитель остаётся занятым, его ждёт следующий бой
 }
 export type Live = {
@@ -169,7 +170,9 @@ end
 ----------------------------------------------------------------------------- промпты
 
 function Bout.write(d: Live)
-	local time = if d.round == 1 then d.o.write or Config.write else math.min(d.o.write or 99, Config.writeNext)
+	local back = d.o.back
+	local first = d.round == (if back then back.score[1] + back.score[2] else 0) + 1
+	local time = if first then d.o.write or Config.write else math.min(d.o.write or 99, Config.writeNext)
 	for i, s in d.sides do
 		s.kept = d.keep == i
 		s.text = if s.kept then s.last else nil
@@ -182,7 +185,7 @@ function Bout.write(d: Live)
 		end
 	end
 	local foe = d.keep and d.sides[3 - d.keep]
-	if foe and foe.ready then -- соперник ответит сразу: победителю хватит времени заменить слово
+	if foe and foe.ready and not first then -- соперник ответит сразу: победителю хватит времени заменить слово
 		time = Config.hurry
 	end
 	Bout.phase(d, "write", time)
@@ -275,17 +278,31 @@ function Bout.fight(d: Live): (number, any)
 			d.beat = nil
 			return d.F.win, Fight.reason(d.F)
 		end
+		local lead = Config.lead
 		if beat.close > beat.open then
 			Bout.pause(d, function()
 				return at + beat.close + Config.grace
 			end, function()
 				local must = Fight.must(d.F, 1) or Fight.must(d.F, 2) -- ждём верную кнопку: нажал — дальше сразу
-				for _, s in d.sides do
-					if beat.kind == "clash" and not must or s.player and not s.auto and not s.input then
-						return false
+				lead = Config.lead
+				local pressed = 0 -- до какого времени ждём после последнего нажатия
+				for i, s in d.sides do
+					if s.player and not s.auto then
+						if not s.input then
+							return false -- второй ещё думает: ждём окно и первому не говорим
+						end
+						-- нажал свой замах, а воля есть: полсекунды окно ещё открыто, новое нажатие отсчитывает их заново
+						local free = beat.kind == "clash" and s.input.order == d.F.tell[i] and d.F.who[i].will > 0
+						lead = if free then 0.1 else lead
+						pressed = math.max(pressed, (s.pressed or 0) + Config.press - (if free then 0 else Config.lead))
 					end
 				end
-				return Bout.now() > at + (if must then beat.open + 0.6 else 1)
+				if beat.kind ~= "clash" or must then
+					return Bout.now() > at + (if must then beat.open + 0.6 else 1)
+				elseif pressed == 0 then -- за живого дерётся бот: обычный ход
+					return false
+				end
+				return Bout.now() >= math.max(pressed, at + beat.open)
 			end)
 		end
 		if Bout.out(d) then
@@ -294,7 +311,7 @@ function Bout.fight(d: Live): (number, any)
 		d.beat = nil
 		local inputs = { decide(d, 1), decide(d, 2) }
 		local events = Fight.go(d.F, inputs)
-		local start = if beat.close > beat.open then math.max(Bout.now() + 0.1, math.min(at + beat.close, Bout.now() + Config.lead)) else at + beat.close
+		local start = if beat.close > beat.open then math.max(Bout.now() + 0.1, math.min(at + beat.close, Bout.now() + lead)) else at + beat.close
 		Bout.send(d, "go", d.id, beat.n, inputs, start)
 		local last = events[#events]
 		at = math.max(start + beat.dur - beat.close, start + (if last then last.t + 0.2 else 0))

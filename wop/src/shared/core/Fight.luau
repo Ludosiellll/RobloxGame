@@ -6,6 +6,8 @@ local Clash = require("./Clash")
 local Effect = require("./Effect")
 local Cues = require("../data/Cues") :: { [string]: any }
 local Habit = require("./Habit")
+local Manner = require("./Manner")
+local Mind = require("./Mind")
 local N = require("../data/Numbers")
 local Paces = require("../data/Paces") :: any
 local Recipe = require("../Recipe")
@@ -35,14 +37,14 @@ function Fight.new(m: Types.Match): F
 			star = x.fav or f.star, mood = f.mood, el = f.element, adv = 0, last = {}, habit = { 0.35, 0.25, 0.1, 0.3 }, power = x.power or 1,
 			shield = 0, grow = 1, quick = 1, help = 0, half = if x.ai == "gem" then N.ai.gemHalf else 0, green = 0, wall = false, plus = true,
 			stars = false, clone = 0, cap = N.why.cap, legends = 0, lost = 0, dealt = 0, at = {}, skip = x.bot or x.ghost, lie = (x :: any).lie, lied = false, fake = false,
-			habitKey = (x :: any).habit or Habit.of(x.nick, x.ai), often = Habit.often(x.nick), fell = false, tally = { idle = 0, tricked = 0, tired = 0, bored = 0, lost = { hit = 0, guard = 0, dodge = 0 } },
+			habitKey = (x :: any).habit or Habit.of(x.nick, x.ai), wit = Habit.wit(x.nick), manner = {}, fell = false, tally = { idle = 0, tricked = 0, tired = 0, bored = 0, lost = { hit = 0, guard = 0, dodge = 0 } },
 		}
 	end
 	local pace: any = Paces.by[(m :: any).pace or ""] or {}
 	local F: F = {
 		turn = pace.turn or 2, last = pace.last or N.last, late = pace.late or N.lateFrom, stake = pace.stake, turned = false,
 		m = m, r = r, who = { mk(1, m.a), mk(2, m.b) }, why = {}, n = 0, clash = 0, kind = "clash", t = 0, tell = { "hit", "hit" }, ask = {}, draws = {},
-		glitchDone = not open(m, "glitch"), twistDone = not (open(m, "patch") or open(m, "jail")), blind = false, mind = {}, ev = {},
+		glitchDone = not open(m, "glitch"), twistDone = not (open(m, "patch") or open(m, "jail")), blind = false, mind = {}, ev = {}, past = {},
 	}
 	Effect.start(F)
 	Twist.weigh(F)
@@ -77,8 +79,12 @@ local function tell(F: F, me: Who): Order
 	return "hit"
 end
 
--- Обман бота решён до окна приказа, и сначала его видно: перед ложным замахом боец делает своё (data/Cues). Изредка примета врёт сама.
--- Выше на лестнице примета слабеет, а врёт боец чаще всего по привычке (core/Habit).
+local function between(pair: { number }, x: number): number
+	return pair[1] + (pair[2] - pair[1]) * math.clamp(x, 0, 1)
+end
+
+-- Обман бота решён до окна приказа, и его видно: перед ложным замахом боец делает своё (data/Cues). Примета говорит «сейчас совру», а каким обманом — решает привычка (core/Habit).
+-- Изредка примета бывает и у честного замаха. Заметил простую манеру игрока (core/Manner) — бьёт её, это тоже обман и тоже с приметой.
 local function cue(F: F, me: Who): string?
 	me.fake, me.plan = false, nil
 	local k = me.lie or 0
@@ -86,28 +92,27 @@ local function cue(F: F, me: Who): string?
 		return nil
 	end
 	local r = State.aside(F, 900 + me.i)
-	local lies, seen = r() / me.often, r()
-	local fake = N.counter[N.counter[F.tell[me.i]]] :: Order
-	local sly = Habit.sly(me)
-	-- с одиннадцатой ступени примета слабеет, с четырнадцатой появляется привычка и крепнет до восемнадцатой
-	local clear = N.bot.cue + (N.lie.cue - N.bot.cue) * math.clamp((k - N.lie.dusk) / (N.lie.dark - N.lie.dusk), 0, 1)
-	if sly then
-		clear = N.lie.cue + (N.lie.dim - N.lie.cue) * sly
-	end
-	if sly and r() < Habit.grown(me) then
-		local own = Habit.plan(F, me)
-		local odds = (N.lie.odds :: any)[me.habitKey]
-		if own then
-			me.plan = if lies < odds[1] + (odds[2] - odds[1]) * sly then own else nil
-		elseif me.will > 0 and lies < odds[3] + (odds[4] - odds[3]) * sly then
-			me.plan = fake
+	local lies, seen, grown, kind, wit = r(), r(), r(), r(), r()
+	local tell, L = F.tell[me.i], N.lie
+	local high = (k - 0.48) / 0.52 -- 0 на восьмой ступени, 1 на последней
+	local want: Order = tell
+	local button, sure = Manner.next(F, F.who[3 - me.i])
+	if k > 1 and r() < k - 1 then -- выше обычной лестницы: думает как сильный
+		want = State.pick(r(), Mind.odds(F, me.i))
+	elseif wit < between(L.wit, high) * me.wit * math.clamp((sure - 0.4) / 0.4, 0, 1) then
+		want = N.counter[button] :: Order
+	else
+		local sly = Habit.sly(me)
+		local own = if sly and grown < Habit.grown(me) then Habit.plan(F, me) else nil
+		if lies < (if own then between(L.own, sly :: number) else L.rate * math.min(1, k / 0.4)) then
+			local usual = not sly or kind < between(L.kind, sly * 1.25) -- изредка наоборот: в свой час простым, в чужой двойным
+			want = if own then (if usual or own == Habit.lie(tell) then own else Habit.lie(tell)) else Habit.lie(tell, not usual)
 		end
-	elseif me.will > 0 and lies < k * (if me.lied then 0.5 else 1.2) then
-		me.plan = fake
 	end
-	me.fake = me.plan ~= nil
-	-- примета значит одно: «сделает то, что бьёт ответ на этот замах»
-	return if seen < (if me.plan == fake then clear else N.bot.slip) then (if Cues[me.mood] then me.mood else "calm") else nil
+	if want ~= tell then
+		me.fake, me.plan = true, want
+	end
+	return if seen < (if me.fake then L.cue else between(L.slip, high * 1.25)) then (if Cues[me.mood] then me.mood else "calm") else nil
 end
 
 -- первый бой, первые стычки: сервер ждёт только верную кнопку
@@ -133,9 +138,13 @@ local function clash(F: F): Types.Beat
 			hide = hide or g.hide == true
 			mute = mute or g.key == "loading" and State.phase(F) == 3
 		end
-		tells[i] = { order = if hide then nil else F.tell[i], will = me.will, star = me.star, cue = if hide then nil else cue(F, me), lied = me.lied }
+		tells[i] = { order = if hide then nil else F.tell[i], will = me.will, star = me.star, lied = me.lied }
 	end
 	F.ask = tells
+	for i, me in F.who do
+		local sign = cue(F, me)
+		tells[i].cue = if tells[i].order then sign else nil
+	end
 	Clash.jabs(F)
 	for _, me in F.who do
 		if me.meter >= 100 then
@@ -255,17 +264,17 @@ function Fight.answer(F: F, who: number): Order?
 	return nil
 end
 
--- То же, но с приметой: враг выдал обман — отвечать надо не на замах, а на то, что он сделает. Это всегда та же кнопка, что он показывает.
--- Привычку врага он тоже знает: это идеальный чтец. naive — смотрит на одну примету
+-- То же, но с приметой: враг выдал обман — отвечать надо не на замах, а на то, что он сделает. Обычно это та же кнопка, что он показывает.
+-- В час своей привычки он врёт иначе, и нужна другая: это знает идеальный чтец. naive — смотрит на одну примету
 function Fight.read(F: F, who: number, naive: boolean?): Order?
 	local foe = F.who[3 - who]
 	local seen = F.kind == "clash" and F.ask[foe.i] or nil
-	if not seen or not seen.order then
+	if not seen or not seen.order or not seen.cue then
 		return Fight.answer(F, who)
 	end
 	local plan = if not naive and Habit.sly(foe) then Habit.plan(F, foe) else nil
-	local want = if plan then N.counter[plan] :: Order elseif seen.cue then seen.order else nil
-	return if want and open(F.m, want) then want else Fight.answer(F, who)
+	local want = if plan then N.counter[plan] :: Order else seen.order
+	return if open(F.m, want) then want else Fight.answer(F, who)
 end
 
 -- Единственная кнопка, которую сейчас примет сервер: первые стычки первого боя. nil — годится любая открытая.

@@ -7,7 +7,7 @@ local State = require("../State")
 local Ui = require("../Ui")
 
 local tr, C = State.tr, Ui.C
-local ART: { [string]: string } = { double = "double", nightshift = "night", gold = "gold", album = "album", skins = "skins", finishers = "scenes", starter = "starter", tokens1 = "pile1", tokens2 = "pile2", tokens3 = "pile3", train10 = "hurry", train60 = "hurry", train480 = "hurry", night2 = "cloth", bossback = "retry", bossword = "boss", rain = "rain", gift = "gift", bank2 = "pile1", plus = "plus", birthbolt = "scenes", birthdrone = "scenes", birthcake = "scenes", birthglitch = "scenes", winstatue = "scenes", windisco = "scenes", winufo = "scenes", theme = "boss" }
+local ART: { [string]: string } = { double = "double", nightshift = "night", gold = "gold", album = "album", skins = "skins", finishers = "scenes", starter = "starter", tokens1 = "pile1", tokens2 = "pile2", tokens3 = "pile3", train10 = "hurry", train60 = "hurry", train480 = "hurry", night2 = "cloth", bossback = "retry", bossword = "boss", rain = "rain", gift = "gift", bank2 = "pile1", plus = "plus", birthbolt = "scenes", birthdrone = "scenes", birthcake = "scenes", birthglitch = "scenes", winstatue = "scenes", windisco = "scenes", winufo = "scenes", theme = "boss", retry = "retry", poster = "rain" }
 local COVER: { [string]: boolean } = { birthbolt = true, birthdrone = true, birthcake = true, birthglitch = true, winstatue = true, windisco = true, winufo = true }
 local scroll = 0
 
@@ -22,14 +22,21 @@ local function art(tile: Frame, key: string, w: number, h: number, pad: number)
 	end
 end
 
-local function price(P: any, parent: Instance, it: any, x: number, y: number, w: number, h: number)
+-- verb: на плитке название стоит прямо над кнопкой, а на странице товара оно далеко, поэтому там «Купить» и цена
+local function price(P: any, parent: Instance, it: any, x: number, y: number, w: number, h: number, verb: boolean?)
 	local me = State.me
 	local have = me.owns[it.key] == true and it.kind ~= "product"
 	local cost = (me.goods[it.key] or { price = it.price }).price
-	local mine = (me.credits or {})[it.key] and (it.key == "rain" or it.key == "bossword") -- оплачено: осталось написать слово
-	local label = if mine then tr("Написать") elseif have then tr("Твоё") else `\u{E002}{cost}`
+	local paid = ((me.credits or {})[it.key] or 0) > 0
+	local mine = paid and (it.key == "rain" or it.key == "bossword" or it.key == "poster") -- оплачено: осталось написать слово
+	local again = paid and it.key == "retry" -- попытка в запасе
+	local label = if again then tr("Переиграть") elseif mine then tr("Написать") elseif have then tr("Твоё") else (if verb then `{tr("Купить")}  \u{E002}{cost}` else `\u{E002}{cost}`)
 	Ui.button(parent, x, y, w, h, label, if have then "label" else "main", function()
-		if mine then
+		if again then
+			State.go("retry")
+		elseif it.key == "poster" and mine then
+			P.open("poster")
+		elseif mine then
 			P.close()
 			Boost.write(it.key)
 		elseif it.skip then
@@ -49,7 +56,7 @@ local function one(P: any, it: any)
 	local x = side + 24
 	local w = P.w - x
 	Ui.story(P.f, x, 0, w, side - 100, tr(it.about), 26, C.text, "bold")
-	price(P, P.f, it, x, side - 78, math.min(w - 210, 280), 74)
+	price(P, P.f, it, x, side - 78, math.min(w - 210, 280), 74, true)
 	Ui.button(P.f, P.w - 196, side - 78, 196, 74, tr("Вся лавка"), "plain", function()
 		P.open("shop")
 	end, { name = "all", icon = "back" })
@@ -60,6 +67,9 @@ local function draw(P: any)
 	local item = if P.arg then Goods.by[P.arg] else nil
 	if item and item.skip then
 		task.defer(P.open, "train")
+		return
+	elseif item and item.key == "poster" then
+		task.defer(P.open, "poster") -- у плаката своя страница с примером
 		return
 	elseif item then
 		one(P, item)

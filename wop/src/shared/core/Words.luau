@@ -391,6 +391,13 @@ function Words.mend(w: string): { string }?
 			return { t }
 		end
 	end
+	-- короткая половинка должна быть целым словом
+	local function whole(part: string, f: Found?): boolean
+		if len(part) == 3 and not latin(part) and END[part:sub((utf8.offset(part, 2)) :: number)] then -- «ментосом» — это не «мент» и «сом»
+			return false
+		end
+		return f ~= nil and (len(part) > 4 or math.max(f.nv, f.tv, f.iv) >= 100)
+	end
 	local n = #a
 	local best, top = nil, 0
 	for k = 3, n - 3 do
@@ -401,7 +408,7 @@ function Words.mend(w: string): { string }?
 			local head = first(r) -- соединительная гласная: «кот-о-пёс». Наборы [ое] в Luau побайтные, поэтому снимаем целую букву
 			for _, rest in { r, if head == "о" or head == "е" then r:sub(#head + 1) else "" } do
 				local y = if len(rest) >= 3 then Words.look(rest, true) else nil
-				if y then
+				if whole(rest, y) then
 					local v = math.min(k, len(rest))
 					if v > top then
 						best, top = { l, rest }, v

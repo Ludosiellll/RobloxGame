@@ -66,10 +66,12 @@ end
 function Plans.sync()
 	local me, mine = State.me, State.mine
 	local want: { [string]: { it: any, main: boolean } } = {}
-	local buy = if me and mine and me.ai and me.fights > 0 then Next.pick() else nil
+	-- первое поколение: зовём купить один компьютер, остальное потом
+	local new = me ~= nil and me.gen < 2
+	local buy = if me and mine and me.ai and me.fights > 0 and not (new and not Next.first()) then Next.pick() else nil
 	if buy then
 		for n, x in Next.all() do
-			if (n <= MOST or x.slot == buy.slot) and not Crate.waiting[x.slot] then
+			if (n <= MOST and not new or x.slot == buy.slot) and not Crate.waiting[x.slot] then
 				want[x.slot] = { it = x.it, main = x.slot == buy.slot }
 			end
 		end

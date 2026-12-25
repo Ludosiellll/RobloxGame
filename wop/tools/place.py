@@ -10,7 +10,8 @@ def send(kind):
 def boot(v,script="boot.luau",timeout="120s"):
     t=cloud.call("POST",f"universes/{cloud.U}/places/{cloud.P}/versions/{v}/luau-execution-session-tasks",{"script":open(R+"/tools/"+script).read(),"timeout":timeout})
     if "path" not in t: return print(t)
-    for _ in range(170):
+    print("задача",t["path"],flush=True)
+    for _ in range(300):
         s=cloud.call("GET",t["path"])
         if s.get("state") not in ("QUEUED","PROCESSING",None): break
         time.sleep(2)

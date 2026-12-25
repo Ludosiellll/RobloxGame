@@ -1,6 +1,7 @@
 --!strict
 -- «Поделиться» и съёмка: снимок или видео средствами Roblox, если они есть на устройстве. Нет — говорим честно.
 local State = require("../State")
+local Ui = require("../Ui")
 
 local Share = {}
 local CaptureService: any = nil
@@ -69,6 +70,20 @@ function Share.film(on: boolean)
 			CaptureService:StopVideoCapture()
 		end
 	end)
+end
+
+-- Кнопка съёмки: камера из простых фигур и слово под ней. Слово «Снять» дети читали как «сдаться».
+function Share.button(root: Instance, x: number, y: number, press: () -> ()): TextButton
+	local b = Ui.button(root, x, y, 92, 60, "", "plain", press, { name = "film", size = 20 })
+	b.ZIndex = 2
+	local cap = b:FindFirstChild("Cap") :: Frame
+	local icon = Ui.frame(cap, 31, 6, 30, 22, nil, nil, { Name = "icon-camera" })
+	Ui.frame(icon, 0, 2, 20, 18, Ui.C.text, 4)
+	Ui.frame(icon, 4, 6, 6, 6, Ui.C.plate2, 3)
+	local lens = Ui.frame(icon, 19, 6, 10, 10, Ui.C.text, 1, { Rotation = 45 })
+	lens.ZIndex = 0
+	Ui.text(cap, 0, 29, 92, 26, State.tr("Видео"), 20, Ui.C.text, "bold", Ui.MIDDLE)
+	return b
 end
 
 return Share

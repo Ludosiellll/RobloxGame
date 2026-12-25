@@ -98,7 +98,6 @@ local en: { [string]: string } = {
 	["{nick} сейчас занят. Позови чуть позже."] = "{nick} is busy. Try again in a bit.",
 	["{nick} хочет реванш"] = "{nick} wants a rematch",
 	["Бабушка ждёт: выиграй бой таким бойцом и приходи."] = "Granny is waiting: win a fight with one like that, then come back.",
-	["Бой с людьми откроется на поколении {n}."] = "Fights with real players open at generation {n}.",
 	["Босс ещё спит. Слово подождёт в запасе."] = "The boss is still asleep. Your word will keep.",
 	["Босс уронил твоего бойца. Раунд лежишь."] = "The boss flattened your fighter. Sit this round out.",
 	["Вызов отправлен: {nick}"] = "Challenge sent to {nick}",

@@ -103,7 +103,7 @@ end
 
 ----------------------------------------------------------------------------------- набор
 
-local MINE = { "Actions", "Ads", "Avatar", "Badges", "Base", "Board", "Chores", "Codes", "Daily", "Filter", "Friends", "Goals", "Inbox", "Invites", "Log", "Main.server", "Marks", "Push", "Rooms", "Seasons", "Seat", "Shop", "Store", "Train", "Weekly", "Words" }
+local MINE = { "Actions", "Ads", "Avatar", "Badges", "Base", "Board", "Chores", "Codes", "Daily", "Filter", "Friends", "Goals", "Inbox", "Invites", "Log", "Main.server", "Marks", "Offers", "Poster", "Push", "Rooms", "Seasons", "Seat", "Shop", "Store", "Train", "Weekly", "Words" }
 
 return function(t: any): any
 	local k: any = {}

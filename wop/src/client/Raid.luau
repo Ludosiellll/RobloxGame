@@ -2,6 +2,7 @@
 -- Бой Двора: огромный босс посреди площадки, вокруг до восьми бойцов. Всё берёт из State.yard.boss: кто пришёл, чей удар когда и на сколько.
 local Actor = require("./Fight/Actor")
 local Bosses = require("@game/ReplicatedStorage/Shared/data/Bosses")
+local Brawl = require("./Brawl")
 local Camera = require("./Camera")
 local Crowd = require("./Crowd")
 local Fx = require("./Fx")
@@ -274,6 +275,7 @@ end
 
 ------------------------------------------------------------------------------- шаг
 function Raid.step(dt: number)
+	Brawl.step(dt)
 	local yard = State.yard :: any
 	local v = yard and yard.boss
 	if not v or v.state == "gather" then
@@ -340,6 +342,7 @@ function Raid.step(dt: number)
 end
 
 function Raid.start()
+	Brawl.start()
 	ring.folder.Name = "Raid"
 	ring.folder.Parent = workspace
 	Camera.raid = function(): ({ Vector3 }?, number, number, number)

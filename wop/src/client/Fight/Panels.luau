@@ -34,6 +34,18 @@ function Panels.close()
 	Panels.kind, Panels.high = "", 0
 end
 
+-- Плашка выросла на строку снизу: рамка и где начинается новая строка.
+function Panels.more(h: number): (Frame?, number)
+	local f = now
+	if not f then
+		return nil, 0
+	end
+	local was = f.Size.Y.Offset
+	Panels.high += h
+	Ui.tween(f, 0.2, { Position = UDim2.fromOffset(f.Position.X.Offset, select(2, Ui.size()) - was - h - 10), Size = f.Size + UDim2.fromOffset(0, h) })
+	return f, was
+end
+
 ------------------------------------------------------------------------------ сбой
 -- mine: сбой мой и плохой, значит решать мне
 function Panels.glitch(root: Frame, W: number, H: number, key: string, whose: string, mine: boolean, fix: (boolean) -> ())

@@ -18,7 +18,7 @@ local Store = require("./Store")
 local Travel = require("./Travel")
 
 local Queue = {}
-Queue.GEN = 2
+Queue.NEAR = { fights = 10, rung = 3, gen = 2 } -- первые пять боёв новичка (Pace.FROM): живой соперник не опытнее стольких боёв, ступени и поколения рядом
 local ASK, CALL = 20, 10 -- секунд на ответ вызову; на ответ тому, кто пришёл по ссылке
 local line: { { player: Player, at: number, hold: number? } } = {} -- hold: к нему едут, ждём до этого времени
 local asked: { [Player]: { [Player]: number } } = {} -- кого зовут → кто → до какого времени
@@ -102,18 +102,38 @@ function Queue.duel(a: Player, b: Player?, foe: Match.Who?, kind: string, over: 
 	})
 end
 
+-- Ровня ли они. Опытным годится любой, новичку — только близкий по силе: иначе его ждёт бот.
+function Queue.near(a: Store.Profile, b: Store.Profile): boolean
+	if math.min(a.fights, b.fights) >= Pace.FROM then
+		return true
+	end
+	local N = Queue.NEAR
+	return math.max(a.fights, b.fights) <= N.fights and math.abs(a.rung - b.rung) <= N.rung and math.abs(a.gen - b.gen) <= N.gen
+end
+-- первый в очереди, кто ровня ждущему one
+local function mate(one: { player: Player }): number?
+	local p = Store.get(one.player)
+	for i, x in line do
+		local q = if x ~= one then Store.get(x.player) else nil
+		if p and q and Queue.near(p, q) then
+			return i
+		end
+	end
+	return nil
+end
+
 function Queue.enter(player: Player)
 	local seat, p = Seat.of(player), Store.get(player)
 	if not seat or not p or not p.ai or seat.busy then
 		return
-	elseif p.gen < Queue.GEN then
-		Seat.toast(player, "Бой с людьми откроется на поколении {n}.", { n = Queue.GEN })
+	elseif p.fights == 0 then
+		Seat.toast(player, "Сначала проведи первый бой на базе.")
 		return
 	end
 	local at = now()
 	table.insert(line, { player = player, at = at })
 	Seat.busy(player, "queue")
-	if #line == 1 then
+	if #line == 1 and p.fights >= Pace.FROM then -- новичка на чужой сервер не зовём: там не проверить, ровня ли он
 		task.spawn(Travel.post, player, at)
 	end
 end
@@ -340,25 +360,38 @@ function Queue.step(t: number)
 			table.remove(line, i)
 		end
 	end
-	while #line >= 2 do
-		local a, b = table.remove(line, 1) :: any, table.remove(line, 1) :: any
-		task.spawn(Travel.drop, a.player.UserId)
-		Queue.duel(a.player, b.player, nil, "duel")
+	local i = 1
+	while i < #line do -- кто раньше встал, тот раньше и дерётся
+		local a = line[i]
+		local k = mate(a)
+		if k then
+			local b = table.remove(line, k) :: any
+			table.remove(line, table.find(line, a))
+			task.spawn(Travel.drop, a.player.UserId)
+			task.spawn(Travel.drop, b.player.UserId)
+			Queue.duel(a.player, b.player, nil, "duel")
+		else
+			i += 1
+		end
 	end
-	local one = line[1]
-	if one and t - one.at >= Config.queue and (one.hold or 0) < t then
-		if Travel.on() and not one.hold then
+	for _, one in table.clone(line) do
+		local p = Store.get(one.player)
+		if not p or not table.find(line, one) or t - one.at < Config.queue or (one.hold or 0) >= t then
+			continue
+		end
+		local new = p.fights < Pace.FROM
+		if Travel.on() and not one.hold and not new then
 			local how = Travel.seek(one.player, one.at)
-			if how == "gone" or line[1] ~= one then
-				return
+			if how == "gone" or not table.find(line, one) then
+				continue
 			elseif how == "hold" then
 				one.hold = now() + Travel.HOLD
-				return
+				continue
 			end
 		end
-		local ghost = Ghosts.pick(one.player) -- ждёт фильтр: за это время мог прийти живой или уйти сам игрок
+		local ghost = if new then nil else Ghosts.pick(one.player) -- новичку — бот по силе. Ждёт фильтр: за это время мог прийти живой или уйти сам игрок
 		local seat = Seat.of(one.player)
-		if seat and seat.busy == "queue" and line[1] == one and #line == 1 then
+		if seat and seat.busy == "queue" and table.find(line, one) and not mate(one) then
 			out(one.player)
 			Queue.duel(one.player, nil, ghost :: any, "duel")
 		end

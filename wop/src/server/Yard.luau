@@ -15,9 +15,11 @@ local Actions = require("./Actions")
 local Boss = require("./Boss")
 local Filter = require("./Filter")
 local Match = require("./Match")
+local Melee = require("./Melee")
 local Moves = require("./Moves")
 local Night = require("./Night")
 local Party = require("./Party")
+local Poster = require("./Poster")
 local Seat = require("./Seat")
 local Shop = require("./Shop")
 local Tour = require("./Tour")
@@ -50,7 +52,7 @@ local function rounds(c: Cycle.Now, now: number)
 	local half = `{c.n} {day}`
 	if Party.stop and not Party.view and partied ~= half and c.t >= (if day then Cycle.PARTY else Cycle.PARTY2) and stop - now >= Party.NEED then
 		partied = half
-		task.spawn(Party.run, if day then c.theme else c.theme2, stop, nil, false)
+		task.spawn(Party.run, if day then c.theme else c.theme2, stop, nil, false, if day then "pairs" else "brawl")
 	end
 	local x = Party.open()
 	local key = if x then `{x.at} {x.till} {x.n}` else ""
@@ -63,7 +65,7 @@ end
 function Yard.step(now: number)
 	local c = cycle(now)
 	local soon = (if c.t < Cycle.TOUR then Cycle.TOUR else Cycle.LENGTH) - c.t
-	Match.closed[0] = c.phase == "boss" or c.phase == "tour" or soon < Yard.CLEAR
+	Match.closed[0] = c.phase == "boss" or c.phase == "tour" or soon < Yard.CLEAR or Party.view ~= nil and Party.view.kind == "brawl"
 	if rain and rain.till < now then
 		rain = nil
 		touch()
@@ -98,12 +100,15 @@ function Yard.frame(now: number)
 	end
 end
 
--- Купленное из запаса: слово боссу, дождь из слова, «Снова на босса».
+-- Купленное из запаса: слово боссу, дождь из слова, плакат, «Снова на босса».
 local function use(c: Actions.Ctx, key: any, raw: any)
 	if key == "bossback" then
 		if Boss.isDown(c.player) and Shop.take(c.player, "bossback") then
 			Boss.revive(c.player)
 		end
+		return
+	elseif key == "poster" then
+		Poster.use(c, raw)
 		return
 	elseif key ~= "bossword" and key ~= "rain" or (c.p.credits[key] or 0) < 1 then
 		return
@@ -141,9 +146,9 @@ function Yard.start()
 			Party.enter(c.player, on)
 		end
 	end)
-	Actions.on("call", function(c, what, alone, theme)
+	Actions.on("call", function(c, what, alone, theme, kind)
 		if what == "party" then
-			Party.call(c.player, alone, theme)
+			Party.call(c.player, alone, theme, kind)
 		end
 	end)
 	Actions.on("vote", function(c, i)
@@ -158,6 +163,7 @@ function Yard.start()
 		Tour.leave(c.player)
 		Party.out(c.player)
 	end)
+	table.insert(Moves.orders, Melee.order)
 	Moves.busy = Party.waits
 end
 function Yard.join(player: Player)

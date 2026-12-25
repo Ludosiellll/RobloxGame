@@ -28,11 +28,24 @@ function Rivals.fill(rule: Rule, n: number, lang: string, player: Player?): { Ma
 		table.insert(out, g :: any)
 	end
 	local nicks = Cycle.some(math.random(1, 1e6), n, #Ladder.rungs)
-	local prompts = Cycle.some(math.random(1, 1e6), n, #rule.prompts)
+	local tongue = if lang == "ru" then 1 else 2
+	local prompts: { string } = {}
+	for i, at in Cycle.some(math.random(1, 1e6), n, #rule.prompts) do
+		prompts[i] = rule.prompts[at][tongue]
+	end
+	for _, at in if #out + #prompts < n then Cycle.some(math.random(1, 1e6), #Ladder.rungs, #Ladder.rungs) else {} do -- Свалке нужно больше бойцов, чем примеров у темы: берём подходящих с лестницы
+		for _, x in Ladder.rungs[at].prompts do
+			if #out + #prompts < n and not table.find(prompts, x[tongue]) and Ask.fits(rule.ask, x[tongue]) then
+				table.insert(prompts, x[tongue])
+			end
+		end
+	end
+	local given = 0
 	while #out < n do
 		local i = #out + 1
 		local r = Ladder.rungs[nicks[i]]
-		table.insert(out, { nick = r.nick, ai = r.ai, bot = true, prompts = { rule.prompts[prompts[i]][if lang == "ru" then 1 else 2] }, skill = 0.2 + math.random() * 0.3 })
+		table.insert(out, { nick = r.nick, ai = r.ai, bot = true, prompts = { prompts[given % #prompts + 1] }, skill = 0.2 + math.random() * 0.3 })
+		given += 1
 	end
 	return out
 end

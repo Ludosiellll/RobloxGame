@@ -4,6 +4,7 @@ local Actor = require("./Actor")
 local Acts = require("./Acts")
 local Duel = require("./Duel")
 local Fx = require("../Fx")
+local Loud = require("./Loud")
 local Puppet = require("../Puppet") :: any
 local Words = require("./Words")
 
@@ -116,8 +117,23 @@ function Extras.spill(d: D, who: number, words: { string }, color: Color3?)
 	Words.heap(words, Duel.body(d, who, 0.95), V(0, 5, 0) * d.u, 0.55 * d.u, d.floor, 2.2, color)
 end
 -- Слово летит к точке за dur и пропадает
-function Extras.fling(d: D, text: string, from: Vector3, to: () -> Vector3, dur: number, h: number, color: Color3?, land: (() -> ())?)
-	local tag = Words.take(text, from, h * d.u, color)
+-- loud: слово крупное и главное сейчас, остальные надписи уступают ему место
+function Extras.fling(d: D, text: string, from: Vector3, to: () -> Vector3, dur: number, h: number, color: Color3?, land: (() -> ())?, loud: boolean?)
+	local tag: Words.Tag? = nil
+	local slot: Loud.Slot? = nil
+	local own = loud and d.near and (d.mine ~= nil or d.main)
+	local function hide()
+		if tag then
+			Words.free(tag)
+			tag = nil
+		end
+	end
+	if own then
+		slot = Loud.take(Loud.RANK.name, dur * 3 + 0.2, hide) -- в замедлении слово летит дольше
+	end
+	if slot or not own then
+		tag = Words.take(text, from, h * d.u, color)
+	end
 	Acts.add(d, dur, function()
 		return function(_: number, k: number)
 			if tag then
@@ -125,9 +141,8 @@ function Extras.fling(d: D, text: string, from: Vector3, to: () -> Vector3, dur:
 			end
 		end
 	end).done = function()
-		if tag then
-			Words.free(tag)
-		end
+		hide()
+		Loud.free(slot)
 		if land then
 			land()
 		end

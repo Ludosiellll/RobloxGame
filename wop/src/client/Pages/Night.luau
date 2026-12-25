@@ -78,7 +78,11 @@ local function draw(P: any)
 			Portrait.prompt(cap, tr(word), me.ai, 6, 6, cw - 12, ch - 76, { dark = true })
 		end
 		local s = tr(word)
-		Ui.text(cap, 6, if second then 0 else ch - 72, cw - 12, if second then ch - 6 else 58, s, Ui.fit(s, cw - 16, 28, "mono", 20), C.ink, "mono", Ui.MIDDLE)
+		local cost = if second and not (me.credits or {}).night2 then `\u{E002}{me.goods.night2.price}` else nil
+		if cost then -- нажатие на слово откроет покупку: цена на самой кнопке
+			Ui.text(cap, 6, ch - 40, cw - 12, 28, cost, 20, C.ink, "black", Ui.MIDDLE)
+		end
+		Ui.text(cap, 6, if second then 0 else ch - 72, cw - 12, if cost then ch - 36 elseif second then ch - 6 else 58, s, Ui.fit(s, cw - 16, 28, "mono", 20), C.ink, "mono", Ui.MIDDLE)
 	end
 end
 

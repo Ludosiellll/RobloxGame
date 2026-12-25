@@ -16,7 +16,7 @@ Public.GAP = "…"
 local GAP = Public.GAP
 
 -- Слова без образа, которые видны. Остальные такие же (местоимения, «просто», «очень») молча убираем.
-local SHOWN = Text.set("с со в во на из от под к для о у за над with in on of from to wearing holding riding has have having using who that which whose carrying inside made un una con de который которая которое которые about by at без without no не not and but or as than like then if because an the a la el le los и а но или как так что чтобы over into onto through around behind between against")
+local SHOWN = Text.set("боится боюсь боиться боялся боялась испугался испугалась пугается боятся ненавидит ненавижу избегает fears fear hates hate avoids все everyone everybody с со в во на из от под к для о у за над with in on of from to wearing holding riding has have having using who that which whose carrying inside made un una con de который которая которое которые about by at без without no не not and but or as than like then if because an the a la el le los и а но или как так что чтобы over into onto through around behind between against")
 
 -- что может стоять после начала русского слова: «дракон-чик», «слон-овий». Чужое слово, прилипшее к знакомому, сюда не попадёт
 local TAILS: { [string]: boolean } = {}

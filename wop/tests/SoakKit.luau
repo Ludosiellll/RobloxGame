@@ -5,10 +5,11 @@ local Hardware = require("../src/shared/data/Hardware") :: any
 local Kit = require("./FightKit") :: any
 local Places = { "compute", "cool", "power", "decor" }
 local Stage = require("./Stage") :: any
+local Themes = require("../src/shared/data/Themes") :: any
 local process = require("@lune/process") :: any
 
-local IDS = { plus = "EXP-1", double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 21, tokens1 = 22, tokens2 = 23, tokens3 = 24, train10 = 25, train60 = 26, night2 = 27, bossback = 28, bossword = 29, rain = 30, gift = 31, bank2 = 32, theme = 33, birthbolt = 34, winufo = 35 }
-local PRODUCTS = { "starter", "tokens1", "tokens2", "tokens3", "train10", "train60", "night2", "bossback", "bossword", "rain", "gift", "bank2", "theme" }
+local IDS = { plus = "EXP-1", double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 21, tokens1 = 22, tokens2 = 23, tokens3 = 24, train10 = 25, train60 = 26, night2 = 27, bossback = 28, bossword = 29, rain = 30, gift = 31, bank2 = 32, theme = 33, retry = 36, poster = 37, birthbolt = 34, winufo = 35 }
+local PRODUCTS = { "starter", "tokens1", "tokens2", "tokens3", "train10", "train60", "night2", "bossback", "bossword", "rain", "gift", "bank2", "theme", "retry", "poster" }
 local WORDS = { "огненный", "злой", "гигантская", "кот", "пицца", "дракон", "робот", "с", "мечом", "ice", "duck", "tank", "badword", "абракадабра", "щит", "лечение", "!!!", "42", "без", "ракета", "котопёс", "слонопотам" }
 -- бойцы особого вида: верхом, невидимый, сам игрок
 local ODD = { "кот верхом на драконе", "рыцарь на самокате", "a knight riding a horse", "невидимый кот", "invisible dragon", "я", "я с мечом", "я на скейте", "me with a sword", "невидимый я верхом на коте" }
@@ -53,12 +54,12 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 		end
 		return one({
 			{ "queue", true }, { "queue", true }, { "queue", r:NextNumber() < 0.5 }, { "story" }, { "story" }, { "daily" }, { "revenge" }, { "again" }, { "challenge", 100 + r:NextInteger(1, o.players) }, { "accept", 100 + r:NextInteger(1, o.players) },
-			{ "join", if yard.phase == "tour" then "tour" else "boss" }, { "join", "tour" }, { "join", "boss" }, { "join", "party" }, { "call", "party", r:NextNumber() < 0.7 }, { "call", "party", true, one({ "band", "bus", "нет темы" }) }, { "cue" }, { "vote", r:NextInteger(1, 9) }, { "decline", r:NextInteger(100, 108) }, { "guess", r:NextInteger(1, 2) }, { "word", text() }, { "swap", one(WORDS), one(WORDS) }, { "patch", text() }, { "order", one({ "hit", "guard", "dodge" }) },
+			{ "join", if yard.phase == "tour" then "tour" else "boss" }, { "join", "tour" }, { "join", "boss" }, { "join", "party" }, { "call", "party", r:NextNumber() < 0.7, nil, one({ "brawl", "pairs", "нет такого" }) }, { "call", "party", true, one({ "band", "bus", "нет темы" }), "brawl" }, { "cue" }, { "vote", r:NextInteger(1, 9) }, { "decline", r:NextInteger(100, 108) }, { "guess", r:NextInteger(1, 2) }, { "word", text() }, { "swap", one(WORDS), one(WORDS) }, { "patch", text() }, { "order", one({ "hit", "guard", "dodge" }) },
 			{ "fix", r:NextNumber() < 0.5 }, { "jail", next(me.jails or {}) or "forget" }, { "leave" },
 			{ "buy", `{floor}-{kind}-{r:NextInteger(1, 6)}`, one(items) or "c_laptop" }, { "buy", `{floor}-compute-{r:NextInteger(1, 6)}`, "c_laptop" }, { "sell", (next(me.base.slots)) }, { "floor" }, { "collect" }, { "train" }, { "lesson", r:NextInteger(1, 3) },
 			{ "night", one(me.nightPick or { "кот" }) }, { "wake" }, { "guard", r:NextInteger(1, math.max(1, #me.album)) }, { "cage", r:NextNumber() < 0.5 }, { "deal", one({ "forget", "please", "fridge", "norules" }) },
-			{ "chores", if me.chore then me.chore.id else 0 }, { "gift" }, { "code", one({ "WAR", "ROOFTOP", "x" }) }, { "look", "skin", one({ "gold", "war", "own" }) }, { "shop", one(PRODUCTS) }, { "use", one({ "bossword", "rain", "bossback" }), text() },
-			{ "pick", one({ "gpd", "claw", "deep", "gem", "grok" }) }, { "model" }, { "endless" }, { "endless" }, { "look", "title", one({ "fuse", "zero" }) }, { "look", one({ "birth", "cheer" }), one({ "bolt", "cake", "ufo", "own" }) }, { "room", one({ "lights", "tank", "hangar", "lab", "vault", "gym", "masts", "neon" }) },
+			{ "chores", if me.chore then me.chore.id else 0 }, { "gift" }, { "code", one({ "WAR", "ROOFTOP", "x" }) }, { "look", "skin", one({ "gold", "war", "own" }) }, { "shop", one(PRODUCTS) }, { "use", one({ "bossword", "rain", "bossback", "poster" }), text() },
+			{ "pick", one({ "gpd", "claw", "deep", "gem", "grok" }) }, { "model" }, { "retry" }, { "retry" }, { "endless" }, { "endless" }, { "look", "title", one({ "fuse", "zero" }) }, { "look", one({ "birth", "cheer" }), one({ "bolt", "cake", "ufo", "own" }) }, { "room", one({ "lights", "tank", "hangar", "lab", "vault", "gym", "masts", "neon" }) },
 		})
 	end
 
@@ -106,6 +107,9 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 		local function check()
 			k.on(e, function(need: any)
 				local seen, plots = {}, {}
+				if need("Melee").live then
+					spots["Свалка"] = (spots["Свалка"] or 0) + 1
+				end
 				for _, s in need("Seat").list() do
 					t.truthy(not seen[s.player.UserId] and (s.plot == 0 or not plots[s.plot]), `участок {s.plot} занят дважды`)
 					seen[s.player.UserId], plots[s.plot] = true, true
@@ -170,6 +174,13 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 					local open = yard.tour and yard.tour.state == "sign" -- набор в турнир короткий: идём чаще
 					local party = yard.party and yard.party.state == "sign"
 					local w = if open and not busy and r:NextNumber() < 0.5 then { "join", "tour" } elseif party and r:NextNumber() < 0.5 then { "join", "party", r:NextNumber() < 0.9 } else wish(c)
+					if busy == "party" and r:NextNumber() < 0.7 then -- в раунде пишут по теме, на ринге жмут приказы
+						for _, theme in Themes.list do
+							if yard.party and yard.party.key == theme.key then
+								w = if yard.party.state == "write" then { "word", theme.prompts[r:NextInteger(1, 4)][1] } else { "order", one({ "hit", "guard", "dodge" }) }
+							end
+						end
+					end
 					if w[1] ~= "leave" or r:NextNumber() < 0.15 then
 						sent[w[1]] = (sent[w[1]] or 0) + 1
 						k.send(c, table.unpack(w))

@@ -53,6 +53,7 @@ for n, words in { [2] = "двуглав двухголов двухглав дв
 end
 
 row("misc", "циклоп", "циклоп одноглаз одним-глаз cyclops one-eyed one-eye single-eyed", "", { eyes = 1 })
+row("misc", "трёхглаз", "трехглаз трехглазый трехглазая трехглазое three-eyed three-eyes", "", { eyes = 3 })
 
 -- Характер: веса замаха hit, guard, dodge и лицо
 local function char(id: string, words: string, h: number, g: number, d: number, mood: string, tags: string?, more: any?)
@@ -60,7 +61,7 @@ local function char(id: string, words: string, h: number, g: number, d: number, 
 	x.lean, x.mood = { hit = h, guard = g, dodge = d }, mood
 	row("char", id, words, tags or "", x)
 end
-char("angry", "злой злая злое злые злого злоб злющ сердит разъярен яростн гневн angry furious rage raging enraged grumpy cranky triggered salty pissed", 6, 2, 2, "angry", "angry")
+char("angry", "злой злых злыми злым злая злое злые злого злоб злющ сердит разъярен яростн гневн angry furious rage raging enraged grumpy cranky triggered salty pissed", 6, 2, 2, "angry", "angry")
 char("evil", "зловещ коварн жесток убийц кровожадн смертельн evil wicked cruel vicious villain villainous killer deadly lethal murder murderous sinister ruthless demonic brutal savage", 5, 2, 3, "angry", "scary")
 char("coward", "трусл трус испуган пуглив боязлив робк cowardly coward scared afraid frightened shy timid nervous anxious", 2, 6, 2, "scared")
 char("sly", "хитр лукав подл ловк скользк sly sneaky tricky cunning stealthy stealth clever devious slick smooth", 2, 2, 6, "sly", "sly")
@@ -136,7 +137,7 @@ mat("marble", "мраморн marble", "guard", "stone", "rock shiny", "#ece9e2"
 mat("porcelain", "фарфоров porcelain ceramic керамическ", "dodge", "glass", "fragile", "#f7fbff")
 mat("pixel", "пиксельн квадратн кубическ pixel pixelated blocky 8bit square boxy voxel", "hit", "plastic", "toy internet")
 mat("hologram", "голографическ цифров hologram holographic digital virtual", "dodge", "electric", "tech")
-mat("water", "водян жидк мокр water liquid wet watery aqua", "dodge", "water", "liquid", "#2f9bff", "water")
+mat("water", "кипяток кипятк водян жидк мокр water liquid wet watery aqua", "dodge", "water", "liquid", "#2f9bff", "water")
 mat("fire", "огнен огн пламенн горящ горяч пылающ жарк fire fiery flaming flame burning blazing hot burnt pyro inferno", "hit", "lava", "hot flame", "#ff6a2b", "fire")
 mat("cloud", "облачн воздушн cloudy cloud облак", "dodge", "soft", "soft air", "#f7fbff", "wind")
 mat("leaf", "травян трав лист листь leaf лиственн растительн цветочн leafy grassy mossy grass floral", "guard", "wood", "plant", "#59b83c", "nature")
@@ -172,7 +173,7 @@ local function misc(id: string, words: string, tags: string, more: any?)
 	row("misc", id, words, tags, more)
 end
 misc("armored", "бронирован броня броне брони доспех латы armored armoured armor armour plated", "metal armed", { kit = { "helmet", "shield" }, order = "guard" })
-misc("rich", "богат rich wealthy billionaire millionaire expensive дорог", "rich", { kit = { "money", "crown" } })
+misc("rich", "богат миллионер миллиардер rich wealthy billionaire millionaire expensive дорог", "rich", { kit = { "money", "crown" } })
 misc("cyber", "кибер механическ роботизирован киберпанк cyber cybernetic mechanical robotic bionic clockwork cyberpunk mecha techno steampunk стимпанк", "tech robot metal", { kit = { "antenna", "core" }, element = "electric" })
 misc("magic", "волшебн магическ чародейск сказочн magic magical enchanted mystical mystic arcane spell wizardly fantasy", "magic", { kit = { "staff" }, element = "light" })
 misc("spiky", "колюч шипаст острый острая остр spiky spiked thorny sharp pointy prickly", "sharp", { kit = { "quills" } })
@@ -180,7 +181,7 @@ misc("flying", "летающ летуч крылат парящ flying winged fl
 misc("rocket", "реактивный ракетн rocket-powered jet-powered", "tech", { fly = true, element = "fire", kit = { "jetpack" } })
 misc("bald", "лысый лысая лыс bald hairless", "", {})
 misc("immortal", "бессмертн вечн immortal eternal undying unkillable deathless", "undead", {})
-misc("explosive", "взрывн взрывчат атомн ядерн explosive exploding explosion boom nuclear nuke atomic radioactive радиоактивн", "explosive", { kit = { "fuse" }, element = "fire" })
+misc("explosive", "взорвался взорвалась взрывн взрывчат атомн ядерн explosive exploding explosion boom nuclear nuke atomic radioactive радиоактивн", "explosive", { kit = { "fuse" }, element = "fire" })
 misc("stinky", "вонюч smelly stinky stinking rotten гнил тухл протухш expired moldy плесне", "smelly", { element = "poison" })
 misc("undead", "мертв дохл zombified undead dead", "undead", {})
 misc("ghostly", "призрачн ghostly phantom spectral", "ghost", { element = "dark" })
@@ -395,7 +396,7 @@ move("cook", "готовит варит cooks cooking baking bakes", "guard", "t
 move("code", "кодит программиру codes coding hacks hacking programming взлам", "dodge", "cast", "взлом", "hack", "electric", "coder")
 move("game", "играет играющ plays playing", "dodge", "cast", "комбо", "combo", nil, "toy")
 move("grow", "растет растущ grows growing transforms transforming transformation превраща shapeshifting shapeshifter evolves", "guard", "slam", "превращение", "transform", nil, "monster")
-move("absorb", "поглоща засасыва всасыва absorbs absorbing sucks sucking suction drains draining", "guard", "beam", "засосать", "absorb")
+move("absorb", "сосет поглоща засасыва всасыва absorbs absorbing sucks sucking suction drains draining", "guard", "beam", "засосать", "absorb")
 move("rain", "сыпет льет rains raining dropping drops pouring bombing", "dodge", "swarm", "дождь сверху", "rain from above")
 move("lightningmove", "бьет-молни striking strikes", "hit", "beam", "молния", "lightning strike", "electric")
 move("poisonmove", "травит отравля poisons infects infecting", "dodge", "cast", "отрава", "poison cloud", "poison")

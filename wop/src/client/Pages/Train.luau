@@ -29,6 +29,10 @@ local function lessons(P: any)
 	local from = (P.w - w * 3 - gap * 2) / 2
 	local fresh = seen ~= me.gen
 	seen = me.gen
+	local rare = false -- все обычные: про редкость сказать нечего
+	for _, card in me.lessons do
+		rare = rare or card.rarity > 1
+	end
 	for i, card in me.lessons do
 		local name, about, icon = describe(card)
 		local s = Ui.sticker(P.f, from + (i - 1) * (w + gap), (P.h - h) / 2, w, h, if i == 1 then -1 elseif i == 3 then 1 else 0)
@@ -38,7 +42,9 @@ local function lessons(P: any)
 		local ink = if card.rarity >= 3 then C.ink elseif card.rarity == 2 then State.color() else C.label
 		local head = Ui.frame(s, 0, 0, w, 64, color, 5)
 		Ui.icon(head, 12, 10, 44, icon, ink)
-		Ui.text(head, 64, 0, w - 74, 64, tr(RARE[math.clamp(card.rarity, 1, 3)]), 20, ink, "bold", Ui.RIGHT)
+		if rare then
+			Ui.text(head, 64, 0, w - 74, 64, tr(RARE[math.clamp(card.rarity, 1, 3)]), 20, ink, "bold", Ui.RIGHT)
+		end
 		local lines = Ui.lines(name, 22, "black", w - 24)
 		Ui.text(s, 12, 70, w - 20, lines * 27, name, 22, C.ink, "black", { TextWrapped = true })
 		Ui.story(s, 12, 74 + lines * 27, w - 20, h - 146 - lines * 27, about, 20, C.ink, "body")
@@ -129,21 +135,23 @@ local function wait(P: any)
 	local x = 0
 	for _, g in { { "train10", 600 }, { "train60", 3600 }, { "train480", 28800 } } :: { { any } } do
 		local item = (me.goods or {})[g[1]]
-		if item and x < 500 and (g[2] >= left or g[2] == 28800 or left > g[2] * 0.8) then
+		if item and me.gen > 1 and x < 500 and (g[2] >= left or g[2] == 28800 or left > g[2] * 0.8) then
 			local whole = g[2] >= left
 			local bw = math.min(270, (P.w - 220 - gap) / 2)
-			Ui.button(P.f, x, P.h - 66, bw, 62, `\u{E002}{item.price}`, if whole then "main" else "plain", function()
+			Ui.button(P.f, x, P.h - 66, bw, 62, if whole then tr("Доучить сейчас") else tr("Доучить быстрее"), if whole then "main" else "plain", function()
 				State.go("shop", g[1])
-			end, { name = g[1], size = 22, sub = if whole then tr("доучить сейчас") else tr("доучить быстрее") })
+			end, { name = g[1], size = 20, sub = `\u{E002}{item.price}` })
 			x += bw + gap
 			if whole then
 				break
 			end
 		end
 	end
-	Ui.button(P.f, P.w - 210, P.h - 66, 210, 62, tr("Что умеет ИИ"), "plain", function()
-		P.open("train", "skills")
-	end, { name = "skills" })
+	if me.gen > 1 then -- первое поколение ещё ничего не умеет
+		Ui.button(P.f, P.w - 210, P.h - 66, 210, 62, tr("Что умеет ИИ"), "plain", function()
+			P.open("train", "skills")
+		end, { name = "skills" })
+	end
 end
 
 local function draw(P: any)
@@ -181,14 +189,16 @@ local function draw(P: any)
 	else
 		Ui.text(P.f, x, 126, w, 60, tr("Учится и без тебя. Поставишь железо сильнее — закончит раньше."), 20, C.text, "body", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
 	end
-	Ui.button(P.f, x, P.h - 78, w - 200, 72, tr("Учить"), "main", function()
+	Ui.button(P.f, x, P.h - 78, if me.gen > 1 then w - 200 else w, 72, tr("Учить"), "main", function()
 		State.play("learn")
 		State.go("train")
 		P.close()
 	end, { name = "start-train", icon = "learn", size = 26 })
-	Ui.button(P.f, x + w - 190, P.h - 78, 190, 72, tr("Что умеет ИИ"), "plain", function()
-		P.open("train", "skills")
-	end, { name = "skills" })
+	if me.gen > 1 then
+		Ui.button(P.f, x + w - 190, P.h - 78, 190, 72, tr("Что умеет ИИ"), "plain", function()
+			P.open("train", "skills")
+		end, { name = "skills" })
+	end
 end
 
 return { title = "Обучение", draw = draw }

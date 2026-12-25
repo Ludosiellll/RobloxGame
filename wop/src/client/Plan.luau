@@ -106,15 +106,21 @@ local function plan(P: any)
 	end
 	-- справа с кем и кнопка
 	local x = lw + 16
+	local brawl = Round.mode == "brawl"
+	for i, m in { { "pairs", tr("Пары") }, { "brawl", Round.brawl() } } do
+		Ui.button(P.f, x + (i - 1) * (rw / 2 + 4), 0, rw / 2 - 4, 60, m[2], if (m[1] == "brawl") == brawl then "label" else "plain", function()
+			Round.mode = m[1]
+			P.redraw()
+		end, { name = "mode-" .. m[1] })
+	end
 	if can then
-		Ui.icon(P.f, x, 4, 40, "friend", State.color())
-		Ui.text(P.f, x, 54, rw, 100, if n < 2 then tr("Сейчас здесь только ты. Соперники: записи и боты.") else tr("Позовём всех, кто здесь. 25 секунд на промпт, потом голоса."), 20, C.text, "bold", { TextWrapped = true, Name = "About", TextYAlignment = Enum.TextYAlignment.Top })
+		local about = if n < 2 then tr("Сейчас здесь только ты. Соперники: записи и боты.") elseif brawl then tr("Все на одном ринге, две команды. 25 секунд на промпт.") else tr("Бои один на один. 25 секунд на промпт, потом голоса.")
+		Ui.text(P.f, x, 72, rw, 76, about, 20, C.text, "bold", { TextWrapped = true, Name = "About", TextYAlignment = Enum.TextYAlignment.Top })
 	else
-		Ui.icon(P.f, x, 4, 40, "clock", State.color())
-		Ui.text(P.f, x, 50, rw, 52, tr(why :: string), 20, C.text, "bold", { TextWrapped = true, Name = "Why", TextYAlignment = Enum.TextYAlignment.Top })
+		Ui.text(P.f, x, 72, rw, 52, tr(why :: string), 20, C.text, "bold", { TextWrapped = true, Name = "Why", TextYAlignment = Enum.TextYAlignment.Top })
 		if at then
 			local below = if Ui.measure(tr(why :: string), 20, "bold") > rw - 4 then 54 else 28
-			local time = Ui.text(P.f, x, 50 + below, rw, 44, "", 36, C.text, "black", { Name = "Time" })
+			local time = Ui.text(P.f, x, 72 + below, rw, 44, "", 36, C.text, "black", { Name = "Time" })
 			P.tick(function()
 				time.Text = Ui.clock(at - State.now())
 			end)

@@ -1,6 +1,6 @@
 --!strict
 -- Общий раунд начался, а игрок в своём бою: одна узкая полоса под верхней плашкой. «После боя» — записан, крестик — передумал. Бой не меняется.
-local Bars = require("./Fight/Bars")
+local Lesson = require("./Fight/Lesson")
 local Prompt = require("./Prompt")
 local Round = require("./Round")
 local State = require("./State")
@@ -35,7 +35,7 @@ local function kind(): string?
 		return nil
 	elseif Round.booked() then
 		return "wait"
-	elseif #v.names + #(v.later or {}) >= v.max or Bars.side > 0 then -- мест нет, или бой сейчас объясняет новое
+	elseif #v.names + #(v.later or {}) >= v.max or Lesson.at(State.me.fights).busy then -- мест нет, или бой сейчас объясняет новое
 		return nil
 	end
 	return "ask"
@@ -45,7 +45,7 @@ local function draw(what: string, y: number)
 	Ui.clear(root)
 	local v = Round.now
 	local W = Ui.size()
-	local text = if what == "ask" then tr("Общий раунд") elseif v.more then tr("Тебя ждут") else tr("Записан, после боя")
+	local text = if what == "ask" then (if v.kind == "brawl" then Round.brawl() else tr("Общий раунд")) elseif v.more then tr("Тебя ждут") else tr("Записан, после боя")
 	local tw = Ui.measure(text, 20, "bold")
 	local yes = tr("После боя")
 	local bw = if what == "ask" then Ui.measure(yes, 20, "bold") + 28 else 48

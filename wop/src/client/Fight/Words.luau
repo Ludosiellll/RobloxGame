@@ -5,6 +5,7 @@ local Ui = require("../Ui")
 
 local Words = {}
 Words.top = 72 -- низ верхней плашки в единицах экрана: выше него надписи не заходят
+Words.roof = 0 -- сколько ещё занято под плашкой: там стоит имя приёма
 local C = Ui.C
 
 local function anchor(): Attachment
@@ -21,7 +22,7 @@ local function under(p: Vector3, up: number, half: number): number
 		return 0
 	end
 	local s = cam:WorldToViewportPoint(p)
-	return if s.Z > 0 then math.max(0, (Words.top + 4) * Ui.unit() + half - (s.Y - up)) else 0 -- высокий боец верхом уходит за верх кадра целиком: сдвиг не ограничен
+	return if s.Z > 0 then math.max(0, (Words.top + Words.roof + 4) * Ui.unit() + half - (s.Y - up)) else 0 -- высокий боец верхом уходит за верх кадра целиком: сдвиг не ограничен
 end
 
 ------------------------------------------------------------------------- цифры

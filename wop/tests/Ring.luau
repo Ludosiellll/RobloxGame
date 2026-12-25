@@ -3,6 +3,8 @@
 -- r = Ring.new(o); r.fight({ a, b, orders, force, seed, live }) → m; r.run(сек, каждый_кадр)
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
+local Brawl = require("../src/shared/core/Brawl") :: any
+local Brawls = require("../src/shared/data/Brawls") :: any
 local Fight = require("../src/shared/core/Fight") :: any
 local Recipe = require("../src/shared/Recipe") :: any
 local Stage = require("./Stage") :: any
@@ -56,10 +58,11 @@ all.Pool = require("./Fight/Pool")
 all.Tell, all.Actor = require("./Fight/Tell"), require("./Fight/Actor")
 all.Items, all.Things, all.Finish, all.Shout, all.Play = require("./Fight/Items"), require("./Fight/Things"), require("./Fight/Finish"), require("./Fight/Shout"), all.Play
 all.Nouns, all.Lexicon, all.Rules = require("@game/ReplicatedStorage/Shared/data/Nouns"), require("@game/ReplicatedStorage/Shared/core/Lexicon"), require("@game/ReplicatedStorage/Shared/core/Rules")
-all.Duel = require("./Fight/Duel")
+all.Duel, all.Scene = require("./Fight/Duel"), require("./Scene")
 all.Panels, all.Doubt = require("./Fight/Panels"), require("./Fight/Doubt")
 all.Prompt, all.Ui = require("./Prompt"), require("./Ui")
 all.Words, all.Caption, all.Bodies, all.Lesson, all.Learned, all.Acts = require("./Fight/Words"), require("./Fight/Caption"), require("./Fight/Bodies"), require("./Fight/Lesson"), require("./Fight/Learned"), require("./Fight/Acts")
+all.Brawl, all.Stage = require("./Brawl"), require("./Fight/BrawlStage")
 all.ready = true
 RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 0.05)
@@ -190,8 +193,9 @@ function Ring.new(o: any?): any
 		r.id += 1
 		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1, stars = x.stars, scene = x.scene, birth = x.birth, cheer = x.cheer, bot = if x.live then false else nil })
 		local b = Recipe.new(x.b, { ai = x.aiB or "deep", nick = "Мира", user = 2, lie = x.lie, seed = (x.seed or 5) + 1, accuracy = 0.5, heat = 0, patches = 2, power = 1 })
-		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, teach = x.teach, pace = x.pace, used = { {}, {} }, force = x.force }
-		local s: any = { id = m.id, place = m.place, kind = "duel", state = x.state or "born", till = e:serverTime() + 3, round = 1, score = { 0, 0 }, guess = { 0, 0 }, max = 1, best = 1, sides = {} }
+		a.poster, b.poster = x.poster, x.posterB
+		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, teach = x.teach, pace = x.pace, used = { {}, {} }, force = x.force, cond = x.cond }
+		local s: any = { id = m.id, place = m.place, kind = "duel", cond = x.cond, state = x.state or "born", till = e:serverTime() + 3, round = 1, score = { 0, 0 }, guess = { 0, 0 }, max = 1, best = 1, sides = {} }
 		for i, q in { a, b } do
 			s.sides[i] = { nick = q.nick, ai = q.ai, user = q.user, ready = true, last = q.prompt, bot = false, ghost = false }
 		end
@@ -240,11 +244,20 @@ function Ring.new(o: any?): any
 		beat = function(at: number)
 			local bt = Fight.beat(F)
 			tell("Match", "beat", m.id, bt, at)
+			local pressed = 0
 			-- live: приказ игрока принимаем, как server/Moves: в первом бою только верный
 			r.live = if x.live and bt.kind == "clash" then function(what: string, order: any)
 				local must = Fight.must(F, 1)
 				if what == "order" and done < bt.n and must and must ~= order then
 					tell("Match", "no", m.id, bt.n, order, must)
+				elseif what == "order" and x.wait then -- как server/Moves против бота: развязка через полсекунды после нажатия
+					pressed += 1
+					local mark = pressed
+					r.at(x.wait, function()
+						if mark == pressed then -- новое нажатие отсчитывает паузу заново
+							go(at, bt, order)
+						end
+					end)
 				elseif what == "order" then
 					go(at, bt, order)
 				end
@@ -298,6 +311,91 @@ function Ring.new(o: any?): any
 		end
 		round(1)
 		return v
+	end
+	-- Свалка: письма как у server/Melee. words — промпты, первая половина в первой команде; mine — чей номер у игрока; want(n, i, turn, F) → приказ
+	function r.brawl(x: any): any
+		local T = r.client()
+		T.State.screen, T.State.me.busy = x.screen or "base", if x.watch then nil else "party"
+		r.id += 1
+		local mine = if x.watch then 0 else x.mine or 1
+		local half = x.half or math.ceil(#x.words / 2)
+		local list, f = {}, {}
+		for i, w in x.words do
+			local k = if i <= half then 1 else 2
+			local seat = if k == 1 then i else i - half
+			local rec = Recipe.new(w, { ai = if x.ais then x.ais[k] else ({ "gpd", "claw", "grok", "deep" })[i % 4 + 1], nick = (x.nicks or { "Саша", "Мира", "Лёва", "Ника", "Тим", "Боря", "Яна", "Глеб" })[i], user = if i == mine then 1 else 100 + i, seed = i })
+			list[i] = { team = k, seat = seat, nick = rec.nick, f = Recipe.build(rec), living = i == mine, skill = 0.35 }
+			f[i] = { team = k, seat = seat, user = rec.user, nick = rec.nick, ai = rec.ai, kind = if i == mine then nil else "ghost", r = rec, down = false }
+		end
+		local F = Brawl.new(x.seed or 5, list)
+		for i, m in F.men do
+			f[i].hp, f[i].max = m.hp, m.max
+		end
+		local at = e:serverTime() + Brawls.time.lead
+		local m: any = { id = r.id, place = x.place or 0, at = at, first = at + Brawls.time.enter, turns = Brawls.turns, theme = "Что угодно", teams = { { ai = if x.ais then x.ais[1] else nil }, { ai = if x.ais then x.ais[2] else nil } }, f = f }
+		r.B, r.bm, r.closed, r.go = F, m, false, {}
+		local function say(...: any)
+			tell("World", "brawl", ...)
+		end
+		if not x.late then
+			say("open", m)
+		end
+		local want: { [number]: any } = {}
+		r.live = function(what: string, order: any)
+			if what == "order" and F.turn and not F.win then
+				want[mine] = order
+				say("call", m.id, F.n, list[mine].team, { [mine] = order })
+			end
+		end
+		local function turn(from: number)
+			local b = Brawl.turn(F)
+			b = table.clone(b)
+			b.at, want = from, {}
+			r.turn = b
+			m.turn = b
+			if x.late == b.n then -- зашёл посреди боя
+				for i, q in F.men do
+					f[i].hp, f[i].down = q.hp, q.down
+				end
+				say("open", m)
+			end
+			say("turn", m.id, b)
+			if x.press then -- нажимает сам, как живой игрок
+				r.at(from + 1.1 - e:serverTime(), function()
+					local o = x.want(b.n, mine, b, F)
+					if r.button("order-" .. o) then
+						r.press("order-" .. o)
+					end
+				end)
+			end
+			r.at(from + b.close - e:serverTime() + 0.05, function()
+				if x.want then
+					want[mine] = want[mine] or x.want(b.n, mine, b, F)
+				end
+				local g = Brawl.go(F, want)
+				g.n, g.at = b.n, from + b.close + 0.15
+				table.insert(r.go, g)
+				say("go", m.id, g)
+				local next = g.at + b.dur - b.close
+				r.at(next - 0.25 - e:serverTime(), function()
+					if F.win or b.n == x.stop then
+						F.win = F.win or 1
+						r.over = { win = F.win, by = F.by or "ko", moment = Brawl.best(F) }
+						say("over", m.id, r.over)
+						r.at(Brawls.time.over, function()
+							r.closed = true
+							say("close", m.id)
+						end)
+					else
+						turn(next)
+					end
+				end)
+			end)
+		end
+		r.at(Brawls.time.lead + Brawls.time.enter - 0.25, function()
+			turn(m.first)
+		end)
+		return m
 	end
 	return r
 end

@@ -13,6 +13,7 @@ local Endless = require("./Endless")
 local Match = require("./Match")
 local Night = require("./Night")
 local Queue = require("./Queue")
+local Retry = require("./Retry")
 local Seat = require("./Seat")
 local Store = require("./Store")
 local Train = require("./Train")
@@ -48,10 +49,14 @@ local function climb(player: Player, seat: Seat.Seat, p: Store.Profile)
 	if Seat.of(player) ~= seat then
 		return
 	end
+	Retry.forget(player)
 	Match.begin({
 		kind = "story", place = Seat.ring(seat), rung = s.n, conds = s.conds, teach = Bout.teach(p.fights), jail = Night.own(player), own = true, best = if p.fights < 3 then 1 else 2,
 		sides = { Queue.me(player), { nick = s.foe.nick, ai = s.foe.ai, bot = true, prompts = prompts, power = s.power, skill = s.skill } },
-		over = function(_, _, won)
+		over = function(d, i, won)
+			if not won and p.rung == rung then
+				Retry.lost(player, p, d, i)
+			end
 			if not won or p.rung ~= rung then
 				return nil
 			end

@@ -91,11 +91,14 @@ function Letters.take(kind: string, a: any, b: any, ...: any)
 			end
 		elseif a.kind == "party" then
 			State.play("chime")
-			Hud.toast(tr(if a.place == "best" then "Лучший боец раунда: +{n} токенов" else "Самый смешной боец: +{n} токенов", { n = a.tokens }), "token")
+			Hud.toast(tr(if a.place == "best" then "Лучший боец раунда: +{n} токенов" elseif a.place == "moment" then "Лучший момент раунда: +{n} токенов" else "Самый смешной боец: +{n} токенов", { n = a.tokens }), "token")
 		elseif a.kind == "mark" then
 			State.play("learn")
 			Letters.refresh()
 			Hud.toast(tr("Большая веха: {name}", { name = tr(Marks.by[a.key].name) }), "crown")
+		elseif a.kind == "poster" then
+			State.play("chime")
+			Hud.toast(tr("Плакат «{w}» уже у толпы", { w = a.text }), "star")
 		elseif a.kind == "week" then
 			Hud.toast(tr("Новые слова недели: {name}", { name = tr(Weeks.at(a.n).name) }), "star")
 		elseif a.kind == "weekword" then

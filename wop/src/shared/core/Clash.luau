@@ -2,6 +2,7 @@
 -- Одна стычка: обычные удары на сближении и развязка двух приказов. Числа и правила — docs/FIGHT.md.
 local Effect = require("./Effect")
 local Glitches = require("../data/Glitches")
+local Manner = require("./Manner")
 local N = require("../data/Numbers")
 local State = require("./State")
 local Types = require("../Types")
@@ -188,12 +189,33 @@ local function why(F: F, i: number, order: { Order }, k: { number }, win: number
 	end
 	if tricked and mine == N.counter[F.tell[3 - i]] then
 		return "tricked"
+	elseif tricked and foe.skip and mine == F.tell[3 - i] then -- ждал простого обмана, а он соврал дважды
+		return "doubled"
 	elseif k[i] <= N.tired then
 		return if me.will == 0 and lied then "tired" else "lose_" .. mine
 	elseif me.last[1] == mine and me.last[2] == mine then
 		return "bored"
 	end
 	return "lose_" .. mine
+end
+
+-- Редкий приём: выиграл две стычки подряд разными приказами — боец сам добавляет четвёртый удар, раз за раунд. Долбить одну кнопку не поможет
+local function special(F: F, win: number, order: string, t: number)
+	for i, me in F.who do
+		local before = me.streak
+		me.streak = if win == i then order else nil
+		local foe = F.who[3 - i]
+		if win == i and before and before ~= order and not me.special and not F.m.teach and foe.hp > 0 then
+			me.special = true
+			local x = me.f.special
+			State.push(F, t, "special", i, { name = x.name, en = x.en, kind = x.kind, el = me.el })
+			State.hurt(F, foe, N.special, t + 0.35, { el = me.el, move = x.kind, special = true })
+		end
+	end
+end
+
+local function seen(F: F, i: number, order: Order): State.Past
+	return { tell = F.ask[i].order, order = order, cue = F.ask[i].cue ~= nil }
 end
 
 function Clash.go(F: F, inputs: { Types.Input })
@@ -297,7 +319,9 @@ function Clash.go(F: F, inputs: { Types.Input })
 			State.meter(F, me, if legend[i] then 0 else N.drawMeter, t + 0.7)
 		end
 	end
+	special(F, win, if win > 0 then order[win] else "", t + 0.95)
 	F.turned = false
+	table.insert(F.past, { clash = F.clash, win = win, seen(F, 1, order[1]), seen(F, 2, order[2]) })
 	for i, me in F.who do
 		-- привычки для бота: идёт за замахом, отвечает на чужой, давит одну кнопку, играет наугад
 		local want = { F.tell[i], N.counter[F.tell[3 - i]], me.last[1] or "" }
@@ -306,18 +330,21 @@ function Clash.go(F: F, inputs: { Types.Input })
 		end
 		local n, key = me.tally, why(F, i, order, k, win)
 		n.idle += if inputs[i].order then 0 else 1
-		n.tricked += if key == "tricked" then 1 else 0
+		n.tricked += if key == "tricked" or key == "doubled" then 1 else 0
 		n.tired += if win == 3 - i and k[i] <= N.tired and order[i] ~= F.tell[i] then 1 else 0
 		n.bored += if key == "bored" then 1 else 0
 		me.fell = win == 3 - i
 		if me.fell and N.beats[order[win]] == order[i] and order[win] == F.tell[win] then -- замах был честный, его можно было прочитать
 			n.lost[order[win]] += 1
 		end
-		me.last = { order[i], me.last[1] }
 		me.lied = order[i] ~= F.tell[i]
+		Manner.learn(F, me, order[i])
 		if me.boost and me.boost.n > 0 then
 			me.boost.n -= 1
 		end
+	end
+	for i, me in F.who do
+		me.last = { order[i], me.last[1] }
 	end
 end
 

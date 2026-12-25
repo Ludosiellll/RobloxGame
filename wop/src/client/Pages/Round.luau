@@ -4,6 +4,7 @@ local Plan = require("../Plan")
 local Portrait = require("../Portrait")
 local Round = require("../Round")
 local State = require("../State")
+local Teams = require("../Teams")
 local Themes = require("@game/ReplicatedStorage/Shared/data/Themes")
 local Ui = require("../Ui")
 
@@ -38,11 +39,15 @@ local function clock(P: any, x: number, y: number, w: number, till: number)
 end
 
 local function sign(P: any, v: any)
-	local rw = 316
+	local brawl = v.kind == "brawl"
+	local rw = if brawl then math.clamp(P.w * 0.5, 316, 520) else 316
 	local lw = P.w - rw - 16
 	local x = lw + 16
 	theme(P, v, lw, P.h)
 	clock(P, x, 0, rw, v.till)
+	if brawl then
+		Teams.sign(P, v, x, 48, rw, P.h - 72 - 48 - 8)
+	end
 	-- кто записался: в два столбца, себя видно цветом
 	local cw = (rw - 8) / 2
 	local names = table.clone(v.names or {})
@@ -51,15 +56,15 @@ local function sign(P: any, v: any)
 		table.insert(names, l.nick)
 	end
 	local rows = math.floor((P.h - 72 - 60 - (if v.by then 30 else 0)) / 32)
-	for i = 1, math.min(#names, rows * 2) do
+	for i = 1, if brawl then 0 else math.min(#names, rows * 2) do
 		local mine = v.users[i] == State.user
 		local f = Ui.frame(P.f, x + (i - 1) % 2 * (cw + 8), 52 + (i - 1) // 2 * 32, cw, 28, if mine then State.color() else C.plate2, 5, { BackgroundTransparency = if i > came then 0.6 else 0 })
 		Ui.text(f, 10, 0, cw - 16, 28, names[i], 20, if mine then C.ink else C.text, "bold", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd })
 	end
-	if #names == 0 then
+	if #names == 0 and not brawl then
 		Ui.text(P.f, x, 52, rw, 76, tr("Тема одна на всех. Самого смешного выбираем голосами."), 20, C.text, "bold", { TextWrapped = true })
 	end
-	if v.by then
+	if v.by and not brawl then
 		Ui.text(P.f, x, P.h - 104, rw, 26, tr(if v.own then "Созвал и выбрал тему: {n}" else "Созвал: {n}", { n = v.by }), 20, C.dim, "bold", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd })
 	end
 	if Round.joined() then
@@ -83,6 +88,14 @@ local function write(P: any, v: any)
 	local _, H = Ui.size()
 	local typing = Round.joined() and not Round.ready()
 	-- поле промпта стоит снизу поверх страницы: тема занимает всё, что выше
+	if v.kind == "brawl" and not typing then -- сдал: видно, с кем в команде и кто ещё пишет
+		local rw = math.clamp(P.w * 0.5, 316, 520)
+		theme(P, v, P.w - rw - 16, P.h - 52)
+		clock(P, 0, P.h - 44, 130, v.till)
+		Teams.sign(P, v, P.w - rw, 0, rw, P.h - 40)
+		Ui.text(P.f, P.w - rw, P.h - 32, rw, 30, tr(if v.more then "Кто-то доигрывает бой, подождём" else "Ждём остальных"), 20, C.text, "bold")
+		return
+	end
 	local h = if typing then math.min(P.h, H - 174 - P.f.Position.Y.Offset) else P.h - 110
 	theme(P, v, P.w, math.min(h, 240))
 	if typing then
@@ -139,7 +152,7 @@ local function trio(P: any, v: any)
 	local head = if done then 66 else 44
 	Ui.text(P.f, 0, 0, P.w - 240, 38, if done then tr("Итог раунда") elseif Round.mine then tr("Голос принят. Считаем.") else tr("Кто самый смешной?"), 26, C.text, "black")
 	if done then
-		Ui.button(P.f, P.w - 180, 0, 180, 60, tr("Дальше"), "main", P.close, { name = "round-close" })
+		Teams.next(P)
 	else
 		clock(P, P.w - 124, -4, 124, v.till)
 	end
@@ -203,7 +216,11 @@ local function draw(P: any)
 	end
 	if v.state == "vote" or v.state == "done" then
 		P.title(tr(v.text))
-		trio(P, v)
+		if v.kind == "brawl" then
+			Teams.done(P, v)
+		else
+			trio(P, v)
+		end
 	elseif v.state == "write" then
 		write(P, v)
 	elseif v.state == "fight" then

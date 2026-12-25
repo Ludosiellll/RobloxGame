@@ -2,13 +2,17 @@
 -- Экран боя: показывает то, что говорит Arena, и собирает решения игрока. На экране одно решение за раз: приказ, сбой, дописка или итог.
 local ContextActionService = game:GetService("ContextActionService")
 
+local Again = require("./Fight/Again")
 local Arena = require("./Arena")
 local Bars = require("./Fight/Bars")
+local Brawl = require("./Brawl")
 local Camera = require("./Camera")
 local Caption = require("./Fight/Caption")
 local Doubt = require("./Fight/Doubt")
 local Dictionary = require("@game/ReplicatedStorage/Shared/core/Words")
 local Fx = require("./Fx")
+local Lesson = require("./Fight/Lesson")
+local Loud = require("./Fight/Loud")
 local Names = require("./Fight/Names")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
 local Orders = require("./Fight/Orders")
@@ -35,6 +39,7 @@ local result: { win: number, v: any }? = nil
 local jailed = 0 -- матч, где попытка уже потрачена
 local guessed: { [number]: number } = {} -- раунд × бой → за кого
 local wantAgain = false
+local held: string? = nil -- баннер раунда ждёт, пока на экране урок
 local asked: number? = nil -- до какого времени открыта наша дописка
 
 local function root(): Frame
@@ -55,6 +60,7 @@ local function clear()
 	Panels.close()
 	Bars.clear()
 	Caption.clear()
+	held = nil
 	unask()
 	Ui.clear(root())
 end
@@ -65,11 +71,12 @@ local function build(d: Arena.Duel)
 	local W = Ui.size()
 	local r = root()
 	Bars.build(r, d, Ui.top(), W)
-	local film = Ui.button(r, W - 100, Words.top + 6, 92, 60, tr("Снять"), "plain", function()
-		Camera.shoot(true)
-		Share.film(true)
-	end, { name = "film", size = 20 })
-	film.ZIndex = 2
+	if (State.me.fights or 0) >= 2 then -- первые два боя на экране только бой
+		Share.button(r, W - 100, Words.top + 6, function()
+			Camera.shoot(true)
+			Share.film(true)
+		end)
+	end
 end
 
 --------------------------------------------------------------------------- решения
@@ -186,6 +193,12 @@ local function body(r: Types.Recipe): string?
 	return word
 end
 
+local function banner()
+	if held then
+		Caption.push(held, Color3.fromHex("#ffd23c"), true)
+		held = nil
+	end
+end
 local function event(d: Arena.Duel, k: string, who: number, v: any)
 	if d ~= shown then
 		return
@@ -196,10 +209,12 @@ local function event(d: Arena.Duel, k: string, who: number, v: any)
 		beat = v
 		Panels.close()
 		Orders.show(r, d, v, W, H)
-		if d.fx.read == v.n then
-			Caption.push(tr("Выдал себя — жми то же"), State.color(), true)
+		local calm = not Lesson.at(State.me.fights).news -- объясняем новое: других строк рядом нет
+		local read = d.fx.read
+		if calm and read and read.n == v.n then
+			Caption.push(if read.two then tr("Глаза бегают? Попробуй третью") else tr("Похоже, врёт: попробуй то же"), nil, true)
 		end
-		if v.say then -- пузырь уступил место замаху: намёк дочитывают строкой над кнопками
+		if calm and v.say then -- пузырь уступил место замаху: намёк дочитывают строкой над кнопками
 			Caption.push(if State.lang == "en" then `“{v.say.en}”` else `«{v.say.ru}»`, nil, true)
 		end
 		Bars.news(r, d.mine ~= nil)
@@ -208,21 +223,24 @@ local function event(d: Arena.Duel, k: string, who: number, v: any)
 	elseif k == "clash" and d.mine then
 		local pace: any = Paces.by[v.pace or ""] -- чем этот раунд не похож на обычный
 		local double: any = Paces.by.double
-		if pace then
-			Caption.push(if State.lang == "en" then `{pace.en}. {pace.sayEn}` else `{pace.ru}. {pace.say}`, Color3.fromHex("#ffd23c"), true)
-		elseif v.stake then
-			Caption.push(if State.lang == "en" then double.en else double.ru, Color3.fromHex("#ffd23c"), true)
+		local en = State.lang == "en"
+		held = if pace then (if en then `{pace.en}. {pace.sayEn}` else `{pace.ru}. {pace.say}`) elseif v.stake then (if en then double.en else double.ru) else nil
+		if not Lesson.at(State.me.fights).busy then
+			banner()
 		end
 	elseif k == "cue" and d.mine then
 		beat = d.beat -- по нему значок держится у головы
 		Words.hush() -- на месте пузыря теперь примета
+		Shout.clear()
 		Orders.cue(r, d, who)
 	elseif k == "no" then
 		Orders.no(v.order, v.must)
 	elseif k == "go" then
 		beat = nil
 		Orders.clear()
+		Shout.clear()
 		Bars.news(r, false)
+		banner() -- урок с экрана ушёл
 		if d.fx.away then
 			task.spawn(d.fx.away)
 			d.fx.away = nil
@@ -246,10 +264,13 @@ local function event(d: Arena.Duel, k: string, who: number, v: any)
 		patch(d, v)
 	elseif k == "legend" then
 		local name = Names.legend(d.F.who[who].f, body(if who == 1 then d.m.a else d.m.b), v.order, v.el, State.lang)
-		Panels.legend(r, W, H, name, Fx.color(v.el), if v.long then 2.4 else 1.1)
+		local dur = if v.long then 2.4 else 1.1
+		Loud.take(Loud.RANK.legend, dur, function() end)
+		Panels.legend(r, W, H, name, Fx.color(v.el), dur)
 	elseif k == "win" then
 		result = { win = who, v = v }
 		Orders.clear()
+		Shout.clear()
 		if not stage(d) or stage(d).state ~= "done" then
 			Panels.round(r, W, H, d, who, v)
 		end
@@ -337,10 +358,12 @@ function FightUi.step(dt: number)
 		end
 		finish(d)
 	end
-	if d or Camera.film then
-		Caption.low = if Orders.open() then 132 else Panels.high -- над кнопками и ценниками
+	Again.step(d ~= nil and Panels.kind == "done" and Again.fits(stage(d), d.mine))
+	Loud.step(dt)
+	if d or Camera.film or Brawl.on() then
+		Caption.low = if Orders.live() or Brawl.open() then 132 else Panels.high -- над кнопками и ценниками
 		Shout.step(dt)
-		Caption.step(dt, Orders.open() or Panels.kind ~= "" or Prompt.shown or Panels.loud())
+		Caption.step(dt, Orders.open() or Brawl.open() or Panels.kind ~= "" or Prompt.shown or Panels.loud())
 	elseif Caption.text() or Shout.text() then
 		Caption.clear()
 		Shout.clear()
@@ -380,8 +403,11 @@ function FightUi.start()
 		table.insert(list, k)
 	end
 	ContextActionService:BindActionAtPriority("prompts-orders", function(_, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult?
-		if state == Enum.UserInputState.Begin and shown and Orders.open() then
+		if state == Enum.UserInputState.Begin and shown and Orders.live() then
 			Orders.press(shown, KEYS[input.KeyCode])
+			return Enum.ContextActionResult.Sink
+		elseif state == Enum.UserInputState.Begin and Brawl.open() then
+			Brawl.press(KEYS[input.KeyCode])
 			return Enum.ContextActionResult.Sink
 		end
 		return Enum.ContextActionResult.Pass

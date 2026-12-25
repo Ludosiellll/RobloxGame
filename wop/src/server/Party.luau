@@ -1,8 +1,11 @@
 --!strict
 -- Общий раунд: одна смешная тема на весь сервер, дважды за круг (спокойное время и ночь) и по кнопке любого игрока. Кто захотел, пишет 25 секунд, бои идут разом на своих кольцах,
 -- потом каждый на сервере отдаёт голос самому смешному. Пустые места — записи и боты. Дела остальных не прерывает.
+-- kind: "pairs" — бои парами с голосованием (днём), "brawl" — Свалка, все на одном ринге (ночью, server/Melee). Созвать можно любой.
 -- Состояния: sign, write, fight, vote, done, few (не зашёл никто). Поля — docs/SERVER.md.
 local Ask = require("@game/ReplicatedStorage/Shared/core/Ask")
+local Brawl = require("@game/ReplicatedStorage/Shared/core/Brawl")
+local Brawls = require("@game/ReplicatedStorage/Shared/data/Brawls")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Themes = require("@game/ReplicatedStorage/Shared/data/Themes")
@@ -13,20 +16,21 @@ local Bout = require("./Bout")
 local Filter = require("./Filter")
 local Goals = require("./Goals")
 local Match = require("./Match")
+local Melee = require("./Melee")
 local Queue = require("./Queue")
 local Rivals = require("./Rivals")
 local Seat = require("./Seat")
 local Shop = require("./Shop")
 local Store = require("./Store")
 
-type Entry = { nick: string, ai: string, kind: string?, user: number, p: string, face: any?, win: boolean, score: number, votes: number, player: Player? }
+type Entry = { nick: string, ai: string, kind: string?, user: number, p: string, face: any?, win: boolean, score: number, votes: number, player: Player?, team: number?, i: number?, dealt: number?, down: boolean? }
 local Party = {}
 Party.SIGN, Party.QUICK, Party.WRITE, Party.FIGHT, Party.VOTE, Party.DONE = 15, 5, 25, 70, 12, 10
 Party.NEED, Party.PAUSE = 110, 180 -- столько секунд нужно до босса или турнира; созывать не чаще
 Party.stop = nil :: number? -- до какого времени раунд должен кончиться; nil — идёт босс или турнир. Ставит Yard
 Party.MORE = 15 -- на столько один раз продлеваем письмо ради тех, кто дописывает бой
 Party.SEATS, Party.LEAST = 8, 4 -- мест; меньше четырёх бойцов не бывает
-Party.PAY = { best = 60, funny = 60 } -- токенов лучшему и самому смешному, если это живой игрок
+Party.PAY = { best = 60, funny = 60, moment = 60 } -- токенов лучшему, самому смешному и герою лучшего момента, если это живой игрок
 Party.view = nil :: any
 Party.touch = function() end -- ставит Yard
 local crew: { Player } = {}
@@ -39,6 +43,25 @@ local list: { Entry } = {}
 local voted: { [Player]: number } = {}
 local recent: { number } = {} -- последние темы: созванный раунд их не повторяет
 local nextCall = 0
+local team: { [Player]: number } = {} -- Свалка: команды решены, когда начали писать
+local ais: { string }? = nil
+
+-- Свалка: места в командах для записавшихся. Кто уже в команде, тот в ней и остаётся.
+local function deal(): { number }
+	local out: { Brawl.Who } = {}
+	for i, player in crew do
+		local p = Store.get(player)
+		out[i] = { ai = if p then p.ai or "gpd" else "gpd", living = true, power = if p then math.min(p.fights, 100) else 0, team = team[player] }
+	end
+	if next(team) == nil then
+		ais = Brawl.ais(out, Brawls.seats)
+	end
+	local at = Brawl.teams(out, Brawls.seats, ais)
+	for i, player in crew do
+		team[player] = at[i]
+	end
+	return at
+end
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -51,6 +74,15 @@ end
 local function names()
 	local v = Party.view
 	v.names, v.users, v.ready, v.later = {}, {}, {}, {}
+	if v.kind == "brawl" and v.state == "write" then
+		v.side = deal()
+		v.teams = { { ai = if ais then ais[1] else nil }, { ai = if ais then ais[2] else nil } }
+	elseif v.side then -- вышел: остальные на своих местах
+		v.side = {}
+		for i, player in crew do
+			v.side[i] = team[player]
+		end
+	end
 	for i, x in soon do
 		v.later[i] = { user = x.player.UserId, nick = Seat.nick(x.player) }
 	end
@@ -204,7 +236,7 @@ local function publish(open: boolean) -- голоса до конца не по�
 	local v = Party.view
 	v.fighters = {}
 	for i, x in list do
-		v.fighters[i] = { nick = x.nick, ai = x.ai, kind = x.kind, user = x.user, p = x.p, face = x.face, win = x.win, score = x.score, votes = if open then x.votes else nil }
+		v.fighters[i] = { nick = x.nick, ai = x.ai, kind = x.kind, user = x.user, p = x.p, face = x.face, win = x.win, score = x.score, votes = if open then x.votes else nil, team = x.team, i = x.i, dealt = x.dealt, down = x.down }
 	end
 	Party.touch()
 end
@@ -266,6 +298,53 @@ local function prize(x: Entry?, kind: string)
 	end
 end
 
+-- Свалка: все на одном ринге, потом сразу итог
+local function brawl(stop: number, theme: Themes.Theme, people: { Match.Who }, players: { Player })
+	local v = Party.view
+	local seats: { Brawl.Who } = {}
+	for i, w in people do -- люди — в своих командах (кто вышел, пока ждали фильтр, за того бот), записи и боты — на свободные места
+		seats[i] = { ai = w.ai, living = w.player ~= nil, power = 20, team = if players[i] then team[players[i]] else nil }
+	end
+	local at = Brawl.teams(seats, Brawls.seats, ais)
+	for i, w in people do
+		if ais and w.bot then -- бот — из ИИ своей команды
+			w.ai = ais[at[i]]
+		end
+	end
+	v.state, v.till = "fight", stop - Party.DONE - 4
+	Party.touch()
+	local out = Melee.run(people, at, ais, theme.text, function(player)
+		return gone[player] == true or Seat.of(player) == nil
+	end, v.till - Brawls.time.over - 4)
+	if not out then
+		return
+	end
+	list = {}
+	for i, w in people do
+		local shown, face = Public.portrait(w.given or (w.prompts :: { string })[1], if w.player then Avatar.of(w.player) else w.avatar)
+		local m = out.men[i]
+		local dealt = math.floor(m.dealt + 0.5)
+		table.insert(list, {
+			nick = w.nick, ai = w.ai, kind = Rivals.kind(w), user = if w.player then w.player.UserId elseif w.ghost then w.user or 0 else 0, player = if m.living then w.player else nil,
+			p = shown, face = face, win = m.team == out.win, votes = 0, score = dealt, team = m.team, i = i, dealt = dealt, down = m.down,
+		})
+	end
+	table.sort(list, function(a: Entry, b: Entry)
+		return if a.win ~= b.win then a.win else a.score > b.score
+	end)
+	v.state, v.till, v.win, v.moment, v.top = "done", now() + Party.DONE, out.win, out.moment, { 1, 2, 3 }
+	publish(false)
+	if out.moment then
+		for _, x in list do
+			if x.i == out.moment.i then
+				prize(x, "moment")
+				Seat.shout("Лучший момент Свалки: {nick}!", { nick = x.nick })
+			end
+		end
+	end
+	sleep(v.till)
+end
+
 local function fight(stop: number, theme: Themes.Theme)
 	local v = Party.view
 	local people: { Match.Who } = {}
@@ -279,7 +358,8 @@ local function fight(stop: number, theme: Themes.Theme)
 	if #crew == 0 then
 		return
 	end
-	local count = math.max(Party.LEAST, #crew + #crew % 2)
+	local all = v.kind == "brawl"
+	local count = if all then Brawls.seats else math.max(Party.LEAST, #crew + #crew % 2)
 	local first = Seat.of(crew[1])
 	local rest = Rivals.fill(theme, count - #crew, if first then first.lang else "ru", crew[1]) -- ждёт фильтр: кто-то мог выйти
 	local players = table.clone(crew)
@@ -289,6 +369,10 @@ local function fight(stop: number, theme: Themes.Theme)
 	end
 	for i = #people + 1, count do
 		people[i] = table.remove(rest, 1) or Rivals.fill(theme, 1, if first then first.lang else "ru")[1]
+	end
+	if all then
+		brawl(stop, theme, people, players)
+		return
 	end
 	v.state, v.till = "fight", math.min(now() + Party.FIGHT, stop - Party.VOTE - Party.DONE - 8)
 	local function show(pairs_: { Rivals.Pair })
@@ -311,6 +395,15 @@ local function fight(stop: number, theme: Themes.Theme)
 		})
 	end, show)
 	collect(pairs_)
+	local shut = now() + 4 -- последний итог дочитывают; голосование — когда все бои закрылись, и на нём все его секунды
+	sleep(shut, function()
+		for _, x in pairs_ do
+			if x.live and Match.runs(x.live) then
+				return false
+			end
+		end
+		return true
+	end)
 	-- голосуют все, кто на сервере
 	v.state, v.till, v.voted = "vote", now() + Party.VOTE, 0
 	v.top = { 1, 2, 3 }
@@ -344,8 +437,8 @@ function Party.open(): { at: number, till: number, n: number }?
 	return { at = nextCall, till = stop - Party.NEED, n = living() }
 end
 
--- Созвать раунд. alone — согласен играть с записями и ботами; key — своя тема из data/Themes, тратит товар theme.
-function Party.call(player: Player, alone: any, key: any)
+-- Созвать раунд. alone — согласен играть с записями и ботами; key — своя тема из data/Themes, тратит товар theme; kind — "brawl" или пары.
+function Party.call(player: Player, alone: any, key: any, kind: any)
 	local seat, p = Seat.of(player), Store.get(player)
 	if not seat or not p or not p.ai or seat.busy then
 		return
@@ -384,17 +477,18 @@ function Party.call(player: Player, alone: any, key: any)
 		n = if table.find(recent, i) then nil else i
 	end
 	nextCall = now() + Party.PAUSE
-	task.spawn(Party.run, n :: number, stop, player, key ~= nil)
+	task.spawn(Party.run, n :: number, stop, player, key ~= nil, if kind == "brawl" then "brawl" else "pairs")
 end
 
 -- by — кто созвал: он уже в раунде; own — тему выбрал сам
-function Party.run(n: number, stop: number, by: Player?, own: boolean?)
+function Party.run(n: number, stop: number, by: Player?, own: boolean?, kind: string?)
 	local theme = Themes.list[n]
 	table.insert(recent, 1, n)
 	table.remove(recent, 11)
 	crew, soon, came, gone, texts, checking, list, voted = {}, {}, {}, {}, {}, {}, {}, {}
+	team, ais = {}, nil
 	local v: any = {
-		n = n, key = theme.key, text = theme.text, groups = theme.ask.any, state = "sign", till = now() + Party.SIGN,
+		kind = kind or "pairs", n = n, key = theme.key, text = theme.text, groups = theme.ask.any, state = "sign", till = now() + Party.SIGN,
 		names = {}, users = {}, ready = {}, later = {}, pairs = {}, fighters = {}, top = {}, voted = 0, max = Party.SEATS,
 		by = if by then Seat.nick(by) else nil, own = own or nil,
 	}
@@ -406,7 +500,11 @@ function Party.run(n: number, stop: number, by: Player?, own: boolean?)
 	for _, s in Seat.list() do
 		local p = Store.get(s.player)
 		if p and p.fights > 0 and not s.busy then
-			Seat.toast(s.player, "Общий раунд: тема одна на всех! Жми и заходи.")
+			if kind == "brawl" then
+				Seat.toast(s.player, "Свалка: все на одном ринге! Жми и заходи.")
+			else
+				Seat.toast(s.player, "Общий раунд: тема одна на всех! Жми и заходи.")
+			end
 		end
 	end
 	local quick = now() + Party.QUICK
@@ -416,7 +514,7 @@ function Party.run(n: number, stop: number, by: Player?, own: boolean?)
 	end)
 	if #crew + #soon > 0 then
 		v.state, v.till = "write", now() + Party.WRITE
-		Party.touch()
+		names()
 		local function all(): boolean
 			gather()
 			for _, player in crew do

@@ -223,8 +223,8 @@ Home.story = function()
 	State.go("story")
 end
 Guide.open, Next.open, Guide.first = Hud.open, Hud.open, Next.go
-Guide.story = Home.story
-Round.open = Hud.open
+Guide.story, Guide.late = Home.story, later
+Round.open, Round.shut = Hud.open, Hud.drop
 Round.page = function()
 	return Hud.page
 end

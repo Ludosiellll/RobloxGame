@@ -309,21 +309,64 @@ local dodgeFar: { Make } = {
 }
 
 ----------------------------------------------------------------- одинаковые приказы
+-- Ничья — отдельная шутка: одинаковые приказы сталкиваются, путаются или пролетают мимо друг друга.
 local same: { [string]: { Make } } = {
 	hit = {
-		function(S, w, l, W, L, s) -- удар в удар
-			S.act(0, "name", 0, { text = "clash" })
+		function(S, w, l, W, L, s) -- столкнулись лбами, постояли со звёздами и сели
+			S.act(0, "name", 0, { text = "heads" })
 			local m = (W.x + L.x) / 2
-			S.go(0, w, m - s * (wide(W) + 0.25), 0, 0.26)
-			S.go(0, l, m + s * (wide(L) + 0.25), 0, 0.26)
-			S.clip(0.3, w, big(W))
-			flourish(S, 0.3, w)
-			S.clip(0.3, l, big(L))
-			S.act(0.3, "clash", 0, { x = m, power = 1.4 })
+			S.clip(0.3, w, "charge")
+			S.clip(0.3, l, "charge")
+			S.go(0, w, m - s * (wide(W) + 0.02), 0, 0.3)
+			S.go(0, l, m + s * (wide(L) + 0.02), 0, 0.3)
+			S.act(0.3, "heads", 0, { x = m, power = 1 })
 			S.hit(0.31, w, 0.6)
-			S.hit(0.31, l, 0.6)
-			S.fall(0.32, w, W.x - s * 0.6, 0, 0.42, 0.7)
-			S.fall(0.32, l, L.x + s * 0.6, 0, 0.42, 0.7)
+			S.hit(0.32, l, 0.6)
+			S.act(0.36, "dizzy", w, { dur = 0.95 })
+			S.act(0.36, "dizzy", l, { dur = 1 })
+			S.go(0.36, w, m - s * (wide(W) + 0.7), 0, 0.3)
+			S.go(0.36, l, m + s * (wide(L) + 0.7), 0, 0.3)
+			S.fall(0.94, w, m - s * (wide(W) + 1.5), 0, 0.26, 0.35)
+			S.fall(1.04, l, m + s * (wide(L) + 1.5), 0, 0.26, 0.35)
+		end,
+		function(S, w, l, W, L, s) -- сцепились: туда, обратно, туда — и отлетели
+			S.act(0, "name", 0, { text = "lock" })
+			local m = (W.x + L.x) / 2
+			local function both(t: number, x: number, dur: number)
+				S.go(t, w, x - s * (wide(W) + 0.05), 0, dur)
+				S.go(t, l, x + s * (wide(L) + 0.05), 0, dur)
+			end
+			both(0, m, 0.26)
+			S.clip(0.28, w, "jab", true)
+			S.clip(0.28, l, "jab", true)
+			S.act(0.28, "lock", 0, { x = m, dur = 0.72 })
+			both(0.32, m + s * 0.8, 0.2)
+			both(0.54, m - s * 0.8, 0.24)
+			both(0.8, m + s * 0.35, 0.18)
+			S.act(1, "bump", 0, { x = m })
+			S.hit(1, w, 0.6)
+			S.hit(1.01, l, 0.6)
+			S.fall(1.02, w, W.x - s * 0.4, 0, 0.34, 0.9)
+			S.fall(1.02, l, L.x + s * 0.4, 0, 0.34, 0.9)
+		end,
+		function(S, w, l, W, L, s) -- оба промахнулись, пролетели мимо и вернулись от канатов
+			S.act(0, "name", 0, { text = "whiff" })
+			S.go(0, w, L.x, 1.1, 0.4)
+			S.go(0, l, W.x, -1.1, 0.4)
+			S.clip(0.24, w, big(W))
+			S.clip(0.24, l, big(L))
+			S.act(0.2, "twirl", w, { dur = 0.34, turns = 2 })
+			S.act(0.2, "twirl", l, { dur = 0.34, turns = 2 })
+			S.act(0.4, "back", w, { dur = 0.42 }) -- где он?
+			S.act(0.4, "back", l, { dur = 0.42 })
+			S.act(0.46, "say", w, { text = "?" })
+			S.go(0.84, w, (W.x + L.x) / 2 + s * (wide(W) + 0.02), 0, 0.2)
+			S.go(0.84, l, (W.x + L.x) / 2 - s * (wide(L) + 0.02), 0, 0.2)
+			S.act(1.04, "bump", 0, { x = (W.x + L.x) / 2 })
+			S.hit(1.04, w, 0.6)
+			S.hit(1.05, l, 0.6)
+			S.go(1.08, w, W.x, 0.6, 0.4, 1.3, 1)
+			S.go(1.08, l, L.x, -0.6, 0.4, 1.3, 1)
 		end,
 		function(S, w, l, W, L, s) -- одновременно в нос, постояли и упали
 			S.act(0, "name", 0, { text = "cross" })
@@ -360,6 +403,46 @@ local same: { [string]: { Make } } = {
 		end,
 	},
 	dodge = {
+		function(S, w, l, W, L, s) -- вкатились друг в друга и запутались
+			S.act(0, "name", 0, { text = "tangle" })
+			local m = (W.x + L.x) / 2
+			S.clip(0.1, w, "dodge")
+			S.clip(0.1, l, "dodge")
+			local r = math.min(1, (wide(W) + wide(L)) * 0.32)
+			S.go(0, w, m - s * r, 0, 0.24, 0.2, 1)
+			S.go(0, l, m + s * r, 0, 0.24, 0.2, 1)
+			S.act(0.22, "tangle", 0, { x = m, dur = 0.62 })
+			for k = 1, 4 do -- клубок: меняются местами с кувырками
+				local x, z = math.cos(k * math.pi / 2) * r, math.sin(k * math.pi / 2) * r
+				S.go(0.1 + k * 0.15, w, m - s * x, z, 0.15, 0.35, 1)
+				S.go(0.1 + k * 0.15, l, m + s * x, -z, 0.15, 0.35, 1)
+			end
+			S.act(0.86, "bump", 0, { x = m })
+			S.hit(0.86, w, 0.45)
+			S.hit(0.87, l, 0.45)
+			S.fall(0.88, w, W.x + s * 0.4, 0.3, 0.36, 1.2)
+			S.fall(0.88, l, L.x - s * 0.4, -0.3, 0.36, 1.2)
+		end,
+		function(S, w, l, W, L, s) -- как в коридоре: оба влево, оба вправо, оба влево
+			S.act(0, "name", 0, { text = "corridor" })
+			local m = (W.x + L.x) / 2
+			local x, y = m - s * (wide(W) + 0.45), m + s * (wide(L) + 0.45)
+			S.go(0, w, x, 1.2, 0.22)
+			S.go(0, l, y, 1.2, 0.22)
+			S.act(0.2, "say", w, { text = "Проходи" })
+			S.go(0.34, w, x, -1.2, 0.18, 0.15)
+			S.go(0.34, l, y, -1.2, 0.18, 0.15)
+			S.act(0.52, "say", l, { text = "Нет, ты" })
+			S.go(0.66, w, x, 1.2, 0.16, 0.15)
+			S.go(0.66, l, y, 1.2, 0.16, 0.15)
+			S.go(0.88, w, m - s * wide(W), 0.4, 0.12)
+			S.go(0.88, l, m + s * wide(L), 0.4, 0.12)
+			S.act(1, "bump", 0, { x = m })
+			S.hit(1, w, 0.45)
+			S.hit(1.01, l, 0.45)
+			S.go(1.05, w, W.x, 0, 0.4, 0.6)
+			S.go(1.05, l, L.x, 0, 0.4, 0.6)
+		end,
 		function(S, w, l, W, L, s) -- обошли друг друга и столкнулись спинами
 			S.act(0, "name", 0, { text = "backs" })
 			local m = (W.x + L.x) / 2
@@ -374,20 +457,6 @@ local same: { [string]: { Make } } = {
 			S.hit(0.47, l, 0.45)
 			S.go(0.5, w, W.x, 0, 0.4, 1)
 			S.go(0.5, l, L.x, 0, 0.4, 1)
-		end,
-		function(S, w, l, W, L, s) -- карусель: кружат и тычут
-			S.act(0, "name", 0, { text = "dance" })
-			local m = (W.x + L.x) / 2
-			S.go(0, w, m, 1.5, 0.22)
-			S.go(0, l, m, -1.5, 0.22)
-			S.go(0.22, w, m - s * (wide(W) + 0.2), 0.3, 0.22)
-			S.go(0.22, l, m + s * (wide(L) + 0.2), -0.3, 0.22)
-			S.clip(0.5, w, "jab")
-			S.clip(0.56, l, "jab")
-			S.hit(0.5, w, 0.45)
-			S.hit(0.56, l, 0.45)
-			S.go(0.62, w, W.x, 0, 0.36, 0.5)
-			S.go(0.62, l, L.x, 0, 0.36, 0.5)
 		end,
 	},
 }

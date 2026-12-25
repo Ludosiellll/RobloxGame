@@ -132,7 +132,7 @@ word("fireball", "фаербол файербол огненные-шары fire
 word("yarn", "клубк клубок yarn")
 word("shuriken", "сюрикен звёздочк shuriken")
 word("конфет", "chocolate candy bubblegum")
-word("какаш", "какаш каках poop")
+word("какаш", "какаш какашк каках poop poo")
 word("honey", "мед медом honey")
 word("paper", "бумаг paper")
 return { by = by, extra = extra, words = words }

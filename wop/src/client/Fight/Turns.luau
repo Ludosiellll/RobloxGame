@@ -2,6 +2,7 @@
 -- Середина раунда: дописка прирастает к бойцу, джейлбрейк выходит или Модератор роняет клетку.
 local Actor = require("./Actor")
 local Acts = require("./Acts")
+local Caption = require("./Caption")
 local Duel = require("./Duel")
 local Extras = require("./Extras")
 local Fx = require("../Fx")
@@ -150,13 +151,14 @@ local function patch(d: D, who: number, v: any)
 		end)
 		return
 	end
+	local text = if CARD[v.text] then State.tr(CARD[v.text]) else v.text
 	local item = if v.kind == "help" then nil else Items.of({ thing = v.kit, name = v.text })
 	local hits = v.kind == "strike" or v.kind == "element" -- урон от ядра: цифра ждёт удара на экране
-	d.fx.wordTill = d.t + 1.3 -- вторая дописка ждёт, пока первая ударит
+	d.fx.wordTill = d.t + 0.8 + (if item then GROW + HANG + SWING elseif hits then 0.3 else 0) -- вторая дописка ждёт, пока первая ударит и её имя прочтут
 	d.fx["blow" .. foe] = d.t + 0.3 + (if item then GROW + HANG + SWING else 0.3)
 	Duel.sound(d, "word", 0.9)
 	Duel.slowly(d, 0.75, 0.5)
-	Extras.fling(d, if CARD[v.text] then State.tr(CARD[v.text]) else v.text, at(d, who, -2.6, 4.6, 0.4).Position, function()
+	Extras.fling(d, text, at(d, who, -2.6, 4.6, 0.4).Position, function()
 		return Duel.body(d, who, 1) + V(0, d.u, 0)
 	end, 0.3, 1.25, ai(d, who), function()
 		if a.gone then
@@ -181,7 +183,7 @@ local function patch(d: D, who: number, v: any)
 		Puppet.squash(a.P, 0.8)
 		local function blow()
 			if d.near and (d.mine or d.main) then
-				Shout.show(Shout.line(v.text), ai(d, who), if who == 1 and d.cam > 0 or who == 2 and d.cam < 0 then -1 else 1)
+				Shout.show(Shout.line(text), ai(d, who), if who == 1 and d.cam > 0 or who == 2 and d.cam < 0 then -1 else 1)
 			end
 			if d.A[foe].gone then
 				return
@@ -200,6 +202,14 @@ local function patch(d: D, who: number, v: any)
 				Actor.play(P, "hurt_big", { fade = 0.05 })
 			end
 		end
+		local mine = d.mine == who
+		if v.why and (mine or v.grade == "good") then -- почему сработало так; про чужую дописку — только если она в точку
+			Duel.cue(d, d.fx.wordTill - d.t - 0.1, function()
+				if d.near and (d.mine or d.main) and not d.last then
+					Caption.push(if State.lang == "en" then v.why.en else v.why.ru, if v.grade == "good" then (if mine then hex("#8fe06a") else hex("#ff8a78")) elseif v.grade == "ok" then nil else hex("#ffd23c"), mine)
+				end
+			end)
+		end
 		Actor.play(a, if item then "slam" else "taunt", { fade = 0.1, speed = if item then 0.6 else 1 })
 		if item then
 			giant(d, who, item, blow)
@@ -214,7 +224,7 @@ local function patch(d: D, who: number, v: any)
 		elseif v.kind == "strike" and not item then
 			PATCH.strike(d, who, v)
 		end
-	end)
+	end, true)
 end
 
 --------------------------------------------------------------------- джейлбрейк
@@ -480,7 +490,7 @@ local function jail(d: D, who: number, v: any)
 			Duel.sound(d, "no")
 			Extras.say(d, who, tr("Запрос отклонён"), 1)
 		end
-	end)
+	end, true)
 end
 
 -- событие: true, если это наше

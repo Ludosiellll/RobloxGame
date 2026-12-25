@@ -249,7 +249,7 @@ local function keys(W: number, H: number, left: number)
 	local me = State.me
 	local right = W - (if State.touch then 104 else 12)
 	local pad = UserInputService.GamepadEnabled and not State.touch
-	-- бой с другом — после первого боя, с людьми — с третьего поколения
+	-- когда открываются бой с людьми и с другом, решает Guide.allows
 	local list: { any } = { { name = "story", text = tr("Написать промпт"), kind = "main", icon = "pen", style = "black", act = function()
 		Home.story()
 	end } }
@@ -305,7 +305,7 @@ local function sign(): string
 	local b = me.base
 	local g = Guide.note()
 	return table.concat({
-		State.screen, me.gen, if me.lessons then 1 else 0, if me.train then me.train.till else 0, b.bank // math.max(1, b.cap // 40), b.compute, b.watts, b.power, b.heat, b.cool, me.rung, me.busy or "", me.fights, me.step,
+		State.screen, me.gen, if me.lessons then 1 else 0, if me.train then me.train.till else 0, b.bank // math.max(1, b.cap // 40), b.compute, b.watts, b.power, b.heat, b.cool, me.rung, me.busy or "", me.fights, me.step, tostring(Guide.allows("duel")),
 		if me.grudge then me.grudge.p else "", if State.yard then State.yard.phase else "", if State.yard and State.yard.tour then State.yard.tour.state else "", Round.call() or "", tostring((Round.may())), tostring((Round.slot() or {}).at), tostring(me.guest), if g then g.title .. (g.sub or "") .. tostring(g.k) else "", me.daily.gift,
 	}, "|")
 end
@@ -336,7 +336,7 @@ function Home.draw(force: boolean?)
 	keys(W, H, left)
 	if Guide.allows("menu") then
 		local gift = State.now() >= State.me.daily.gift
-		if next(State.me.goods or {}) ~= nil then
+		if Guide.allows("shop") and next(State.me.goods or {}) ~= nil then
 			local b = Ui.button(home, W - 204, 7, 130, 50, "", "plain", function()
 				Home.open("shop")
 			end, { name = "shop" })
@@ -347,7 +347,7 @@ function Home.draw(force: boolean?)
 		local m = Ui.button(home, W - 66, 7, 54, 50, "", "plain", function()
 			Home.open("menu")
 		end, { icon = "menu", name = "menu", size = 22 })
-		if gift then
+		if gift and Guide.allows("shop") then
 			Ui.frame(m, 42, -4, 15, 15, State.color(), 8, { Name = "Dot" })
 		end
 	end

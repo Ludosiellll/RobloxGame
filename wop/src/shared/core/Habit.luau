@@ -20,10 +20,10 @@ function Habit.sly(me: State.Who): number?
 	return if k < N.lie.from then nil else math.min(1, (k - N.lie.from) / (1 - N.lie.from)) ^ 0.7
 end
 
--- во сколько раз чаще обычного врёт этот соперник
-function Habit.often(nick: string?): number
+-- во сколько раз лучше обычного этот соперник замечает простую манеру
+function Habit.wit(nick: string?): number
 	local own = Foes[nick or ""]
-	return if own then own.lie else 1
+	return if own then own.wit else 1
 end
 
 -- насколько привычка окрепла: на четырнадцатой ступени враг ей следует через раз, с восемнадцатой — всегда
@@ -32,19 +32,21 @@ function Habit.grown(me: State.Who): number
 	return if x < 0 then 0 else math.min(1, N.lie.hint + (1 - N.lie.hint) * x / N.lie.whole)
 end
 
--- Что боец сделает по привычке именно сейчас; nil — не тот случай. Всё, на что она смотрит, игроку видно.
+-- Два вида обмана. Простой: сделает то, что бьёт ответ на замах, — против него жмут ту же кнопку, что он показал. Двойной: сделает то, что бьёт эту кнопку, — против него жмут третью.
+function Habit.lie(tell: Types.Order, double: boolean?): Types.Order
+	local answer = N.counter[tell] :: Types.Order
+	return if double then answer else N.counter[answer] :: Types.Order
+end
+
+-- Час привычки: что боец сделает, если соврёт именно сейчас; nil — час обычный, и обман бывает только простой. Всё, на что она смотрит, игроку видно.
 function Habit.plan(F: State.F, me: State.Who): Types.Order?
 	local tell = F.tell[me.i]
-	local lie = N.counter[N.counter[tell]] :: Types.Order
 	local key = me.habitKey
-	if me.will == 0 then -- без воли обман слабый, на него идёт только тот, у кого это привычка
-		return if key == "broke" then lie else nil
-	elseif key == "sore" then
-		return if me.fell then lie else nil
-	elseif key == "turn" then
-		return if F.turned then lie else nil
-	elseif key == "twice" then
-		return if F.clash % 2 == 0 and me.last[1] ~= nil and me.last[1] ~= tell then me.last[1] else nil
+	local now = if key == "sore" then me.fell elseif key == "full" then me.meter >= N.lie.full elseif key == "turn" then F.turned else false
+	if now then
+		return Habit.lie(tell, true)
+	elseif key == "twice" and F.clash % 2 == 0 and me.last[1] ~= tell then
+		return me.last[1]
 	end
 	return nil
 end

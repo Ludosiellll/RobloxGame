@@ -11,7 +11,7 @@ export type Step = { n: number, ch: number, boss: boolean, foe: Story.Rung, cond
 
 local Climb = {}
 Climb.LAST = #Story.rungs
-Climb.EASY = 8 -- столько первых ступеней без поправок
+Climb.EASY = 5 -- столько первых ступеней без поправок
 Climb.REST = 5 -- бесконечная: проиграл — назад до такой вехи
 
 local function shuffle(list: { any }, seed: number)
@@ -55,6 +55,11 @@ function Climb.order(models: number): { Story.Rung }
 	return out
 end
 
+-- сила соперника: до пятой ступени почти ровно, до четырнадцатой растёт заметно, дальше всё медленнее
+local function base(rung: number): number
+	return if rung < 5 then 0.86 + 0.002 * rung elseif rung < 13 then 0.93 + 0.27 * (rung - 5) / 8 elseif rung < 18 then 1.2 + 0.02 * (rung - 13) else 1.3 + 0.06 * (rung - 18) / 29
+end
+
 -- rung — сколько уже побеждено, 0…47
 function Climb.at(models: number, rung: number): Step
 	rung = math.clamp(rung, 0, Climb.LAST - 1)
@@ -67,7 +72,7 @@ function Climb.at(models: number, rung: number): Step
 	local own = if rung >= Climb.EASY then Foes[foe.nick] else nil -- поправка соперника: чтобы соседние ступени отличались чуть-чуть
 	return {
 		n = rung + 1, ch = place.ch, boss = place.boss, foe = foe, conds = if models > 0 then conds(models * 1009 + rung * 31) else nil,
-		skill = 0.05 + 0.95 * wise, power = (if rung < 5 then 0.86 + 0.002 * rung elseif rung < 13 then 0.88 + 0.13 * (rung - 5) / 8 elseif rung < 18 then 1.01 + 0.03 * (rung - 13) else 1.15 + 0.07 * (rung - 13) / 34) + math.min(0.03, models * 0.03) + (if own then own.power else 0),
+		skill = 0.05 + 0.95 * wise, power = base(rung) + math.min(0.03, models * 0.03) + (if own then own.power else 0),
 	}
 end
 

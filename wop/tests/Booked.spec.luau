@@ -1,5 +1,6 @@
 --!strict
 -- Созвать раунд, записаться из своего боя, играть без базы — на настоящем сервере; новичку в бою ничего лишнего.
+local Fight = require("../src/shared/core/Fight") :: any
 local LookKit = require("./LookKit") :: any
 local Stage = require("./Stage") :: any
 local Themes = require("../src/shared/data/Themes") :: any
@@ -99,11 +100,35 @@ return function(t: any)
 			end
 			L.w, L.h = size[1], size[2]
 			local e = L.game()
-			local a, b = L.join(e, 1, { fights = 2, rung = 0, gen = 3 }, size[3]), L.join(e, 2)
+			local a, b = L.join(e, 1, { fights = 6, rung = 0, gen = 3 }, size[3]), L.join(e, 2)
 			L.press(e, b, "story") -- второй тоже в бою, но занят своим
 			L.press(e, a, "story")
 			local S, Round = L.need(a, "State"), L.need(a, "Round")
+			-- играет с первой секунды, как человек: пишет и жмёт верный приказ. Иначе бой уходит в третий раунд и не кончается к набору
+			local touched, next_ = false, 0
+			local function play()
+				if e.t < next_ then
+					return
+				end
+				next_ = e.t + 0.4
+				if Stage.button(a, "prompt") and Stage.button(a, "send") and S.screen == "write" then
+					a:type(Stage.button(a, "prompt"), "злой борщ")
+					a:click(Stage.button(a, "send"))
+				end
+				local strip, d = Stage.button(a, "Strip"), L.need(a, "Arena").mine()
+				for _, o in { "hit", "guard", "dodge" } do
+					local x = Stage.button(a, "order-" .. o)
+					if x and strip then
+						touched = true
+						t.truthy(strip.proxy.AbsolutePosition.Y + strip.proxy.AbsoluteSize.Y < x.proxy.AbsolutePosition.Y - 30, "полоса на приказах")
+					end
+					if x and d and o == (Fight.read(d.F, d.mine) or "hit") then
+						a:click(x)
+					end
+				end
+			end
 			t.truthy(e:run(45, function(): boolean
+				play()
 				return Stage.button(a, "strip-yes") ~= nil
 			end), "полоса")
 			t.truthy(S.screen == "write" or S.screen == "fight")
@@ -115,25 +140,8 @@ return function(t: any)
 			t.truthy(Round.booked(), "записан")
 			t.eq(Stage.button(a, "strip-yes"), nil)
 			L.readable(a, "записан")
-			if Stage.button(a, "prompt") then
-				a:type(Stage.button(a, "prompt"), "злой борщ")
-				L.press(e, a, "send")
-			end
-			local touched, next_ = false, 0
 			t.truthy(e:run(110, function(): boolean
-				if e.t < next_ then
-					return false
-				end
-				next_ = e.t + 0.4
-				local strip = Stage.button(a, "Strip")
-				for _, o in { "hit", "guard", "dodge" } do
-					local x = Stage.button(a, "order-" .. o)
-					if x and strip then
-						touched = true
-						t.truthy(strip.proxy.AbsolutePosition.Y + strip.proxy.AbsoluteSize.Y < x.proxy.AbsolutePosition.Y - 30, "полоса на приказах")
-						a:click(x)
-					end
-				end
+				play()
 				return S.me.busy == "party"
 			end), "пришёл в раунд: " .. k.texts(a))
 			t.truthy(touched, "полосу видели вместе с приказами")

@@ -17,11 +17,17 @@ Round.open = function(_name: string) end -- ставит Main
 Round.page = function(): string? -- ставит Main
 	return nil
 end
+Round.shut = function() end -- ставит Main
 local draft = ""
 local out = false -- сдал, сервер ещё не ответил
 local opened = "" -- состояние, для которого страница уже открывалась
+local skip: number? = nil -- итог какого раунда уже закрыли ради следующего
 local called = false -- записывался из боя: на набор его тоже приведём
 
+-- Имя Свалки. Не через словарь: там «Свалка» — арена (Junkyard).
+function Round.brawl(): string
+	return if State.lang == "ru" then "Свалка" else "Brawl"
+end
 function Round.joined(): boolean
 	local v = Round.now
 	return v ~= nil and table.find(v.users or {}, State.user) ~= nil
@@ -42,6 +48,10 @@ function Round.ready(): boolean
 end
 function Round.see(v: any)
 	local was = Round.now
+	if v and v.state == "done" and skip == v.n then
+		return
+	end
+	skip = nil
 	if not v then
 		if was and was.state == "done" then
 			Round.over = true
@@ -66,7 +76,7 @@ function Round.call(): string?
 	if not v or Round.over or not State.me or State.me.gen < Round.GEN then
 		return nil
 	elseif v.state == "sign" then
-		return if Round.joined() then "Ты в раунде" else "Раунд"
+		return if Round.joined() then "Ты в раунде" elseif v.kind == "brawl" then Round.brawl() else "Раунд"
 	elseif v.state == "write" and Round.joined() then
 		return "Пиши промпт"
 	elseif v.state == "vote" and not Round.mine then
@@ -92,20 +102,28 @@ function Round.may(): (boolean, string?, number?)
 end
 -- Страница созыва: прошлый итог больше не нужен.
 function Round.plan()
-	if Round.over then
+	local v = Round.now
+	if v and v.state == "done" then
+		skip = v.n -- итог ещё в письмах сервера, но человек уже посмотрел
 		Round.now, Round.over = nil, false
 	end
 	Round.open("round")
 end
 Round.past = nil :: any -- прошлый раунд: его бойцов показывает страница созыва
 Round.key = nil :: string? -- своя тема, выбранная из списка
+Round.mode = "pairs" -- что созываем: "pairs" или "brawl" (Свалка)
 function Round.start()
 	local slot = Round.slot()
 	local alone = slot ~= nil and slot.n < 2
 	if State.me.busy == "queue" then
 		State.go("queue", false)
 	end
-	State.go("call", "party", alone, if ((State.me.credits or {}).theme or 0) > 0 then Round.key else nil)
+	local key = if ((State.me.credits or {}).theme or 0) > 0 then Round.key else nil
+	if Round.mode == "brawl" then
+		State.go("call", "party", alone, key, "brawl")
+	else
+		State.go("call", "party", alone, key)
+	end
 	Round.key = nil
 end
 function Round.join()
@@ -130,7 +148,7 @@ function Round.sign(): string
 	for _, p in v.pairs or {} do
 		wins += if p.win then 1 else 0
 	end
-	return table.concat({ v.state, #(v.names or {}), #(v.later or {}), tostring(v.more), #(v.ready or {}), #(v.pairs or {}), wins, Round.mine or 0, tostring(Round.joined()), tostring(out), tostring(Round.over) }, "|")
+	return table.concat({ v.state, if v.side then table.concat(v.side) else "", #(v.names or {}), #(v.later or {}), tostring(v.more), #(v.ready or {}), #(v.pairs or {}), wins, Round.mine or 0, tostring(Round.joined()), tostring(out), tostring(Round.over) }, "|")
 end
 
 -- Участнику страница открывается сама, один раз на каждое состояние; свой бой её прячет.
@@ -138,6 +156,11 @@ function Round.check()
 	local v = Round.now
 	if State.own() then
 		opened = ""
+	elseif v and v.kind == "brawl" and v.state == "fight" then
+		opened = "fight" -- бой Свалки идёт на ринге: страница не заслоняет
+		if Round.page() == "round" then
+			Round.shut()
+		end
 	elseif v and not Round.over and Round.joined() and (v.state ~= "sign" or called) and v.state ~= opened and (State.screen == "base" or State.screen == "page") then
 		opened = v.state
 		if Round.page() ~= "round" then

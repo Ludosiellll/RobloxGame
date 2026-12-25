@@ -66,12 +66,22 @@ local function build(o: Options)
 	local paper = Ui.frame(f, 10, by, w - bw - 28, 52, C.label, 6)
 	local input: TextBox = Ui.make("TextBox", paper, {
 		Name = "prompt", Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -64, 1, 0), BackgroundTransparency = 1, Text = "", TextSize = 26, TextColor3 = C.ink, FontFace = Ui.font.mono,
-		PlaceholderText = if o.kind == "patch" then tr("допиши слово") else tr("напиши, кого создать"), PlaceholderColor3 = Color3.fromHex("#8d8a82"),
+		PlaceholderText = if o.kind == "patch" then tr("допиши слово") elseif o.kind == "poster" then tr("слово для плаката") else tr("напиши, кого создать"), PlaceholderColor3 = Color3.fromHex("#8d8a82"),
 		TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.None,
 	})
 	box = input
 	local row = Ui.frame(f, 10, 34, w - 20, 58, nil, nil, { Name = "Cards" })
 	local go: TextButton
+	local dice = State.me.fights ~= 0 -- в первом бою хватает пяти слов
+	local wipe = Ui.button(paper, paper.Size.X.Offset - 50, 0, 50, 52, "", "quiet", function()
+		local back = o.back
+		if back and input.Text == "" then
+			Prompt.close()
+			back()
+		else
+			input.Text = ""
+		end
+	end, { icon = "close", name = "clear" })
 	local function count(): (number, boolean)
 		local n = #Text.words(input.Text)
 		return n, n > 0 and n <= o.words
@@ -98,6 +108,8 @@ local function build(o: Options)
 			d.BackgroundColor3 = if n > o.words then C.bad elseif i <= n then State.color() else C.text
 			d.BackgroundTransparency = if i <= n then 0 else 0.8
 		end
+		pips.Visible = n >= o.words - 2 -- счёт слов нужен, когда место кончается
+		wipe.Visible = o.back ~= nil or input.Text ~= ""
 		warn.Text = if n > o.words then tr("убери слов: {n}", { n = n - o.words }) else ""
 		if go then
 			go:Destroy()
@@ -110,7 +122,7 @@ local function build(o: Options)
 		Ui.clear(row)
 		local list = Cards.deal(input.Text, State.lang, seed, o.kind)
 		local gap = 8
-		local cw = (w - 20 - 52 - gap * 5) / 5
+		local cw = (w - 20 - (if dice then 52 + gap else 0) - gap * 4) / 5
 		for i, c in list do
 			local b = Ui.button(row, (i - 1) * (cw + gap), 0, cw, 58, "", "label", function()
 				State.play("card", 0.9 + i * 0.05)
@@ -123,27 +135,14 @@ local function build(o: Options)
 			Ui.text(cap, 4, 2, cw - 8, 30, c.text, Ui.fit(c.text, cw - 12, 21, "mono", 20), C.ink, "mono", Ui.MIDDLE)
 			Ui.note(cap, 4, 30, cw - 8, tr(c.sub), C.soft, Ui.MIDDLE)
 		end
-		Ui.button(row, w - 20 - 52, 0, 52, 58, "", "plain", function()
-			seed += 1
-			deal()
-		end, { icon = "dice", name = "deal", size = 20 })
+		if dice then
+			Ui.button(row, w - 20 - 52, 0, 52, 58, "", "plain", function()
+				seed += 1
+				deal()
+			end, { icon = "dice", name = "deal", size = 20 })
+		end
 	end
 
-	if o.back then
-		Ui.button(paper, paper.Size.X.Offset - 50, 0, 50, 52, "", "quiet", function()
-			if input.Text ~= "" then
-				input.Text = ""
-			else
-				local back = o.back :: () -> ()
-				Prompt.close()
-				back()
-			end
-		end, { icon = "close", name = "clear" }):FindFirstChild("icon-close", true)
-	else
-		Ui.button(paper, paper.Size.X.Offset - 50, 0, 50, 52, "", "quiet", function()
-			input.Text = ""
-		end, { icon = "close", name = "clear" })
-	end
 	local x = paper:FindFirstChild("icon-close", true) :: ImageLabel
 	x.ImageColor3, x.Size = C.soft, UDim2.fromOffset(18, 18)
 	x.Position = UDim2.fromOffset(16, 17)

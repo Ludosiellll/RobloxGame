@@ -71,18 +71,23 @@ function Bars.build(root: Frame, d: D, left: number, W: number)
 	-- свой боец слева
 	local first = if d.mine == 2 then 2 else 1
 	local mid = (left + W - 8) / 2
-	local w = math.min((W - 8 - left) / 2 - 36, 380)
+	local gap = if d.m.best > 1 then 36 else 4 -- бой до одной победы: счёта нет
+	local w = math.min((W - 8 - left) / 2 - gap, 380)
 	local head = if math.max(lines(d.m.a.prompt, w - 24), lines(d.m.b.prompt, w - 24)) > 1 then 38 else 26
 	local high = head + BAR + (if look.will or look.meter then 28 else 15)
-	local plate = Ui.plate(root, mid - 36 - w, 6, (36 + w) * 2, high)
+	local plate = Ui.plate(root, mid - gap - w, 6, (gap + w) * 2, high)
 	plate.Name = "Top"
 	for k, i in { first, 3 - first } do
-		halves[i] = half(root, if k == 1 then mid - 36 - w else mid + 36, w, high, head, if i == 1 then d.m.a else d.m.b, k == 2, look)
+		halves[i] = half(root, if k == 1 then mid - gap - w else mid + gap, w, high, head, if i == 1 then d.m.a else d.m.b, k == 2, look)
 	end
-	local n = d.m.score
-	local s = Ui.text(root, mid - 36, 6, 72, high, `{n[first]}:{n[3 - first]}`, 30, C.text, "black", Ui.MIDDLE)
-	score = s
-	plates = { plate, halves[1].box, halves[2].box, s }
+	plates = { plate :: GuiObject, halves[1].box, halves[2].box }
+	if d.m.best > 1 then
+		local n = d.m.score
+		local s = Ui.text(root, mid - 36, 6, 72, high, `{n[first]}:{n[3 - first]}`, 30, C.text, "black", Ui.MIDDLE)
+		s.Name = "Score"
+		score = s
+		table.insert(plates, s)
+	end
 	Words.top = 6 + high
 	seen = true
 end

@@ -61,7 +61,9 @@ local RULES: { Rule } = {
 	{ n = 7, key = "lesson", title = "Выбери урок", ui = "train", when = function(me)
 		return me.gen <= 3 and me.lessons ~= nil
 	end },
-	{ n = 5, key = "train", title = "Начни обучение", sub = "у компьютера на верстаке", world = spot(Places.desk(), 5), when = function(me)
+	{ n = 5, key = "train", title = "Начни обучение", sub = "у компьютера на верстаке", act = function()
+		Guide.open("train")
+	end, world = spot(Places.desk(), 5), when = function(me)
 		return me.gen == 1 and me.train == nil and me.lessons == nil
 	end },
 	{ n = 6, key = "walk", title = "Сходи на площадку", sub = "ИИ доучится и без тебя", world = function()
@@ -88,19 +90,28 @@ function Guide.current(me: any, box: boolean): Rule?
 	return nil
 end
 
+Guide.WAIT = 120 -- столько секунд после первого боя кнопка «В бой» ждёт покупки
+Guide.late = function() end -- ставит Main: пересчитать экран
+local fought: number? = nil -- когда увидели, что первый бой сыгран
+local shut = false -- кнопка «В бой» была закрыта: первое появление заметно
+local winks, wink = 0, 0
 -- Что уже открыто новичку: по одному новому за раз.
 local OPEN: { [string]: (any) -> boolean } = {
 	menu = function(me)
 		return me.fights > 0
 	end,
 	train = function(me)
-		return next(me.base.slots) ~= nil or me.gen > 1
+		return me.train ~= nil or me.lessons ~= nil or me.gen > 1 -- до первого обучения зовёт записка
 	end,
 	friend = function(me)
-		return me.fights > 0
+		return me.train ~= nil or me.gen > 1 -- пока база не собрана, звать некуда
+	end,
+	shop = function(me)
+		return me.gen > 1
 	end,
 	duel = function(me)
-		return me.gen >= 2 -- как Queue.GEN сервера
+		-- server/Queue пускает после первого боя; кнопка — когда ИИ впервые учится. Компьютер не покупают — после второго боя или через две минуты
+		return me.fights > 0 and (me.train ~= nil or me.gen > 1 or me.fights > 1 or fought ~= nil and State.now() - fought >= Guide.WAIT)
 	end,
 }
 function Guide.allows(what: string): boolean
@@ -220,10 +231,36 @@ local function build()
 	anchor.Parent = workspace
 end
 
+-- Кнопка «В бой» появилась впервые: три толчка и звук, один раз.
+local function duel(dt: number)
+	local me = State.me
+	if not me then
+		return
+	end
+	fought = fought or (if me.fights > 0 then State.now() else nil)
+	local on = Guide.allows("duel")
+	if not on then
+		shut = true
+	elseif shut and State.screen == "base" then
+		shut, winks, wink = false, 3, 0.4
+		Guide.late()
+	end
+	if winks > 0 then
+		wink -= dt
+		local b = Ui.layer("Base", 5):FindFirstChild("queue", true) :: GuiObject?
+		if wink <= 0 and b then
+			State.play("chime", 1 + (3 - winks) * 0.12, if winks == 3 then 1 else 0.4)
+			Ui.pop(b, 1.22)
+			winks, wink = winks - 1, 0.7
+		end
+	end
+end
+
 local told = 0
 local clock = 0
 function Guide.step(dt: number)
 	clock += dt
+	duel(dt)
 	local me = State.me
 	local r = if me and State.screen == "base" then Guide.current(me, Guide.box ~= nil) else nil
 	if r and r.n > math.max(told, me.step) then

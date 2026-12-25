@@ -14,12 +14,16 @@ export type Who = {
 	shield: number, grow: number, quick: number, help: number, half: number, green: number, wall: boolean, plus: boolean,
 	stars: boolean, boost: { n: number, k: number }?, clone: number, cap: number, legends: number, lost: number, dealt: number,
 	at: { [string]: number }, -- состояние джейлбрейка → до какой стычки держится: cage sleep oneword play fridge
+	streak: string?, special: boolean?, -- каким приказом выиграл прошлую стычку; редкий приём уже был
 	burn: { el: string, n: number }?, used: boolean?, -- горит или отравлен; вещь уже ударила
-	lie: number?, lied: boolean, fake: boolean, plan: Order?, habitKey: string, often: number, fell: boolean, -- plan: что сделает вместо замаха; habitKey: привычка (core/Habit); fell: проиграл прошлую стычку; lie, lied, fake: доля обманных замахов бота; обманул в прошлой стычке; обманет в этой
+	lie: number?, lied: boolean, fake: boolean, plan: Order?, habitKey: string, wit: number, manner: { [number]: number }, fell: boolean, -- plan: что сделает вместо замаха; habitKey: привычка (core/Habit); wit: поправка соперника, насколько он замечает манеру; manner: веса правил (core/Manner); fell: проиграл прошлую стычку; lie, lied, fake: доля обманных замахов бота; обманул в прошлой стычке; обманет в этой
 	tally: { idle: number, tricked: number, tired: number, bored: number, lost: { [string]: number } }, -- для совета проигравшему
 	skip: boolean, -- бот или запись: решает Fight.bot
 }
+-- лента: что боец показал (nil — замах был скрыт), что сделал и была ли примета
+export type Past = { tell: Order?, order: Order, cue: boolean }
 export type F = {
+	past: { any }, -- прошлые стычки раунда по порядку: { clash, win, [1]: Past, [2]: Past }, docs/FIGHT.md
 	m: Types.Match, r: () -> number, who: { Who }, why: { Reason }, n: number, clash: number, kind: string, t: number,
 	tell: { Order }, ask: { Types.Tell }, draws: { { key: string, who: number } }, glitchDone: boolean, twistDone: boolean, call: Order?, blind: boolean,
 	win: number?, save: any, mind: any, -- mind: что сильный бот запомнил о привычках врага; на бой не влияет
@@ -101,6 +105,18 @@ end
 
 function State.status(F: F, me: Who, key: string, on: boolean, t: number)
 	State.push(F, t, "status", me.i, { key = key, on = on })
+end
+
+-- приказ по шансам в порядке State.ORDERS; r — от 0 до 1
+function State.pick(r: number, w: { number }): Order
+	local x = r * (w[1] + w[2] + w[3])
+	for k, o in State.ORDERS do
+		x -= w[k]
+		if x < 0 then
+			return o
+		end
+	end
+	return "dodge"
 end
 
 -- своя цепочка случайностей для решения, которое не должно сдвинуть бой (бот)

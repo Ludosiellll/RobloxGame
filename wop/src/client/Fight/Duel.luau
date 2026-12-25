@@ -20,6 +20,7 @@ export type Duel = {
 }
 
 local Duel = {}
+local STAY = { 0, 0 }
 Duel.on = function(_d: Duel, _k: string, _who: number, _v: any) end -- слушатель: кнопки, толпа
 
 -- Оси боя у этого игрока. У базы в 13 стадах за кольцом стоит контейнер, поэтому снимаем с открытой стороны, от середины крыши:
@@ -140,14 +141,16 @@ function Duel.step(d: Duel, dt: number): number
 		end
 	end
 	-- между стычками кружат: медленно и вокруг общей середины
-	d.theta = math.sin(State.now() * 0.55 + d.id) * 0.42
+	local walk = d.fx.walk -- окно выбора: кружат шире, наскакивают и отходят (Dance)
+	d.theta = math.sin(State.now() * 0.55 + d.id) * 0.42 + (if walk then walk.turn else 0)
+	local w1, w2 = if walk then walk[1] else STAY, if walk then walk[2] else STAY
 	local cx, sx = math.cos(d.theta) * d.home, math.sin(d.theta) * d.home * 0.62
 	local far = not d.near
 	d.skip = (d.skip + 1) % 3
 	if not far or d.skip == 0 then
 		local k = if far then s * 3 else s
-		Actor.step(d.A[1], d.A[2], { -cx - d.A[1].r * 0.4, -sx }, d.cam, d, k)
-		Actor.step(d.A[2], d.A[1], { cx + d.A[2].r * 0.4, sx }, d.cam, d, k)
+		Actor.step(d.A[1], d.A[2], { -cx - d.A[1].r * 0.4 + w1[1], -sx + w1[2] }, d.cam, d, k)
+		Actor.step(d.A[2], d.A[1], { cx + d.A[2].r * 0.4 - w2[1], sx + w2[2] }, d.cam, d, k)
 	end
 	if d.shot then
 		d.shot.left -= dt

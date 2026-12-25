@@ -219,17 +219,20 @@ return function(t: any)
 			F.who[1].hp -= 30
 			return F, Fight.go(F, { { patch = text }, {} })
 		end
+		local function k(ev: any): number -- насколько слово к месту, правила — Patch.spec
+			return N.patch.grade[find(ev, "patch", 1).v.grade]
+		end
 		local F, ev = try("shield")
-		t.eq(F.who[1].shield, N.patch.shield)
+		t.near(F.who[1].shield, N.patch.shield * k(ev), 0.06)
 		t.eq(find(ev, "patch", 1).v.kind, "shield")
 		local G = try("cat")
 		t.truthy(G.who[1].help > 0)
 		G, ev = try("heal")
-		t.eq(find(ev, "heal", 1).v.d, N.patch.heal)
+		t.near(find(ev, "heal", 1).v.d, N.patch.heal * k(ev), 0.06)
 		G, ev = try("heal", { force = {}, used = { { heal = true }, {} } })
-		t.near(find(ev, "heal", 1).v.d, N.patch.heal * N.patch.again, 0.06)
+		t.near(find(ev, "heal", 1).v.d, N.patch.heal * N.patch.again * k(ev), 0.06)
 		G, ev = try("rocket")
-		t.eq(find(ev, "hurt", 2).v.d, N.patch.strike)
+		t.near(find(ev, "hurt", 2).v.d, N.patch.strike * k(ev), 0.06)
 		G = try("water")
 		t.eq(G.who[1].el, "water")
 		G, ev = try("блямбр")

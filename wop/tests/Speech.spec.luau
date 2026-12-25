@@ -78,4 +78,50 @@ return function(t: any)
 			end
 		end
 	end)
+
+	t.test("короткое слово внутри длинного не считается, страх не превращает в того, кого боятся", function()
+		for _, x in {
+			{ "кола с ментосом", "кол", "полиц" }, { "t rex with tiny arms that cant reach stuff", "динозавр", "жук" }, { "дракон но он розовый и боится мышей", "дракон", "мыш" }, { "лев который боится кошек", "лев", "кот" },
+			{ "a dragon that is afraid of mice", "дракон", "мыш" }, { "giant scared of spiders", nil, "паук" }, { "кот который ненавидит собак", "кот", "собак" },
+		} do
+			local p = Lexicon.parse(x[1] :: string)
+			t.truthy(p.main and (x[2] == nil or p.main.id == x[2]), `{x[1]}: {p.main and p.main.id}`)
+			t.truthy(not p.second or p.second.id ~= x[3], `{x[1]}: лишнее {x[3]}`)
+			t.truthy(body(x[1] :: string).tags.cat == nil or x[2] == "лев" or x[2] == "кот", x[1] :: string)
+		end
+		t.eq(body("дракон но он розовый и боится мышей").char, "coward")
+		t.eq(body("скелет который ничего не боится").char, "brave")
+		t.eq(body("медведь которого все боятся").char, "scary")
+	end)
+
+	t.test("гелик, рука и дорожная техника", function()
+		for _, x in { { "гелик", "машин" }, { "гелендваген", "машин" }, { "рука", "длиннорук" }, { "a giant hand that slaps people", "длиннорук" }, { "огромная ладонь", "длиннорук" }, { "асфальтоукладчик", "экскаватор" }, { "дорожный каток", "экскаватор" }, { "бетономешалка", "экскаватор" }, { "road roller", "экскаватор" }, { "грейдер", "экскаватор" }, { "blox fruits luffy", "резинов-пират" } } do
+			t.eq(body(x[1]).id, x[2], x[1])
+		end
+		local f = body("я на гелике")
+		t.truthy(f.me and f.mount == "машин" and not f.guess)
+	end)
+
+	t.test("«кидается какашками»: у налёта есть вещь", function()
+		for _, x in { { "злой хомяк который кидается какашками", "какаш" }, { "monkey that throws poop", "какаш" } } do
+			local got
+			for _, m in body(x[1]).moves do
+				got = got or m.thing
+			end
+			t.eq(got, x[2], x[1])
+			t.truthy(Shot.look(got), got)
+		end
+	end)
+
+	t.test("шестьдесят детских фраз: главный — тот, о ком речь", function()
+		local n = 0
+		for text, id in ("мой брат на самокате=человек;капибара в ванне с уточкой=капибар;трёхглазый кот с крыльями=кот;учитель физры со свистком=учител;ледяной тираннозавр=динозавр;бутерброд с колбасой убийца=хлеб;кот космонавт на ракете=кот;пылесос который сосёт души=пылесос;дед мороз с автоматом=санта;золотая рыбка миллионер=рыб;дождевой червяк в короне=черв;чайник плюётся кипятком=чайник;осьминог играет на барабанах=кракен;маленькая но злая белка=белк;скелет на велосипеде=скелет;директор школы дракон=дракон;двухголовая овца=овц;шаурма ниндзя=шаурм;тётя из столовой с половником=девушк;бешеный огурец=огур;черепаха с пушкой на спине=черепах;дерево которое бегает=дерев;паук из шоколада=паук;телефон с разбитым экраном=телефон;принцесса с топором=королев;хомяк на танке=хомяк;привидение боится света=призрак;робот повар кидает блины=робот;лягушка в скафандре=лягуш;снеговик с огнемётом=снеговик;my little sister on a unicorn=девушк;a cat with laser eyes and a jetpack=кот;evil broccoli=морков;pizza delivery guy on a motorcycle=курьер;shark in a business suit=акул;chicken nugget knight=наггетс;zombie teacher with a giant pencil=учител;a snail that is super fast=улитк;robot dog made of gold=собак;wizard frog casting lightning=лягуш;two headed snake=змея;angry toaster shooting bread=тостер;baby dinosaur with a pacifier=динозавр;ninja turtle eating pizza=черепах;banana pirate ship=корабл;a cloud that rains tacos=облак;invisible elephant=слон;vampire bunny=кролик;fire truck with arms=грузовик;dad with a grill=пап;penguin riding a polar bear=пингвин;a broken vending machine=холодильник;cactus who wants a hug=кактус;alien cow from mars=коров;sleepy sloth with a pillow=зверь;monster made of trash bags=монстр;skibidi hamster=хомяк;ghost afraid of the dark=призрак;a sword that is alive=меч;blue slime king=король-слиз"):gmatch("([^=;]+)=([^;]+)") do
+			n += 1
+			local f = body(text)
+			t.eq(f.id, id, text)
+			t.truthy(f.count == 1 or f.count == nil, text)
+		end
+		t.eq(n, 60)
+		t.eq(body("трёхглазый кот с крыльями").eyes, 3)
+	end)
 end

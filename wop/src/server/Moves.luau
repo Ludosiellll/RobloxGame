@@ -23,6 +23,7 @@ type Live = Bout.Live
 type Side = Bout.Side
 local Moves = {}
 Moves.words = {} :: { (c: Actions.Ctx, text: any) -> boolean } -- кому отдать word и leave, если игрок не в бою
+Moves.orders = {} :: { (player: Player, order: Types.Order) -> () } -- приказ не в своём бою: Свалка
 Moves.leaves = {} :: { (c: Actions.Ctx) -> () }
 Moves.busy = function(_: Player): boolean -- ждут ли его в общем раунде: тогда «Ещё» значит «Дальше»
 	return false
@@ -128,7 +129,7 @@ local function choose(player: Player, kind: string, input: Types.Input)
 			Net.get("Match"):FireClient(player, "no", d.id, b.n, input.order, must)
 			return
 		end
-		s.input = input
+		s.input, s.pressed = input, Bout.now()
 	end
 end
 
@@ -219,7 +220,13 @@ function Moves.start()
 	end)
 	Actions.on("order", function(c, order)
 		if order == "hit" or order == "guard" or order == "dodge" then
-			choose(c.player, "clash", { order = order :: Types.Order })
+			if Bout.inside[c.player] then
+				choose(c.player, "clash", { order = order :: Types.Order })
+			else
+				for _, fn in Moves.orders do
+					fn(c.player, order :: Types.Order)
+				end
+			end
 		end
 	end)
 	Actions.on("patch", function(c, text)

@@ -1,12 +1,16 @@
 --!strict
 -- Одна строка внизу кадра: причина удара, что против чего. Строки ждут очереди, поэтому никогда не ложатся на бойцов и друг на друга.
+-- Пока на экране имя приёма или слово дописки, строка ждёт; если те появились при ней — уступает и потом возвращается (Loud).
+local Loud = require("./Loud")
 local Ui = require("../Ui")
 
 local Caption = {}
 type Line = { text: string, color: Color3, age: number, must: boolean }
+local READ = 0.7 -- за столько строку прочли: вытесненную второй раз не показываем
 local LONG, SHORT, STALE = 1.7, 1.1, 2.6 -- сколько строка стоит, сколько — если ждёт следующая, и когда ждать уже поздно
 local queue: { Line } = {}
 local now: Line? = nil
+local slot: Loud.Slot? = nil
 local label: TextLabel? = nil
 local at = 0 -- при какой плашке строку поставили
 Caption.low = 0 -- сколько единиц снизу занято плашкой
@@ -21,17 +25,41 @@ function Caption.push(text: string, color: Color3?, must: boolean?)
 			return
 		end
 	end
-	table.insert(queue, { text = text, color = color or Ui.C.text, age = 0, must = must == true })
+	local line: Line = { text = text, color = color or Ui.C.text, age = 0, must = must == true }
+	local at = #queue + 1
+	if line.must then -- важная встаёт перед мелкими
+		for i, l in queue do
+			if not l.must then
+				at = i
+				break
+			end
+		end
+	end
+	table.insert(queue, at, line)
 	if #queue > 3 then
-		table.remove(queue, 1)
+		table.remove(queue)
+	end
+end
+local function hide()
+	now = nil
+	local was = slot
+	slot = nil
+	Loud.free(was)
+	if label then
+		label.Visible = false
+	end
+end
+local function yield() -- вытеснили: недочитанное вернётся первым
+	local l = now
+	hide()
+	if l and l.age < READ then
+		l.age = 0
+		table.insert(queue, 1, l)
 	end
 end
 function Caption.clear()
 	table.clear(queue)
-	now = nil
-	if label then
-		label.Visible = false
-	end
+	hide()
 end
 function Caption.text(): string?
 	return if now then now.text else nil
@@ -65,11 +93,8 @@ function Caption.step(dt: number, busy: boolean)
 			label.Position += UDim2.fromOffset(0, at - Caption.low)
 			at = Caption.low
 		end
-		if l.age > (if #queue > 0 then SHORT else LONG) or busy and not l.must then
-			now = nil
-			if label then
-				label.Visible = false
-			end
+		if l.age > (if queue[1] and queue[1].must and not l.must then READ elseif #queue > 0 then SHORT else LONG) or busy and not l.must then
+			hide()
 		end
 	end
 	for i = #queue, 1, -1 do
@@ -79,10 +104,11 @@ function Caption.step(dt: number, busy: boolean)
 		end
 	end
 	local first = queue[1]
-	if not now and first and (not busy or first.must) then
+	if not now and first and (not busy or first.must) and not Loud.busy() then
 		table.remove(queue, 1)
 		first.age = 0
 		now = first
+		slot = Loud.take(if first.must then Loud.RANK.must else Loud.RANK.line, LONG + 1, yield)
 		show(first)
 	end
 end

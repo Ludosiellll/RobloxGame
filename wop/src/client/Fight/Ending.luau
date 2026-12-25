@@ -72,6 +72,40 @@ Play.ko = function(d: D, who: number, dir: Vector3)
 	end)
 end
 
+-- Концовка унесла проигравшего целиком: на итог он падает обратно рядом с победителем и переживает. Где от него что-то осталось (статуя, наклейка), там оно и стоит.
+local DROP = 0.42
+local function comeback(d: D, who: number)
+	local a, foe = d.A[who], d.A[3 - who]
+	if not d.near or not foe.gone or a.gone then
+		return
+	end
+	local gap = a.r + foe.r + 1.1
+	local rest = d.fx.focus and d.fx.focus[1]
+	if d.fx.left then -- остаток далеко: победитель подходит к нему, чтобы оба были крупно
+		local far = if rest then d.cf:PointToObjectSpace(rest).X / d.u - a.x else 0
+		if math.abs(far) > gap + 1.2 then
+			Actor.go(a, a.x + far - math.sign(far) * (gap + 0.9), 0, 0.45)
+		end
+		return
+	end
+	local x = math.clamp(a.x + foe.side * gap, -5.4, 5.4)
+	if math.abs(x - a.x) < gap - 0.05 then -- у каната тесно: победитель отходит
+		Actor.go(a, x - foe.side * gap, 0, 0.4)
+	end
+	Actor.back(foe, d, x, 9, DROP)
+	Puppet.mood(foe.P, "dizzy")
+	Duel.cue(d, DROP, function()
+		if foe.gone then
+			return
+		end
+		Puppet.squash(foe.P, 1.3)
+		Fx.puff(Duel.point(d, foe.x, 0.1, foe.z), 6, Color3.fromHex("#efe6d6"), d.u)
+		Duel.sound(d, "heavy", 0.8, 0.5)
+		Puppet.mood(foe.P, "hurt")
+		Actor.play(foe, "lose", { fade = 0.15, hold = true })
+	end)
+end
+
 function Ending.win(d: D, who: number, v: any)
 	local till = d.fx.finale
 	if till and d.t < till then -- сначала досмотрим конец
@@ -94,7 +128,11 @@ function Ending.win(d: D, who: number, v: any)
 		-- щит в позах 2 и 3 закрывает лицо
 		Actor.play(a, "win" .. (if table.find(a.f.kit or {}, "shield") then 1 else d.m.seed % 3 + 1), { fade = 0.12 })
 	end
-	if not foe.gone then -- по здоровью: проигравший стоит и переживает
+	if foe.gone then
+		Duel.cue(d, 0.1, function() -- сценка успела убрать за собой
+			comeback(d, who)
+		end)
+	else -- по здоровью: проигравший стоит и переживает
 		foe.still = true
 		Puppet.mood(foe.P, "hurt")
 		Actor.play(foe, "lose", { fade = 0.15, hold = true })

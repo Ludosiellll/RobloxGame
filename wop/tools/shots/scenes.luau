@@ -200,6 +200,22 @@ return function(scene: string, x: any)
 		x.shoot(c, "new3")
 		e:run(2.2)
 		x.shoot(c, "new4")
+		press(c, "goal")
+		e:run(1)
+		x.shoot(c, "new5")
+		press(c, "start-train")
+		e:run(1.5)
+		x.shoot(c, "new6")
+		page(c, "train", nil, nil, "new7")
+		client(c, function(need)
+			local S = need("State")
+			S.me.train, S.me.lessons = nil, S.me.next
+			need("Hud").open("train")
+		end)
+		e:run(0.75)
+		x.shoot(c, "lesson1")
+		e:run(1.4)
+		x.shoot(c, "lesson2")
 	elseif scene == "pages" then
 		save(1, { train = { from = ago(-2000), till = ago(3400) } })
 		local c = join("Den", 1)
@@ -276,7 +292,7 @@ return function(scene: string, x: any)
 		page(c, "shop", "gold", nil, "shop2")
 		client(c, function(need)
 			need("Hud").back()
-			need("State").told("offer", { kind = "starter", price = 59 })
+			need("State").told("offer", { kind = "starter", key = "starter", price = 59 })
 		end)
 		e:run(1.6)
 		x.shoot(c, "offer")
@@ -466,7 +482,7 @@ return function(scene: string, x: any)
 			toast(if name == "buy" then "Не хватает токенов: {n}" else "Новые слова недели: {name}", if name == "buy" then nil else "star", "toast_" .. name)
 		end
 	elseif scene == "strip" or scene == "teach" then -- бой новичка: ничего лишнего до своих рубежей; полоса общего раунда во время боя
-		for i, n in if scene == "strip" then { 2 } else { 0, 8, 9, 11, 13 } do
+		for i, n in if scene == "strip" then { 6 } else { 0, 8, 9, 11, 13 } do
 			save(i, { fights = math.max(n, 1), wins = 1, gen = 2, rung = 0 })
 			local c = join(`P{i}`, i)
 			home(c)
@@ -616,6 +632,114 @@ return function(scene: string, x: any)
 		end)
 		e:run(2)
 		x.shoot(c, "room")
+	elseif scene == "melee" then -- Свалка: созыв, две команды, ожидание, итог
+		save(1)
+		local c = join("Den", 1)
+		home(c)
+		local names = { "Den", "Kira_plays", "SleepyFox", "maxxx2014", "bober" }
+		local base = { kind = "brawl", n = 3, key = Themes.list[3].key, text = Themes.list[3].text, state = "sign", names = names, users = { 1, 2, 3, 4, 5 }, ready = {}, later = {}, pairs = {}, fighters = {}, top = {}, voted = 0, max = 8 } :: any
+		local function tell(name: string, more: any?, at: number?)
+			client(c, function(need)
+				local S = need("State")
+				local v: any = nil
+				if more then
+					v = table.clone(base)
+					v.till = S.now() + 12
+					for key, y in more do
+						v[key] = y
+					end
+				end
+				S.yard = { phase = "calm", till = S.now() + 180, party = v, call = { at = S.now() + (at or 0), till = S.now() + 170, n = 4 } }
+				need("Round").see(v)
+				need("Round").check()
+				need("Hud").open("round")
+			end)
+			e:run(1)
+			x.shoot(c, name)
+		end
+		client(c, function(need)
+			need("Round").mode = "brawl"
+		end)
+		tell("melee_call")
+		tell("melee_sign", {})
+		tell("melee_teams", { state = "write", ready = { 1, 3 }, side = { 1, 2, 1, 2, 1 } })
+		local fighters = {}
+		for i, p in if en then { "fire cat", "ice dragon", "space cat", "sleepy lion", "ninja cheese", "robot chef", "shark with a fork", "angry soup" } else { "огненный кот", "ледяной дракон", "кот космонавт", "сонный лев", "сыр ниндзя", "робот повар", "акула с вилкой", "злой борщ" } do
+			fighters[i] = { nick = names[i] or `{if en then "Bot" else "Бот"} {i - 5}`, user = i, kind = if i > 5 then "bot" else nil, ai = ({ "claw", "gem", "deep", "grok", "gpd" })[i % 5 + 1], p = p, team = (i - 1) % 2 + 1, win = i % 2 == 1, dealt = i, down = i % 3 == 0 }
+		end
+		local done = { state = "done", win = 1, fighters = fighters, moment = { i = 3, n = 6, t = 1, ru = "Кот космонавт остался один против троих и устоял", en = "Space cat stood alone against three and held on" } }
+		tell("melee_done", done)
+		tell("melee_wait", done, 95)
+	elseif scene == "extra" then -- карточка предложения, плакат, «Ещё попытка» на итоге
+		save(1, { owns = {} })
+		local c = join("Den", 1)
+		home(c)
+		e:run(8)
+		local function offer(key: string, why: string, price: number, sec: number)
+			client(c, function(need)
+				need("State").me.owns[key] = nil
+				need("State").told("offer", { kind = "good", key = key, why = why, price = price })
+			end)
+			e:run(sec)
+		end
+		offer("nightshift", "idle", 199, 3)
+		x.shoot(c, "offer_night")
+		press(c, "offer-no")
+		client(c, function(need)
+			need("State").me.goods.poster = { price = 49 }
+		end)
+		page(c, "shop", "poster", nil, "poster_buy")
+		client(c, function(need)
+			local S = need("State")
+			S.me.credits.poster = 1
+			need("Hud").open("poster")
+			need("Hud").draw(true)
+		end)
+		e:run(0.6)
+		c:type(has(c, "prompt"), if en then "ice dragon" else "ледяной дракон")
+		e:run(0.4)
+		x.shoot(c, "poster_write")
+		client(c, function(need)
+			need("Hud").back()
+		end)
+		e:run(0.5)
+		press(c, "story")
+		wait(c, "prompt", 14)
+		e:run(1)
+		c:type(has(c, "prompt"), if en then "angry soup" else "злой борщ")
+		e:run(0.2)
+		press(c, "send")
+		-- настоящее поражение 1:2: дерёмся, пока не выйдет
+		for try = 1, 12 do
+			local lost, over = false, false
+			e:run(260, function(): boolean
+				client(c, function(need)
+					local s, i = need("State").own()
+					over = s ~= nil and s.state == "done" and need("Fight/Panels").kind == "done"
+					lost = over and s.score[i] == 1 and s.score[3 - i] == 2
+				end)
+				local send = has(c, "send")
+				if not over and send and send.proxy.AbsolutePosition.Y + send.proxy.AbsoluteSize.Y <= x.view.Y and e.t % 2 < 0.05 then
+					local list = if en then { "angry soup", "sleepy frog", "paper cat" } else { "злой борщ", "сонная жаба", "бумажный кот" }
+					c:type(has(c, "prompt"), list[math.random(#list)])
+					press(c, "send")
+				end
+				return over
+			end)
+			if lost or try == 12 then
+				print(`поражение 1:2: {lost}, боёв {try}`)
+				break
+			end
+			e:run(0.8) -- плашка доезжает
+			press(c, if has(c, "again") then "again" else "story")
+			e:run(3)
+		end
+		client(c, function(need)
+			need("State").me.retry = { left = 2 }
+		end)
+		offer("birthglitch", "glitch", 49, 0.1)
+		offer("retry", "lose", 29, 0.7)
+		x.shoot(c, "retry")
 	elseif scene == "keys" then -- экранная клавиатура открыта
 		save(1)
 		local c = join("Den", 1)

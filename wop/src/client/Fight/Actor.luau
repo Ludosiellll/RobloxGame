@@ -15,12 +15,17 @@ export type Actor = {
 	twin: { { b: Pool.Bit, at: CFrame } }, -- вещь во второй руке («с двумя пистолетами»)
 	frozen: { act: any, left: number, speed: number }?, -- замер в позе удара
 	vanish: number, -- столько секунд его не видно: телепорт
+	sink: number, -- провалился (минус) или всплыл из-за условия арены
+	wind: { t: number, lead: number, k: number }?, -- замах корпусом: отвёлся, вложился, вернулся
+	kick: { t: number, k: number }?, -- отдача от чужого удара
+	bend: number, roll: number, hop: number, -- наклон вперёд, вбок и подскок, пока выбирают приказ (Dance)
 	stance: string, ease: number, tilt: number, -- hot пританцовывает и наступает, calm стоит ровно
 }
 type Ring = { cf: CFrame, u: number, folder: Folder }
 
 local Actor = {}
 local atan2 = math.atan2
+local NONE = {}
 
 -- лицо покоя бойца решает и стойку
 local HOT: { [string]: boolean } = { angry = true, brave = true, sly = true, joy = true, goofy = true, happy = true, shout = true }
@@ -101,7 +106,7 @@ function Actor.new(i: number, f: any, ring: Ring): Actor
 		i = i, f = f, own = f, P = nil, family = "biped", x = s * 4.6, y = 0, z = 0, yaw = -s * math.pi / 2, speed = 0, r = 0.8, h = 3, front = 1,
 		path = nil, busy = 0, down = false, still = false, hidden = true, gone = false, twist = 0, spin = nil, turned = nil, side = s, sway = i * 2.1, skin = {}, held = false,
 		trail = nil, tip = nil, cut = 0, lift = 0, float = 0, over = 0,
-		twin = {}, frozen = nil, vanish = 0, stance = "calm", ease = 0, tilt = 0,
+		twin = {}, frozen = nil, vanish = 0, sink = 0, wind = nil, kick = nil, bend = 0, roll = 0, hop = 0, stance = "calm", ease = 0, tilt = 0,
 	}
 	measure(a)
 	a.P = Puppet.new(f, ring.u, ring.folder)
@@ -140,6 +145,20 @@ function Actor.dress(a: Actor, ring: Ring, key: string, changes: any?)
 	twin(a)
 	measure(a)
 	front(a)
+end
+
+-- Кукла пропала в концовке, а на итоге проигравший нужен: новая падает сверху в x
+function Actor.back(a: Actor, ring: Ring, x: number, high: number, dur: number)
+	if not a.gone then
+		return
+	end
+	untwin(a)
+	a.P = Puppet.new(a.f, ring.u, ring.folder)
+	a.gone, a.hidden, a.down, a.still, a.vanish, a.busy = false, false, false, true, 0, 0
+	a.x, a.y, a.z, a.lift, a.float, a.sink, a.tilt, a.over, a.bend, a.roll, a.hop = x, high, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	a.spin, a.frozen, a.wind, a.kick, a.turned = nil, nil, nil, nil, nil
+	twin(a)
+	Actor.go(a, x, 0, dur, 0, 0, true)
 end
 
 function Actor.destroy(a: Actor)
@@ -198,6 +217,50 @@ function Actor.go(a: Actor, x: number, z: number, dur: number, up: number?, turn
 	a.path = { t = 0, dur = math.max(0.02, dur), x0 = a.x, z0 = a.z, y0 = a.y, x = x, z = z, y = y or 0, up = up or 0, turns = turns or 0, line = line == true }
 end
 
+-- Замах корпусом: до удара lead секунд, k — сколько вложил. Наклон и разворот идут поверх клипа, поэтому и короткий тычок читается издали.
+function Actor.wind(a: Actor, lead: number, k: number)
+	a.wind = { t = 0, lead = math.max(0.05, lead), k = k }
+end
+-- Отдача: корпус отбрасывает назад, пружина возвращает
+function Actor.recoil(a: Actor, k: number)
+	a.kick = { t = 0, k = k }
+end
+-- сейчас: наклон вперёд и разворот плеч
+function Actor.lean(a: Actor): (number, number)
+	local bend, twist = 0, 0
+	local w, x = a.wind, a.kick
+	if w then
+		local q = w.t / w.lead
+		if q < 1 then
+			local back = math.sin(math.min(1, q / 0.7) * math.pi / 2)
+			local go = math.clamp((q - 0.72) / 0.28, 0, 1) ^ 2
+			bend, twist = (-0.34 * back * (1 - go) + 0.36 * go) * w.k, (-0.6 * back * (1 - go) + 0.5 * go) * w.k
+		else
+			local k = math.exp(-(w.t - w.lead) * 6) * w.k
+			bend, twist = 0.36 * k, 0.5 * k
+		end
+	end
+	if x then
+		bend -= 0.62 * x.k * math.exp(-x.t * 6) * math.cos(x.t * 9)
+	end
+	return bend, twist
+end
+local function pull(a: Actor, dt: number)
+	local w, x = a.wind, a.kick
+	if w then
+		w.t = if a.frozen and w.t >= w.lead then w.t else w.t + dt -- замер в позе удара: корпус тоже вложен
+		if w.t > w.lead + 0.7 then
+			a.wind = nil
+		end
+	end
+	if x then
+		x.t += dt
+		if x.t > 0.8 then
+			a.kick = nil
+		end
+	end
+end
+
 local function yaw(from: number, to: number, k: number): number
 	local d = (to - from + math.pi) % (2 * math.pi) - math.pi
 	return from + d * k
@@ -213,6 +276,10 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 	end
 	a.vanish = math.max(0, a.vanish - dt)
 	thaw(a, dt)
+	pull(a, dt)
+	local lean, twist = Actor.lean(a)
+	local fx: any = (ring :: any).fx or NONE -- условие арены: вязнет, всплывает, ходит медленнее
+	a.sink += ((if fx.rise then fx.rise[a.i] or 0 else 0) - a.sink) * math.min(1, dt * 2.5)
 	local flip = 0
 	local p = a.path
 	if p then
@@ -234,8 +301,8 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 		-- кружит: идёт к своему месту, чем дальше, тем быстрее
 		local dx, dz = home[1] - a.x, home[2] - a.z
 		local far = math.sqrt(dx * dx + dz * dz)
-		local want = math.min(6.5, far * 3.4)
-		a.speed += (want - a.speed) * math.min(1, dt * 9)
+		local want = (if fx.walk then math.min(11, far * 9) else math.min(6.5, far * 3.4)) * (if fx.drag then fx.drag[a.i] or 1 else 1)
+		a.speed += (want - a.speed) * math.min(1, dt * (if fx.walk then 20 else 9))
 		if far > 0.02 then
 			local s = math.min(far, a.speed * dt)
 			a.x += dx / far * s
@@ -275,11 +342,11 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 	a.ease += ((if free then 1 else 0) - a.ease) * math.min(1, dt * 8)
 	a.lift += (a.float - a.lift) * math.min(1, dt * 3)
 	local hot = a.stance == "hot"
-	local up = a.y + a.lift * (1 + math.sin(a.sway * 1.7) * 0.18) + (if hot then math.abs(math.sin(a.sway * 5.6)) * 0.17 * a.ease else 0)
+	local up = a.y + a.hop + a.sink * (if a.sink > 0 then 1 + math.sin(a.sway * 1.3) * 0.5 elseif a.y > 0.3 then 0 else 1) + a.lift * (1 + math.sin(a.sway * 1.7) * 0.18) + (if hot then math.abs(math.sin(a.sway * 5.6)) * 0.17 * a.ease else 0)
 	local u = ring.u
-	local at = CFrame.new(a.x * u, up * u, a.z * u) * CFrame.Angles(0, a.yaw + spun, 0)
-		* CFrame.Angles((if hot then 0.11 else -0.05) * a.ease + a.tilt, 0, math.sin(a.sway * (if hot then 2.8 else 1.1)) * 0.045 * a.ease)
-	local roll = a.over + (if a.lift > 0.05 then math.sin(a.sway * 1.1) * a.lift * 0.3 else 0)
+	local at = CFrame.new(a.x * u, up * u, a.z * u) * CFrame.Angles(0, a.yaw + spun + twist, 0)
+		* CFrame.Angles((if hot then 0.11 else -0.05) * a.ease + a.tilt + a.bend + lean, 0, math.sin(a.sway * (if hot then 2.8 else 1.1)) * 0.045 * a.ease)
+	local roll = a.over + a.roll + (if a.lift > 0.05 then math.sin(a.sway * 1.1) * a.lift * 0.3 else 0)
 	if flip ~= 0 or roll ~= 0 then
 		local mid = a.h * 0.5 * u
 		at *= CFrame.new(0, mid, 0) * CFrame.Angles(flip, 0, roll) * CFrame.new(0, -mid, 0)

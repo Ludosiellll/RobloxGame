@@ -48,7 +48,7 @@ return function(t: any)
 		local e = L.game()
 		local c = L.join(e, 1, more, lang)
 		e:run(9) -- приветственные тосты ушли
-		if Stage.button(c, "offer-no") then -- при открытом окне тосты ждут (Look.spec)
+		if Stage.button(c, "offer-no") then -- карточка набора проверяется отдельно (Extra.spec)
 			L.press(e, c, "offer-no")
 		end
 		return e, c, L.need(c, "State"), L.need(c, "Hud")

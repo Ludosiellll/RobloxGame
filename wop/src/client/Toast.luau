@@ -1,6 +1,7 @@
 --!strict
 -- Тосты: один за раз и только на свободном месте. Со значком — новость, она ждёт места и конца реплики ИИ. Без значка — ответ на нажатие, он виден сразу.
 local Call = require("./Call")
+local Panels = require("./Fight/Panels")
 local State = require("./State")
 local Ui = require("./Ui")
 local Words = require("./Fight/Words")
@@ -15,7 +16,7 @@ type Place = { l: number, r: number, y: number, h: number, page: boolean, cover:
 local queue: { Item } = {}
 local now: { item: Item, frame: Frame, t: number, key: string, cover: boolean, out: number? }? = nil
 
-Toast.shut = false -- посреди базы открыто окно (Offer): тосты подождут
+Toast.card = false -- слева сверху карточка предложения (Offer): тост встаёт ниже
 Toast.held = false -- говорит напарник: новость подождёт, ставит Talk
 -- Страница говорит, где на её верхней строке свободно: от названия до кошелька или крестика. Ставит Hud.
 Toast.room = nil :: (() -> (number, number, number, TextLabel))?
@@ -40,12 +41,16 @@ local function place(item: Item): Place?
 		return if s and i and not item.icon then { l = 12, r = W - 12, y = Toast.line(s, i), h = 90, page = false } else nil
 	elseif on == "fight" then
 		local s = State.own()
+		if Panels.kind == "done" then -- на итоге полос жизни нет: встаём у верхнего края, под карточкой предложения, и не касаемся плашки
+			if item.icon then
+				return nil
+			end
+			local y = if Toast.card then 88 else 12
+			return { l = 110, r = W - 110, y = y, h = select(2, Ui.size()) - Panels.high - 8 - y, page = false }
+		end
 		return if not item.icon and (not s or s.state == "done" or s.state == "after") then { l = 110, r = W - 110, y = Words.top + 3, h = 90, page = false } else nil
 	elseif on ~= "base" or not me then
 		return { l = 12, r = W - 12, y = 62, h = 90, page = false }
-	end
-	if Toast.shut then
-		return nil
 	end
 	local boss = State.yard and (State.yard :: any).boss
 	if me.busy == "boss" and boss and boss.state ~= "gather" then
@@ -54,7 +59,7 @@ local function place(item: Item): Place?
 		return if item.icon then nil else { l = 12, r = W - 284, y = 150, h = 90, page = false }
 	end
 	-- справа записка, слева бывает обида
-	local left = if me.grudge and me.grudge.till > State.now() then 266 else 12
+	local left = if me.grudge and me.grudge.till > State.now() then 266 elseif Toast.card then 390 else 12
 	if W - 284 - left < 250 then
 		return { l = 12, r = W - 284, y = if left > 12 then 212 else 62, h = 120, page = false }
 	end
@@ -119,7 +124,7 @@ local function where(): string
 	if State.screen == "page" and Toast.room then
 		l, r = Toast.room()
 	end
-	return `{State.screen}{W}{H}{l // 8}{r // 24}{Call.on()}{Toast.shut}`
+	return `{State.screen}{W}{H}{l // 8}{r // 24}{Call.on()}{Toast.card}{if Panels.kind == "done" then Panels.high else 0}`
 end
 local function show(item: Item, t: number): boolean
 	local p, w, h = fit(item)

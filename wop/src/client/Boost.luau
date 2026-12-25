@@ -152,6 +152,9 @@ function Boost.start()
 end
 function Boost.step(dt: number)
 	clock += dt
+	if Prompt.is("poster") and State.screen ~= "page" then
+		Prompt.close() -- страницу плаката закрыли
+	end
 	buttons()
 	rain(dt)
 	wear()

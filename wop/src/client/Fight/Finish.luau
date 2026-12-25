@@ -60,7 +60,9 @@ end
 -- Начать сценку; возвращает её длину в секундах показа.
 function Finish.play(d: D, who: number, name: string, last: Last, dir: Vector3): number
 	local a, s = d.A[who], SCENES[name]
+	local P = a.P -- на итог проигравший может вернуться с новой куклой (Ending)
 	a.gone = true
+	d.fx.left = s.stay == true
 	Puppet.mood(a.P, "dizzy")
 	Duel.look(d, "finish", 3 - who, s.dur + 0.4)
 	local act: Acts.Act
@@ -76,7 +78,7 @@ function Finish.play(d: D, who: number, name: string, last: Last, dir: Vector3):
 		if own then
 			own()
 		end
-		Puppet.destroy(a.P)
+		Puppet.destroy(P)
 		d.fx.focus = nil
 	end
 	if s.text then

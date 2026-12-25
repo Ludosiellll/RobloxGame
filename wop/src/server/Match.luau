@@ -206,6 +206,14 @@ function Match.begin(o: Options): Live?
 		id = nextId, place = Match.ring(o.place, o.sides), kind = o.kind, cond = o.cond or o.conds and o.conds[1], state = "cond", till = 0, round = 0, best = o.best or 2, score = { 0, 0 }, sides = sides,
 		began = Bout.now(), o = o, jail = o.jail or {}, guesses = {}, F = nil, beat = nil, at = 0, log = {}, keep = nil, human = humans == 2 or o.kind == "daily" or o.kind == "duel" or o.kind == "tour" or o.kind == "party" or o.kind == "friend" or o.kind == "revenge", win = nil,
 	}
+	local back = o.back
+	if back then
+		d.score, d.round, d.keep = table.clone(back.score), back.score[1] + back.score[2], back.keep
+		d.cond = back.cond
+		for i, s in sides do
+			s.last, s.lost, s.wins = back.last[i], i ~= back.keep, back.score[i]
+		end
+	end
 	if not d.cond and not o.plain then
 		d.cond = Conds.list[math.random(#Conds.list)].key
 	end

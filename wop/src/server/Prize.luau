@@ -6,6 +6,7 @@ local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Capture = require("./Capture")
 local Ghosts = require("./Ghosts")
 local Goals = require("./Goals")
+local Offers = require("./Offers")
 local Seat = require("./Seat")
 local Store = require("./Store")
 
@@ -73,6 +74,7 @@ function Prize.give(d: any, i: number, won: boolean, left: boolean)
 	end
 	Seat.me(player)
 	Seat.tell(player, "reward", out)
+	Offers.fought(player, d, i, won)
 end
 
 -- Сбежал: поражение в счёт, награды нет.

@@ -214,6 +214,13 @@ function Fx.studio(cf: CFrame?, u: number, side: number)
 	end
 end
 
+-- цвет света ринга под условие арены
+function Fx.mood(key: Color3, rim: Color3)
+	if studio[2] then
+		studio[1].light.Color, studio[2].light.Color = key, rim
+	end
+end
+
 -- Затемнение и окраска кадра. b, c, s — яркость, контраст, насыщенность; speed — как быстро.
 local tint: ColorCorrectionEffect
 local mood = { 0, 0, 0, WHITE, 6 } :: { any }

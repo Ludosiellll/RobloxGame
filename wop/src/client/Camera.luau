@@ -11,6 +11,7 @@ local Frame = require("./Fight/Frame")
 local Fx = require("./Fx")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Prompt = require("./Prompt")
+local Scene = require("./Scene")
 local State = require("./State")
 local Words = require("./Fight/Words")
 
@@ -80,7 +81,8 @@ end
 local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number, number, boolean, number)
 	local pts: { Vector3 } = {}
 	local s = d.shot
-	local kind = if s then s.kind else "wide"
+	local won = d.phase == "over" and d.F.win -- итог: сколько бы он ни висел, в кадре победитель и проигравший
+	local kind = if won then "win" elseif s then s.kind else "wide"
 	local side = heading(d.cf) + (if d.cam > 0 then 0 else math.pi)
 	local sway = math.sin(clock * 0.23) * 0.16
 	-- высокий кадр: камера уходит вбок и смотрит вдоль линии боя, иначе бойцы мельчают
@@ -93,9 +95,36 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 		body(d, s.who, pts, 0.12, math.max(1.4, 4.6 / d.A[s.who].h), 1.1) -- маленькому бойцу тоже видно всю его сцену
 		local lean = if s.who == 1 then 0.42 else -0.42
 		return pts, side + lean + s.t * 0.1 * (if s.who == 1 then -1 else 1), 0.03, 36, cut, 6
-	elseif kind == "win" and s then
-		body(d, s.who, pts, 0.36, 1.12 + (d.fx.above or 0), 0.15) -- ноги закрыты итогом, поэтому крупно по пояс
-		return pts, side + math.sin(s.t * 0.4) * 0.22, 0.05, 36, false, 4
+	elseif kind == "win" then
+		local who = won or (s :: any).who
+		local foe = 3 - who
+		body(d, who, pts, 0.3, 1.12 + (d.fx.above or 0), 0.15) -- ноги закрыты итогом
+		if not d.A[foe].gone then
+			body(d, foe, pts, 0.12, 1, 0.1, 0) -- в позе «проиграл» многие лежат
+		else
+			for _, p in d.fx.focus or {} do -- что осталось от проигравшего; за канаты за ним не смотрим
+				local q = d.cf:PointToObjectSpace(p) / d.u
+				local high = d.A[foe].h * 0.5 + 0.35
+				for _, x in { -1, 1 } do
+					table.insert(pts, (d.cf:PointToWorldSpace(V(math.clamp(q.X + x, -7, 7), math.clamp(q.Y + x * high, 0, 5), math.clamp(q.Z, -2, 2)) * d.u)))
+				end
+			end
+		end
+		-- карточка заняла низ, бойцам остаётся полоса: угол шире, иначе камера отъедет сквозь чужие стены
+		local b = box(tall)
+		-- бойцы у каната: камера остаётся ближе к середине, там нет столбов; чуть сверху — выше трибун площадки
+		local low, high = math.huge, -math.huge
+		for _, p in pts do
+			local x = d.cf:PointToObjectSpace(p).X / d.u
+			low, high = math.min(low, x), math.max(high, x)
+		end
+		local lean = -math.asin(math.clamp((low + high) / 2 / 7, -0.7, 0.7)) * d.cam
+		local a, f = side + lean + turn * 0.35, 36 + 24 * math.clamp((1.15 - (b.t - b.b)) / 0.6, 0, 1)
+		local size = (Workspace.CurrentCamera :: Camera).ViewportSize
+		while f < 72 and select(2, Frame.fit(pts, a, 0.35, f, size.X / math.max(1, size.Y), b)) > (if d.place == 0 then 28 else 15) do
+			f += 4 -- дальше гирлянды и столбы: великана берём углом, а не отъездом
+		end
+		return pts, a + math.sin(clock * 0.4) * 0.1, 0.2, f, false, 4
 	elseif kind == "birth" and not (d.birth and d.birth.t > 1.7) then
 		for i, a in d.A do
 			local x = a.side * (if tall then 4.4 else 5.4)
@@ -160,6 +189,9 @@ end
 
 local lastDist = 10
 local function shoot(cam: Camera, points: { Vector3 }, a: number, e: number, f: number, cut: boolean, speed: number, tall: boolean, dt: number)
+	-- Место под бойцов выше середины экрана: камера смотрит им под ноги, а не опускается под пол
+	local space = box(tall)
+	e += math.atan(math.tan(math.rad(f) / 2) * math.max(0, (space.t + space.b) / 2))
 	if cut or fresh then
 		az, el, fov = a, e, f
 	else
@@ -170,7 +202,7 @@ local function shoot(cam: Camera, points: { Vector3 }, a: number, e: number, f: 
 	end
 	local wide = if tall then math.min(62, f * 1.42) else f
 	local size = cam.ViewportSize
-	local cf, dist = Frame.fit(points, az, el, wide, size.X / math.max(1, size.Y), box(tall))
+	local cf, dist = Frame.fit(points, az, el, wide, size.X / math.max(1, size.Y), space)
 	if cut or fresh then
 		now, fov, lastDist = cf, wide, dist
 		fresh = false
@@ -224,6 +256,7 @@ local function take(on: boolean)
 		return
 	end
 	Camera.busy = on
+	Scene.on = on
 	local cam = Workspace.CurrentCamera :: Camera
 	if on then
 		fresh, lastKind = true, ""
@@ -271,6 +304,9 @@ function Camera.step(dt: number)
 		return
 	end
 	take(true)
+	if cam.CameraType ~= Enum.CameraType.Scriptable then -- экран базы успел вернуть обычную камеру
+		cam.CameraType = Enum.CameraType.Scriptable
+	end
 	local size = cam.ViewportSize
 	local tall = size.Y > size.X or Camera.film
 	local rate = 1
@@ -290,12 +326,19 @@ function Camera.step(dt: number)
 			shoot(cam, pts, a, e, f, false, 3, tall, dt)
 		end
 	elseif d then
-		local side = if d.mine == 2 then -1 else 1 -- свой боец всегда слева
+		local frame: any = (d :: any).frame :: any -- Свалка сама говорит, что в кадре
+		local side = if d.mine == 2 and not frame then -1 else 1 -- свой боец всегда слева
 		if d.cam ~= side then
 			d.cam, fresh = side, true
 		end
-		close = d.phase == "act" or d.phase == "over"
-		local pts, a, e, f, cut, speed = want(d, tall)
+		close = d.phase == "act" or d.phase == "over" and not frame
+		local pts: { Vector3 }, a: number, e: number, f: number, cut: boolean, speed: number
+		if frame then
+			pts, a, e, f, speed = (frame :: any)(d, tall)
+			cut = false
+		else
+			pts, a, e, f, cut, speed = want(d, tall)
+		end
 		shoot(cam, pts, a, e, f, cut, speed, tall, dt)
 		rate = d.rate
 		if lit ~= d.cam then
@@ -309,14 +352,14 @@ function Camera.step(dt: number)
 		d.kick, d.shake = Vector3.zero, 0
 	else
 		-- первый раунд пишем: на пустом кольце ждёт место боя
-		local s = State.own()
+		local s, mine = State.own()
 		local ring, u = Duel.stage(if s then s.place else 0), Places.unit(if s then s.place else 0)
 		local pts = {}
 		for _, x in { -4.4, 4.4 } do
 			table.insert(pts, (ring * V(x * u, 0, 0)))
 			table.insert(pts, (ring * V(x * u, 3.6 * u, 0)))
 		end
-		shoot(cam, pts, heading(ring) + math.sin(clock * 0.2) * 0.3 + (if tall then 0.9 else 0), 0.2, 42, false, 2, tall, dt)
+		shoot(cam, pts, heading(ring) + (if s and s.place == 0 and mine == 2 then math.pi else 0) + math.sin(clock * 0.2) * 0.3 + (if tall then 0.9 else 0), 0.2, 42, false, 2, tall, dt)
 	end
 	-- пружина: удар толкнул, камера вернулась
 	local h = math.min(dt, 0.033)

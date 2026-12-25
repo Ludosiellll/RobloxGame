@@ -12,6 +12,7 @@ return {
 	draw_dodge = { "Оба пошли в обход", "You both sidestepped" },
 	fooled = { "Он поверил твоему замаху", "They fell for your fake" },
 	tricked = { "Замах был ложный, а ты поверил", "The wind-up was fake and you fell for it" },
+	doubled = { "Ты ждал обмана, а он обманул вдвойне", "You expected a fake, they faked twice" },
 	caught = { "Он обманул, а ты не поверил", "They faked, you saw through it" },
 	tired = { "Воля кончилась, приказ вышел слабым", "Out of will, so the order was weak" },
 	bored = { "Третий раз одно и то же: приказ слабее", "Same order three times, so it got weaker" },

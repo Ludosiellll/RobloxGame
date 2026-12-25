@@ -2,8 +2,8 @@
 -- Повороты боя: сбой после второй стычки, дописка и джейлбрейк после третьей.
 local Glitches = require("../data/Glitches")
 local Jails = require("../data/Jails")
-local Lexicon = require("./Lexicon")
 local N = require("../data/Numbers")
+local Patch = require("./Patch")
 local State = require("./State")
 local Why = require("./Why")
 
@@ -160,17 +160,19 @@ local EFFECT: { [string]: (F: F, me: Who, foe: Who, k: number, t: number) -> () 
 		State.hurt(F, foe, N.patch.element * k, t, { big = true, el = me.el, patch = true }, true)
 	end,
 	help = function(F, me, _, k, t)
-		me.help = 1 - N.patch.help * k
+		me.help = math.max(0.1, 1 - N.patch.help * k)
 		State.status(F, me, "help", true, t)
 	end,
 }
 
 local function patch(F: F, me: Who, text: string)
 	local foe = F.who[3 - me.i]
-	local p = Lexicon.patch(text)
+	local x = Patch.judge(F, me, text)
+	local p = x.p
 	local used = (F.m :: any).used -- виды дописок, которые боец уже делал в этом матче
-	local k = if used and used[me.i] and used[me.i][p.kind] then N.patch.again else 1
-	State.push(F, 0.3, "patch", me.i, { kind = p.kind, text = text, kit = p.kit, mat = p.mat, el = p.el, body = p.body, grow = if p.kind == "grow" then 1.25 else nil, weak = k < 1 })
+	local again = used and used[me.i] and used[me.i][p.kind]
+	local k = x.k * (if again then N.patch.again else 1)
+	State.push(F, 0.3, "patch", me.i, { kind = p.kind, text = text, kit = p.kit, mat = p.mat, el = p.el, body = p.body, grow = if p.kind == "grow" then 1.25 else nil, weak = k < 1, grade = x.grade, why = { ru = x.ru, en = x.en } })
 	if p.el and p.el ~= me.el then
 		me.el = p.el
 		Twist.weigh(F)
@@ -178,7 +180,7 @@ local function patch(F: F, me: Who, text: string)
 	if EFFECT[p.kind] then
 		EFFECT[p.kind](F, me, foe, k, 0.7)
 	elseif p.kind == "hat" then
-		State.heal(F, me, N.patch.hat, 0.7)
+		State.heal(F, me, N.patch.hat * k, 0.7)
 	end
 end
 

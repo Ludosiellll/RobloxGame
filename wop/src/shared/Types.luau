@@ -10,6 +10,7 @@ export type Recipe = {
 	fav: Order?, -- выбранная звезда (мастерство 2★)
 	stars: { [string]: number }?, -- мастерство слов этого промпта: только вид
 	birth: string?, cheer: string?, -- купленные рождение и праздник победы (data/Goods, looks); nil — обычные
+	poster: string?, -- слово на плакатах толпы за этого бойца (server/Poster)
 	skin: string?, power: number, -- 1 против людей, до 1.2 на лестнице
 	accuracy: number, heat: number, patches: number, -- 0…1, 0…1, сколько карточек дописки
 	seed: number, fresh: boolean?, -- fresh: собран в этом раунде

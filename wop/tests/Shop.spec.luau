@@ -52,7 +52,7 @@ return function(t: any)
 	t.test("у каждого товара свой номер Roblox", function()
 		local ids, seen = require("../src/shared/data/Ids") :: any, {}
 		local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Shop%.spec%.?l?u?a?u?$", ""))
-		local later = { bank2 = true, theme = true, birthbolt = true, birthdrone = true, birthcake = true, birthglitch = true, winstatue = true, windisco = true, winufo = true }
+		local later = { bank2 = true, retry = true, poster = true, theme = true, birthbolt = true, birthdrone = true, birthcake = true, birthglitch = true, winstatue = true, windisco = true, winufo = true }
 		for _, x in serde.decode("json", fs.readFile(root .. "store/goods.json")) do
 			if later[x.key] and not ids[x.key] then -- ещё не заведён владельцем; без номера он скрыт
 				continue

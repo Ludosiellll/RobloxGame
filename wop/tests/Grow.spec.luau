@@ -73,7 +73,7 @@ return function(t: any)
 		end
 	end)
 
-	t.test("новичок после первого боя: силуэты на пустых местах, цена на одном, первый компьютер одним нажатием", function()
+	t.test("новичок после первого боя: один силуэт и одна цена, первый компьютер одним нажатием", function()
 		for _, by in { "price", "note" } do
 			local e = L.game()
 			local c = L.join(e, 1, { gen = 1, fights = 1, wins = 1, step = 2, rung = 0, tokens = 168, floors = 1, slots = {}, bank = 0, album = {}, guards = {} })
@@ -88,7 +88,7 @@ return function(t: any)
 					end
 				end)
 			end
-			t.eq(n, 6, "четыре компьютера, питание и холод")
+			t.eq(n, 1, "остальные места подождут второго поколения")
 			local tag = Stage.button(c, "plan")
 			t.truthy(tag, "ценник")
 			t.truthy(k.texts(c):find("150", 1, true), "цена")

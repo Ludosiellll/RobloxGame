@@ -216,7 +216,7 @@ return function(t: any)
 		for _, name in fs.readDir(root .. "src/client/Fight") do
 			table.insert(files, "Fight/" .. name)
 		end
-		for _, name in { "Arena", "Camera", "Crowd", "FightUi", "Raid" } do
+		for _, name in { "Arena", "Brawl", "Camera", "Crowd", "FightUi", "Raid" } do
 			table.insert(files, name .. ".luau")
 		end
 		for _, name in files do

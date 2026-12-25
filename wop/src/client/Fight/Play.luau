@@ -50,8 +50,11 @@ function Play.land(d: D, on: number, dir: Vector3, power: number, el: string, k:
 			Rim.show(d, on, WHITE, 0.1)
 		end
 		Puppet.shake(a.P, 0.4 + power * 0.6)
-		Puppet.squash(a.P, 0.3 + power * 0.5)
-		Duel.freeze(d, if power < 0.45 then 0.03 else math.clamp(0.045 + power * 0.045, 0.06, 0.12))
+		Puppet.squash(a.P, 0.4 + power * 0.5)
+		if dir.Y < 0.9 then -- не из-под ног
+			Actor.recoil(a, math.clamp(0.35 + power * 0.55, 0.4, 1))
+		end
+		Duel.freeze(d, if power < 0.45 then 0.045 else math.clamp(0.045 + power * 0.045, 0.06, 0.12))
 		Duel.punch(d, dir, power)
 		local stuff = Stuff.of(a.f)
 		Duel.sound(d, stuff.sound, 1.08 - power * 0.12, 0.5 + power * 0.4)
@@ -68,8 +71,15 @@ end
 
 -- Почему так вышло: одна фраза после стычки. Своему бойцу её называет ядро (strike.v.why, data/Clashes), зрителю — связь слов или сам расклад.
 local WON = { hit = "Поймал на обходе", guard = "Закрылся и ответил", dodge = "Обошёл щит" }
+local JOKE: { [string]: string } = { -- ничья: чем кончилась сценка
+	heads = "Оба били: лбом в лоб", lock = "Оба били и сцепились", whiff = "Оба били, оба мимо",
+	tangle = "Оба в обход: запутались", corridor = "Оба в обход: не разошлись", backs = "Оба в обход: спина к спине",
+}
 local EVEN = { hit = "Ударили разом", guard = "Оба закрылись", dodge = "Оба пошли в обход" }
-local function reason(d: D, events: { Event }, win: number, order: string): string
+local function reason(d: D, events: { Event }, win: number, order: string, scene: string): string
+	if win == 0 and JOKE[scene] then
+		return tr(JOKE[scene])
+	end
 	for _, e in events do
 		local row = Clashes[e.v.why or ""]
 		if row and (e.k == "strike" and e.who == d.mine or e.k == "draw") then
@@ -94,7 +104,10 @@ function Play.hurt(d: D, e: Event)
 	local head = Duel.body(d, e.who, 0.82)
 	if v.d >= 0.5 then
 		local mine = d.mine == e.who
-		Fx.float(head, "−" .. math.floor(v.d + 0.5), if v.big or v.legend then "big" else "num", if mine then Color3.fromHex("#ff8a78") else Color3.fromHex("#fff6e6"), d.A[e.who])
+		if not v.jab then -- удар обрывает реплику: цифра на неё не ложится
+			Fx.say(d.A[e.who], nil)
+		end
+		Fx.float(head, "−" .. math.floor(v.d + 0.5), if v.big or v.legend or v.special then "big" else "num", if mine then Color3.fromHex("#ff8a78") else Color3.fromHex("#fff6e6"), d.A[e.who])
 	end
 	if v.lava then
 		Duel.caption(d, tr("Лава"), Fx.color("fire"))
@@ -212,6 +225,9 @@ RUN.clip = function(d: D, s: any, more: any)
 	-- сюда попадаем заранее: more.after — сколько до удара
 	Duel.clip(d, s.who, s.clip, more.after, { hold = s.hold, cut = s.clip ~= "guard" and s.clip ~= "stun" and s.clip ~= "taunt" and s.clip ~= "dodge" })
 	local order = more.orders[s.who]
+	if s.clip ~= "guard" and s.clip ~= "stun" and s.clip ~= "taunt" and s.clip ~= "dodge" and not d.A[s.who].still then
+		Actor.wind(d.A[s.who], more.after, if s.who == more.win then 1.15 else 0.9)
+	end
 	if order and d.near and not s.hold and s.clip ~= "guard" and s.clip ~= "stun" and s.clip ~= "taunt" and s.clip ~= "dodge" then
 		wield(d, s.who, order, more.after)
 	end
@@ -305,7 +321,7 @@ RUN.tap = function(d: D, s: any) -- первый удар серии: лёгки
 	end
 end
 RUN.twirl = function(d: D, s: any)
-	d.A[s.who].spin = { t = 0, dur = s.dur, turns = 1 }
+	d.A[s.who].spin = { t = 0, dur = s.dur, turns = s.turns or 1 }
 	Duel.sound(d, "swing", 0.9, 0.5)
 end
 RUN.fall = function(d: D, s: any)
@@ -414,6 +430,75 @@ RUN.bump = function(d: D, s: any)
 	end
 	Fx.star(Duel.point(d, s.x, 1.6, 0), WHITE, d.u * 0.8, 6)
 end
+-- сценки ничьих
+RUN.heads = function(d: D, s: any) -- лбом в лоб
+	Duel.freeze(d, 0.13)
+	Duel.punch(d, V(0, -0.3, 0), 1)
+	Duel.sound(d, "hit_wood", 0.75, 1)
+	Duel.sound(d, "heavy", 1.1, 0.7)
+	local top = math.min(d.A[1].h, d.A[2].h) * 0.85
+	Fx.star(Duel.point(d, s.x, top, 0), Color3.fromHex("#ffd23c"), 2.2 * d.u, 11)
+	for _, a in d.A do
+		Puppet.squash(a.P, 0.9)
+		Actor.recoil(a, 0.9)
+		Actor.play(a, "stun", { fade = 0.05 })
+		Puppet.mood(a.P, "dizzy")
+	end
+end
+RUN.dizzy = function(d: D, s: any) -- звёздочки кружат над головой
+	local a = d.A[s.who]
+	Acts.add(d, s.dur, function(x)
+		local list = {}
+		for i = 1, 3 do
+			list[i] = x.bit("ball", V(0.26, 0.26, 0.26) * d.u, Color3.fromHex("#ffd23c"), Enum.Material.Neon)
+		end
+		return function(t: number)
+			a.roll = math.sin(t * 9) * 0.16 -- шатается
+			for i, b in list do
+				local q = t * 7 + i * 2.09
+				Acts.move(b, CFrame.new(Duel.body(d, s.who, 1.06) + V(math.cos(q), 0.2 * math.sin(q * 2), math.sin(q)) * 0.75 * d.u))
+			end
+		end
+	end)
+end
+RUN.lock = function(d: D, s: any) -- сцепились и пыхтят
+	Duel.sound(d, "hit_skin", 0.8, 0.7)
+	Duel.sound(d, "slide", 0.6, 0.5)
+	Acts.add(d, s.dur, function()
+		local last = 0
+		return function(t: number)
+			for i, a in d.A do
+				if not a.gone then
+					Puppet.shake(a.P, 0.7)
+					a.bend = 0.2
+				end
+				if t - last > 0.12 and i == 2 then
+					last = t
+					for _, b in d.A do
+						Fx.puff(Duel.point(d, b.x + b.side * 0.4, 0.1, b.z), 2, DUST, d.u, 0.7, 0.7)
+					end
+				end
+			end
+		end
+	end)
+end
+RUN.tangle = function(d: D, s: any) -- клубок в пыли
+	Duel.sound(d, "hit_rubber", 1.1, 0.7)
+	Acts.add(d, s.dur, function()
+		local n = 0
+		return function(t: number)
+			if t >= n * 0.1 then
+				n += 1
+				local a = n * 2.4
+				Fx.puff(Duel.point(d, s.x + math.cos(a) * 1.1, 0.6 + n % 3 * 0.8, math.sin(a) * 0.9 + d.cam * 0.5), 3, DUST, d.u, 1.5, 0.8)
+				if n % 2 == 0 then
+					Fx.star(Duel.point(d, s.x + math.cos(a), 1.2 + n % 3 * 0.6, math.sin(a) + d.cam), WHITE, 0.9 * d.u, 6)
+					Duel.sound(d, "hit_skin", 0.9 + n * 0.05, 0.5)
+				end
+			end
+		end
+	end)
+end
 RUN.shot = function(d: D, s: any, more: any)
 	local kind, by = s.kind, s.who
 	local el = elOf(d, by, more.orders[by])
@@ -473,7 +558,7 @@ RUN.pass = function(d: D, s: any) -- прошёл насквозь
 	Duel.sound(d, "glitch", 1.3, 0.6)
 end
 RUN.say = function(d: D, s: any)
-	Fx.say(d.A[s.who], Duel.body(d, s.who, 1.05), s.text, 1)
+	Fx.say(d.A[s.who], Duel.body(d, s.who, 1.05), tr(s.text), 1)
 end
 RUN.load = function(d: D)
 	Duel.show(d, { t = 0, k = "load", who = 0, v = {} })
@@ -491,6 +576,7 @@ function Play.clash(d: D, events: { Event }, after: number): number
 	d.pending = { {}, {} }
 	d.last = false
 	local rest: { Event } = {}
+	local rare: Event? = nil -- редкий приём: свой удар после развязки
 	for _, e in events do
 		local v = e.v
 		if e.k == "strike" then
@@ -512,6 +598,7 @@ function Play.clash(d: D, events: { Event }, after: number): number
 		elseif e.k == "hurt" and v.legend then
 			table.insert(rest, e)
 		elseif e.k ~= "block" and e.k ~= "ko" and e.k ~= "win" then
+			rare = if e.k == "special" then e else rare
 			table.insert(rest, e)
 		end
 	end
@@ -531,16 +618,25 @@ function Play.clash(d: D, events: { Event }, after: number): number
 	d.pick += 1 + d.m.seed % 3
 	local plan = Moves.plan(win, more.orders, bodies, d.pick, why)
 	d.fx.closer = not d.fx.closer
+	if win == 0 and why == nil then -- шутку ничьей видно вблизи
+		d.fx.closer = false
+		Duel.cue(d, after + start + 0.05, function()
+			Duel.look(d, "close", 0, plan.done + 0.2)
+		end)
+	end
 	if d.fx.closer and why == nil and not (more.legend[1] or more.legend[2]) then -- обычный обмен через раз снимаем крупно
 		Duel.cue(d, after + start + math.max(0, plan.hit - 0.32), function()
 			Duel.look(d, "close", win, 1.05)
 		end)
 	end
+	local late = if rare then math.max(0, start + plan.hit + 0.5 - rare.t) else 0 -- наш удар виден позже, чем он в ядре: редкий приём ждёт
+	local done = if rare then math.max(start + plan.done, rare.t + late + 0.85) else start + plan.done
+	d.busy = d.t + after + done + 0.2 -- следующий такт может прийти раньше, чем сценка начнётся
 	Duel.cue(d, after, function()
 		for _, a in d.A do
-			a.busy = math.max(a.busy, start + plan.done + 0.1)
+			a.busy = math.max(a.busy, done + 0.1)
 		end
-		d.busy = d.t + start + plan.done + 0.2
+		d.busy = d.t + done + 0.2
 		d.phase = "act"
 	end)
 	for _, s in plan.steps do
@@ -564,6 +660,9 @@ function Play.clash(d: D, events: { Event }, after: number): number
 		if marked and e.k ~= "glitch" then -- след стихии и всё, что он сделал, — сразу после удара на экране
 			at = math.max(at, start + plan.hit + 0.12)
 		end
+		if e.k == "special" or e.v.special then
+			at = e.t + late
+		end
 		Duel.cue(d, after + at, function()
 			Play.one(d, e, more)
 		end)
@@ -578,15 +677,57 @@ function Play.clash(d: D, events: { Event }, after: number): number
 			end
 		end
 	end)
-	if why ~= "mute" and why ~= "ghosting" then
-		local text = reason(d, events, win, more.orders[if win > 0 then win else 1])
+	if why ~= "mute" and why ~= "ghosting" and not rare then -- редкий приём называет себя сам
+		local text = reason(d, events, win, more.orders[if win > 0 then win else 1], plan.name)
 		Duel.cue(d, after + start + plan.hit + 0.3, function()
 			if not d.last then -- последний удар говорит сам за себя
 				Duel.caption(d, text, if win > 0 then State.color((if win == 1 then d.m.a else d.m.b).ai) else WHITE)
 			end
 		end)
 	end
-	return start + plan.hit
+	return if rare then rare.t + late + 0.35 else start + plan.hit
+end
+
+-- редкий приём: имя вспышкой и ещё один удар с места, где кончилась стычка
+local function special(d: D, who: number, v: any)
+	local a, foe = d.A[who], 3 - who
+	if not d.near or a.gone or d.A[foe].gone then
+		return
+	end
+	local b = d.A[foe]
+	a.busy, b.busy = 0.9, math.max(b.busy, 0.8)
+	Fx.say(a, nil) -- шутка сценки уступает место цифре
+	Fx.say(b, nil)
+	Puppet.stop(a.P)
+	Puppet.mood(a.P, "angry")
+	if d.mine or d.main then
+		Shout.show(Shout.line(Play.name(v)), Color3.fromHex("#ffd23c"), a.side * d.cam)
+	end
+	Duel.look(d, "close", who, 1.15)
+	Rim.show(d, who, Color3.fromHex("#ffd23c"), 0.35)
+	Fx.ring(Duel.point(d, a.x, 0.1, a.z), Color3.fromHex("#ffd23c"), 2.4 * d.u, 0.35)
+	Duel.sound(d, "charge", 1.3, 0.7)
+	local clip = Moves.CLIP[v.kind] or "slam"
+	if Moves.FAR[v.kind] then
+		Duel.clip(d, who, clip, 0.2)
+		Duel.cue(d, 0.12, function()
+			if v.kind == "beam" then
+				Strikes.beam(v.el, function()
+					return hand(d, who)
+				end, chest(d, foe), 0.23, d.u)
+			elseif v.kind == "swarm" then
+				Strikes.swarm(v.el, Duel.body(d, who, 0.9), chest(d, foe), 0.23, d.u)
+			else
+				Strikes.shot(if v.kind == "cast" then "shot" else v.kind, v.el, hand(d, who), chest(d, foe), 0.23, d.u)
+			end
+		end)
+	else
+		if not a.still then
+			Actor.go(a, math.clamp(b.x + (if a.x < b.x then -1 else 1) * (a.front + b.front) * 0.9, -Moves.X, Moves.X), b.z, 0.32, 1.7, 1)
+		end
+		Duel.clip(d, who, clip, 0.35)
+	end
+	Actor.wind(a, 0.35, 1.2)
 end
 
 -- событие вне постановки
@@ -613,7 +754,7 @@ function Play.one(d: D, e: Event, more: any?)
 		if v.own or v.lava then
 			Play.land(d, e.who, V(0, 1, 0), 0.4, v.el, 0.15)
 		else
-			Play.land(d, e.who, dir, if v.legend then 1.5 elseif v.big then 1.3 else 0.35, v.el)
+			Play.land(d, e.who, dir, if v.legend then 1.5 elseif v.big or v.special then 1.3 else 0.35, v.el)
 			if not d.A[e.who].still and not d.A[e.who].path then
 				Duel.clip(d, e.who, "hurt", 0)
 			end
@@ -638,6 +779,8 @@ function Play.one(d: D, e: Event, more: any?)
 		Play.legend(d, e.who, v, dur)
 	elseif e.k == "effect" then
 		Mark.show(d, e.who, v)
+	elseif e.k == "special" then
+		special(d, e.who, v)
 	elseif e.k == "strike" then
 		if v.star and d.near and d.mine == e.who then
 			Fx.float(Duel.body(d, e.who, 1.3), "★", "num", Color3.fromHex("#ffd23c"), d.A[e.who])
@@ -666,6 +809,10 @@ function Play.jabs(d: D, events: { Event }, after: number)
 				end
 				Play.land(d, e.who, dirOf(d, by, e.who), 0.32, "normal")
 				Duel.clip(d, e.who, "hurt", 0, { fade = 0.04 })
+				local a = d.A[e.who]
+				if not a.still and not a.path then -- тычок отодвигает
+					Actor.go(a, math.clamp(a.x + a.side * 0.5, -Moves.X, Moves.X), a.z, 0.12)
+				end
 				Play.hurt(d, e)
 			elseif e.k ~= "move" then
 				Play.one(d, e)
@@ -673,7 +820,11 @@ function Play.jabs(d: D, events: { Event }, after: number)
 		end)
 		if e.k == "move" then
 			Duel.cue(d, after + math.max(0, e.t - 0.1), function()
+				local a = d.A[e.who]
 				Duel.clip(d, e.who, "jab", 0.25, { cut = true })
+				if not a.still then
+					Actor.wind(a, 0.25, 0.75)
+				end
 				Duel.sound(d, "swing", 1.2, 0.35)
 			end)
 		end

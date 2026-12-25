@@ -286,9 +286,55 @@ function Sim.words(n: number, list: { string }?): { Row }
 	return out
 end
 
--- Лестница: матч до двух побед против соперника ступени. who: число — ум игрока, "answer" — всегда отвечает на замах, "tell" — всегда по своему замаху, "read" — идеальный чтец: примета и привычка, "cue" — одна примета, "luck" — наугад
+-- Простые манеры: игрок ничего не читает, жмёт по одному правилу. Ни одна не должна заменять чтение
+local BUTTONS = { "hit", "guard", "dodge" }
+local function shown(F: any, i: number): string
+	return F.ask[3 - i].order or F.tell[i]
+end
+Sim.manners = {
+	hit = function()
+		return "hit"
+	end,
+	guard = function()
+		return "guard"
+	end,
+	dodge = function()
+		return "dodge"
+	end,
+	cycle = function(F) -- по кругу
+		return BUTTONS[F.clash % 3 + 1]
+	end,
+	back = function(F) -- по кругу в другую сторону
+		return BUTTONS[3 - F.clash % 3]
+	end,
+	tell = function(F, i) -- всегда свой замах
+		return F.tell[i]
+	end,
+	answer = function(F, i) -- всегда ответ на замах
+		return if F.ask[3 - i].order then N.counter[F.ask[3 - i].order] else F.tell[i]
+	end,
+	same = shown, -- та же кнопка, что показал враг
+	samew = function(F, i) -- та же, пока у врага есть воля, дальше ответ
+		return if F.who[3 - i].will > 0 or not F.ask[3 - i].order then shown(F, i) else N.counter[shown(F, i)]
+	end,
+	third = function(F, i) -- третья: ни та, что показал, ни ответ на неё
+		return if F.ask[3 - i].order then N.counter[N.counter[F.ask[3 - i].order]] else F.tell[i]
+	end,
+	mine = function(F, i) -- снова своя прошлая
+		return F.who[i].last[1] or shown(F, i)
+	end,
+	his = function(F, i) -- прошлая врага
+		return F.who[3 - i].last[1] or shown(F, i)
+	end,
+	hisback = function(F, i) -- ответ на прошлую врага
+		return N.counter[F.who[3 - i].last[1] or shown(F, i)]
+	end,
+} :: { [string]: (F: any, i: number) -> string }
+
+-- Лестница: матч до двух побед против соперника ступени. who: число — ум игрока, "read" — идеальный чтец: примета и привычка, "cue" — одна примета, "luck" — наугад, "kid" — видит примету, но каждый четвёртый раз жмёт что попало, остальное — Sim.manners
 function Sim.rung(n: number, rung: number, who: any): number
 	local s = Climb.at(0, rung - 1)
+	local manner = Sim.manners[who]
 	local w = 0
 	for _ = 1, n do
 		local score, round = { 0, 0 }, 0
@@ -305,8 +351,12 @@ function Sim.rung(n: number, rung: number, who: any): number
 				play = if type(who) == "number" then nil else function(F, i)
 					if F.kind ~= "clash" then
 						return nil
+					elseif manner then
+						return { order = manner(F, i) }
+					elseif who == "luck" or who == "kid" and rnd() < 0.25 then
+						return { order = one(BUTTONS) }
 					end
-					return { order = if who == "read" then Fight.read(F, i) elseif who == "cue" then Fight.read(F, i, true) elseif who == "luck" then one({ "hit", "guard", "dodge" }) elseif who == "tell" then F.tell[i] else F.ask[3 - i].order and N.counter[F.ask[3 - i].order] or F.tell[i] }
+					return { order = Fight.read(F, i, who ~= "read") }
 				end,
 			})
 			score[F.win] += 1

@@ -61,6 +61,7 @@ local function draw(P: any)
 	local me = State.me
 	local slot: string = P.arg
 	local kind = (Places.parse(slot) :: any).kind
+	local new = me.gen <= 2 and not me.base.slots[slot] -- новичку: только то, что можно поставить, и одна строка пользы
 	P.title(tr(TITLE[kind]))
 	local mine: string? = me.base.slots[slot]
 	local list: { any } = {}
@@ -78,8 +79,8 @@ local function draw(P: any)
 		end
 		local last: number = math.min(#list, open + 1)
 		local from: number = math.max(1, last - 2)
-		if not mine and me.gen <= 2 then
-			from, last = 1, math.min(#list, 3)
+		if new then
+			from, last = 1, math.clamp(open, 1, 3)
 		end
 		list = table.move(list, from, last :: number, 1, {} :: { any })
 	end
@@ -123,8 +124,10 @@ local function draw(P: any)
 		if bad then
 			row(bad, BAD)
 		end
-		for _, text in gains(slot, it) do
-			row(text, C.ink)
+		for k, text in gains(slot, it) do
+			if k == 1 or not new then
+				row(text, C.ink)
+			end
 		end
 		-- замена: тёмная часть полосы — то, что стоит сейчас, цветная — прибавка
 		local bar = mine ~= nil and kind == "compute"

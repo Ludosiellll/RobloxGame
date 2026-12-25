@@ -44,7 +44,7 @@ end
 
 return function(t: any): any
 	local k = Kit(t)
-	k.WITH = { "Bout", "Match", "Moves", "Prize", "Capture", "Ghosts", "Queue", "Night", "Story", "Endless", "Vip", "Yard", "Boss", "Tour", "Party", "Rivals", "Friends", "Inbox", "Travel" }
+	k.WITH = { "Bout", "Match", "Moves", "Prize", "Capture", "Ghosts", "Queue", "Night", "Retry", "Story", "Endless", "Vip", "Yard", "Boss", "Tour", "Party", "Rivals", "Melee", "Friends", "Inbox", "Travel" }
 
 	-- o.at — секунда круга, с которой живёт сервер
 	function k.arena(o: any?): any

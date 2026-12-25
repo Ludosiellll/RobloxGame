@@ -1,11 +1,14 @@
 --!strict
 -- Замах врага крупно у его головы, вокруг значка тает кольцо времени. Внизу три кнопки: Бей, Закройся, Обойди.
 -- На каждой написано, что она бьёт. Первые бои светится верный ответ на замах врага; цена и множители приходят позже (Lesson).
+local Choice = require("./Choice")
 local Duel = require("./Duel")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight") :: any
 local Lesson = require("./Lesson")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
 local State = require("../State")
+local Tape = require("./Tape")
+local Tell = require("./Tell")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 local Ui = require("../Ui")
 local Words = require("./Words")
@@ -27,6 +30,8 @@ local HINTS = 2 -- столько раз за всю игру объясняем
 local taught = 0 -- сколько раз сказали в этом сеансе: ответ сервера (me.cues) мог ещё не дойти
 local buttons: { [string]: TextButton } = {}
 local chosen: string? = nil
+local alive = false -- выбран свой замах: две другие кнопки ещё живы, одно нажатие меняет приказ за волю
+local tape: Frame? = nil -- прошлые стычки соперника
 local shaky: { b: TextButton, at: UDim2, t: number }? = nil -- качается нажатая не та кнопка
 local guide: { cap: Frame, arrow: ImageLabel, x: number, color: Color3, t: number }? = nil -- ведём к верной
 local N = 22
@@ -67,7 +72,7 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 	local will = d.hud[me].will
 	local star = d.F.who[me].star
 	local look = Lesson.at(State.me.fights)
-	local answer = if look.light or d.fx.read == b.n then Fight.read(d.F, me) else nil
+	local answer = if look.light then Fight.read(d.F, me) else nil
 	local moves = d.F.who[me].f.moves
 	local open: { string } = {}
 	for _, o in LIST do
@@ -90,10 +95,10 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 			cost = times(Numbers.tired)
 		end
 		local key = o
-		-- под приказом одна строка: чем ударит. Новичку там же правило, а если вместе не влезли — только правило
+		-- под приказом одна строка: чем ударит. Новичку там же правило, а если вместе не влезли — только правило. Открыты не все приказы — только правило
 		local rule, name = tr(RULE[o]), if State.lang == "en" then moves[o].en else moves[o].name
 		local both = `{name} · {rule}`
-		local sub = if not look.light then name elseif Ui.measure(both, 16) <= w - 60 then both else rule
+		local sub = if not look.light then name elseif #open == #LIST and Ui.measure(both, 16) <= w - 60 then both else rule
 		local button = Ui.button(root, x + (i - 1) * (w + gap), H - h - 12, w, h, tr(Orders.name[o]), if lit then "main" else "plain", function()
 			Orders.press(d, key)
 		end, { icon = Orders.icon[o], size = 24, sub = sub, name = "order-" .. o })
@@ -107,6 +112,10 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 		end
 		Ui.rise(button, 60, (i - 1) * 0.03)
 		buttons[o] = button
+	end
+	if #open == #LIST then -- между ярлычками второй и третьей кнопки
+		local mid = x + w * 1.5 + gap
+		tape = Tape.show(root, d, mid + 42, mid + w + gap - 42, H - h - 12 - 33)
 	end
 end
 
@@ -144,8 +153,15 @@ local function lead(dt: number)
 	end
 end
 
+-- пригасить всё, кроме выбранной; живые кнопки только чуть тише
+local function dim()
+	for name, b in buttons do
+		fade(b, if name == chosen then 0 elseif alive then 0.15 else 0.6)
+	end
+end
+
 function Orders.press(d: D, o: string)
-	if chosen or not buttons[o] then
+	if not buttons[o] or not Choice.can(d, o) or chosen and not alive then
 		return
 	end
 	local must = Fight.must(d.F, d.mine) -- до отправки: ответ сервера сдвинет бой
@@ -155,14 +171,10 @@ function Orders.press(d: D, o: string)
 		return
 	end
 	chosen = o
+	alive = Choice.free(d)
 	unlead()
-	for name, b in buttons do
-		if name == o then
-			Ui.pop(b, 1.12)
-		else
-			fade(b, 0.6)
-		end
-	end
+	Ui.pop(buttons[o], 1.12)
+	dim()
 end
 
 -- Нажал не ту: она коротко качнулась, верная дышит светом, над ней стрелка. Жать можно снова.
@@ -204,17 +216,29 @@ function Orders.show(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 		draw(root, d, b, W, H)
 	end
 end
--- враг выдал себя: два глаза, один закрыт. Первые два раза за игру ещё и загорится верная кнопка — та же, что он показывает
+-- Враг, похоже, врёт. Обычный обман: тёмный значок, один глаз закрыт. В час привычки (Tell.kind): светлый, оба глаза открыты и бегают врозь.
+-- Верную кнопку не подсвечиваем: примета бывает и у честного замаха. Первые два раза за игру поможет строка (FightUi)
 function Orders.cue(root: Frame, d: D, who: number)
-	local f = Ui.frame(root, 0, 0, 64, 44, C.plate, 22, { Name = "Cue", BackgroundTransparency = 0.06, AnchorPoint = Vector2.new(0.5, 1) })
-	local eye = Ui.frame(f, 14, 13, 18, 18, C.text, 9)
-	Ui.frame(eye, 7, 6, 8, 8, C.plate, 4)
-	Ui.frame(f, 38, 21, 16, 5, C.text, 2)
+	local two = Tell.kind(d.F, who) == "two"
+	local back, ink = if two then C.text else C.plate, if two then C.ink else C.text
+	local w = if two then 84 else 64
+	local f = Ui.frame(root, 0, 0, w, 44, back, 22, { Name = "Cue", BackgroundTransparency = 0.06, AnchorPoint = Vector2.new(0.5, 1) })
+	f:SetAttribute("kind", if two then "two" else "one")
+	if two then
+		for i, x in { 16, 46 } do
+			local eye = Ui.frame(f, x, 11, 22, 22, ink, 11)
+			Ui.frame(eye, if i == 1 then 1 else 12, 6, 9, 9, back, 5)
+		end
+	else
+		local eye = Ui.frame(f, 14, 13, 18, 18, ink, 9)
+		Ui.frame(eye, 7, 6, 8, 8, back, 4)
+		Ui.frame(f, 38, 21, 16, 5, ink, 2)
+	end
 	Ui.pop(f, 0.5)
 	table.insert(winks, { box = f, who = who, ticks = {} :: { Frame }, shown = -1 })
 	if d.beat and math.max(taught, State.me.cues or 0) < HINTS then
 		taught = math.max(taught, State.me.cues or 0) + 1
-		d.fx.read = d.beat.n
+		d.fx.read = { n = d.beat.n, two = two }
 		State.go("cue") -- запомнит сервер: docs/SERVER.md
 	end
 end
@@ -231,15 +255,27 @@ function Orders.clear()
 		b:Destroy()
 	end
 	table.clear(buttons)
-	chosen, shaky, guide = nil, nil, nil
+	if tape then
+		tape:Destroy()
+		tape = nil
+	end
+	chosen, alive, shaky, guide = nil, false, nil, nil
 end
 function Orders.open(): boolean
 	return next(buttons) ~= nil and chosen == nil
+end
+-- примут ли ещё нажатие: первое или смену
+function Orders.live(): boolean
+	return Orders.open() or alive
 end
 
 -- left: доля оставшегося времени; from: левее этого x место занято
 function Orders.step(d: D, left: number, W: number, H: number, from: number, dt: number)
 	lead(dt)
+	if alive and not Choice.free(d) then
+		alive = false
+		dim()
+	end
 	local cam = workspace.CurrentCamera
 	if not cam then
 		return

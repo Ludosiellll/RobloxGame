@@ -56,11 +56,14 @@ function Write.draw()
 	local left = Ui.top()
 	local w = math.min(W - left - 74, 640)
 	local x = math.max(left, (W - w) / 2)
+	local first = State.me.fights == 0 -- самый первый промпт: на экране только поле
 	local f = Ui.plate(root, x, 7, w, 52)
-	f.BackgroundTransparency = 0.1
+	f.BackgroundTransparency, f.Visible = 0.1, not first
 	side(f, 14, w / 2 - 64, me, true)
 	side(f, w / 2 + 50, w / 2 - 64, foe, false, if s.kind == "story" then s.rung else nil)
-	Ui.text(f, w / 2 - 50, 0, 100, 52, `{s.score[i]} : {s.score[3 - i]}`, 28, C.text, "black", Ui.MIDDLE)
+	if s.best ~= 1 then -- до одной победы считать нечего
+		Ui.text(f, w / 2 - 50, 0, 100, 52, `{s.score[i]} : {s.score[3 - i]}`, 28, C.text, "black", Ui.MIDDLE)
+	end
 	local cond = if s.cond then Conds.by[s.cond] else nil
 	if cond then
 		-- условие раунда: кому сейчас лучше. Видно до того, как написал промпт
@@ -80,9 +83,11 @@ function Write.draw()
 		Ui.note(l, 12, 3, lw - 16, tr("в прошлый раз"), C.soft)
 		Ui.text(l, 12, 22, lw - 22, 28, foe.last, size, C.ink, "mono")
 	end
-	Ui.button(root, W - 66, 7, 54, 48, "", "plain", function()
-		State.go("leave")
-	end, { icon = "leave", name = "leave", size = 20 })
+	if not first then
+		Ui.button(root, W - 66, 7, 54, 48, "", "plain", function()
+			State.go("leave")
+		end, { icon = "leave", name = "leave", size = 20 })
+	end
 
 	if not me.ready and not me.kept then
 		if fresh or not Prompt.shown then

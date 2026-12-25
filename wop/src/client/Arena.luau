@@ -3,9 +3,11 @@
 -- Своих правил нет: beat и go зовутся ровно по разу на такт, как в docs/EVENTS.md.
 local Workspace = game:GetService("Workspace")
 
+local Choice = require("./Fight/Choice")
 local Actor = require("./Fight/Actor")
 local Acts = require("./Fight/Acts")
 local Birth = require("./Fight/Birth")
+local Dance = require("./Fight/Dance")
 local Duel = require("./Fight/Duel")
 local Ending = require("./Fight/Ending")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
@@ -15,6 +17,7 @@ local Net = require("@game/ReplicatedStorage/Shared/Net")
 local Play = require("./Fight/Play")
 local Pool = require("./Fight/Pool")
 local Puppet = require("./Puppet") :: any
+local Scene = require("./Scene")
 local Sound = require("./Sound")
 local State = require("./State")
 local Strikes = require("./Fight/Strikes")
@@ -35,6 +38,7 @@ function Arena.on(fn: (d: Duel, k: string, who: number, v: any) -> ())
 	table.insert(hooks, fn)
 end
 Duel.on = function(d, k, who, v)
+	Scene.event(d, k, who, v)
 	for _, fn in hooks do
 		fn(d, k, who, v)
 	end
@@ -52,13 +56,19 @@ local function eye(): Vector3
 	local cam = Workspace.CurrentCamera
 	return if cam then cam.CFrame.Position else Vector3.zero
 end
--- бой, на который сейчас смотрят: свой или ближайший
+-- бой, на который сейчас смотрят: свой или ближайший. Свалка (client/Brawl) — тоже бой: у неё те же часы, место и камера
+Arena.brawl = nil :: any
 function Arena.focus(reach: number?): Duel?
-	local own = Arena.mine()
+	local own, brawl = Arena.mine(), Arena.brawl
 	if own then
 		return own
+	elseif brawl and brawl.mine then
+		return brawl
 	end
 	local best, far = nil, reach or 60
+	if brawl and (brawl.cf.Position - eye()).Magnitude < far then
+		best, far = brawl, (brawl.cf.Position - eye()).Magnitude
+	end
 	for _, d in duels do
 		local r = (d.cf.Position - eye()).Magnitude
 		if r < far then
@@ -160,6 +170,7 @@ local function tells(d: Duel, b: Types.Beat)
 	Duel.sound(d, "tick", 0.8, 0.5)
 	Duel.look(d, "tell", if d.mine then 3 - d.mine else 0, b.close - b.open)
 	d.phase = "choose"
+	Dance.start(d, b.tells)
 	Duel.on(d, "choose", 0, b)
 end
 
@@ -182,7 +193,7 @@ function Arena.beat(id: number, at: number)
 	if b.kind == "clash" then
 		Turns.tidy(d, d.F.clash)
 		-- прошлая схватка ещё доигрывает — сходимся, как только встанут
-		local wait = math.max(after, math.min(0.45, d.busy - d.t))
+		local wait = math.max(after, math.min(after + 0.45, d.busy - d.t))
 		Play.jabs(d, near, wait)
 		Duel.cue(d, after, function()
 			d.phase = "near"
@@ -196,7 +207,7 @@ function Arena.beat(id: number, at: number)
 			for i, t in b.tells do
 				if t.cue and i ~= d.mine then -- замах ложный: выдаёт себя до окна
 					local key = t.cue
-					Duel.cue(d, math.max(wait + 1, after + b.open) - Tell.LEAD, function()
+					Duel.cue(d, math.max(wait + 0.85, after + b.open) - Tell.LEAD, function()
 						if d.beat == b then
 							Tell.cue(d, i, key)
 							Duel.on(d, "cue", i, key)
@@ -204,7 +215,7 @@ function Arena.beat(id: number, at: number)
 					end)
 				end
 			end
-			Duel.cue(d, math.max(wait + 1, after + b.open), function()
+			Duel.cue(d, math.max(wait + 0.85, after + b.open), function()
 				if d.beat == b then
 					tells(d, b)
 				end
@@ -288,14 +299,14 @@ function Arena.over(id: number, r: any)
 	Duel.on(d, "result", 0, r)
 end
 
--- Свой приказ: в сеть и сразу на бойца. Чужим его видно только в развязке.
+-- Свой приказ: в сеть и сразу на бойца. Чужим его видно только в развязке. Сменить можно один раз (Fight/Choice).
 function Arena.order(order: string)
 	local d = Arena.mine()
-	if d and d.mine and d.phase == "choose" and not d.order then
+	if d and d.mine and d.phase == "choose" and Choice.can(d, order) then
 		local must = Fight.must(d.F, d.mine)
 		local fits = must == nil or must == order -- первый бой ждёт верную кнопку: другая не засчитана, жать можно сразу
 		if fits then
-			d.order = order
+			Choice.take(d, order)
 		end
 		State.go("order", order)
 		if not fits then
@@ -328,6 +339,8 @@ local function music()
 	local d = Arena.focus(45)
 	if State.screen == "write" then
 		Sound.music("calm", 0.7)
+	elseif d and d == Arena.brawl then
+		Sound.music(if d.phase == "over" then "calm" elseif d.last then "hot" else "fight", if d.mine then 1 else 0.45)
 	elseif d then
 		local hot = d.F.clash >= 6 or d.hud[1].hp < 32 or d.hud[2].hp < 32
 		if d.phase == "over" then
@@ -347,6 +360,7 @@ function Arena.step(dt: number)
 	for id, d in duels do
 		d.main = d == main
 		d.near = d.main or d.mine ~= nil or (d.cf.Position - from).Magnitude < NEAR and Arena.mine() == nil
+		Dance.step(d, dt)
 		local s = Duel.step(d, dt)
 		Birth.step(d, s)
 		for i, a in d.A do
@@ -364,6 +378,7 @@ function Arena.step(dt: number)
 	end
 	Fx.rate = if main then main.rate else 1
 	Sound.deep(main ~= nil and main.near and main.rate < 0.5 and main.slow ~= nil)
+	Scene.step(dt, if State.screen == "write" and main and not main.mine then nil else main)
 	Acts.step(dt)
 	Strikes.step(dt * Fx.rate)
 	Pool.flush()
@@ -375,6 +390,7 @@ function Arena.step(dt: number)
 end
 
 function Arena.start()
+	Scene.start()
 	Net.get("Match").OnClientEvent:Connect(function(what: string, a: any, b: any, c: any, e: any)
 		if what == "open" then
 			Arena.open(a, b, c)

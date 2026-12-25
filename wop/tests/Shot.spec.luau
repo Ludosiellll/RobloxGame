@@ -139,8 +139,8 @@ return function(t: any)
 
 	t.test("каждая стычка объяснена: ключ у обоих бойцов, фраза на двух языках", function()
 		local got = {}
-		for n = 1, 400 do
-			local m: any = { id = n, place = 0, kind = "duel", seed = n * 7919, round = 1, best = 1, score = { 0, 0 }, a = Recipe.new(if n % 2 == 0 then "кот" else "призрак"), b = Recipe.new("рыцарь", { bot = true, lie = 0.6 }), jail = {} }
+		for n = 1, 1500 do
+			local m: any = { id = n, place = 0, kind = "duel", seed = n * 7919, round = 1, best = 1, score = { 0, 0 }, a = Recipe.new(if n % 2 == 0 then "кот" else "призрак"), b = Recipe.new("рыцарь", { bot = true, lie = 0.8 }), jail = {} }
 			local F = Fight.new(m)
 			while true do
 				local b = Fight.beat(F)

@@ -4,6 +4,7 @@ local Effects = require("../data/Effects")
 local Even = require("../data/Even") :: { [string]: number }
 local Guards = require("../data/Guards")
 local N = require("../data/Numbers")
+local Special = require("./Special")
 local Text = require("./Text")
 local Traits = require("../data/Traits")
 local Types = require("../Types")
@@ -16,7 +17,7 @@ export type Fighter = {
 	mount: string?, clear: number?, pair: string?, me: boolean?, -- на ком едет: id тела или broom; прозрачность 0…1; вещь во второй руке; это сам игрок
 	colors: { string }, painted: boolean, kit: { string }, mat: string?, stuff: string?, element: string, char: string?, mood: string, place: string?, count: number,
 	unknown: string?, guess: boolean, typo: boolean, words: number, tags: { [string]: boolean },
-	moves: { hit: Move, guard: Move, dodge: Move }, star: Order, lean: Orders, build: number, hp: number, plus: Orders, cost: number, gift: string?, even: number, -- поправка силы тела, чтобы все тела были равны
+	moves: { hit: Move, guard: Move, dodge: Move }, special: Special.Special, star: Order, lean: Orders, build: number, hp: number, plus: Orders, cost: number, gift: string?, even: number, -- поправка силы тела, чтобы все тела были равны
 }
 
 local Rules = {}
@@ -150,7 +151,7 @@ function Rules.fighter(raw: any): Fighter
 		mount = raw.mount, clear = raw.clear, pair = raw.pair, me = raw.me,
 		colors = colors, painted = raw.painted == true, kit = raw.kit, mat = raw.mat, stuff = raw.stuff, element = el, char = raw.char, mood = raw.mood or "calm", place = raw.place, count = raw.count or 1,
 		unknown = raw.unknown, guess = raw.guess == true, typo = raw.typo == true, words = raw.words or 1, tags = raw.tags,
-		moves = moves, star = star, lean = raw.lean or { hit = 1, guard = 1, dodge = 1 }, build = build, hp = 0, gift = raw.gift, plus = raw.plus or { hit = 0, guard = 0, dodge = 0 }, cost = raw.cost or 0, even = 1 + (Even[raw.id or ""] or 0) / 1000,
+		moves = moves, special = nil :: any, star = star, lean = raw.lean or { hit = 1, guard = 1, dodge = 1 }, build = build, hp = 0, gift = raw.gift, plus = raw.plus or { hit = 0, guard = 0, dodge = 0 }, cost = raw.cost or 0, even = 1 + (Even[raw.id or ""] or 0) / 1000,
 	}
 	-- след стихии и польза вещи не бесплатны: на столько же процентов слабее урон, иначе сила бойцов разная
 	local price = N.giftCost[f.gift or ""] or 0
@@ -171,6 +172,7 @@ function Rules.fighter(raw: any): Fighter
 	else
 		t.close = true
 	end
+	f.special = Special.of(f)
 	return f
 end
 

@@ -29,8 +29,13 @@ local ON, RIDES = Text.set("на on riding atop"), Text.set("ride drive")
 local ME = Text.set("я me myself i im меня мной мне сам сама")
 local LOOKS = Text.set("mat color size")
 local STAY = Text.set("планет огон вода дом гор вулкан сердц лун солнц звезд пол собор замок дерев ёлк школ цвет") -- на них не ездят, там стоят
+local FEARS = Text.set("боится боюсь боиться боялся боялась испугался испугалась пугается fears fear hates hate afraid scared frightened terrified ненавидит ненавижу избегает avoids") -- «боится мышей»: мышей при нём нет
+local DREAD = Text.set("боятся fears fear afraid scared") -- «которого все боятся»
+local EVERY = Text.set("все всё everyone everybody people")
+local HATE = Text.set("ненавидит ненавижу hates hate избегает avoids")
+local OF = Text.set("afraid scared frightened terrified")
 local NOT = Text.set("без without no не not")
-local FILL = Text.set("слишком худший худшая худшее которому которая который которое погоди патрул патруль маквин я меня мной мне сам сама im everyone everybody anyone anything everything всех всем всё всеми любого любую одного одной одним удара удар раза раз по против через при над перед s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя свою свои своим своими самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort битва битвы бой battle one 1 headed living alive ever literal один одна одно world мире мира most enemy enemies opponent rival foe him враг врага врагов врагу соперник соперника противника стань сделай become")
+local FILL = Text.set("превратился превратилась стал стала da wit idk душу души soul souls reach reaches hold holds holding took take takes find finds found lose loses won left near far here where why how what about always never ever still even слишком худший худшая худшее которому которая который которое погоди патрул патруль маквин я меня мной мне сам сама im everyone everybody anyone anything everything всех всем всё всеми любого любую одного одной одним удара удар раза раз по против через при над перед s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя свою свои своим своими самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort битва битвы бой battle one 1 headed living alive ever literal один одна одно world мире мира most enemy enemies opponent rival foe him враг врага врагов врагу соперник соперника противника стань сделай become")
 
 -- Слова промпта вместе с тем, что они значат
 type Doubt = { word: string, fixed: string, what: any, noun: boolean }
@@ -63,12 +68,20 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 		end
 		local f: Words.Found?, size = Words.phrase(ws, i)
 		if not f then
-			if NOT[w] then
+			local all = EVERY[ws[i - 1] or ""] or EVERY[ws[i - 2] or ""] and ws[i - 1] == "is"
+			if FEARS[w] or DREAD[w] then
+				local char = if DREAD[w] and all then "scary" elseif skip then "brave" elseif HATE[w] then "angry" else "coward"
+				table.insert(out, { w = w, mod = Traits.by[char], prep = false, lead = false, extra = false, nv = 0, mv = 100 })
+				skip = not all and (not OF[w] or ws[i + 1] == "of") -- «scared cat» — кот, «scared of cats» — без котов
+				i += 1
+				continue
+			elseif NOT[w] then
 				skip = true
 				i += 1
 				continue
 			elseif PREP[w] then
-				prep, was, held, on = true, true, HELD[w] == true, ON[w] == true or on and prep
+				local plays = ws[i - 1] ~= nil and (Text.starts(ws[i - 1], "игра") or Text.starts(ws[i - 1], "play")) -- «играет на барабане» — не едет на нём
+				prep, was, held, on = true, true, HELD[w] == true or plays, not plays and (ON[w] == true or on and prep)
 				i += 1
 				continue
 			elseif (w == "и" or w == "and" or w == "n") and was then
@@ -144,12 +157,12 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 			end
 		end
 		table.insert(out, tk)
-		if noun and not mod then
+		if noun and not prep and (not mod or mod.slot == "mat") then -- «cloud»: и тело, и материал
 			bodies += 1
 		end
 		was = prep
 		-- «with diamond sword»: предлог относится и к вещи после прилагательного
-		prep = prep and (held or on) and mod ~= nil and mod.slot ~= "item" and (not noun or mod.slot == "mat" or mod.slot == "color") and not mod.verb and not mod.heads
+		prep = prep and (held or on) and mod ~= nil and mod.slot ~= "item" and (not noun or mod.slot == "mat" or mod.slot == "color" or mod.slot == "size") and not mod.verb and not mod.heads
 		if mod and not noun and mod.verb then
 			object, rides, prey = true, RIDES[mod.id] == true, GIVES[mod.id] == nil
 			hurl = if HURLS[mod.id] and bodies > 0 then mod.id else nil
@@ -503,6 +516,12 @@ function Lexicon.doubt(text: string): Ask?
 		fixed = if d.noun and not latin(fixed) then Titles[id] or id:gsub("%-", " ") else ((same or d.what.stems[1]):gsub("%-", " "))
 	end
 	return { word = d.word, fixed = fixed, id = d.what.id, ru = `Это {fixed}?`, en = `Is it {if fixed:find("^[aeiou]") then "an" else "a"} {fixed}?` }
+end
+
+-- понято ли хоть одно слово
+function Lexicon.known(text: string): boolean
+	local p = Lexicon.parse(text)
+	return p.main ~= nil and not p.only or #p.items > 0 or #p.traits > 0 or p.el ~= nil
 end
 
 -- Дописка: что случится от этих слов. Одна и та же функция у поля ввода и у боя.

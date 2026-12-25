@@ -1,9 +1,12 @@
 --!strict
 -- Примета ложного замаха: до окна приказа боец выдаёт себя лицом и телом. Ключи — data/Cues, решает ядро (tells[i].cue).
 -- Каждая примета разворачивает лицо к зрителю: со спины подмигивание не разглядеть.
+-- Видов два. one — одно движение вбок или назад. two — в час привычки: корпус дважды качнулся из стороны в сторону, взгляд забегал.
+-- Вид берётся из того, что игроку и так видно (Habit.plan), а не из задуманного обмана: примета намекает, но бывает и у честного замаха.
 local Acts = require("./Acts")
 local Anim = require("../Anim") :: any
 local Duel = require("./Duel")
+local Habit = require("@game/ReplicatedStorage/Shared/core/Habit") :: any
 local Puppet = require("../Puppet") :: any
 
 type D = Duel.Duel
@@ -30,17 +33,29 @@ local WAYS: { [string]: Way } = {
 }
 Tell.ways = WAYS
 
+function Tell.kind(F: any, who: number): string
+	local me = F.who[who]
+	local plan = if Habit.sly(me) then Habit.plan(F, me) else nil
+	return if plan and plan ~= F.tell[who] and plan == Habit.lie(F.tell[who], true) then "two" else "one"
+end
+
 function Tell.cue(d: D, who: number, key: string)
 	local a = d.A[who]
 	if a.gone or not d.near then
 		return
 	end
 	local way = WAYS[key] or WAYS.calm
+	local two = Tell.kind(d.F, who) == "two"
 	local face, tilt, over = a.P.moodName, a.tilt, a.over
 	if not a.still then
 		a.turned = { z = a.z + d.cam * 7, till = Tell.LONG, back = false }
 	end
 	Duel.sound(d, "pop", 1.7, 0.35)
+	if two then
+		Duel.cue(d, 0.3, function()
+			Duel.sound(d, "pop", 2.1, 0.35)
+		end)
+	end
 	Acts.add(d, Tell.LONG, function()
 		return function(t: number)
 			if a.gone then
@@ -53,11 +68,12 @@ function Tell.cue(d: D, who: number, key: string)
 			end
 			Puppet.mood(a.P, way.mood)
 			local head = Duel.body(d, who, 0.85)
-			Puppet.look(a.P, head + d.cf:VectorToWorldSpace(Vector3.new(a.side * way.look[1], way.look[2], d.cam * 5)) * d.u)
-			a.tilt, a.over = tilt + way.lean[1] * k, over + way.lean[2] * k * a.side
+			local sway = math.sin(t / Tell.LONG * 4 * math.pi) -- туда-сюда два раза
+			Puppet.look(a.P, head + d.cf:VectorToWorldSpace(Vector3.new(if two then 7 * sway else a.side * way.look[1], way.look[2], d.cam * 5)) * d.u)
+			a.tilt, a.over = tilt + way.lean[1] * k, over + (if two then 0.34 * sway else way.lean[2] * a.side) * k
 			if way.shake then
 				Puppet.shake(a.P, way.shake * k)
-			elseif way.still then
+			elseif way.still and not two then
 				a.ease = 0 -- перестал качаться
 			end
 		end

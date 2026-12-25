@@ -1,10 +1,13 @@
 --!strict
 -- Имя приёма вспышкой в миг удара: «Тапок!». Одна строка под плашкой, меньше секунды, дальше говорит подпись внизу.
+-- Вместе с другой крупной надписью не стоит: место одно (Loud).
+local Loud = require("./Loud")
 local Ui = require("../Ui")
 local Words = require("./Words")
 
 local Shout = {}
-local LIFE = 0.95
+local LIFE, HIGH = 0.75, 60
+local slot: Loud.Slot? = nil
 local label: TextLabel? = nil
 local left = 0
 
@@ -20,8 +23,23 @@ function Shout.line(name: string): string
 	return if s:match("[!?…%.]$") then s else s .. "!"
 end
 
+function Shout.clear()
+	left = 0
+	Words.roof = 0
+	local was = slot
+	slot = nil
+	Loud.free(was)
+	if label then
+		label.Visible = false
+	end
+end
 -- side: чей приём, −1 слева, 1 справа: имя встаёт над своим бойцом и не лезет на цифру урона
 function Shout.show(text: string, color: Color3, side: number)
+	local got = Loud.take(Loud.RANK.name, LIFE + 0.1, Shout.clear)
+	if not got then
+		return -- говорит легенда
+	end
+	slot = got
 	local l = label
 	if not l then
 		local new = Ui.text(Ui.layer("Shout", 8), 0, 0, 0, 0, "", 46, nil, "black", { Name = "Shout", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
@@ -36,15 +54,10 @@ function Shout.show(text: string, color: Color3, side: number)
 	x.Visible = true
 	Ui.pop(x, 1.5)
 	left = LIFE
+	Words.roof = HIGH -- цифры и реплики мира встают под именем
 end
 function Shout.text(): string?
 	return if label and left > 0 then label.Text else nil
-end
-function Shout.clear()
-	left = 0
-	if label then
-		label.Visible = false
-	end
 end
 function Shout.step(dt: number)
 	if left > 0 then

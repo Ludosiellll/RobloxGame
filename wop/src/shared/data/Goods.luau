@@ -28,9 +28,12 @@ local list: { Item } = {
 	{ key = "train60", kind = "product", price = 39, name = "Доучить час", about = "Пропускает до часа обучения.", skip = 3600 },
 	{ key = "train480", kind = "product", price = 99, name = "Доучить 8 часов", about = "Пропускает до 8 часов обучения.", skip = 28800 },
 	{ key = "night2", kind = "product", price = 49, name = "Второй ночной боец", about = "Этой ночью ИИ учит два слова вместо одного.", credit = true },
+	-- переиграть решающий раунд ступени (server/Retry); продаётся, только пока есть что переигрывать
+	{ key = "retry", kind = "product", price = 29, name = "Ещё попытка", about = "Проиграл на лестнице 1:2? Переиграй решающий раунд с прежним промптом или новым. До трёх раз на ступень в день.", credit = true },
 	{ key = "bossback", kind = "product", price = 29, name = "Снова на босса", about = "Встать в этом бою с боссом ещё раз, с новым промптом.", credit = true },
 	{ key = "bossword", kind = "product", price = 45, name = "Моё слово боссу", about = "Босс Двора носит твоё слово до конца боя. Слово проходит фильтр Roblox.", credit = true },
 	{ key = "rain", kind = "product", price = 99, name = "Дождь из моего слова", about = "Минуту твоё слово падает на весь Двор. Слово проходит фильтр Roblox.", credit = true },
+	{ key = "poster", kind = "product", price = 49, name = "Мой плакат", about = "Твоё слово на плакатах толпы в твоих боях целую неделю. Слово проходит фильтр Roblox.", credit = true },
 	-- тему выбирают из data/Themes, свободного текста нет; забирает server/Party, когда раунд начался
 	{ key = "theme", kind = "product", price = 79, name = "Своя тема раунда", about = "Созови общий раунд и выбери ему тему из всех, что есть в игре.", credit = true },
 	{ key = "gift", kind = "product", price = 149, name = "Подарок Двору", about = "Всем на сервере двойные токены на 30 минут. Твоё имя на большом экране." },

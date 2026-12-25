@@ -1,0 +1,77 @@
+--!strict
+-- Редкий приём бойца: четвёртый, раз за раунд. Имя берётся из слов промпта: характер, стихия, материал, кто это. Выбирает core/Special.
+-- { по-русски, по-английски, вид движения (docs/EVENTS.md) }
+type Row = { string }
+local char: { [string]: Row } = {
+	angry = { "Истерика на всю арену", "Arena-wide tantrum", "slam" },
+	evil = { "Злодейский план", "Villain plan", "cast" },
+	coward = { "Паника во все стороны", "Panic in all directions", "charge" },
+	sly = { "Удар из-за угла", "Sneak from the corner", "slash" },
+	lazy = { "Упасть и не вставать", "Flop and stay down", "slam" },
+	brave = { "Геройский разбег", "Hero run-up", "charge" },
+	crazy = { "Полный беспредел", "Total mayhem", "swarm" },
+	happy = { "Смертельные обнимашки", "Hug of doom", "charge" },
+	sad = { "Потоп из слёз", "Flood of tears", "beam" },
+	kind = { "Доброта с размаху", "Kindness at full swing", "slam" },
+	proud = { "Поклон не вовремя", "Badly timed bow", "melee" },
+	hungry = { "Откусить побольше", "Extra big bite", "bite" },
+	smart = { "Удар по формуле", "Strike by the formula", "beam" },
+	cool = { "Щелчок пальцами", "Finger snap", "cast" },
+	fast = { "Сто ударов в секунду", "Hundred hits a second", "melee" },
+	strong = { "Бросок через полкарты", "Throw across the map", "slam" },
+	shy = { "Прикрылся и попал", "Hid and still hit", "throw" },
+	scary = { "Бу изо всех сил", "Maximum boo", "beam" },
+	loud = { "Крик выше потолка", "Roof-lifting scream", "beam" },
+	dizzy = { "Карусель без тормозов", "Carousel with no brakes", "charge" },
+	inlove = { "Сердечко в лоб", "Heart to the forehead", "throw" },
+	old = { "В наше время били так", "Back in my day punch", "slash" },
+	dumb = { "План был другой", "That was not the plan", "charge" },
+	goofy = { "Нелепый кувырок", "Silly somersault", "charge" },
+	best = { "Тот самый удар", "The signature hit", "slam" },
+}
+local el: { [string]: Row } = {
+	fire = { "Пожар в чате", "Chat on fire", "beam" },
+	water = { "Личное цунами", "Personal tsunami", "beam" },
+	ice = { "Зима за секунду", "Winter in a second", "cast" },
+	electric = { "Палец в розетку", "Finger in the socket", "beam" },
+	nature = { "Джунгли наступают", "Jungle takeover", "swarm" },
+	metal = { "Металлолом с неба", "Scrap from the sky", "throw" },
+	dark = { "Выключили свет", "Lights out", "cast" },
+	light = { "Дальний свет в глаза", "High beams", "beam" },
+	poison = { "Запах из холодильника", "Smell from the fridge", "cast" },
+	wind = { "Сквозняк века", "Draft of the century", "beam" },
+}
+local mat: { [string]: Row } = {
+	gold = { "Золотой дождь из монет", "Golden coin rain", "throw" },
+	diamond = { "Блеск, от которого больно", "Painful sparkle", "beam" },
+	stone = { "Камнепад по расписанию", "Scheduled rockfall", "throw" },
+	wood = { "Занозы веером", "Fan of splinters", "shot" },
+	glass = { "Звон на всю округу", "Neighborhood shatter", "shot" },
+	paper = { "Тысяча порезов бумагой", "Thousand paper cuts", "slash" },
+	rubber = { "Отскок без конца", "Endless bounce", "charge" },
+	chocolate = { "Шоколадный обвал", "Chocolate landslide", "slam" },
+	cheese = { "Сырная ловушка", "Cheese trap", "throw" },
+	plush = { "Плюшевый таран", "Plush battering ram", "charge" },
+	slime = { "Липкая волна", "Sticky wave", "swarm" },
+	lava = { "Пол это лава", "The floor is lava", "cast" },
+}
+-- по порядку: сначала точные метки, в конце общие
+local tag: { { any } } = {
+	{ "toilet", "Большой смыв", "The big flush", "beam" }, { "dragon", "Пикирование дракона", "Dragon dive", "slam" }, { "cat", "Сбросить всё со стола", "Knock it off the table", "slash" },
+	{ "dog", "Апорт с разбега", "Running fetch", "charge" }, { "ninja", "Удар, которого не было", "The hit that never was", "slash" }, { "pirate", "Залп всем бортом", "Full broadside", "shot" },
+	{ "knight", "Турнирный наскок", "Tournament charge", "charge" }, { "undead", "Встать ещё раз", "Rise one more time", "melee" }, { "robot", "Перегрев процессора", "Processor overheat", "beam" },
+	{ "dino", "Привет из мелового", "Hello from the Cretaceous", "bite" }, { "explosive", "Большой бабах", "The big kaboom", "throw" }, { "music", "Басы на максимум", "Bass to the max", "beam" },
+	{ "royal", "Королевский указ", "Royal decree", "cast" }, { "internet", "Лаг на ровном месте", "Lag out of nowhere", "cast" }, { "computer", "Синий экран", "Blue screen", "beam" },
+	{ "screen", "Реклама без пропуска", "Unskippable ad", "beam" }, { "magic", "Заклинание с опечаткой", "Misspelled spell", "cast" }, { "space", "Метеорит по заказу", "Meteor on demand", "throw" },
+	{ "gun", "Весь боезапас разом", "Whole clip at once", "shot" }, { "vehicle", "Парковка в соперника", "Parking into the foe", "charge" }, { "cook", "Острое блюдо дня", "Spicy dish of the day", "throw" },
+	{ "hotfood", "Горячее с пылу", "Piping hot serving", "throw" }, { "sweet", "Сахарный взрыв", "Sugar rush", "swarm" }, { "drink", "Встряхнуть и открыть", "Shake and open", "beam" },
+	{ "food", "Последний кусок", "The last slice", "throw" }, { "bug", "Гудящая туча", "Buzzing cloud", "swarm" }, { "sea", "Прилив не по графику", "Unscheduled tide", "beam" },
+	{ "bird", "Бомбёжка с воздуха", "Bombs from above", "throw" }, { "reptile", "Хвостом с разворота", "Spinning tail whip", "slash" }, { "horned", "Рога вперёд", "Horns first", "charge" },
+	{ "plant", "Корни из-под пола", "Roots from below", "swarm" }, { "school", "Внезапная контрольная", "Surprise test", "throw" }, { "sport", "Решающий гол", "Match-winning goal", "kick" },
+	{ "soap", "Скользкий момент", "Slippery moment", "charge" }, { "furniture", "Мизинцем об угол", "Pinky toe corner", "slam" }, { "cloth", "Стирка с отжимом", "Wash and spin", "charge" },
+	{ "warrior", "Удар с двух рук", "Two-handed strike", "slash" }, { "predator", "Прыжок из засады", "Ambush leap", "bite" }, { "furry", "Меховой вихрь", "Fur whirlwind", "charge" },
+	{ "monster", "Рёв из-под кровати", "Roar from under the bed", "beam" }, { "tech", "Обновление в бою", "Mid-fight update", "beam" }, { "worker", "Сверхурочный удар", "Overtime hit", "slam" },
+	{ "human", "Вертушка из кино", "Movie spin kick", "kick" }, { "animal", "Зов стаи", "Call of the pack", "swarm" }, { "heavy", "Всем весом сразу", "Full weight drop", "slam" },
+	{ "small", "Укус за пятку", "Heel nibble", "bite" }, { "home", "Генеральная уборка", "Spring cleaning", "slam" },
+}
+return { char = char, el = el, mat = mat, tag = tag, none = { "Что это вообще было", "What even was that", "slam" } :: Row }

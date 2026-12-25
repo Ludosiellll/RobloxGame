@@ -8,6 +8,7 @@ local Base = require("./Base")
 local Daily = require("./Daily")
 local Log = require("./Log")
 local Marks = require("./Marks")
+local Offers = require("./Offers")
 local Season = require("@game/ReplicatedStorage/Shared/core/Season")
 local Seasons = require("./Seasons")
 local Seat = require("./Seat")
@@ -188,13 +189,14 @@ function Goals.join(player: Player, _seat: Seat.Seat, p: Store.Profile)
 	end
 end
 
--- Набор новичка: одно предложение за всё время, после второй победы, когда человек уже вернулся на базу.
+-- Набор новичка: одно предложение за всё время, после второй победы и трёх боёв, когда человек уже вернулся на базу.
 function Goals.step(_: number)
 	for _, seat in Seat.list() do
 		local p = Store.get(seat.player)
-		local price = if p and p.wins >= 2 and not p.goals.offer and not seat.busy then Shop.price(seat.player, p, "starter") else nil
+		local price = if p and p.wins >= 2 and not p.goals.offer and not seat.busy and Offers.can(p) then Shop.price(seat.player, p, "starter") else nil
 		if p and price then
 			p.goals.offer = 1
+			Offers.mark(p, "starter")
 			Seat.tell(seat.player, "offer", { kind = "starter", key = "starter", price = price })
 			Log.event(seat.player, "starter_offer")
 		end
