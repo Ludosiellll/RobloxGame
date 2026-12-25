@@ -76,7 +76,7 @@ local en: { [string]: string } = {
 	["Рождение: доставка"] = "Birth: Delivery", ["Бойца привозит дрон, а коробка разваливается. Видит весь Двор. Только вид."] = "A drone drops your fighter off and the box falls apart. The whole Yard sees it. Looks only.",
 	["Рождение: из торта"] = "Birth: Cake", ["Боец выпрыгивает из торта. Видит весь Двор. Только вид."] = "Your fighter jumps out of a cake. The whole Yard sees it. Looks only.",
 	["Рождение: лужа глюков"] = "Birth: Glitch Puddle", ["Боец поднимается из лужи глюков. Видит весь Двор. Только вид."] = "Your fighter rises from a puddle of glitches. The whole Yard sees it. Looks only.",
-	["Победа: памятник"] = "Win: Monument", ["После победы за спиной бойца вырастает его золотая статуя. Только вид."] = "After a win, a golden statue of your fighter rises behind it. Looks only.",
+	["Победа: памятник"] = "Win: Monument", ["После победы рядом с бойцом вырастает его золотая статуя. Только вид."] = "After a win, a golden statue of your fighter rises next to it. Looks only.",
 	["Победа: дискотека"] = "Win: Disco", ["После победы кольцо становится танцполом с шаром. Только вид."] = "After a win, the ring turns into a dance floor with a disco ball. Looks only.",
 	["Победа: тарелка"] = "Win: Flying Saucer", ["После победы прилетает тарелка и поднимает бойца лучом. Только вид."] = "After a win, a flying saucer lifts your fighter with its beam. Looks only.",
 	["Своя тема раунда"] = "Your Round Theme", ["Созови общий раунд и выбери ему тему из всех, что есть в игре."] = "Call a round for everyone and pick its theme from every theme in the game.",

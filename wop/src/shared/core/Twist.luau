@@ -15,6 +15,16 @@ local sides: { [string]: { Glitches.Glitch } } = { bad = {}, good = {}, all = {}
 for _, g in Glitches.list do
 	table.insert(sides[g.side], g)
 end
+-- для первых боёв: без сбоев про «Обойди», этой кнопки у новичка ещё нет
+local early: { [string]: { Glitches.Glitch } } = {}
+for side, list in sides do
+	early[side] = {}
+	for _, g in list do
+		if not string.find(g.say, "Обойди", 1, true) then
+			table.insert(early[side], g)
+		end
+	end
+end
 
 -- перевес пересчитывается, когда у кого-то сменилась стихия
 function Twist.weigh(F: F)
@@ -27,6 +37,8 @@ end
 
 function Twist.draw(F: F, shared: boolean)
 	local r = F.r
+	local teach = F.m.teach :: any
+	local sides = if teach and not teach.dodge then early else sides
 	local all = r() < N.glitch.common
 	local out = {}
 	local rolls = {}

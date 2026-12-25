@@ -4,6 +4,7 @@ local Conds = require("../src/shared/data/Conds")
 local English = require("../src/shared/data/en/Fight")
 local Fight = require("../src/shared/core/Fight")
 local Glitches = require("../src/shared/data/Glitches")
+local Twist = require("../src/shared/core/Twist")
 local Jails = require("../src/shared/data/Jails")
 local Mind = require("../src/shared/core/Mind")
 local N = require("../src/shared/data/Numbers")
@@ -260,6 +261,21 @@ return function(t: any)
 		F = Fight.new(match("cat", "dog", NONE))
 		till(F, "patch")
 		t.eq(#Fight.go(F, { { jail = "нет такого" }, { patch = "" } }), 0)
+	end)
+
+	t.test("обучение: сбой не говорит о кнопке, которой у новичка ещё нет", function()
+		local seen, closed = 0, {}
+		for seed = 1, 400 do
+			local F: any = Fight.new(match("cat", "dog", { seed = seed, teach = { hit = true, guard = true, glitch = true } }))
+			for _, d in Twist.draw(F, false) do
+				seen += 1
+				if string.find(Glitches.by[d.key].say, "Обойди") then
+					closed[d.key] = true
+				end
+			end
+		end
+		t.truthy(seen > 100, "сбоев выпало мало")
+		t.eq(next(closed), nil)
 	end)
 
 	t.test("обучение: закрытые кнопки не работают, поворотов нет", function()

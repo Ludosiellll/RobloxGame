@@ -9,7 +9,7 @@
  {"key":"birthdrone","kind":"pass","price":79,"name":"Birth: Delivery","desc":"A drone drops your fighter off and the box falls apart. The whole Yard sees it. Looks only."},
  {"key":"birthcake","kind":"pass","price":69,"name":"Birth: Cake","desc":"Your fighter jumps out of a cake. The whole Yard sees it. Looks only."},
  {"key":"birthglitch","kind":"pass","price":49,"name":"Birth: Glitch Puddle","desc":"Your fighter rises from a puddle of glitches. The whole Yard sees it. Looks only."},
- {"key":"winstatue","kind":"pass","price":59,"name":"Win: Monument","desc":"After a win, a golden statue of your fighter rises behind it. Looks only."},
+ {"key":"winstatue","kind":"pass","price":59,"name":"Win: Monument","desc":"After a win, a golden statue of your fighter rises next to it. Looks only."},
  {"key":"windisco","kind":"pass","price":59,"name":"Win: Disco","desc":"After a win, the ring turns into a dance floor with a disco ball. Looks only."},
  {"key":"winufo","kind":"pass","price":69,"name":"Win: Flying Saucer","desc":"After a win, a flying saucer lifts your fighter with its beam. Looks only."},
  {"key":"starter","kind":"product","price":59,"name":"Starter Pack","desc":"600 tokens, a neon sign and a coat for your guard. One per player."},
