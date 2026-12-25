@@ -30,13 +30,13 @@ for _ = 1, 4 do State.go("floor") task.wait(0.6) end
 for i, k in { "compute", "power", "cool", "compute" } do State.go("buy", `{math.min(i, State.me.floors or 1)}-{k}-1`, ({ "c_tower", "w_strip", "k_ac", "c_gaming" })[i]) task.wait(0.5) end
 State.go("train") task.wait(1) State.go("collect") task.wait(3) perf("стройка") say("этажей", p.floors, "железо", json(p.slots), "токенов", p.tokens)
 local said, voted, last, wrote = "", false, "", 0
-State.go("story") -- верхом и «я», пока раунда нет
+if not (State.yard and State.yard.phase == "calm") then State.go("story") end -- верхом и «я», пока раунда нет
 while os.clock() - t0 < 262 do
 	local y = State.yard
 	local r = y and y.party
 	if r then
 		if r.state ~= last then last, voted = r.state, false say("РАУНД", r.state, "ещё", math.floor(r.till - State.now()), "тема", r.text, "людей", #(r.names or {}), "экран", State.screen, json(r.pairs)) end
-		if r.state == "sign" and not State.own() then State.go("join", "party") end
+		if r.state == "sign" then State.go("join", "party") end
 		if r.state == "write" and os.clock() - wrote > 3 then wrote = os.clock() local T = require(RS.Shared.data.Themes) :: any local t = T.list[r.n] State.go("word", if t then t.prompts[1][2] .. " riding a shark" else "tiny ice potato cat") end
 		if r.state == "vote" and not voted then voted = true for i, f in r.fighters or {} do say("боец", i, json(f)) end for i, f in r.fighters or {} do if f.user ~= me.UserId then State.go("vote", i) break end end end
 	elseif y and y.phase ~= said then said = y.phase say("ДВОР", y.phase, "ещё", math.floor(y.till - State.now())) end

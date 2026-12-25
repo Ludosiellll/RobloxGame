@@ -5,6 +5,13 @@
  {"key":"album","kind":"pass","price":99,"name":"Big Album","desc":"Keep 60 fighters instead of 20 and put three guards at your base."},
  {"key":"skins","kind":"pass","price":149,"name":"AI Skins","desc":"Four new finishes for your AI core: gold, night, candy and chrome. Looks only, no extra power."},
  {"key":"finishers","kind":"pass","price":129,"name":"Victory Scenes","desc":"New ways to celebrate a win that the whole yard can see. Looks only."},
+ {"key":"birthbolt","kind":"pass","price":69,"name":"Birth: Lightning","desc":"Your fighter is born from a bolt out of the sky. The whole Yard sees it. Looks only."},
+ {"key":"birthdrone","kind":"pass","price":79,"name":"Birth: Delivery","desc":"A drone drops your fighter off and the box falls apart. The whole Yard sees it. Looks only."},
+ {"key":"birthcake","kind":"pass","price":69,"name":"Birth: Cake","desc":"Your fighter jumps out of a cake. The whole Yard sees it. Looks only."},
+ {"key":"birthglitch","kind":"pass","price":49,"name":"Birth: Glitch Puddle","desc":"Your fighter rises from a puddle of glitches. The whole Yard sees it. Looks only."},
+ {"key":"winstatue","kind":"pass","price":59,"name":"Win: Monument","desc":"After a win, a golden monument to your fighter grows under its feet. Looks only."},
+ {"key":"windisco","kind":"pass","price":59,"name":"Win: Disco","desc":"After a win, the ring turns into a dance floor with a disco ball. Looks only."},
+ {"key":"winufo","kind":"pass","price":69,"name":"Win: Flying Saucer","desc":"After a win, a flying saucer comes to shine on the winner. Looks only."},
  {"key":"starter","kind":"product","price":59,"name":"Starter Pack","desc":"600 tokens, a neon sign and a coat for your guard. One per player."},
  {"key":"tokens1","kind":"product","price":49,"name":"Pocket of Tokens","desc":"1,200 tokens. If your data center is big, you get one hour of its work instead."},
  {"key":"tokens2","kind":"product","price":199,"name":"Box of Tokens","desc":"6,500 tokens. If your data center is big, you get five hours of its work instead."},
@@ -16,6 +23,7 @@
  {"key":"bossback","kind":"product","price":29,"name":"Back to the Boss","desc":"Stand up again in this boss fight with one more prompt."},
  {"key":"bossword","kind":"product","price":45,"name":"My Word on the Boss","desc":"The yard boss wears a word you choose until the end of this fight. The word goes through the Roblox text filter."},
  {"key":"rain","kind":"product","price":99,"name":"Rain of My Word","desc":"Your word falls on the whole yard for a minute. The word goes through the Roblox text filter."},
+ {"key":"theme","kind":"product","price":79,"name":"Your Round Theme","desc":"The next free shared round uses your theme. The theme goes through the Roblox filter."},
  {"key":"gift","kind":"product","price":149,"name":"Gift to the Yard","desc":"Double tokens for everyone on the server for 30 minutes. Your name goes on the big screen."},
  {"key":"bank2","kind":"product","price":49,"name":"Storage Bonus","desc":"An extra 25% of the tokens your base saved while you were away."}
 ]

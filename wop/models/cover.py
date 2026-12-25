@@ -9,7 +9,8 @@ src=src.replace(hook,"    HOOK(sc)\n"+hook,1).replace("sc.view_settings.exposure
 lab="cu.body=d[10][0] or ' '"; assert lab in src
 src=src.replace(lab,"cu.body=LABEL(nm,d[10][0]) or ' '")
 Q=json.load(open(A[1])); D=os.path.dirname(os.path.abspath(A[1]))
-def LABEL(nm,t): return ('' if nm.startswith('screen_main') else Q.get('sign','YOUR BASE')) if t=='Label' else t
+BRANDS=('deepsik','chatgpd','clawde','grokk','gemeni') # выдуманных имён ИИ на картинках магазина быть не должно
+def LABEL(nm,t): return '' if t.lower() in BRANDS else ('' if nm.startswith('screen_main') else Q.get('sign','YOUR BASE')) if t=='Label' else t
 def HOOK(sc):
     import figure as F, bpy
     from mathutils import Matrix,Vector
