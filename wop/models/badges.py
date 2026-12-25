@@ -43,7 +43,7 @@ def season():
 def ladder():
     for i,(w,c) in enumerate(((2.7,'#c4532f'),(1.95,'#d9a02c'),(1.25,'#2c8a86'))): box(w,1.4-.1*i,.36,M(c,.5),(0,0,.2+i*.36),bev=.05)
     fig(6,(0,-.1,1.08),14,.98)
-# Картинки пропусков с эффектами (store/goods.json): store/img/<ключ>.png
+# Картинки пропусков с эффектами (store/goods.json): store/img/<ключ>.png; поза для retry — store/scenes/retry.json: 'тостер|getup|0.57|stern'
 def glow(c,e=5): return M(c,.4,0,0,emit=e)
 def bolt(pts,k,m,y=.6):
     for (x,z),(u,w) in zip(pts,pts[1:]):
@@ -87,7 +87,35 @@ def theme():
     for i,(c,x,r) in enumerate(cards):
         y=.4-.5*i; z=1.75-abs(x)*.16; o=box(1.5,.1,2.1,M('#fbf6ea',.6,0,.02),(x,y,z),bev=.05); (o or bpy.context.object).rotation_euler=(0,-r,0); o=box(1.26,.06,1.84,M(c,.6,0,.02),(x,y-.05,z),bev=.04); (o or bpy.context.object).rotation_euler=(0,-r,0)
     fig(2,(-.02,-1.15,.9),10,.66); fig(3,(-1.25,-.6,.95),10,.55); fig(6,(1.25,-.6,.95),10,.52)
-SALE=dict(birthbolt=(birthbolt,'#2f4f8f',1.75,4.3),birthdrone=(birthdrone,'#5fb7d8',2.0,4.5),birthcake=(birthcake,'#35a89c',1.8,4.4),birthglitch=(birthglitch,'#33235c',1.35,3.8),winstatue=(winstatue,'#7f2f3c',2.0,4.9),windisco=(windisco,'#2a2350',1.9,4.7),winufo=(winufo,'#24506a',2.2,5.2),theme=(theme,'#ee8a3c',1.65,4.2))
+def rope(R,r,at,a0,a1,m): # канат по дуге: три пряди вокруг общей оси; углы в градусах, по часовой
+    n=90
+    for k in range(3):
+        P=[]
+        for i in range(n+1):
+            a=math.radians(a0+(a1-a0)*i/n); h=i*.42+k*math.tau/3; q=R+math.cos(h)*r*.55; P.append((math.cos(a)*q,math.sin(h)*r*.55,math.sin(a)*q))
+        tube(P,r*.62,m,loc=at)
+def plaster(f,part,at,k,yaw,scale): # пластырь крестом на детали бойца; at — место на ней в осях игры
+    x=[q for q in f['parts'] if q['n']==part][0]['cf']; m=Matrix(((x[3],x[4],x[5],x[0]),(x[6],x[7],x[8],x[1]),(x[9],x[10],x[11],x[2]),(0,0,0,1)))
+    W=Matrix.Translation(scale[1])@Matrix.Rotation(math.radians(yaw),4,'Z')@Matrix.Scale(scale[0],4)@C@m@Matrix.Translation(at)@C.inverted(); T=M('#f3cfa4',.7,0,.03); P=M('#fff4e2',.8,0,.02)
+    for i,a in enumerate((.75,-.75)): o=box(k,.05,k*.34,T,bev=.022); o=o or bpy.context.object; o.matrix_world=W@Matrix.Translation((0,-.02*i,0))@Matrix.Rotation(a,4,'Y')
+    o=box(k*.3,.05,k*.3,P,bev=.015); o=o or bpy.context.object; o.matrix_world=W@Matrix.Translation((0,-.045,0))@Matrix.Rotation(.75,4,'Y')
+def retry(): # побитый тостер встаёт, вокруг — круговая стрелка из каната
+    f=dict(json.load(open(HERE+'/../store/scenes/retry.json'))[0]); k=1.12; at=(0,-.5,.42); f['scale']*=k; put_figure(f,at,math.radians(12)); plaster(f,'th_toaster',(.47,-.2,.47),.5,12,(k,at))
+    box(3.3,2.3,.24,M('#3b6fc0',.7,0,.06),(0,.1,.28),bev=.05); box(3.36,2.36,.1,M('#fff4e2',.6),(0,.1,.17),bev=.03) # помост и угловые столбы с канатами
+    for x in(-1,1): cyl(.1,1.15,M('#e4362b' if x<0 else '#fff4e2',.45,0,.04),(x*1.45,1.0,.95),bev=.03)
+    for z in(.85,1.3): cyl(.045,2.9,M('#fff4e2',.6),(0,1.0,z),rot=(0,math.pi/2,0))
+    m=M('#f6e2b0',.75,0,.06); c=(0,1.25,1.95); R=1.72; rope(R,.2,c,-152,-352,m); a=math.radians(-358)
+    o=cyl(.52,.8,M('#ffc72e',.4,0,.05),(c[0]+math.cos(a)*R,c[1],c[2]+math.sin(a)*R),r2=.03,bev=.05); (o or bpy.context.object).rotation_euler=(0,math.atan2(math.sin(a),-math.cos(a)),0)
+def fan(n,col,at,yaw,k): # зритель из kit/, сглаженный для крупного плана
+    e=empty(at,(0,0,math.radians(yaw)),None,k)
+    for q,c in((n,col),(n+'_own',(1,1,1))):
+        j=json.load(open(f'{HERE}/kit/{q}.json')); lo,hi=Vector(j['lo']),Vector(j['hi']); me=mesh(q,'mesh').copy(); me.transform(Matrix.Translation((lo+hi)/2)@Matrix.Diagonal((*(hi-lo),1))); b=bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b,verts=b.verts,dist=1e-4); b.to_mesh(me); b.free()
+        o=bpy.data.objects.new('p',me); bpy.context.scene.collection.objects.link(o); o.parent=e; me.materials.clear(); me.materials.append(mat(dict(c=c,mat='SmoothPlastic',refl=0,trans=0))); [setattr(p,'use_smooth',True) for p in me.polygons]; d=o.modifiers.new('s','SUBSURF'); d.levels=d.render_levels=2
+def poster(): # зритель держит над головой большой плакат с восклицательным знаком
+    fan('fan_cap_up',(.2,.45,.95),(0,-.3,0),6,1.27); z=4.22; w=M('#fffaf0',.7,0,.02); r=M('#e4362b',.45,0,.03)
+    box(3.3,.12,2.2,M('#a8703f',.7,0,.08),(0,.02,z),bev=.05); box(3.06,.1,1.96,w,(0,-.04,z),bev=.03)
+    o=cyl(.2,1.0,r,(0,-.13,z+.36),r2=.42,bev=.06); o=o or bpy.context.object; o.scale=(1,.35,1); o=ball(.27,r,(0,-.13,z-.46)); o.scale=(1,.4,1)
+SALE=dict(birthbolt=(birthbolt,'#2f4f8f',1.75,4.3),birthdrone=(birthdrone,'#5fb7d8',2.0,4.5),birthcake=(birthcake,'#35a89c',1.8,4.4),birthglitch=(birthglitch,'#33235c',1.35,3.8),winstatue=(winstatue,'#7f2f3c',2.0,4.9),windisco=(windisco,'#2a2350',1.9,4.7),winufo=(winufo,'#24506a',2.2,5.2),theme=(theme,'#ee8a3c',1.65,4.2),retry=(retry,'#2c8a86',1.95,4.75),poster=(poster,'#f2c230',3.4,5.1))
 ALL=dict(win=(win,'#f2c230',1.35,3.5),floor2=(floor2,'#5fb7d8',1.45,3.7),gen5=(gen5,'#7a5bb8',1.35,3.9),boss=(boss,'#c23b32',1.5,3.9),cage=(cage,'#ee8a3c',1.4,3.7),floor4=(floor4,'#3b6fc0',1.75,4.1),star5=(star5,'#2f7350',1.4,3.8),rooms=(rooms,'#d8688c',1.45,3.8),season=(season,'#35a89c',1.45,3.7),ladder=(ladder,'#e0a826',1.6,3.9))
 for k,(fn,bg,z,size) in {**ALL,**SALE}.items():
     if ONE and k not in ONE.split(','): continue

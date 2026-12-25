@@ -28,4 +28,6 @@ return {
 	windisco = 2133184990,
 	winufo = 2133366409,
 	theme = 3751755718,
+	retry = 3751799924,
+	poster = 3751799948,
 } :: { [string]: number }

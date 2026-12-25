@@ -20,9 +20,11 @@
  {"key":"train60","kind":"product","price":39,"name":"Finish 1 Hour of Training","desc":"Skips up to 1 hour of training."},
  {"key":"train480","kind":"product","price":99,"name":"Finish 8 Hours of Training","desc":"Skips up to 8 hours of training."},
  {"key":"night2","kind":"product","price":49,"name":"Second Night Fighter","desc":"Your AI learns two words tonight instead of one."},
+ {"key":"retry","kind":"product","price":29,"name":"One More Try","desc":"Lost 1-2 on the ladder? Replay the deciding round with the same prompt or a new one. Up to three times per step a day."},
  {"key":"bossback","kind":"product","price":29,"name":"Back to the Boss","desc":"Stand up again in this boss fight with one more prompt."},
  {"key":"bossword","kind":"product","price":45,"name":"My Word on the Boss","desc":"The yard boss wears a word you choose until the end of this fight. The word goes through the Roblox text filter."},
  {"key":"rain","kind":"product","price":99,"name":"Rain of My Word","desc":"Your word falls on the whole yard for a minute. The word goes through the Roblox text filter."},
+ {"key":"poster","kind":"product","price":49,"name":"My Poster","desc":"Your word on the crowd's posters in your fights for a whole week. The word goes through the Roblox text filter."},
  {"key":"theme","kind":"product","price":79,"name":"Your Round Theme","desc":"Call a round for everyone and pick its theme from every theme in the game."},
  {"key":"gift","kind":"product","price":149,"name":"Gift to the Yard","desc":"Double tokens for everyone on the server for 30 minutes. Your name goes on the big screen."},
  {"key":"bank2","kind":"product","price":49,"name":"Storage Bonus","desc":"An extra 25% of the tokens your base saved while you were away."}
