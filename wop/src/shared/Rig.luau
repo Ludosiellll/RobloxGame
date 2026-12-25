@@ -5,7 +5,7 @@ local Build = require("./rig/Build")
 local Biped = require("./rig/Biped")
 local Animals = require("./rig/Animals")
 local Others = require("./rig/Others")
-local Fit = require("./rig/Fit")
+local Doll = require("./rig/Doll")
 local Ride = require("./rig/Ride")
 
 export type Look = Build.Look
@@ -61,11 +61,23 @@ local function likeMe(f: Look): Look
 end
 
 -- near — чертёж соседа: лицо и стойка будут другими
+local SIZE: { [string]: number } = { small = 0.86, big = 1.15, huge = 1.3 }
 function Rig.build(from: Look, near: Rig?): Rig
 	local f = if from.me or from.avatar then likeMe(from) else from
-	if f.dream and Fit.seats[f.dream] then -- модель от Roblox уже здесь и примерена: тело — она, вещи и стихия прежние
+	if f.dream and Doll.find then
+		Doll.find(f)
+	end
+	local doll = f.dream and Doll.seats[f.dream]
+	if doll then -- слеплен по частям: вещи, краски и головы словаря ему не нужны
 		f = table.clone(f)
-		f.id, f.plan, f.body, f.skin, f.headless = "dream", "thing", nil, nil, nil
+		f.id, f.plan, f.kit, f.body, f.skin, f.me, f.avatar, f.mat, f.heads, f.headless, f.mount, f.fly = "dream", doll.family, {}, nil, nil, nil, nil, if f.mat == "ghost" then f.mat else nil, nil, nil, nil, nil
+		local B = Build.new(f, doll.family, near)
+		Doll.build(B)
+		local R = Build.finish(B)
+		if math.abs(R.scale - 1) < 0.05 then -- рост из паспорта, если слова игрока не задали свой
+			R.scale *= SIZE[f.size or ""] or 1
+		end
+		return R
 	end
 	if f.kit and Ride.thing(f) == "broom" then -- на метле уже сидят, вторая в руке не нужна
 		f = table.clone(f)
@@ -99,6 +111,38 @@ local function turned(v: { number }): CFrame
 	return CFrame.new(v[4] or 0, v[5] or 0, v[6] or 0) * CFrame.Angles(0, rad(v[2]), 0) * CFrame.Angles(rad(v[1]), 0, 0) * CFrame.Angles(0, 0, rad(v[3]))
 end
 
+-- Нога куклы — палка от бедра до подошвы: стоит подошвой там, куда её поставили, лишняя длина уходит в тело.
+local function stick(F: { CFrame }, leg: Leg, hip: CFrame, foot: CFrame, step: { number }?, d: Vector3, far: number, k: number)
+	local own, len = leg.solid :: any, leg.a
+	local base = F[1]
+	local floor = if step then (step[5] or 0) * k else 0
+	if far > len * 1.05 then -- не достаёт: стопа отрывается и идёт за бедром
+		d *= len * 1.05 / far
+	elseif floor > 0.05 and far < len * 0.6 then -- поджал ноги в прыжке: из тела всё равно видна половина
+		d *= len * 0.6 / far
+	end
+	local sole = hip.Position + d
+	-- стопа слеплена с ногой: чем сильнее наклон, тем выше носок, поэтому на полу нога наклоняется вполовину, а верх ездит внутри тела
+	local up = -d.Unit
+	if floor < 0.02 then
+		up = (up + base:VectorToWorldSpace(own.up)).Unit
+	end
+	local z = foot.LookVector * -1
+	z -= up * z:Dot(up)
+	z = if z.Magnitude < 1e-3 then hip.LookVector * -1 else z.Unit
+	-- носок и пятка не уходят в пол
+	local low = math.huge
+	for _, s in { own.toe, -own.heel } do
+		low = math.min(low, base:PointToObjectSpace(sole + z * s).Y)
+	end
+	if low < floor - 1e-3 and floor >= -0.01 then
+		sole += base.UpVector * (floor - low)
+	end
+	F[leg.hip] = CFrame.fromMatrix(sole + up * len, up:Cross(z), up, z)
+	F[leg.knee] = F[leg.hip] * CFrame.new(0, -len, 0)
+	F[leg.foot] = CFrame.new(sole) * foot.Rotation
+end
+
 -- Нога из двух костей: стопа стоит там, куда её поставили, колено находит место само.
 local function bend(R: Rig, F: { CFrame }, leg: Leg, pose: Pose)
 	local step = pose[leg.step]
@@ -106,11 +150,16 @@ local function bend(R: Rig, F: { CFrame }, leg: Leg, pose: Pose)
 	local own = pose[R.nodes[leg.hip].name]
 	local foot = CFrame.new(leg.rest)
 	if step then
-		foot = CFrame.new(leg.rest + Vector3.new(step[4] or 0, step[5] or 0, step[6] or 0)) * CFrame.Angles(0, rad(step[2]), 0) * CFrame.Angles(rad(step[1]), 0, rad(step[3]))
+		local k = if leg.solid then R.doll.k * (if leg.solid.stiff then 0.2 else 1) else 1
+		foot = CFrame.new(leg.rest + Vector3.new(step[4] or 0, step[5] or 0, step[6] or 0) * k) * CFrame.Angles(0, rad(step[2]), 0) * CFrame.Angles(rad(step[1]), 0, rad(step[3]))
 	end
 	foot = F[1] * foot
 	local d = foot.Position - hip.Position
 	local far = math.max(d.Magnitude, 1e-3)
+	if leg.solid then
+		stick(F, leg, hip, foot, step, d, far, R.doll.k)
+		return
+	end
 	local reach = (leg.a + leg.b) * 0.999
 	if far > reach then
 		d *= reach / far
@@ -212,6 +261,10 @@ function Rig.pose(R: Rig, pose: Pose, out: { CFrame }?): { CFrame }
 		if not n.leg then
 			local at = if n.p == 0 then base * n.at else F[n.p] * n.at
 			local v = pose[n.name]
+			if v and i == R.index.hip and R.doll then -- ноги куклы короче: присед и шаг меряются ими
+				local k = R.doll.k
+				at *= CFrame.new((v[4] or 0) * (k - 1), (v[5] or 0) * (k - 1), (v[6] or 0) * (k - 1))
+			end
 			F[i] = if v then at * turned(v) else at
 		elseif n.leg.hip == i then
 			bend(R, F, n.leg, pose)

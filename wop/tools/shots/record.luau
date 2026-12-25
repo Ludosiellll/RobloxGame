@@ -53,7 +53,11 @@ local function partsOf(top: any): { any }
 	return list
 end
 
-local FONTS = { Montserrat = "m", RobotoMono = "r" }
+local FONTS = { Montserrat = "m", RobotoMono = "r", AmaticSC = "h", PermanentMarker = "k", SourceSansPro = "s", Oswald = "o" }
+local SHEETS: { [string]: string } = {} -- номер картинки → лист из Style
+for name, id in fs.readFile("src/client/Style.luau"):match("Style%.sheet = (%b{})"):gmatch('(%w+) = "([^"]+)"') do
+	SHEETS[id] = name
+end
 local function move(node: any, dx: number, dy: number)
 	node.x -= dx
 	node.y -= dy
@@ -82,7 +86,11 @@ local function walkGui(d: any): any
 		node.cover = d.name:sub(7)
 	elseif isa.ImageLabel then
 		local at, size = prop(d, "ImageRectOffset"), prop(d, "ImageRectSize")
-		node.img = { art = d.name:sub(1, 4) == "art-", x = at.X, y = at.Y, s = size.X, rgb = color(prop(d, "ImageColor3")), a = 1 - prop(d, "ImageTransparency") }
+		node.img = { art = d.name:sub(1, 4) == "art-", x = at.X, y = at.Y, s = size.X, t = size.Y, sheet = SHEETS[prop(d, "Image")], rgb = color(prop(d, "ImageColor3")), a = 1 - prop(d, "ImageTransparency") }
+		if prop(d, "ScaleType").Name == "Slice" then
+			local m = prop(d, "SliceCenter")
+			node.img.slice = { m.Min.Y, size.X - m.Max.X, size.Y - m.Max.Y, m.Min.X, prop(d, "SliceScale") * r.scale }
+		end
 	elseif d.desc.name == "ViewportFrame" then
 		local cam = d.proxy.CurrentCamera
 		if cam then

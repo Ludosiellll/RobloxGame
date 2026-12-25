@@ -39,7 +39,7 @@ local en: { [string]: string } = {
 	["Хорошие сбои чаще плохих"] = "Good glitches come up more often than bad", ["Сбоев больше у обоих"] = "More glitches for both sides",
 
 	-- промпт
-	["допиши слово"] = "add a word", ["напиши, кого создать"] = "type who to create", ["убери слов: {n}"] = "words to remove: {n}", ["Оживить"] = "Bring to life",
+	["допиши слово"] = "add a word", ["кто выйдет на ринг?"] = "who enters the ring?", ["Напиши что угодно!"] = "Write anything!", ["убери слов: {n}"] = "words to remove: {n}", ["Оживить"] = "Bring to life",
 	["запись"] = "recording", ["тренировка"] = "practice", ["ступень {n}"] = "step {n}", ["в прошлый раз"] = "last time", ["Напиши ответ"] = "Write your answer", ["Кого создаём?"] = "Who do we create?", ["Можно заменить одно слово"] = "You can swap one word",
 	["Оживляем…"] = "Bringing to life…", ["{n} ещё пишет"] = "{n} is still typing", ["Оставить"] = "Keep", ["Вместо «{w}»"] = "Instead of “{w}”", ["Заменить"] = "Swap", ["Вставить"] = "Plug in",
 	["кто"] = "who", ["какой"] = "what kind", ["из чего"] = "made of", ["с чем"] = "with what",
@@ -95,7 +95,7 @@ local en: { [string]: string } = {
 	["Двойник прикроет один раз"] = "A twin covers you once", ["Первый пропущенный удар ослабит двойник"] = "A twin softens the first hit you take", ["Здоровья у бойцов чуть меньше"] = "Its fighters have a bit less health",
 	["Любит, когда всё не по плану"] = "Loves when plans go wrong", ["Странности в бою чаще помогают тебе"] = "Weird moments help you more often", ["Странностей больше у обоих"] = "Both sides get more of them",
 	["Выбрать"] = "Pick", ["Все пять"] = "All five", ["Мало света"] = "Low power", ["Жарко"] = "Too hot", ["учится"] = "training", ["С другом"] = "Friends", ["{n} держит твоего бойца"] = "{n} has your fighter",
-	["Учи ИИ дальше"] = "Keep training your AI", ["Победи: {name}"] = "Beat {name}", ["Не сейчас"] = "Not now", ["уже куплено"] = "already paid",
+	["Учи ИИ дальше"] = "Train your AI", ["Победи: {name}"] = "Beat {name}", ["Не сейчас"] = "Not now", ["уже куплено"] = "already paid",
 	["Бой с другом"] = "Fight a friend", ["Вызвать"] = "Challenge", ["Позвали"] = "Sent", ["Занят"] = "Busy",
 	["Друзей здесь пока нет. Позови: друг попадёт сразу в бой с тобой."] = "No friends here yet. Invite one and they jump right into a fight with you.", ["Здесь пока никого. Позови друга: он попадёт сразу в бой с тобой."] = "Nobody here yet. Invite a friend and they jump right into a fight with you.",
 	["Сезон"] = "Season", ["Новый сезон скоро начнётся"] = "A new season starts soon", ["Все награды сезона твои"] = "You've got every season reward", ["Следующая награда"] = "Next reward", ["{d} дн."] = "{d}d", ["Вторая дорожка"] = "Second track",
@@ -164,6 +164,7 @@ local en: { [string]: string } = {
 	["После боя"] = "After this fight", ["Записан, после боя"] = "Booked for after this", ["Тебя ждут"] = "They're waiting",
 	["Свободных баз пока нет"] = "No free base yet", ["нажми: что можно сейчас"] = "tap: what you can do now", ["Пока без базы"] = "No base yet",
 	["Твоя база появится сама, как только место освободится. Всё остальное уже работает."] = "Your base shows up as soon as a spot opens. Everything else already works.",
+	["Бойцов рисует ИИ"] = "AI draws the fighters", ["Пожаловаться"] = "Report", ["Спрятали. Спасибо"] = "Hidden. Thank you",
 	["Тема на всех и голоса"] = "One theme, everyone votes", ["Позови или вызови"] = "Invite or challenge", ["Учи ИИ, как на базе"] = "Train your AI as usual", ["Железо впрок"] = "Hardware ahead", ["Встанет сразу на базу"] = "Goes on your base later",
 }
 return en

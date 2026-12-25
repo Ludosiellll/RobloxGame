@@ -12,8 +12,15 @@ def whole(n): # чужая форма: все детали одной сетко
         for d in a.data: d.color_srgb=(*[x*y for x,y in zip(d.color_srgb[:3],k)],1)
         a.name='Color'; bm.from_mesh(me)
     me=bpy.data.meshes.new('whole'); bm.to_mesh(me); bm.free(); me.transform(R); c=np.array([v.co for v in me.vertices]); lo,hi=c.min(0),c.max(0); me.transform(Matrix.Diagonal((*[1/max(x,1e-4) for x in hi-lo],1))@Matrix.Translation(-Vector((lo+hi)/2))); LOAD[n]=me; return me
+def limb(n): # часть куклы: сетка образца в единичной коробке, цвет — её текстура
+    _,who,part=n.split(':'); z=np.load(f"{os.environ['DOLLS']}/{who}.npz"); P,F,uv=z[part+'_P'],z[part+'_F'],z[part+'_uv']; P=P/np.maximum(np.ptp(P,0),1e-4)
+    me=bpy.data.meshes.new(part); me.from_pydata([(x,-c,b) for x,b,c in P.tolist()],[],F.tolist()); u=me.uv_layers.new(name='uv'); w=uv[F.ravel()].copy(); w[:,1]=1-w[:,1]; u.data.foreach_set('uv',w.ravel()); LOAD[n]=me; return me
+def skin(n):
+    if n in MATS: return MATS[n]
+    _,who,part=n.split(':'); m,nd,l,b=newmat('d'); t=nd.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(str(np.load(f"{os.environ['DOLLS']}/{who}.npz")[part+'_png'])); l.new(t.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.7; MATS[n]=m; return m
 def mesh(n,shape):
     if n in LOAD: return LOAD[n]
+    if n.startswith('doll:'): return limb(n)
     if n.startswith('dream:'): return whole(n)
     p=f'{HERE}/kit/{n}.glb'
     if shape=='mesh' and os.path.exists(p):
@@ -25,6 +32,7 @@ def mesh(n,shape):
     LOAD[n]=me; return me
 MAT={'SmoothPlastic':(.38,0),'Plastic':(.42,0),'Metal':(.32,.92,9,.12),'Foil':(.22,1,14,.1),'CorrodedMetal':(.75,.5,6,.45),'DiamondPlate':(.35,.9,20,.2),'Fabric':(.9,0,70,.14),'Carpet':(1,0,45,.4),'Rubber':(.62,0,20,.05),'Wood':(.55,0,'wood',.35),'WoodPlanks':(.6,0,'wood',.4),'Ice':(.12,0,4,.12),'Glass':(.06,0),'Neon':(.5,0),'Slate':(.85,0,5,.3),'Marble':(.25,0,3,.14),'Snow':(.95,0,20,.08),'Leather':(.55,0,30,.15),'CrackedLava':(.8,0,3.5,.75),'Cardboard':(.85,0,12,.08),'ForceField':(.2,0)}
 def mat(q):
+    if q['n'].startswith('doll:'): return skin(q['n'])
     key=(q.get('tint') and tuple(q['tint']),q['n'][:6]=='dream:',tuple(round(x,3) for x in q['c']),q['mat'],q['refl'],q['trans'])
     if key in MATS: return MATS[key]
     k=MAT.get(q['mat'],(.6,0,6,.15)); m,n,l,b=newmat('f'); MATS[key]=m; c=n.new('ShaderNodeVertexColor'); c.layer_name='Color'; mx=n.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1

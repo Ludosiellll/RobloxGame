@@ -1374,6 +1374,656 @@
 "hash": "e9640c130f8cf2ed",
 "mesh": "129860012753143"
 },
+"f_beast_eyeL": {
+"asset": "115212366067059",
+"hash": "2bb252df58bd634a",
+"mesh": "113329234740853"
+},
+"f_beast_eyeR": {
+"asset": "108455316440030",
+"hash": "9da5f97e26b6de72",
+"mesh": "97063698663397"
+},
+"f_beast_mouth_calm": {
+"asset": "127244548104174",
+"hash": "d71ae8331c9cc3b7",
+"mesh": "109378924076077"
+},
+"f_beast_mouth_fear": {
+"asset": "120040974275877",
+"hash": "34dd5055c2a2dfa2",
+"mesh": "81524797174211"
+},
+"f_beast_mouth_hit": {
+"asset": "84485985142382",
+"hash": "962283651d08dc07",
+"mesh": "81786765372781"
+},
+"f_beast_mouth_win": {
+"asset": "71537360019836",
+"hash": "686f0edda8c5afdc",
+"mesh": "103881229649042"
+},
+"f_beast_pupilL": {
+"asset": "116729306589714",
+"hash": "97060f88e6c79f5d",
+"mesh": "89195977715273"
+},
+"f_beast_pupilR": {
+"asset": "114927755205170",
+"hash": "6c33bc8eca48f4d8",
+"mesh": "99265080589930"
+},
+"f_beast_shutL": {
+"asset": "102210858794534",
+"hash": "41ee4b0d404456a3",
+"mesh": "75737788043136"
+},
+"f_beast_shutR": {
+"asset": "135390206458363",
+"hash": "1422f817cb20c18c",
+"mesh": "85029396331375"
+},
+"f_cheeky_browL": {
+"asset": "116592718939268",
+"hash": "e3508f9ad6a6bb69",
+"mesh": "99379192591291"
+},
+"f_cheeky_browR": {
+"asset": "97428778364548",
+"hash": "3a38b6f28212e3e2",
+"mesh": "114743136761500"
+},
+"f_cheeky_eyeL": {
+"asset": "138819268029073",
+"hash": "58a61562b91718f5",
+"mesh": "133946673577023"
+},
+"f_cheeky_eyeR": {
+"asset": "140435033824816",
+"hash": "e38876f53a56471b",
+"mesh": "119115016717827"
+},
+"f_cheeky_mouth_calm": {
+"asset": "100703223388009",
+"hash": "c808dda8fdf0405d",
+"mesh": "94650167714894"
+},
+"f_cheeky_mouth_fear": {
+"asset": "111027109387738",
+"hash": "7a32a43276628eb4",
+"mesh": "106395411773982"
+},
+"f_cheeky_mouth_hit": {
+"asset": "133244495931108",
+"hash": "28e18d141c03d2bd",
+"mesh": "99039189909922"
+},
+"f_cheeky_mouth_win": {
+"asset": "112769077619542",
+"hash": "6194982139db9966",
+"mesh": "105648889793620"
+},
+"f_cheeky_pupilR": {
+"asset": "123230710760139",
+"hash": "8096363b5e799c49",
+"mesh": "107501726394819"
+},
+"f_cheeky_shutL": {
+"asset": "121397054489279",
+"hash": "c849a9cc39df7e0f",
+"mesh": "133946673577023"
+},
+"f_cheeky_shutR": {
+"asset": "91436844973876",
+"hash": "b200508ab47be0f3",
+"mesh": "132592269883156"
+},
+"f_coward_browL": {
+"asset": "136602894581073",
+"hash": "1f42866e404791e2",
+"mesh": "93758391853230"
+},
+"f_coward_browR": {
+"asset": "122756007215572",
+"hash": "68b3fb3625d2fbd0",
+"mesh": "99655748332243"
+},
+"f_coward_drop": {
+"asset": "121876869672984",
+"hash": "0249558f11c7085b",
+"mesh": "96276797135479"
+},
+"f_coward_eyeL": {
+"asset": "130670419832138",
+"hash": "b791eb1430085cab",
+"mesh": "107372935650352"
+},
+"f_coward_eyeR": {
+"asset": "98470556383581",
+"hash": "5be80338d046d5f5",
+"mesh": "80267828948858"
+},
+"f_coward_mouth_calm": {
+"asset": "136163468733052",
+"hash": "f68514b2412247eb",
+"mesh": "128733699073286"
+},
+"f_coward_mouth_fear": {
+"asset": "106563441194671",
+"hash": "09d8c5949a152433",
+"mesh": "107751267750202"
+},
+"f_coward_mouth_hit": {
+"asset": "105153219515143",
+"hash": "744047f70a6abdb5",
+"mesh": "111481705503865"
+},
+"f_coward_mouth_win": {
+"asset": "78614422402808",
+"hash": "a29d74514debe399",
+"mesh": "121666235059263"
+},
+"f_coward_pupilL": {
+"asset": "136458626969264",
+"hash": "5169d8cafcb8c4bf",
+"mesh": "113033995199702"
+},
+"f_coward_pupilR": {
+"asset": "83903775319164",
+"hash": "3fc230fb9dcdba39",
+"mesh": "118829066628450"
+},
+"f_coward_shutL": {
+"asset": "122593177953299",
+"hash": "280b6c1b872d76bc",
+"mesh": "95535875215781"
+},
+"f_coward_shutR": {
+"asset": "124389779200644",
+"hash": "744ff340cc5a09e5",
+"mesh": "96822644070148"
+},
+"f_cowl_eyeL": {
+"asset": "95711590285445",
+"hash": "762cbe1244a3b729",
+"mesh": "104201992287083"
+},
+"f_cowl_eyeR": {
+"asset": "84885668583354",
+"hash": "02ca9a22cd3235b8",
+"mesh": "111399906191609"
+},
+"f_cowl_mouth_calm": {
+"asset": "124462519472418",
+"hash": "6aa88a9ac0636ff4",
+"mesh": "95940294456080"
+},
+"f_cowl_mouth_fear": {
+"asset": "86295337320038",
+"hash": "17b4c8c583e8606d",
+"mesh": "83954018507902"
+},
+"f_cowl_mouth_hit": {
+"asset": "77686196006540",
+"hash": "a52bb9def3a09ad8",
+"mesh": "134295308487096"
+},
+"f_cowl_mouth_win": {
+"asset": "123730117612819",
+"hash": "868bed93a19ab615",
+"mesh": "137174169262050"
+},
+"f_cowl_shutL": {
+"asset": "135758209304447",
+"hash": "46d36e7cfbb4859e",
+"mesh": "130164030767988"
+},
+"f_cowl_shutR": {
+"asset": "71710259034391",
+"hash": "b89794711b02567f",
+"mesh": "128684615098880"
+},
+"f_cute_eyeL": {
+"asset": "102624940409399",
+"hash": "d75955dcfb77899c",
+"mesh": "97717100380880"
+},
+"f_cute_eyeR": {
+"asset": "129069299381325",
+"hash": "705db3b8eda50913",
+"mesh": "84744741139679"
+},
+"f_cute_mouth_calm": {
+"asset": "118210009283594",
+"hash": "f962b2234b2aeeaf",
+"mesh": "113495602800587"
+},
+"f_cute_mouth_fear": {
+"asset": "115830546620585",
+"hash": "6e32a748a081b0d2",
+"mesh": "84896478387255"
+},
+"f_cute_mouth_hit": {
+"asset": "71703026745150",
+"hash": "6e2813e4b12c4d71",
+"mesh": "82758016302980"
+},
+"f_cute_mouth_win": {
+"asset": "95595459606346",
+"hash": "e9a2dc21653f18c7",
+"mesh": "126888902239661"
+},
+"f_cute_shutL": {
+"asset": "93354341416320",
+"hash": "4dbb50f5e53db98e",
+"mesh": "91818142047801"
+},
+"f_cute_shutR": {
+"asset": "79203414571755",
+"hash": "6fd0b3f5ffa980a4",
+"mesh": "98454582129475"
+},
+"f_grim_browL": {
+"asset": "77805541622616",
+"hash": "e5e6333eb92f5c3d",
+"mesh": "74878926436606"
+},
+"f_grim_browR": {
+"asset": "136859901800415",
+"hash": "b9f5c9cd8942bb87",
+"mesh": "103030146851119"
+},
+"f_grim_eyeL": {
+"asset": "124103104252939",
+"hash": "c28772c55a2d49e0",
+"mesh": "123731296409968"
+},
+"f_grim_eyeR": {
+"asset": "127930402909509",
+"hash": "de6f4d3fc7c4f33a",
+"mesh": "107755823049651"
+},
+"f_grim_mouth_calm": {
+"asset": "139771127073768",
+"hash": "b5d066cb20f957bf",
+"mesh": "103193817700282"
+},
+"f_grim_mouth_fear": {
+"asset": "95351318748189",
+"hash": "3370f8abc99bd980",
+"mesh": "121734393046997"
+},
+"f_grim_mouth_hit": {
+"asset": "116698877605204",
+"hash": "48fd71357841e879",
+"mesh": "92913708580675"
+},
+"f_grim_mouth_win": {
+"asset": "93782267969005",
+"hash": "cbb0373ed3648039",
+"mesh": "135032101749827"
+},
+"f_grim_pupilL": {
+"asset": "86821170049424",
+"hash": "fa96013acde35026",
+"mesh": "107448843627985"
+},
+"f_grim_pupilR": {
+"asset": "134180064702301",
+"hash": "0cb3bb0abddf9ef1",
+"mesh": "107448843627985"
+},
+"f_grim_shutL": {
+"asset": "105762408407679",
+"hash": "df8df0498a9cd620",
+"mesh": "87177682923396"
+},
+"f_grim_shutR": {
+"asset": "103989330758307",
+"hash": "151681ba668a2edc",
+"mesh": "79714425271243"
+},
+"f_hero_browL": {
+"asset": "91582458808979",
+"hash": "7ba04e9696c4ebda",
+"mesh": "97007590530925"
+},
+"f_hero_browR": {
+"asset": "121432943048576",
+"hash": "33bf68cdcb678908",
+"mesh": "109186829525858"
+},
+"f_hero_eyeL": {
+"asset": "83109166889479",
+"hash": "65853001fbf49fde",
+"mesh": "137779841037825"
+},
+"f_hero_eyeR": {
+"asset": "104012702287103",
+"hash": "39bdda0e87d3cccd",
+"mesh": "125115499272641"
+},
+"f_hero_mouth_calm": {
+"asset": "87350961579485",
+"hash": "3abb612b83f810f9",
+"mesh": "100275055548102"
+},
+"f_hero_mouth_fear": {
+"asset": "137930352215116",
+"hash": "a0191d5f5049fcf5",
+"mesh": "76345356899619"
+},
+"f_hero_mouth_hit": {
+"asset": "118820778920302",
+"hash": "00ea7170af1f4484",
+"mesh": "83776757657158"
+},
+"f_hero_mouth_win": {
+"asset": "139855324646759",
+"hash": "5bd9aebd46fabb71",
+"mesh": "120358547162138"
+},
+"f_hero_pupilL": {
+"asset": "120415914734715",
+"hash": "631dca8ce43e3294",
+"mesh": "86642575383638"
+},
+"f_hero_pupilR": {
+"asset": "81737041090704",
+"hash": "1f547906ae5f6b8a",
+"mesh": "86642575383638"
+},
+"f_hero_shutL": {
+"asset": "96299329397889",
+"hash": "d72db7b99bae1331",
+"mesh": "112859876909319"
+},
+"f_hero_shutR": {
+"asset": "100578934857902",
+"hash": "f89df686e8099309",
+"mesh": "138043915634296"
+},
+"f_mask_eyeL": {
+"asset": "81673959966651",
+"hash": "71a2201811a9fd4c",
+"mesh": "121614929861806"
+},
+"f_mask_eyeR": {
+"asset": "90047160728054",
+"hash": "f7352238205ea028",
+"mesh": "111098992364890"
+},
+"f_mask_shutL": {
+"asset": "74382525370558",
+"hash": "702d8292c7545822",
+"mesh": "121162575367936"
+},
+"f_mask_shutR": {
+"asset": "138909826794328",
+"hash": "7996efdd03afa2e9",
+"mesh": "87454959409146"
+},
+"f_rage_browL": {
+"asset": "84302301865382",
+"hash": "216c17b9c25d1ea4",
+"mesh": "74861326103721"
+},
+"f_rage_browR": {
+"asset": "135929235650901",
+"hash": "0c40564aef9ab632",
+"mesh": "138286982495510"
+},
+"f_rage_eyeL": {
+"asset": "78759650808840",
+"hash": "9ae5601fff20e2b9",
+"mesh": "104671534569922"
+},
+"f_rage_eyeR": {
+"asset": "125196938065605",
+"hash": "045249651ca6b226",
+"mesh": "77340371016853"
+},
+"f_rage_mouth_calm": {
+"asset": "103976205019966",
+"hash": "afa16c30d42b9b9b",
+"mesh": "140366944869731"
+},
+"f_rage_mouth_fear": {
+"asset": "75413257966397",
+"hash": "fdf3556dccd5e15a",
+"mesh": "93707909662042"
+},
+"f_rage_mouth_hit": {
+"asset": "121032345652010",
+"hash": "d676e2ad7f214ea7",
+"mesh": "113667842730626"
+},
+"f_rage_mouth_win": {
+"asset": "118428154226227",
+"hash": "437f123c6e9f89c7",
+"mesh": "97057482198935"
+},
+"f_rage_pupilL": {
+"asset": "93497832723446",
+"hash": "bb8d618fd6aea3fe",
+"mesh": "110364467710990"
+},
+"f_rage_pupilR": {
+"asset": "101816433113515",
+"hash": "e47ff0ab049867d8",
+"mesh": "110364467710990"
+},
+"f_rage_shutL": {
+"asset": "120575309347938",
+"hash": "cb4e5b44d5425a14",
+"mesh": "123943816363436"
+},
+"f_rage_shutR": {
+"asset": "113710112430857",
+"hash": "4d5486c496c454ff",
+"mesh": "91950606633240"
+},
+"f_sly_browL": {
+"asset": "90453512003289",
+"hash": "f94bad0c47b8cdb8",
+"mesh": "102194876741808"
+},
+"f_sly_browR": {
+"asset": "81113917611072",
+"hash": "ea2436c70645eac1",
+"mesh": "115154598442098"
+},
+"f_sly_eyeL": {
+"asset": "111510622373938",
+"hash": "0b345b70754c5c9a",
+"mesh": "77053693615614"
+},
+"f_sly_eyeR": {
+"asset": "71495002228788",
+"hash": "cba79dc1ff71dbba",
+"mesh": "135158300645511"
+},
+"f_sly_mouth_calm": {
+"asset": "124995411382203",
+"hash": "9ba9f3af0cf831bd",
+"mesh": "86266374166721"
+},
+"f_sly_mouth_fear": {
+"asset": "94614461569972",
+"hash": "47a9a74fe6e24767",
+"mesh": "98164794457502"
+},
+"f_sly_mouth_hit": {
+"asset": "92477632122685",
+"hash": "c40a13d8b24e21cc",
+"mesh": "135846937559611"
+},
+"f_sly_mouth_win": {
+"asset": "138775200541713",
+"hash": "9dccd0f4be563780",
+"mesh": "78710665957108"
+},
+"f_sly_pupilL": {
+"asset": "83094769083817",
+"hash": "986a83b9a1e7f88d",
+"mesh": "94011032980875"
+},
+"f_sly_pupilR": {
+"asset": "100625656258295",
+"hash": "21cc3f5f5655040d",
+"mesh": "96139061634579"
+},
+"f_sly_shutL": {
+"asset": "138442556761124",
+"hash": "c2ee0594873f3a71",
+"mesh": "75750699264453"
+},
+"f_sly_shutR": {
+"asset": "121516478682583",
+"hash": "ed6bc0a137a8c471",
+"mesh": "81560011469282"
+},
+"f_spooky_eyeL": {
+"asset": "98184470203926",
+"hash": "67106172503ca686",
+"mesh": "139276146935580"
+},
+"f_spooky_eyeR": {
+"asset": "99652284258395",
+"hash": "281f221d090955e2",
+"mesh": "127697692507690"
+},
+"f_spooky_mouth_calm": {
+"asset": "101334054187352",
+"hash": "b0a12b73a3056626",
+"mesh": "131356150912072"
+},
+"f_spooky_mouth_fear": {
+"asset": "99953669183554",
+"hash": "ee92c1b334de5af1",
+"mesh": "127953469176400"
+},
+"f_spooky_mouth_hit": {
+"asset": "92145767291329",
+"hash": "40cbab8134e48ed5",
+"mesh": "131718631183253"
+},
+"f_spooky_mouth_win": {
+"asset": "87358298577222",
+"hash": "eb3da1df66f5f226",
+"mesh": "90062042977578"
+},
+"f_spooky_pupilL": {
+"asset": "131168910814065",
+"hash": "e0e8207c05d21488",
+"mesh": "110503959697343"
+},
+"f_spooky_pupilL_glow": {
+"asset": "137750075320082",
+"hash": "ca22ce1597e81cfe",
+"mesh": "82594079090906"
+},
+"f_spooky_pupilR": {
+"asset": "79116289249249",
+"hash": "99c0b15a80027146",
+"mesh": "110503959697343"
+},
+"f_spooky_pupilR_glow": {
+"asset": "98880848072473",
+"hash": "aacd2e72ad60261f",
+"mesh": "82594079090906"
+},
+"f_spooky_shutL": {
+"asset": "98328524698836",
+"hash": "c2e05cb57c08373f",
+"mesh": "114934349288859"
+},
+"f_spooky_shutR": {
+"asset": "75437386429263",
+"hash": "e59c84b689725724",
+"mesh": "114934349288859"
+},
+"f_visor_eyeL": {
+"asset": "130831596396962",
+"hash": "900e3b2004867534",
+"mesh": "79936446045781"
+},
+"f_visor_eyeL_glow": {
+"asset": "135764743347375",
+"hash": "082748d92a1a01a1",
+"mesh": "75990543533878"
+},
+"f_visor_eyeR": {
+"asset": "124210730439159",
+"hash": "cf09d9505617ea60",
+"mesh": "136706029822383"
+},
+"f_visor_eyeR_glow": {
+"asset": "103704926678415",
+"hash": "d237c71dd8947ab8",
+"mesh": "106312901853996"
+},
+"f_visor_mouth_calm": {
+"asset": "109051708310587",
+"hash": "0e70be0cdb4fafa5",
+"mesh": "94137758500654"
+},
+"f_visor_mouth_calm_glow": {
+"asset": "96512803545952",
+"hash": "23043bd6e0f535e2",
+"mesh": "134315072176608"
+},
+"f_visor_mouth_fear": {
+"asset": "105599924343588",
+"hash": "58edc6669f1e5635",
+"mesh": "125954151378622"
+},
+"f_visor_mouth_fear_glow": {
+"asset": "133766379356426",
+"hash": "16f2a5e971c64846",
+"mesh": "113855695590271"
+},
+"f_visor_mouth_hit": {
+"asset": "126867472368309",
+"hash": "42f6b99550f54268",
+"mesh": "93065597848512"
+},
+"f_visor_mouth_hit_glow": {
+"asset": "83736658580263",
+"hash": "9e1dbcb7fc001d16",
+"mesh": "118765746423512"
+},
+"f_visor_mouth_win": {
+"asset": "121517314937690",
+"hash": "66b50994a3306090",
+"mesh": "132970308240842"
+},
+"f_visor_mouth_win_glow": {
+"asset": "104181587739466",
+"hash": "64180152c91f7b79",
+"mesh": "126857377557871"
+},
+"f_visor_shutL": {
+"asset": "122155799627449",
+"hash": "311e1873dbd179cd",
+"mesh": "100522783711446"
+},
+"f_visor_shutL_glow": {
+"asset": "122263227816392",
+"hash": "a86aa378c850b9dc",
+"mesh": "109456166870528"
+},
+"f_visor_shutR": {
+"asset": "109278254007979",
+"hash": "b37ab5214c9c9774",
+"mesh": "81202868292836"
+},
+"f_visor_shutR_glow": {
+"asset": "73601808425159",
+"hash": "0fe96b4b8dcfa4ea",
+"mesh": "101403789664746"
+},
 "fan_beard": {
 "asset": "77315321903136",
 "hash": "88ea50456a86da00",
@@ -4333,6 +4983,996 @@
 "asset": "126838315143947",
 "hash": "a22b828c64617a6f",
 "mesh": "79647360769072"
+},
+"s_antenna_2": {
+"asset": "126809652885732",
+"hash": "4a808d426cd847b8",
+"mesh": "75876677087771"
+},
+"s_antenna_own": {
+"asset": "91430236965939",
+"hash": "7aed5aed2399ecc2",
+"mesh": "89295522847979"
+},
+"s_band_2": {
+"asset": "116790064515280",
+"hash": "e80c5c735e89e787",
+"mesh": "133651940665840"
+},
+"s_band_own": {
+"asset": "92766646344161",
+"hash": "b019fe5b4d8ad236",
+"mesh": "130209171320065"
+},
+"s_bird_foot_own": {
+"asset": "82499689263972",
+"hash": "d526e7c7ec78d255",
+"mesh": "138687335924014"
+},
+"s_bird_foot_own_l": {
+"asset": "83193297754361",
+"hash": "7fd7af4c883f8e74",
+"mesh": "137365086929097"
+},
+"s_bird_leg": {
+"asset": "137119622980093",
+"hash": "edb18598fe704a2b",
+"mesh": "96173587696794"
+},
+"s_bird_leg_2": {
+"asset": "110426283982832",
+"hash": "a37520f34bf01aba",
+"mesh": "81734437712525"
+},
+"s_bird_leg_2_l": {
+"asset": "107284616899750",
+"hash": "68201407a359710b",
+"mesh": "94709469262633"
+},
+"s_bird_leg_l": {
+"asset": "74697664972440",
+"hash": "b0ac0f06121e2d9f",
+"mesh": "101412877091268"
+},
+"s_bird_leg_own": {
+"asset": "90452010314953",
+"hash": "cd0dbc0e00838ee9",
+"mesh": "89348515372378"
+},
+"s_bird_leg_own_l": {
+"asset": "104151136777183",
+"hash": "97b49216ec417384",
+"mesh": "88966463275517"
+},
+"s_bird_shin_own": {
+"asset": "76185018757414",
+"hash": "2986e1ab4f09c2e9",
+"mesh": "126982923452837"
+},
+"s_bird_shin_own_l": {
+"asset": "107707186399862",
+"hash": "f740f58ed002ee0e",
+"mesh": "124031961108524"
+},
+"s_bonefoot_foot_own": {
+"asset": "96450856135412",
+"hash": "b42320b6fe49f564",
+"mesh": "74680156479497"
+},
+"s_bonefoot_foot_own_l": {
+"asset": "82679343323249",
+"hash": "c433e277f43f51c8",
+"mesh": "111175849011116"
+},
+"s_bonefoot_leg_own": {
+"asset": "140000845336376",
+"hash": "f38117eae477bcbf",
+"mesh": "129792371822081"
+},
+"s_bonefoot_leg_own_l": {
+"asset": "127017791932510",
+"hash": "990f450456752643",
+"mesh": "117832245423107"
+},
+"s_bonefoot_shin_own": {
+"asset": "101442803088206",
+"hash": "8145e5f2a45ee070",
+"mesh": "77864047788705"
+},
+"s_bonefoot_shin_own_l": {
+"asset": "91084574947367",
+"hash": "12580755c23802c2",
+"mesh": "85508391423769"
+},
+"s_bony_arm_own": {
+"asset": "135044334588664",
+"hash": "6c987b93bef0b910",
+"mesh": "98246429764221"
+},
+"s_bony_arm_own_l": {
+"asset": "86300141302670",
+"hash": "829fcd450ee069d7",
+"mesh": "126563268142194"
+},
+"s_bony_fore": {
+"asset": "102887451558204",
+"hash": "aad4669d55b70fb2",
+"mesh": "86607065332105"
+},
+"s_bony_fore_l": {
+"asset": "103904313084607",
+"hash": "93249a9e41709bce",
+"mesh": "82597067136493"
+},
+"s_bony_fore_own": {
+"asset": "81961010503138",
+"hash": "ea628cfec0351512",
+"mesh": "95169005330212"
+},
+"s_bony_fore_own_l": {
+"asset": "82079070318191",
+"hash": "061b09a4626a7116",
+"mesh": "112575255276177"
+},
+"s_bony_hand_own": {
+"asset": "115015744908089",
+"hash": "4d1af116aaac9b22",
+"mesh": "94822044210912"
+},
+"s_bony_hand_own_l": {
+"asset": "78155496669310",
+"hash": "dd8712f337c80da3",
+"mesh": "120903517997396"
+},
+"s_boots_foot_2": {
+"asset": "132354103581629",
+"hash": "eb688b29925b9e29",
+"mesh": "135798439517465"
+},
+"s_boots_foot_2_l": {
+"asset": "75648096985919",
+"hash": "7a51e21684a731b0",
+"mesh": "124178160492543"
+},
+"s_boots_foot_own": {
+"asset": "71718963199154",
+"hash": "fcef675538aa4d6a",
+"mesh": "98947115717519"
+},
+"s_boots_foot_own_l": {
+"asset": "74026241394253",
+"hash": "11bc0b5372eb6358",
+"mesh": "78154872852897"
+},
+"s_boots_leg": {
+"asset": "125103378204618",
+"hash": "09449f72133efe7c",
+"mesh": "104429006308337"
+},
+"s_boots_leg_l": {
+"asset": "118618015855658",
+"hash": "831c34b15d6b3244",
+"mesh": "136157063318139"
+},
+"s_boots_shin": {
+"asset": "108999151588187",
+"hash": "64b965426bb171c4",
+"mesh": "97706263706571"
+},
+"s_boots_shin_2": {
+"asset": "96381886101671",
+"hash": "b88b4d0265895e8a",
+"mesh": "113920336950699"
+},
+"s_boots_shin_2_l": {
+"asset": "140447905731666",
+"hash": "64ef7b83cd69dcd5",
+"mesh": "70948279267440"
+},
+"s_boots_shin_l": {
+"asset": "82852986380148",
+"hash": "86c34a6cca380375",
+"mesh": "130471121213000"
+},
+"s_bow_2": {
+"asset": "140495905070340",
+"hash": "3977a6d9e364f2e6",
+"mesh": "113766221893694"
+},
+"s_bow_own": {
+"asset": "81237536947117",
+"hash": "498df03db016e74f",
+"mesh": "80456833328673"
+},
+"s_brawn_arm": {
+"asset": "120612864794072",
+"hash": "8701f70b82aafedd",
+"mesh": "103872761905521"
+},
+"s_brawn_arm_2": {
+"asset": "107842624661384",
+"hash": "6d2cf700e35c7517",
+"mesh": "106037406889107"
+},
+"s_brawn_arm_2_l": {
+"asset": "100598255412677",
+"hash": "a8ea4626eb3b2cca",
+"mesh": "71801653624133"
+},
+"s_brawn_arm_l": {
+"asset": "71107233706751",
+"hash": "c416cffa8d0b3d08",
+"mesh": "87866128045975"
+},
+"s_brawn_arm_own": {
+"asset": "102465121660236",
+"hash": "6d3f2ca52cb6f07a",
+"mesh": "135344528863519"
+},
+"s_brawn_arm_own_l": {
+"asset": "80851670022041",
+"hash": "b3708908e060d0ba",
+"mesh": "131936481046696"
+},
+"s_brawn_fore": {
+"asset": "79213116508273",
+"hash": "6e11f04165c4555f",
+"mesh": "119812438480818"
+},
+"s_brawn_fore_2": {
+"asset": "109921788177901",
+"hash": "3bc6c459217c5f5b",
+"mesh": "132088230993394"
+},
+"s_brawn_fore_2_l": {
+"asset": "139287903483729",
+"hash": "d9a577b2ea88a822",
+"mesh": "107774894052949"
+},
+"s_brawn_fore_l": {
+"asset": "136936935690893",
+"hash": "0d8071f20dc3c347",
+"mesh": "91477334516006"
+},
+"s_brawn_fore_own": {
+"asset": "88197692642350",
+"hash": "31595c491a7e66d0",
+"mesh": "105545860775885"
+},
+"s_brawn_fore_own_l": {
+"asset": "114768931880479",
+"hash": "6991b336dcc12ee3",
+"mesh": "83781951344533"
+},
+"s_brawn_hand_2": {
+"asset": "110058561419043",
+"hash": "7c69ffd4c4dc6173",
+"mesh": "137682124264937"
+},
+"s_brawn_hand_2_l": {
+"asset": "93943666367333",
+"hash": "60afabb0b0672e78",
+"mesh": "89395884187275"
+},
+"s_brawn_hand_own": {
+"asset": "73863839888283",
+"hash": "7de4410b787f390b",
+"mesh": "93816617716289"
+},
+"s_brawn_hand_own_l": {
+"asset": "129025801888318",
+"hash": "76fdc128e6478347",
+"mesh": "120400772120029"
+},
+"s_cape_2": {
+"asset": "109232797409456",
+"hash": "30cf572269969df1",
+"mesh": "123744998105896"
+},
+"s_cape_own": {
+"asset": "71815351832880",
+"hash": "85518e0f5581d3e2",
+"mesh": "103226873208794"
+},
+"s_claw_arm": {
+"asset": "138600679052841",
+"hash": "ccd98244707f21ad",
+"mesh": "136599327896611"
+},
+"s_claw_arm_l": {
+"asset": "121378884613861",
+"hash": "20805730ff83cc14",
+"mesh": "112501210312947"
+},
+"s_claw_arm_own": {
+"asset": "82099995842805",
+"hash": "140555968f268173",
+"mesh": "86365088011487"
+},
+"s_claw_arm_own_l": {
+"asset": "107576022500331",
+"hash": "2eb846c0cc96bad8",
+"mesh": "102236772989782"
+},
+"s_claw_fore": {
+"asset": "95720861700306",
+"hash": "9924cc28911e48df",
+"mesh": "84454795042743"
+},
+"s_claw_fore_2": {
+"asset": "77700319230504",
+"hash": "47e187b800ea9907",
+"mesh": "87774013773006"
+},
+"s_claw_fore_2_l": {
+"asset": "72039832620849",
+"hash": "fd3e429e56264e3f",
+"mesh": "93137184115620"
+},
+"s_claw_fore_l": {
+"asset": "85191006880681",
+"hash": "88dde2c9c7168b42",
+"mesh": "118330085186446"
+},
+"s_claw_fore_own": {
+"asset": "135241822489092",
+"hash": "26713e036d795e94",
+"mesh": "79212991763527"
+},
+"s_claw_fore_own_l": {
+"asset": "121943999955501",
+"hash": "a306b844c43b9b06",
+"mesh": "86830852089983"
+},
+"s_claw_hand_2": {
+"asset": "134045395029082",
+"hash": "d92761397bdf266a",
+"mesh": "127474782291946"
+},
+"s_claw_hand_2_l": {
+"asset": "78080727976381",
+"hash": "bbf88711712f1fd5",
+"mesh": "103906553116223"
+},
+"s_claw_hand_own": {
+"asset": "117905612441565",
+"hash": "250d39d01d9c4a99",
+"mesh": "75816384592820"
+},
+"s_claw_hand_own_l": {
+"asset": "112723834469116",
+"hash": "7b048db874e87a9a",
+"mesh": "83385335978027"
+},
+"s_crown_2": {
+"asset": "125316316336307",
+"hash": "7e2c6cefb517ab53",
+"mesh": "133892949312632"
+},
+"s_crown_own": {
+"asset": "81053096791581",
+"hash": "7383a5b3c8719f16",
+"mesh": "107653905536944"
+},
+"s_glove_arm": {
+"asset": "118707191834104",
+"hash": "a9307404244e49ad",
+"mesh": "132242321106563"
+},
+"s_glove_arm_l": {
+"asset": "101710102644576",
+"hash": "01a3fdd4434dd921",
+"mesh": "125576986172802"
+},
+"s_glove_fore": {
+"asset": "102736402773770",
+"hash": "e6a8b0c6b7d333c5",
+"mesh": "86453911236250"
+},
+"s_glove_fore_l": {
+"asset": "122346096792212",
+"hash": "a34901cf993e22de",
+"mesh": "81666581920843"
+},
+"s_glove_fore_own": {
+"asset": "121446364425317",
+"hash": "a48407dfcf9a3097",
+"mesh": "108901340044854"
+},
+"s_glove_fore_own_l": {
+"asset": "129023513837350",
+"hash": "652c778785626497",
+"mesh": "72853318306114"
+},
+"s_glove_hand_2": {
+"asset": "95292610727869",
+"hash": "e34e36246a6b109a",
+"mesh": "116102285326570"
+},
+"s_glove_hand_2_l": {
+"asset": "103680259820822",
+"hash": "7344c85797722e96",
+"mesh": "120522905473591"
+},
+"s_glove_hand_own": {
+"asset": "76560701425121",
+"hash": "4699d4212452fb85",
+"mesh": "101097565245931"
+},
+"s_glove_hand_own_l": {
+"asset": "81513461725729",
+"hash": "a956e127d9ba8da7",
+"mesh": "90273614254041"
+},
+"s_halo_own": {
+"asset": "126663596531549",
+"hash": "0c4bf26b054e5e6a",
+"mesh": "83081448819774"
+},
+"s_hoof_foot_own": {
+"asset": "90800539726181",
+"hash": "9855ba3af59d962d",
+"mesh": "83116312485712"
+},
+"s_hoof_foot_own_l": {
+"asset": "124618518568947",
+"hash": "d367c1bd9d7596f3",
+"mesh": "91653919614101"
+},
+"s_hoof_leg": {
+"asset": "122179043647626",
+"hash": "531d520ded26b014",
+"mesh": "130282883030717"
+},
+"s_hoof_leg_2": {
+"asset": "121665268162354",
+"hash": "5b0304a38894e818",
+"mesh": "120861911146679"
+},
+"s_hoof_leg_2_l": {
+"asset": "139819266191471",
+"hash": "5c7cf85d1ed0bc0d",
+"mesh": "93326362844676"
+},
+"s_hoof_leg_l": {
+"asset": "94968858724165",
+"hash": "bd705ef55569e821",
+"mesh": "134400733343770"
+},
+"s_hoof_shin": {
+"asset": "129396638419580",
+"hash": "9b8d918e67fe1541",
+"mesh": "97932624370057"
+},
+"s_hoof_shin_l": {
+"asset": "73679874730406",
+"hash": "0fd56ae2069c649f",
+"mesh": "121147296230673"
+},
+"s_hoof_shin_own": {
+"asset": "100784674344674",
+"hash": "5101078b53eef2c7",
+"mesh": "77680037537684"
+},
+"s_hoof_shin_own_l": {
+"asset": "105255260126819",
+"hash": "b0e8299e79401436",
+"mesh": "110934746811316"
+},
+"s_horns_own": {
+"asset": "110073344568176",
+"hash": "ace35c735e69660b",
+"mesh": "94349613173938"
+},
+"s_leaf_arm": {
+"asset": "108662905247886",
+"hash": "85e2f16117be0e66",
+"mesh": "114262585257633"
+},
+"s_leaf_arm_2": {
+"asset": "78563435459733",
+"hash": "5fb1d80ddca479f7",
+"mesh": "115516262233843"
+},
+"s_leaf_arm_2_l": {
+"asset": "79110070464042",
+"hash": "36c57b18156e07c6",
+"mesh": "109235481118057"
+},
+"s_leaf_arm_l": {
+"asset": "105178331873601",
+"hash": "60b9c647b61b72f1",
+"mesh": "95697354988444"
+},
+"s_leaf_fore": {
+"asset": "125410154293154",
+"hash": "62a604c41c9c9b94",
+"mesh": "110240269585658"
+},
+"s_leaf_fore_2": {
+"asset": "74040101181853",
+"hash": "fc43d4b5e62634f7",
+"mesh": "109089991157158"
+},
+"s_leaf_fore_2_l": {
+"asset": "103108602198887",
+"hash": "a0e25291a3ff4982",
+"mesh": "82366777013046"
+},
+"s_leaf_fore_l": {
+"asset": "118088840650508",
+"hash": "ff82bf1211052b79",
+"mesh": "84318683680233"
+},
+"s_leaf_hand": {
+"asset": "93309639796141",
+"hash": "3f3f504d64ac72ca",
+"mesh": "72176424570992"
+},
+"s_leaf_hand_l": {
+"asset": "78852490890234",
+"hash": "20104db117636fc8",
+"mesh": "105817584631101"
+},
+"s_leaf_hand_own": {
+"asset": "96252122083354",
+"hash": "cf835dfc4b38d874",
+"mesh": "102169545312684"
+},
+"s_leaf_hand_own_l": {
+"asset": "97275173230303",
+"hash": "1fa3027bda8e8fac",
+"mesh": "115123569472464"
+},
+"s_noodle_arm": {
+"asset": "111359652269574",
+"hash": "1f96a6bedb9769e5",
+"mesh": "117024674118035"
+},
+"s_noodle_arm_l": {
+"asset": "125266551056909",
+"hash": "083abf0750d2f26f",
+"mesh": "103982781737893"
+},
+"s_noodle_arm_own": {
+"asset": "107520044048307",
+"hash": "2fd5bf9f3b5729df",
+"mesh": "106278091131534"
+},
+"s_noodle_arm_own_l": {
+"asset": "90331932347869",
+"hash": "66adb642c3ab8349",
+"mesh": "105070731769697"
+},
+"s_noodle_fore_own": {
+"asset": "71615852513938",
+"hash": "7fcb03265b413d8a",
+"mesh": "129419288569426"
+},
+"s_noodle_fore_own_l": {
+"asset": "91056055538630",
+"hash": "087ca0165f479504",
+"mesh": "93702922175960"
+},
+"s_noodle_hand_own": {
+"asset": "116883640755048",
+"hash": "9058e7ffddb0f132",
+"mesh": "125869663831092"
+},
+"s_noodle_hand_own_l": {
+"asset": "79739861307453",
+"hash": "224a6089ecb0a870",
+"mesh": "110891203592352"
+},
+"s_patch_2": {
+"asset": "89541806574737",
+"hash": "a79ffea122f88ddf",
+"mesh": "104426103551809"
+},
+"s_patch_own": {
+"asset": "130823218301404",
+"hash": "b844acee1c693183",
+"mesh": "97570289016513"
+},
+"s_paws_foot_2": {
+"asset": "136308121419772",
+"hash": "de3c29acd47c8a7c",
+"mesh": "121182851815828"
+},
+"s_paws_foot_2_l": {
+"asset": "89717911145405",
+"hash": "de28b136ff5379c5",
+"mesh": "128152303527205"
+},
+"s_paws_foot_own": {
+"asset": "91132571384692",
+"hash": "b1517942fe86b849",
+"mesh": "100926858772864"
+},
+"s_paws_foot_own_l": {
+"asset": "129116386993131",
+"hash": "e1ad626d1e3faeed",
+"mesh": "113861714466396"
+},
+"s_paws_leg": {
+"asset": "130211051368793",
+"hash": "e8bbefeaba184bbe",
+"mesh": "120583045317215"
+},
+"s_paws_leg_l": {
+"asset": "97812370967235",
+"hash": "dd567fddc2314fb7",
+"mesh": "139461647361789"
+},
+"s_paws_leg_own": {
+"asset": "83077874065213",
+"hash": "997707a4bad75a08",
+"mesh": "140505454102320"
+},
+"s_paws_leg_own_l": {
+"asset": "114151167728638",
+"hash": "296d26e6a2eb7fdd",
+"mesh": "119543433044054"
+},
+"s_paws_shin": {
+"asset": "96755477613640",
+"hash": "e0f0833cb8710040",
+"mesh": "103075861211167"
+},
+"s_paws_shin_2": {
+"asset": "128404677780087",
+"hash": "0bb89834ed781b49",
+"mesh": "131808729477688"
+},
+"s_paws_shin_2_l": {
+"asset": "76479506484221",
+"hash": "027a58ff98777ced",
+"mesh": "76203313412845"
+},
+"s_paws_shin_l": {
+"asset": "127666620569294",
+"hash": "86cc77ffcae9f4c5",
+"mesh": "102950644263850"
+},
+"s_paws_shin_own": {
+"asset": "135094306375336",
+"hash": "20760c9a78fc1f20",
+"mesh": "124696110745024"
+},
+"s_paws_shin_own_l": {
+"asset": "105217358986040",
+"hash": "6564501826a8d1fb",
+"mesh": "101615937742316"
+},
+"s_robo_arm": {
+"asset": "89990995497032",
+"hash": "d41170c711a95288",
+"mesh": "96800931831324"
+},
+"s_robo_arm_2": {
+"asset": "105514366117975",
+"hash": "6db9d2feae9c6dd7",
+"mesh": "111279712011472"
+},
+"s_robo_arm_2_l": {
+"asset": "95247886467851",
+"hash": "24da6598858a4842",
+"mesh": "130138894686744"
+},
+"s_robo_arm_l": {
+"asset": "113039695831293",
+"hash": "189d0174988bf6ee",
+"mesh": "130570250011640"
+},
+"s_robo_arm_own": {
+"asset": "106589244711521",
+"hash": "613ca9fe57c9d8ee",
+"mesh": "78390928067639"
+},
+"s_robo_arm_own_l": {
+"asset": "77280263298103",
+"hash": "2d8d867ac19b2a21",
+"mesh": "114480317844178"
+},
+"s_robo_fore": {
+"asset": "122400661527857",
+"hash": "82e981c67e84aba9",
+"mesh": "90477392572977"
+},
+"s_robo_fore_2": {
+"asset": "114359160676754",
+"hash": "c4fba36041855a9f",
+"mesh": "78169025990035"
+},
+"s_robo_fore_2_l": {
+"asset": "99614024912492",
+"hash": "94eb72985a33fc1e",
+"mesh": "123472632641541"
+},
+"s_robo_fore_l": {
+"asset": "74097207973025",
+"hash": "d6b938ccedba3ba4",
+"mesh": "131009442469204"
+},
+"s_robo_fore_own": {
+"asset": "138610447665440",
+"hash": "175c9814aae3cc27",
+"mesh": "71798092175548"
+},
+"s_robo_fore_own_l": {
+"asset": "109605750502495",
+"hash": "9bbf260bf7de3def",
+"mesh": "119546716851284"
+},
+"s_robo_hand_2": {
+"asset": "95746510370921",
+"hash": "5205f9743be5fa01",
+"mesh": "126875347794611"
+},
+"s_robo_hand_2_l": {
+"asset": "117602837805787",
+"hash": "62f812490136a21c",
+"mesh": "100429588624822"
+},
+"s_robo_hand_own": {
+"asset": "78893161715882",
+"hash": "0c58113634a96200",
+"mesh": "88835786707594"
+},
+"s_robo_hand_own_l": {
+"asset": "125522877273452",
+"hash": "3212c966dd6441f3",
+"mesh": "130893195055428"
+},
+"s_robofoot_foot": {
+"asset": "72109007507810",
+"hash": "b2614cc20ce701b6",
+"mesh": "107149577099986"
+},
+"s_robofoot_foot_2": {
+"asset": "86141160661752",
+"hash": "a2ec7d204bfd103d",
+"mesh": "77815211704674"
+},
+"s_robofoot_foot_2_l": {
+"asset": "85283780953885",
+"hash": "a28c8d1d660162cb",
+"mesh": "84637688709360"
+},
+"s_robofoot_foot_l": {
+"asset": "73227505762845",
+"hash": "56092cb5acb1349e",
+"mesh": "130907704896077"
+},
+"s_robofoot_foot_own": {
+"asset": "70787746094721",
+"hash": "941b71c4b9cad88b",
+"mesh": "125515533633734"
+},
+"s_robofoot_foot_own_l": {
+"asset": "134518151701619",
+"hash": "cade1faaaa103569",
+"mesh": "99372956685481"
+},
+"s_robofoot_leg": {
+"asset": "77511475446123",
+"hash": "cbc37f6d5bbd805e",
+"mesh": "137633178914819"
+},
+"s_robofoot_leg_l": {
+"asset": "90400249243564",
+"hash": "1cd6c314caefc09b",
+"mesh": "110394082713297"
+},
+"s_robofoot_leg_own": {
+"asset": "136424736426811",
+"hash": "d7872627f5578cd2",
+"mesh": "95077728245869"
+},
+"s_robofoot_leg_own_l": {
+"asset": "88985797210933",
+"hash": "1665101172688e3a",
+"mesh": "122017836186491"
+},
+"s_robofoot_shin": {
+"asset": "99468789862083",
+"hash": "8fe63c2b5871ffa9",
+"mesh": "128860027091347"
+},
+"s_robofoot_shin_l": {
+"asset": "125189386369678",
+"hash": "6b329a82c763a6c8",
+"mesh": "137017243405301"
+},
+"s_robofoot_shin_own": {
+"asset": "91664499988303",
+"hash": "0e0ecc80abb7c6e8",
+"mesh": "89602350435372"
+},
+"s_robofoot_shin_own_l": {
+"asset": "116638941661326",
+"hash": "b143736eedf66b29",
+"mesh": "70904711034648"
+},
+"s_scarf_2": {
+"asset": "118304294855176",
+"hash": "91d4e2e38d82c7a7",
+"mesh": "101812366040808"
+},
+"s_scarf_own": {
+"asset": "106518656939164",
+"hash": "65c9543503a559aa",
+"mesh": "76907907150414"
+},
+"s_slipper_foot_2": {
+"asset": "86686189503962",
+"hash": "fb562f69dac8b138",
+"mesh": "108699928066814"
+},
+"s_slipper_foot_2_l": {
+"asset": "117173676227526",
+"hash": "3288054f4cd4ee4c",
+"mesh": "123516753943895"
+},
+"s_slipper_foot_own": {
+"asset": "77956540476816",
+"hash": "ea50343417e62729",
+"mesh": "136942026681813"
+},
+"s_slipper_foot_own_l": {
+"asset": "71157718333210",
+"hash": "ac49935d0f069949",
+"mesh": "85273209240208"
+},
+"s_slipper_leg": {
+"asset": "78526867097546",
+"hash": "73038a0c97b53886",
+"mesh": "106972738495515"
+},
+"s_slipper_leg_l": {
+"asset": "100049073230285",
+"hash": "a632ab4d875e35c0",
+"mesh": "70589516410037"
+},
+"s_slipper_shin": {
+"asset": "74541343455685",
+"hash": "531e61413f898a31",
+"mesh": "90308265382525"
+},
+"s_slipper_shin_l": {
+"asset": "80471415993340",
+"hash": "91d30a9091b88bb1",
+"mesh": "79725056717797"
+},
+"s_slipper_shin_own": {
+"asset": "91141303428850",
+"hash": "7fc0bfeca4dbfc7a",
+"mesh": "130428246893283"
+},
+"s_slipper_shin_own_l": {
+"asset": "104336960027719",
+"hash": "e2feba6de27c4890",
+"mesh": "80086805771263"
+},
+"s_sneaker_foot_2": {
+"asset": "75792200196315",
+"hash": "d3ee39386dd92fff",
+"mesh": "94146971086004"
+},
+"s_sneaker_foot_2_l": {
+"asset": "134382577859743",
+"hash": "2488e8b69112943f",
+"mesh": "128421534235747"
+},
+"s_sneaker_foot_own": {
+"asset": "121222248784524",
+"hash": "b0926c9b407cdb66",
+"mesh": "125845888097932"
+},
+"s_sneaker_foot_own_l": {
+"asset": "91474450924521",
+"hash": "2fd9935117a41c63",
+"mesh": "109225698716603"
+},
+"s_sneaker_leg_own": {
+"asset": "126055485935951",
+"hash": "dab7e9fbee229225",
+"mesh": "76777467605424"
+},
+"s_sneaker_leg_own_l": {
+"asset": "108594909508037",
+"hash": "67351141ae955594",
+"mesh": "138898963198892"
+},
+"s_sneaker_shin_own": {
+"asset": "85601338447682",
+"hash": "f416bc13a2b58e99",
+"mesh": "96883692785470"
+},
+"s_sneaker_shin_own_l": {
+"asset": "126512397979549",
+"hash": "be440a0f1063561b",
+"mesh": "106138583981246"
+},
+"s_wing_arm": {
+"asset": "129228136885147",
+"hash": "e9b3bd24aa735943",
+"mesh": "90030089039776"
+},
+"s_wing_arm_2": {
+"asset": "132684029794037",
+"hash": "7bc4ca914da6966a",
+"mesh": "70389315353162"
+},
+"s_wing_arm_2_l": {
+"asset": "78014729935550",
+"hash": "dece518d7732c146",
+"mesh": "117638115580037"
+},
+"s_wing_arm_l": {
+"asset": "103791682068525",
+"hash": "28e3c10d3fa76a6e",
+"mesh": "132387308895172"
+},
+"s_wing_fore": {
+"asset": "100073646266141",
+"hash": "26a5814f74f2a17f",
+"mesh": "107772164249657"
+},
+"s_wing_fore_2": {
+"asset": "127300243929752",
+"hash": "4b68d53dea771323",
+"mesh": "109904649810339"
+},
+"s_wing_fore_2_l": {
+"asset": "125881694848102",
+"hash": "28e8a78487b815f8",
+"mesh": "113867692170498"
+},
+"s_wing_fore_l": {
+"asset": "79289822470548",
+"hash": "df4ef6997dfa1cd5",
+"mesh": "129122956064730"
+},
+"s_wing_hand": {
+"asset": "126581165610167",
+"hash": "1f68d83302980443",
+"mesh": "97751462769181"
+},
+"s_wing_hand_2": {
+"asset": "76515021817718",
+"hash": "8ae0622296c8df73",
+"mesh": "77761207319222"
+},
+"s_wing_hand_2_l": {
+"asset": "131586464631190",
+"hash": "c808433e5a89d77e",
+"mesh": "74279455485048"
+},
+"s_wing_hand_l": {
+"asset": "88710810732432",
+"hash": "d8596e1f4e098bef",
+"mesh": "111251790644674"
+},
+"s_wing_hand_own": {
+"asset": "96483182441705",
+"hash": "96bf2caf251e8879",
+"mesh": "97097215062600"
+},
+"s_wing_hand_own_l": {
+"asset": "74173156572262",
+"hash": "60ceab6b2416d810",
+"mesh": "125357263938889"
+},
+"s_wizard_2": {
+"asset": "122747034926488",
+"hash": "f715b2b8c1160e4c",
+"mesh": "101549227761513"
+},
+"s_wizard_own": {
+"asset": "95302544296774",
+"hash": "a07279acb4904e56",
+"mesh": "112283063593387"
 },
 "sail": {
 "asset": "74074802779989",

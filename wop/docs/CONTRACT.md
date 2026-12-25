@@ -80,6 +80,7 @@ F.win: 0|1|2|nil
 - Главное слово решает: «dragon tooth» — это зуб, поэтому `false`, хотя дракон понятен. «Cat with a saxophone» — кот, `true`.
 - Отвлечённое («taxes», «gravity», «dread») приходит во фразе как есть: в предмет его превращает сервер.
 - Разбор — `core/Lang` (есть ли слово, перевод) и `core/Sculpt` (фраза). Списки слов — `data/LangEn`, `LangRu`, `LangRough`, собирает `tools/lang/build.py`, лицензии — `docs/LICENSES.md`.
+- Паспорт бойца (`core/Passport`, договор — `docs/DREAM.md`): фразу разбирает `core/Scene`, слова с ошибками и склонениями — `core/Meaning`, известные имена — `core/Heroes` и `data/Heroes*`. Повадка, лицо и сила по словам — `data/LangCues`, глаголы — `data/LangActs`, вид без имени — `data/LangLooks`, слова, похожие на чужие имена, — `data/LangSwap`. Проверка — `tests/Passport.spec.luau`; посмотреть любой список фраз — `lune run tools/passport.luau СПИСОК.txt [поколение]`.
 
 ## Экономика (числа — `core/Economy`, меняются только там)
 

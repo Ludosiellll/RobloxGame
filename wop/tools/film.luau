@@ -2,6 +2,7 @@
 -- Киноплёнка боя без Roblox: играет настоящий бой на поддельном движке и пишет кадры (детали, камера, экран) в один json.
 -- Быстро смотреть — node tools/film.mjs, красиво — models/film.py.
 --   lune run tools/film.luau выход.json a="огненный кот" b="ледяной рыцарь" [seed=5] [fps=15] [from=0] [to=60] [view=844x390] [glitch=ключ]
+--   [wayA=повадка trickA=приём sizeA=рост faceA=лицо, так же wayB…] [dreamA=образец dolls=файл.json — модель из слепленных] [waitA=секунд лепили] [okA=0 — не слепилась] [swapA=секунда]
 --   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [cond=условие] [ring=место, 0 — площадка] [en] [stars=ключ:5] [fights=сколько сыграно, без него 1] [menu] [finish=сценка] [press=кнопка:секунда] [effect=ключ] [bare] [watch] [stay]
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
@@ -240,7 +241,31 @@ elseif o.brawl then -- brawl=0 — площадка, иначе номер ри�
 			end
 			return want[(n - 1) % #want + 1]
 		end })
-else r.fight({
+else
+	local dolls = if o.dolls then serde.decode("json", fs.readFile(o.dolls)) else {}
+	local look, wait: { any }, late = {}, {}, {}
+	for i, s in { "A", "B" } do
+		look[i] = { way = o["way" .. s], trick = o["trick" .. s], size = o["size" .. s], face = o["face" .. s] }
+		local name = o["dream" .. s]
+		local function put()
+			if name then
+				r.model("d" .. name, dolls[name], "doll_" .. name)
+			end
+		end
+		if name then
+			look[i].dream = "d" .. name
+			look[i].way, look[i].face, look[i].trick, look[i].size = look[i].way or "boxer", look[i].face or "hero", look[i].trick or "smash", look[i].size or "normal"
+		end
+		if o["wait" .. s] then
+			wait[i] = { tonumber(o["wait" .. s]), o["ok" .. s] ~= "0", put }
+		elseif o["swap" .. s] then
+			late[i] = put
+		else
+			put()
+		end
+	end
+r.fight({
+	lookA = look[1], lookB = look[2], wait2 = wait, edge = tonumber(o.edge or ""),
 	lie = if o.lie then 1 else nil, stars = if o.stars then { [o.stars:match("^[^:]+")] = tonumber(o.stars:match("%d$")) } else nil, scene = if o.stars and o.stars:match("5$") then o.stars:match("^[^:]+") else nil,
 	a = o.a or "огненный рыцарь с мечом", b = o.b or "ледяной дракон", seed = num("seed", 5), force = if o.glitch then { { key = o.glitch, who = if Glitches.by[o.glitch].side == "all" then 0 else num("who", 1) } } else nil, watch = o.watch ~= nil, pace = o.pace, birth = o.birth, cheer = o.cheer, place = num("place", 1), stay = o.stay ~= nil,
 	aiA = o.aiA, aiB = o.aiB, poster = o.poster, posterB = o.posterB, cond = o.cond, place = num("ring", 1),
@@ -262,7 +287,14 @@ else r.fight({
 	end,
 	live = o.press ~= nil, teach = if o.press then { hit = true, guard = true, glitch = true, led = true } else teach,
 	jail = if o.jail then { { key = o.jail, chance = 0.6 } } else nil,
-}) end
+})
+	for i, put in late do
+		r.at(tonumber(o["swap" .. ({ "A", "B" })[i]]) :: number, function()
+			put()
+			r.tell("Match", "dream", r.id, i, "swap", r.e:serverTime() + 0.3)
+		end)
+	end
+end
 if o.film then
 	r.run(0.5)
 	r.client().Camera.shoot(true)
@@ -310,6 +342,9 @@ r.run(to, function(): boolean?
 			end
 		end
 	end
+	if o.knock and t > 2.5 and t < 60 and math.floor(t * 4) ~= math.floor((t - 1 / 60) * 4) then -- knock: игрок стучит по экрану четыре раза в секунду
+		r.client().Forge.tap(d)
+	end
 	for k, x in taps do -- press=dodge:6,guard:8 — первый бой, нажать кнопки в эти секунды
 		if t >= x.t then
 			table.remove(taps, k)
@@ -334,6 +369,33 @@ r.run(to, function(): boolean?
 		r.client().Mark.show = shown
 		r.client().Play.one(d, { t = 0, k = "effect", who = num("who", 2), v = { key = o.effect, by = 1, el = if el then o.effect else "metal", text = (if el then el.say else Effects.gift[o.effect]).ru } })
 		r.client().Mark.show = function() end
+	end
+	if o.power and t > num("when", 4.9) and d and not played then -- приём бойца А по очереди: защита, дальний удар, удар вблизи
+		played = true
+		local c = r.client()
+		local P, D = c.Power, c.Duel
+		c.Mark.show = shown
+		D.look(d, "close", 0, 9)
+		D.clip(d, 1, "guard", 0.1)
+		D.cue(d, 0.1, function()
+			P.ward(d, 1, 0.8)
+		end)
+		D.clip(d, 1, "beam", 1.5)
+		D.cue(d, 1.5, function()
+			P.shot(d, 1, function()
+				return D.body(d, 2, 0.55)
+			end, 0.35, 2)
+		end)
+		D.cue(d, 1.85, function()
+			P.hit(d, 1, 2, d.cf.RightVector, 0.7)
+			c.Actor.play(d.A[2], "hurt", { fade = 0.05 })
+		end)
+		D.clip(d, 1, "slam", 3.1)
+		D.cue(d, 3.1, function()
+			P.hit(d, 1, 2, d.cf.RightVector, 1.3)
+			c.Actor.play(d.A[2], "hurt_big", { fade = 0.05 })
+		end)
+		c.Mark.show = function() end
 	end
 	if o.legend and t > 4.9 and d and not played then -- поставить одну сцену легендарного приёма
 		played = true

@@ -67,6 +67,7 @@ function Tour.enter(player: Player)
 		return
 	end
 	table.insert(signed, player)
+	gone[player] = nil -- передумал уходить
 	Seat.busy(player, "tour")
 	v.names = {}
 	for i, x in signed do

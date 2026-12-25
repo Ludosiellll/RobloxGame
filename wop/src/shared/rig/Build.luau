@@ -11,13 +11,14 @@ export type Look = {
 	plan: string, id: string?, colors: { string }, skin: string?, scale: number?, wide: number?, neck: number?, mount: any, me: any, clear: number?, fly: boolean?, nowings: boolean?, body: string?, eyes: number?,
 	kit: { string }?, mat: string?, painted: boolean?, headless: string?, derp: boolean?, flip: boolean?, limp: boolean?, headScale: number?, heads: number?, [string]: any,
 }
-export type Leg = { hip: number, knee: number, foot: number, step: string, a: number, b: number, bend: number, rest: Vector3, up: boolean? }
+export type Leg = { hip: number, knee: number, foot: number, step: string, a: number, b: number, bend: number, rest: Vector3, up: boolean?, solid: { toe: number, heel: number, stiff: boolean, up: Vector3 }? } -- solid: нога без колена (rig/Doll)
 export type Node = { name: string, p: number, at: CFrame, k: number, leg: Leg? }
-export type Piece = { node: number, part: string, cf: CFrame, size: Vector3, color: Color3, mat: string, refl: number, trans: number, tag: string?, shape: string, dream: string?, tint: Color3?, much: number? } -- dream: своя сетка (rig/Fit) и оттенок поверх её текстуры
+export type Piece = { node: number, part: string, cf: CFrame, size: Vector3, color: Color3, mat: string, refl: number, trans: number, tag: string?, shape: string, dream: string? } -- dream: часть модели ReplicatedStorage.Dreams[dream], rig/Doll
 export type Mount = { node: number, cf: CFrame, k: any } -- k у точки body — размер тела
 export type Rig = {
 	f: Look, look: any, family: string, nodes: { Node }, index: { [string]: number }, pieces: { Piece }, mounts: { [string]: Mount }, legs: { Leg },
 	height: number, width: number, scale: number, mouths: { [string]: boolean }, jaw: boolean, jawpart: any, mood: string, stance: string, glide: boolean?, wings: { any }?,
+	flat: boolean?, doll: any, -- лицо из пластин (моргает подменой) и мерки куклы, rig/Doll
 	dream: string?, under: any, ghost: boolean?, -- на ком едет (rig/Ride) и невидимка: тело почти прозрачно, Puppet рисует контур
 }
 export type Builder = { f: Look, look: any, R: Rig, wide: number, paint: { [string]: Color3 }, stuff: { [string]: string }, word: any, glow: Color3?, lit: number }

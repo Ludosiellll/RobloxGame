@@ -15,6 +15,7 @@ local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 local Base = require("./Base") :: any
+local Dream = require("./Dream")
 local Store = require("./Store")
 
 -- Кто дерётся: игрок, запись (ghost) или бот. prompts — чем дерётся бот по раундам; power и skill — его сила и ум
@@ -43,6 +44,7 @@ export type Live = {
 	began: number, o: Options, jail: { { key: string, chance: number } }, guesses: { [Player]: number }, F: any, beat: Types.Beat?, at: number, log: { { any } }, keep: number?, human: boolean, win: number?, pace: string?, -- pace: вид прошлого раунда
 }
 
+local LEFT = 45 -- секунд на сам бой, когда у него есть срок (турнир, общий раунд)
 local Bout = {}
 Bout.live = {} :: { [number]: Live }
 Bout.inside = {} :: { [Player]: Live }
@@ -92,16 +94,26 @@ function Bout.stage(d: Live)
 		Net.get("Match"):FireClient(player, "stage", if own(d, player) then Bout.view(d, player) else all)
 	end)
 end
+-- бойца, на которого игрок пожаловался, он видит запасным телом
+function Bout.masked(player: Player, m: any): any
+	local a, b = Dream.mask(player, m.a), Dream.mask(player, m.b)
+	if a == m.a and b == m.b then
+		return m
+	end
+	local out = table.clone(m)
+	out.a, out.b = a, b
+	return out
+end
 -- Начало раунда: автору его рецепт приходит с полным промптом. Боец от этого не меняется (Public.fighter).
 local function open(d: Live, m: any, at: number)
 	table.insert(d.log, { "open", m, at })
 	each(function(player)
 		local i = own(d, player)
-		local x = m
+		local x = Bout.masked(player, m)
 		if i then
-			x = table.clone(m)
+			x = table.clone(x)
 			local side = if i == 1 then "a" else "b"
-			x[side] = table.clone(m[side])
+			x[side] = table.clone(x[side])
 			x[side].prompt = d.sides[i].text
 		end
 		Net.get("Match"):FireClient(player, "open", x, at)
@@ -182,6 +194,9 @@ function Bout.write(d: Live)
 		elseif not s.player or s.auto then
 			s.text = s.text or botText(d, s)
 			s.ready = true
+			if not s.player then
+				Dream.order(nil, s.text :: string)
+			end
 		end
 	end
 	local foe = d.keep and d.sides[3 - d.keep]
@@ -197,6 +212,9 @@ function Bout.write(d: Live)
 	for _, s in d.sides do
 		s.text = s.text or s.fill or cards(d, s)
 		s.ready = true
+		if s.player and not s.gone and not s.acted then -- промолчал, оставил бойца или за него бот: тело всё равно нужно
+			Dream.order(s.player, s.text :: string)
+		end
 	end
 end
 
@@ -219,6 +237,7 @@ local function recipe(d: Live, s: Side): Types.Recipe
 		if s.ghost then -- в записи осталось слово «я»: показывать его нельзя
 			r = Public.recipe(r)
 		end
+		Dream.dress(r, nil, text)
 	end
 	return r
 end
@@ -234,6 +253,7 @@ local function decide(d: Live, i: number): Types.Input
 end
 
 function Bout.fight(d: Live): (number, any)
+	Dream.settle()
 	local a, b = recipe(d, d.sides[1]), recipe(d, d.sides[2])
 	for i, s in d.sides do
 		s.recipe = if i == 1 then a else b
@@ -259,9 +279,51 @@ function Bout.fight(d: Live): (number, any)
 	d.F = Fight.new(m)
 	d.log = {}
 	local at = Bout.now() + Config.lead
-	Bout.phase(d, "born", Config.born)
+	-- чьей модели ещё нет: рождение тянется, но не дольше Dream.BIRTH; не дождались — модель придёт между стычками
+	local late: { [number]: string }, wait: { [number]: string } = {}, {}
+	for i, s in d.sides do
+		local key = (s.recipe :: any).dream
+		local state = if key then Dream.state(key) else nil
+		if state and state ~= "ready" then
+			late[i] = key
+			wait[i] = if Dream.soon(key) then key else nil :: any
+		end
+	end
+	local edge = at + (if d.o.limit then math.clamp(d.o.limit - LEFT - at, 0, Dream.BIRTH) else Dream.BIRTH)
+	local function human(): boolean -- ради одного бота никто не ждёт
+		for i in wait do
+			if d.sides[i].player then
+				return true
+			end
+		end
+		return false
+	end
+	wait = if human() and edge > at + Config.born then wait else {}
+	Bout.phase(d, "born", if next(wait) then edge - at + Dream.GROW else Config.born)
 	open(d, m, at)
+	for i in wait do
+		Bout.send(d, "dream", d.id, i, "wait", edge)
+	end
 	at += Config.born
+	Bout.pause(d, function()
+		return if next(wait) then edge - Config.lead else at - Config.lead
+	end, function()
+		local on = human()
+		for i, key in wait do
+			local ready = Dream.state(key) == "ready"
+			if ready or not Dream.soon(key) or not on then
+				local out = Bout.now() + Config.lead
+				wait[i], late[i] = nil :: any, if ready then nil :: any else key
+				Bout.send(d, "dream", d.id, i, "out", out, ready)
+				at = math.max(at, out + Dream.GROW)
+			end
+		end
+		return false
+	end)
+	for i in wait do
+		Bout.send(d, "dream", d.id, i, "out", edge, false)
+		at = math.max(at, edge + Dream.GROW)
+	end
 	Bout.pause(d, function()
 		return at - Config.lead
 	end)
@@ -271,6 +333,13 @@ function Bout.fight(d: Live): (number, any)
 		local beat = Fight.beat(d.F)
 		for _, s in d.sides do
 			s.input = nil
+		end
+		for i, key in late do
+			local state = Dream.state(key)
+			if state == "ready" and beat.kind ~= "over" then
+				Bout.send(d, "dream", d.id, i, "swap", at)
+			end
+			late[i] = if state == nil or state == "ready" then nil :: any else key
 		end
 		d.beat, d.at = beat, at
 		Bout.send(d, "beat", d.id, beat, at)

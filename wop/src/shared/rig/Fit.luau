@@ -1,6 +1,6 @@
 --!strict
 -- Посадка чужой формы: модель от Roblox (Dreams) приходит одним куском, перёд неизвестен. Лучами находим, где у неё лицо, бока и низ.
--- Чистый счёт: луч даёт тот, кто зовёт, — workspace:Raycast в игре, треугольники в тестах. Готовая посадка лежит в Fit.seats, её читает rig/Others.
+-- Чистый счёт: луч даёт тот, кто зовёт, — workspace:Raycast в игре, треугольники в тестах. Готовая посадка — часть примерки куклы, rig/Doll.
 -- Оси тела: +Z вперёд, +Y вверх, 0 — середина низа. Единица — как у всех бойцов.
 export type Cast = (from: Vector3, way: Vector3) -> (Vector3?, Vector3?) -- от середины сетки; way — с длиной; назад точка и нормаль
 export type Spot = { at: Vector3, yaw: number, pitch: number } -- место на поверхности и её наклон, радианы
@@ -18,7 +18,6 @@ type Frame = { x: Vector3, y: Vector3, z: Vector3, own: number } -- куда в 
 type Body = { k: Vector3, w: number, h: number, d: number, f: Frame, ray: (Vector3, Vector3) -> (Vector3?, Vector3?) }
 
 local Fit = {}
-Fit.seats = {} :: { [string]: Seat }
 local V = Vector3.new
 local min, max, abs, clamp = math.min, math.max, math.abs, math.clamp
 local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis

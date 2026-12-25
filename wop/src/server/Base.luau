@@ -11,6 +11,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 local Actions = require("./Actions")
 local Avatar = require("./Avatar")
+local Dream = require("./Dream")
 local Log = require("./Log")
 local Poster = require("./Poster")
 local Seat = require("./Seat")
@@ -232,7 +233,7 @@ function Base.recipe(player: Player, prompt: string, hint: string?, human: boole
 	local p = Store.get(player) or Store.fresh()
 	local s = Base.sum(player)
 	local stars = Words.stars(p, prompt)
-	return Public.recipe({
+	return Dream.dress(Public.recipe({
 		prompt = prompt, hint = hint, ai = p.ai or "gpd", nick = Seat.nick(player), user = player.UserId, bot = false, ghost = false,
 		fav = p.looks.fav :: any, stars = stars, scene = scene(stars), skin = p.looks.skin,
 		birth = worn(p, "birth"), cheer = worn(p, "cheer"), poster = Poster.text(player),
@@ -241,7 +242,7 @@ function Base.recipe(player: Player, prompt: string, hint: string?, human: boole
 		heat = s.hot * (if Base.perk(p, "calm") then 0.5 else 1),
 		patches = if human then 3 else 3 + p.up.patches,
 		seed = math.random(1, 2 ^ 30), avatar = Avatar.of(player) :: any,
-	} :: any)
+	} :: any), player, prompt)
 end
 
 ---------------------------------------------------------------------------- жизнь модуля

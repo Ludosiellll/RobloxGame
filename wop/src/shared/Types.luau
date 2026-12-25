@@ -14,6 +14,7 @@ export type Recipe = {
 	skin: string?, power: number, -- 1 против людей, до 1.2 на лестнице
 	accuracy: number, heat: number, patches: number, -- 0…1, 0…1, сколько карточек дописки
 	seed: number, fresh: boolean?, -- fresh: собран в этом раунде
+	dream: string?, way: string?, face: string?, trick: string?, size: string?, -- вид бойца (docs/DREAM.md): модель ReplicatedStorage.Dreams[dream], повадка, лицо, приём (в паспорте — power), рост. На силу не влияют
 }
 
 -- place: 0 площадка, 1…8 кольцо у базы. kind: tutorial, story, daily, duel, friend, tour, revenge

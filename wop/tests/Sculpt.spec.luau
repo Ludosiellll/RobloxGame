@@ -29,7 +29,7 @@ return function(t: any)
 		for text, want in {
 			["giant rusty saxophone"] = "giant rusty saxophone", ["saxofone"] = "saxophone", ["angry stapler with wings"] = "angry stapler", ["ржавый саксофон с мечом"] = "rusty saxophone",
 			["большой ядерный реактор"] = "big nuclear reactor", ["зуб дракона"] = "dragon tooth", ["робот из сыра"] = "cheese robot", ["робот из магазина"] = "robot", ["a bowl of soup"] = "bowl of soup",
-			["саксофоном"] = "saxophone", ["лампочек"] = "light bulb", ["чайничек"] = "small teapot", ["my sister's hair dryer"] = "hair dryer", ["fish and chips"] = "fish and chips", ["cat eating pizza"] = "cat", ["летучей мыши"] = "bat", ["rollercoaster"] = "roller coaster",
+			["саксофоном"] = "saxophone", ["лампочек"] = "light bulb", ["чайничек"] = "small kettle", ["my sister's hair dryer"] = "hair dryer", ["fish and chips"] = "fish and chips", ["cat eating pizza"] = "cat", ["летучей мыши"] = "bat", ["rollercoaster"] = "roller coaster",
 		} do
 			t.eq(phrase(text), want)
 		end

@@ -11,6 +11,7 @@ local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 local Base = require("./Base")
+local Dream = require("./Dream")
 local Ghosts = require("./Ghosts")
 local Goals = require("./Goals")
 local Match = require("./Match")
@@ -50,10 +51,16 @@ local function number(d: Live, player: Player): number?
 end
 -- Своего бойца игрок видит с полным промптом, чужих — словами словаря.
 local function open(d: Live, player: Player)
-	local i, m = number(d, player), d.m
+	local i, m = number(d, player), table.clone(d.m)
+	m.f = table.clone(m.f)
+	for k, x in m.f do
+		local r = Dream.mask(player, x.r)
+		if r ~= x.r then
+			m.f[k] = table.clone(x)
+			m.f[k].r = r
+		end
+	end
 	if i then
-		m = table.clone(m)
-		m.f = table.clone(m.f)
 		m.f[i] = table.clone(m.f[i])
 		m.f[i].r = table.clone(m.f[i].r)
 		m.f[i].r.prompt = d.text[i]
@@ -113,6 +120,7 @@ local function run(people: { Match.Who }, team: { number }, ais: { string }?, th
 	local T = Numbers.time
 	local seat, f, text = { 0, 0 }, {}, {}
 	local list: { any } = {}
+	Dream.settle()
 	for i, w in people do
 		text[i] = w.given or (w.prompts :: { string })[1]
 		local living = w.player ~= nil and not away(w.player)
@@ -120,7 +128,10 @@ local function run(people: { Match.Who }, team: { number }, ais: { string }?, th
 			then Base.recipe(w.player, text[i], nil, true)
 			else Recipe.new(text[i], { ai = w.ai, nick = w.nick, user = w.user or 0, bot = w.bot == true, ghost = w.ghost == true, avatar = w.avatar, seed = math.random(1, 2 ^ 30) })
 		if not living then
-			r = Public.recipe(r)
+			if not w.player then
+				Dream.order(nil, text[i])
+			end
+			r = Dream.dress(Public.recipe(r), w.player, text[i])
 		end
 		local k = team[i]
 		seat[k] += 1
@@ -128,8 +139,11 @@ local function run(people: { Match.Who }, team: { number }, ais: { string }?, th
 		f[i] = { team = k, seat = seat[k], user = if w.player then w.player.UserId elseif w.ghost then w.user or 0 else 0, nick = w.nick, ai = w.ai, kind = Rivals.kind(w), r = r, down = false }
 	end
 	local F = Brawl.new(math.random(1, 2 ^ 30), list)
+	local late: { [number]: string } = {} -- модель ещё делается: подменит тело перед ходом
 	for i, m in F.men do
 		f[i].hp, f[i].max = m.hp, m.max
+		local key = f[i].r.dream
+		late[i] = if key and Dream.state(key) ~= "ready" then key else nil :: any
 	end
 	nextId += 1
 	local at = now() + T.lead
@@ -152,6 +166,13 @@ local function run(people: { Match.Who }, team: { number }, ais: { string }?, th
 		local turn: any = table.clone(b)
 		turn.at = at
 		d.want, d.turn, m.turn = {}, turn, turn
+		for i, key in late do
+			local state = Dream.state(key)
+			if state == "ready" then
+				all("dream", d.id, i, "swap", at)
+			end
+			late[i] = if state == nil or state == "ready" then nil :: any else key
+		end
 		all("turn", d.id, turn)
 		sleep(at + b.close + Config.grace)
 		for i, x in F.men do

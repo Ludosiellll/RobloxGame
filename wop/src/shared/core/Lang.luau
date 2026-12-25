@@ -3,11 +3,12 @@
 -- Списки лежат строками по первой букве и разбираются, когда буква понадобилась: на старте игры это ничего не стоит.
 local En = require("../data/LangEn") :: any
 local Ru = require("../data/LangRu") :: any
+local Kind = require("../data/LangKind") :: any
 local Rough = require("../data/LangRough") :: any
 local Text = require("./Text")
 
 local Lang = {}
-export type Word = { en: string, kind: string, thing: boolean? } -- kind: thing — предмет, idea — отвлечённое, look — видимое свойство (thing: и предмет тоже, «gold»), other — остальное
+export type Word = { en: string, kind: string, thing: boolean?, trait: boolean? } -- kind: thing — предмет, idea — отвлечённое, look — видимое свойство (thing: и предмет тоже, «gold»), other — остальное (trait: прилагательное)
 
 local ready: { [any]: { [string]: { [string]: string } } } = {}
 local function shelf(list: any, w: string): { [string]: string }
@@ -81,6 +82,9 @@ local function english(w: string): Word?
 	if has(En.look, w) then
 		return { en = w, kind = "look", thing = has(En.thing, w) ~= nil }
 	end
+	if has(En.trait, w) then
+		return { en = w, kind = "other", trait = true }
+	end
 	for _, kind in { "thing", "idea" } do
 		for _, s in lemmas(w) do
 			if has(En[kind], s) then
@@ -91,11 +95,24 @@ local function english(w: string): Word?
 	return if has(En.other, w) or verbs(w) then { en = w, kind = "other" } else nil
 end
 
+-- род предмета по-английски: person, beast, winged, fish, bug, car, ride, wear, body, food, arm, play, tech, place, plant
+local KINDS = { "person", "winged", "fish", "bug", "beast", "car", "ride", "wear", "body", "food", "arm", "play", "tech", "place", "plant" }
+function Lang.family(en: string): string?
+	for _, w in lemmas(en) do
+		for _, k in KINDS do
+			if has(Kind[k], w) then
+				return k
+			end
+		end
+	end
+	return nil
+end
+
 local ENDS, LOOKS = {}, {}
 for w in ("иями ями ами ией иям ием иях ая ое ые ой ей ею ою ем ом ам ям ах ях ов ев ью ия ию ии ие а я ы и о е у ю ь й"):gmatch("%S+") do
 	table.insert(ENDS, w)
 end
-for w in ("ыми ими ого его ому ему ый ий ой ая яя ое ее ые ие ым им ых их ую юю ой ей ом ем"):gmatch("%S+") do
+for w in ("ьими ьего ьему ьей ьим ьих ья ье ьи ью ыми ими ого его ому ему ый ий ой ая яя ое ее ые ие ым им ых их ую юю ой ей ом ем"):gmatch("%S+") do
 	table.insert(LOOKS, w)
 end
 -- основы русского слова: само, потом без окончаний
@@ -122,6 +139,16 @@ function russian(w: string): Word?
 		return { en = en, kind = if last and last.kind == "idea" then "idea" else "thing" }
 	end
 	local direct = has(Ru.noun, w)
+	local whole = if Text.len(w) >= 4 then has(Ru.look, w) else nil
+	if whole and not direct then -- «бабушкин диван», «мега»
+		return { en = whole, kind = "look" }
+	end
+	for _, e in if direct then { "ый", "ий", "ая", "ое" } else {} do -- «рыжий» — свойство, хотя бывает и предметом
+		local en = if w:sub(-#e) == e then has(Ru.look, w:sub(1, -#e - 1)) else nil
+		if en then
+			return { en = en, kind = "look" }
+		end
+	end
 	if direct then
 		return word(direct)
 	end
@@ -147,7 +174,7 @@ function russian(w: string): Word?
 			local before = Text.cut(s, n - 2)
 			local mid = head:sub(#before + 1)
 			local soft = if mid == "ь" then before else head
-			local tries = { soft .. "о" .. last, soft .. "е" .. last, soft .. "е" .. last .. "ь" }
+			local tries = { soft .. "о" .. last .. "ь", soft .. "о" .. last, soft .. "е" .. last, soft .. "е" .. last .. "ь" }
 			if mid == "о" or mid == "е" then
 				table.insert(tries, before .. last .. "а")
 				table.insert(tries, before .. "ь" .. last .. "а")
@@ -216,7 +243,7 @@ for _, c in utf8.codes("абвгдежзийклмнопрстуфхцчшщъы
 	table.insert(RU, utf8.char(c))
 end
 -- Незнакомое слово с одной ошибкой: предмет, до которого одна буква (первая верна), или два слова слитно.
-function Lang.mend(w: string): Word?
+function Lang.mend(w: string, stem: boolean?): Word?
 	local a = {}
 	for _, c in utf8.codes(w) do
 		table.insert(a, utf8.char(c))
@@ -227,7 +254,19 @@ function Lang.mend(w: string): Word?
 	end
 	local en = Text.latin(w)
 	local list = if en then En.thing else Ru.noun
+	if not en and not stem then -- «гиганский», «чорный»: ошибка в свойстве
+		for _, s in stems(w, LOOKS, false) do
+			local got = if Text.len(s) >= 5 then Lang.mend(s, true) else nil
+			if got then
+				return got
+			end
+		end
+	end
 	local function check(s: string): Word?
+		if stem then
+			local look = has(Ru.look, s)
+			return if look then { en = look, kind = "look" } else nil
+		end
 		local got = has(list, s)
 		return if not got then nil elseif en then { en = s, kind = "thing" } else russian(s)
 	end

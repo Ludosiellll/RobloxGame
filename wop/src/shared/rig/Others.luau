@@ -1,7 +1,6 @@
 --!strict
 -- Предметы и шары на ножках, змеи, рыбы, осьминоги, насекомые, машины.
 local Build = require("./Build")
-local Fit = require("./Fit")
 local Heads = require("./Heads") :: any
 local Kit = require("../data/Kit") :: { [string]: any }
 local V = Vector3.new
@@ -56,110 +55,8 @@ local POPS: { { any } } = {
 	{ 0.45, -0.6, false, "b" }, { -0.15, -0.6, false, "#8ee35f" }, { -0.6, -0.45, true, "c" }, { -0.6, 0.15, true, "#ff9a3d" },
 }
 
--- Модель от Roblox: сетка чужая, глаза, брови, рот, руки и ботинки наши. Места уже найдены по форме (Fit).
-local function dream(B: Build.Builder, seat: Fit.Seat)
-	local f, R = B.f, B.R
-	local look: any = {} -- общий пустой вид не портим
-	B.look, R.look = look, look
-	local s, w, h = seat.s, seat.wide / 2, seat.high
-	local legs = not f.fly
-	local lift = if legs then 0.5 else 0.55
-	local own: Color3? = if seat.color then Color3.fromHex(seat.color) else nil
-	local lid = own or Color3.fromHex("#d6cdbd") -- цвет модели неизвестен: веки как у куклы, светлые
-	B.paint.l, B.paint.k = Build.shade(lid, 0.82), Color3.fromHex("#2b2730")
-	B.paint.h = if own and own.R * 0.3 + own.G * 0.59 + own.B * 0.11 < 0.25 then Build.shade(own, 1.55) else Color3.fromHex("#2a2026")
-	Build.node(B, "hip", "root", V(0, lift, 0))
-	Build.node(B, "torso", "hip", CFrame.identity)
-
-	-- сетка с текстурой: слово-материал меняет поверхность, а цвет ложится лёгким оттенком поверх (client/Puppet)
-	local word, glow = B.word, B.glow
-	local tint: Color3?, much = nil, 0
-	if glow then
-		tint, much = glow, 0.24
-	elseif word and word.color and word.trans < 0.6 then
-		tint, much = Color3.fromHex(if f.painted then f.colors[1] else word.color), 0.38
-	elseif f.painted then
-		tint, much = Color3.fromHex(f.colors[1]), 0.34
-	end
-	local m = if word and not glow then word else { mat = "SmoothPlastic", refl = 0, trans = 0 }
-	local clear = if R.ghost then math.max(m.trans, math.min(0.9, (f.clear or 0.75) + 0.13)) else m.trans
-	table.insert(R.pieces, { node = R.index.torso, part = "dream", dream = f.dream, cf = seat.cf, size = seat.size, color = own or B.paint.a, mat = m.mat, refl = m.refl, trans = clear, shape = "mesh", tint = tint, much = much } :: any)
-
-	local eyes, brows, mouth = seat.eyes, seat.brows, seat.mouth
-	local mid = (eyes[1].at + eyes[2].at) / 2
-	local half = (eyes[2].at.X - eyes[1].at.X) / 2
-	Build.face(B, "torso", {
-		eye = { half, -mid.Z, mid.Y, s }, mouth = { -mouth.at.Z, mouth.at.Y, s * 0.98 }, top = { -seat.top.Z, seat.top.Y, seat.brim },
-		face = { -mid.Z, mid.Y - 0.06 * s, s * 1.05 }, ear = { seat.ears[2].X, -seat.ears[2].Z, mid.Y },
-	})
-	-- каждая деталь лица — на своё место поверхности и по её наклону
-	local function seatOn(name: string, x: Fit.Spot, out: number, lean: number)
-		local n = R.index[name]
-		if n then
-			local turn = CFrame.Angles(0, x.yaw * lean, 0) * CFrame.Angles(x.pitch * lean, 0, 0)
-			R.nodes[n].at = CFrame.new(x.at) * turn * CFrame.new(0, 0, out) * R.nodes[n].at.Rotation
-		end
-	end
-	for i, tag in { "L", "R" } do
-		local eye = eyes[i]
-		if not R.index.eyeL then -- один глаз посередине
-			eye = { at = mid, yaw = (eyes[1].yaw + eyes[2].yaw) / 2, pitch = (eyes[1].pitch + eyes[2].pitch) / 2 }
-		end
-		for _, name in { "eye", "lid", "low" } do
-			seatOn(name .. tag, eye, -0.045 * s, 0.85)
-		end
-		local brow = brows[i]
-		local z = math.max(brow.at.Z, eye.at.Z - 0.015 * s) -- бровь не прячется за глазом
-		seatOn("brow" .. tag, { at = V(if R.index.eyeL then brow.at.X else mid.X, brow.at.Y, z), yaw = brow.yaw, pitch = brow.pitch }, 0.03 * s, 0.8)
-	end
-	for _, name in { "eyeM", "lidM", "lowM", "browM" } do
-		local n = R.index[name]
-		if n then
-			R.nodes[n].at += V(mid.X, 0, 0)
-		end
-	end
-	seatOn("mouth", mouth, 0.015 * s, 1)
-
-	Build.wires(B, "torso", w, h * 0.5, 0, math.clamp(0.72 + h * 0.16, 0.85, 1.05))
-	for i, tag in { "L", "R" } do
-		R.nodes[R.index["arm" .. tag]].at = CFrame.new(seat.arms[i])
-	end
-	if legs then
-		Build.boots(B, "hip", seat.step, lift + math.max(seat.legs[1], seat.legs[2]), seat.foot.Z, 1)
-		for _, leg in R.legs do
-			R.nodes[leg.hip].at += V(seat.foot.X, 0, 0)
-			leg.rest += V(seat.foot.X, 0, 0)
-		end
-	end
-	mounts(B, "torso", seat.top.Y, w, seat.deep / 2, seat.deep / 2, 0.05)
-	local function move(name: string, at: Vector3)
-		local x = R.mounts[name]
-		if x then
-			x.cf = CFrame.new(at) * x.cf.Rotation
-		end
-	end
-	move("top", seat.top)
-	move("face", V(mid.X, mid.Y - 0.06 * s, mid.Z))
-	move("earL", seat.ears[1])
-	move("earR", seat.ears[2])
-	move("back", seat.back)
-	move("chest", seat.chest)
-	move("shoulderL", seat.arms[1] + V(0, 0.12, 0))
-	move("shoulderR", seat.arms[2] + V(0, 0.12, 0))
-	move("roof", seat.top - V(0, 0.02, 0))
-	move("front", V(mouth.at.X, seat.chest.Y, seat.chest.Z))
-	look.wires, look.wireson = { w * 0.95, h * 0.42, 0, 1 }, "torso"
-	R.dream = f.dream
-	R.height, R.width = lift + math.max(h, seat.top.Y), math.max(seat.wide, seat.arms[2].X - seat.arms[1].X)
-end
-
 -- Предмет: тело стоит на ногах-проводах, лицо по пометкам face и facew.
 function Others.thing(B: Build.Builder)
-	local seat = Fit.seats[B.f.dream or ""]
-	if seat then
-		dream(B, seat)
-		return
-	end
 	local look, f = B.look, B.f
 	local e = THING[f.id or ""] or Kit[look.body or "th_box"] or {}
 	local body: string = e.body or look.body or "th_box"

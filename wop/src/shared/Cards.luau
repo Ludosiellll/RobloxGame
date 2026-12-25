@@ -21,12 +21,14 @@ local ADJ: { { string } } = {
 local MOOD: { { string } } = {
 	{ "гигантск", "ий", "giant" }, { "зл", "ой", "angry" }, { "ленив", "ый", "lazy" }, { "быстр", "ый", "fast" }, { "маленьк", "ий", "tiny" }, { "сильн", "ый", "strong" }, { "толст", "ый", "fat" },
 }
+-- без оружия: бойцы дерутся телом и приёмами, карточки подсказывают внешность
 local GEAR: { { string } } = {
-	{ "с мечом", "with sword" }, { "в шляпе", "with hat" }, { "с крыльями", "with wings" }, { "с лазером", "with laser" }, { "в короне", "with crown" }, { "с щитом", "with shield" }, { "с молотом", "with hammer" }, { "с ракетой", "with rocket" }, { "в броне", "with armor" },
+	{ "в шляпе", "with hat" }, { "с крыльями", "with wings" }, { "в короне", "with crown" }, { "в броне", "with armor" }, { "с усами", "with mustache" }, { "в плаще", "with cape" },
+	{ "с рогами", "with horns" }, { "в очках", "with glasses" }, { "с бородой", "with beard" }, { "в ластах", "with flippers" }, { "на роликах", "on roller skates" }, { "с щупальцами", "with tentacles" },
 }
 local PATCH: { { string } } = {
 	{ "щит", "shield", "держит удар" }, { "лечение", "heal", "чинит бойца" }, { "быстрее", "faster", "чаще бьёт" }, { "больше", "bigger", "крупнее и сильнее" }, { "лазер", "laser", "бьёт сразу" },
-	{ "армия", "army", "зовёт подмогу" }, { "молот", "hammer", "бьёт сразу" }, { "броня", "armor", "держит удар" }, { "бомба", "bomb", "бьёт сразу" },
+	{ "армия", "army", "зовёт подмогу" }, { "броня", "armor", "держит удар" },
 }
 
 local function agree(a: { string }, gender: string, lang: string): string

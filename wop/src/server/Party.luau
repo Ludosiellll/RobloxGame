@@ -13,6 +13,7 @@ local Themes = require("@game/ReplicatedStorage/Shared/data/Themes")
 local Avatar = require("./Avatar")
 local Base = require("./Base")
 local Bout = require("./Bout")
+local Dream = require("./Dream")
 local Filter = require("./Filter")
 local Goals = require("./Goals")
 local Match = require("./Match")
@@ -216,6 +217,7 @@ function Party.write(player: Player, raw: any): boolean
 		return true
 	end
 	texts[player] = text
+	Dream.order(player, text)
 	names()
 	return true
 end

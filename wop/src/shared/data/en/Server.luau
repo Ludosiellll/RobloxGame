@@ -13,6 +13,8 @@ local en: { [string]: string } = {
 	["Roblox не пропустил этот промпт. Напиши иначе."] = "Roblox didn't allow this prompt. Try different words.",
 	["Модератор съел слово. Остальное годится."] = "The Moderator ate a word. The rest is fine.",
 	["Слишком много попыток, подожди минуту."] = "Too many tries, wait a minute.",
+	["Жалоба принята: этого бойца ты больше не увидишь."] = "Report sent. You won't see this fighter again.",
+	["Три жалобы за час уже отправлены. Попробуй позже."] = "You've already sent three reports this hour. Try again later.",
 	["Такого кода нет."] = "No such code.", ["Этот код ты уже вводил."] = "You already used this code.", ["Этот код закончился."] = "This code has expired.",
 	["Сменить ИИ можно раз в неделю."] = "You can switch your AI once a week.",
 	-- дела первого дня

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Собирает src/shared/data/LangEn.luau и LangRu.luau: обычные слова, что из них можно слепить и перевод.
+"""Собирает src/shared/data/LangEn, LangRu, LangKind: обычные слова, что из них можно слепить и перевод.
 
 python3 -I tools/lang/build.py ПАПКА — в папке: wn/dict (WordNet 3.1), hen и hru (словари Hunspell en и ru),
 wd_ids.csv и wd_labels.csv (Wikidata: предметы с номером WordNet и их русские и английские имена), coll.txt (tools/lang/clash.luau),
@@ -82,18 +82,19 @@ def common(w):  # есть смысл со строчной буквы: «kitche
 
 # --- свои списки
 own = collections.defaultdict(list)
-part = ''
-for l in open(f'{HERE}/own.txt'):
-    if l[0] == '@':
-        part = l[1:].strip()
-    elif l[0] != '#':
-        own[part] += l.split()
+for file in ('own.txt', 'more.txt'):
+    part = ''
+    for l in open(f'{HERE}/{file}'):
+        if l[0] == '@':
+            part = l[1:].strip()
+        elif l[0] != '#':
+            own[part] += l.split()
 pairs = lambda k: [p.split('=') for p in own[k]]
 yo = lambda s: s.lower().replace('ё', 'е')
 
 # --- английский
 GERUND = {'wedding', 'feeling', 'meaning', 'evening', 'morning', 'homecoming'}
-adj = {w for w in own['adjen'] if w.isalpha()}
+adj = {w for w in own['adjen'] if w.isalpha() and w.isascii()}
 thing, idea = set(own['en']), set()
 thing = {w for w in thing if w.isascii() and w.isalpha()}
 for w in index:
@@ -247,8 +248,67 @@ def write(file, note, tables):
     print(file, os.path.getsize(os.path.join(OUT, file)) // 1024, 'КБ', {n: len(i) for n, i in tables})
 
 
+# --- к какому роду относится предмет: по нему решают, как боец ходит и что делать с вещью
+KIND = {
+    'person': 'person spiritual_being mythical_being imaginary_being doll automaton snowman scarecrow puppet robot',
+    'winged': 'bird bat pterosaur mythical_monster:dragon',
+    'fish': 'fish whale dolphin seal cetacean mollusk crustacean snake worm jellyfish sea_cow aquatic_mammal echinoderm larva',
+    'bug': 'arthropod insect arachnid spider',
+    'beast': 'animal mythical_monster',
+    'car': 'motor_vehicle wheeled_vehicle:cart locomotive tractor truck',
+    'ride': 'vehicle board:skateboard scooter bicycle skateboard surfboard sled roller_skate ski craft',
+    'wear': 'clothing footwear headdress jewelry adornment armor mask garment eyeglasses spectacles uniform hosiery',
+    'body': 'body_part external_body_part hair feather body_covering animal_skin',
+    'food': 'food foodstuff beverage edible_fruit fruit vegetable',
+    'arm': 'weapon weaponry tool edge_tool arm:gun ammunition explosive_device',
+    'play': 'musical_instrument',
+    'tech': 'machine electronic_equipment computer electronic_device home_appliance',
+    'place': 'location region building structure:bridge geological_formation body_of_water room',
+    'plant': 'plant plant_organ',
+}
+roots = []
+for kind, ws in KIND.items():
+    for w in ws.split():
+        w = w.split(':')[-1]
+        for o in index.get(w, [])[:1 if w not in ('robot', 'board') else 1]:
+            roots.append((kind, o))
+order = list(KIND)
+
+
+def family(w):
+    found = [o for o in index.get(w, []) if syn[o]['lex'] in SOLID | {'location', 'group'}][:1]
+    for o in found:
+        line, up = [o], syn[o]['up']
+        above = ups(o, set())
+        for kind in order:
+            if any(k == kind and r in above for k, r in roots):
+                return kind
+    return None
+
+
+mine_kind = {}
+for l in open(f'{HERE}/kinds.txt'):
+    if l[0] != '#':
+        k, ws = l.split(':', 1)
+        for w in ws.split():
+            mine_kind[w] = k.strip()
+kinds = collections.defaultdict(set)
+for w in thing | set(mine_kind):
+    k = mine_kind.get(w) or family(w)
+    if k and k != '-':
+        kinds[k].add(w)
+# обычные свойства, которых нет в списке видимых: «important», «hollow»
+more = set()
+for l in open(f'{SRC}/wn/dict/index.adj'):
+    w = l.split(' ', 1)[0]
+    if l[0] != ' ' and re.fullmatch('[a-z]{3,}', w) and w not in thing | adj and w not in BAD and freq(w, 'en') >= 2.9 and clean(w) and not re.search(r'sex|nud|nake|drug|racis|erotic', w):
+        more.add(w)
+more -= set("dread epidemic pandemic melancholy romance narrative quality surplus instinct game fleet content statute testimonial documentary color prize gross pedigree ritual proof tutorial hybrid".split())  # чаще понятие, чем свойство
+other -= more
+
 us = lambda e: e.replace(' ', '_')
-write('LangEn.luau', 'Обычные английские слова: thing — можно слепить, idea — отвлечённое, other — остальные, look — видимые свойства.', [('thing', thing), ('idea', idea), ('other', other), ('look', adj)])
+write('LangEn.luau', 'Обычные английские слова: thing — можно слепить, idea — отвлечённое, other — остальные, look — видимые свойства, trait — прочие прилагательные.', [('thing', thing), ('idea', idea), ('other', other), ('look', adj), ('trait', more)])
+write('LangKind.luau', 'Род предмета по-английски: по нему Passport решает, из каких частей боец и как показать вещь. Собран по WordNet, поправки — tools/lang/kinds.txt.', [(k, kinds[k]) for k in order])
 write('LangRu.luau', 'Обычные русские слова с переводом. noun — слово=перевод, pair — основы двух слов, look — основы видимых свойств, other — слова без перевода, похожие на наши только буквами.', [('noun', {f'{w}={us(e)}' for w, e in many.items()}), ('pair', {f'{w}={us(e)}' for w, e in two.items()}), ('look', {f'{w}={us(e)}' for w, e in adjru.items()}), ('other', odd)])
 rough = [w for l in open(f'{HERE}/approx.txt') if l[0] != '#' for w in l.split()]
 write('LangRough.luau', 'Записи словаря, которые ведут на похожее тело, а не на своё: саксофон — барабан. Список — tools/lang/approx.txt.', [('rough', rough)])

@@ -1,5 +1,5 @@
 <!DOCTYPE html><meta charset=utf-8><style>
-@font-face{font-family:m;font-weight:500;src:url(/fonts/Montserrat-Medium.ttf)}@font-face{font-family:m;font-weight:700;src:url(/fonts/Montserrat-Bold.ttf)}@font-face{font-family:m;font-weight:900;src:url(/fonts/Montserrat-Black.ttf)}@font-face{font-family:r;src:url(/fonts/RobotoMono-Regular.ttf)}
+@font-face{font-family:m;font-weight:500;src:url(/fonts/Montserrat-Medium.ttf)}@font-face{font-family:m;font-weight:700;src:url(/fonts/Montserrat-Bold.ttf)}@font-face{font-family:m;font-weight:900;src:url(/fonts/Montserrat-Black.ttf)}@font-face{font-family:h;src:url(/fonts/AmaticSC-Bold.ttf)}@font-face{font-family:k;src:url(/fonts/PermanentMarker-Regular.ttf)}@font-face{font-family:o;src:url(/fonts/Oswald-Bold.ttf)}@font-face{font-family:s;src:url(/fonts/SourceSansPro-Bold.ttf)}@font-face{font-family:r;src:url(/fonts/RobotoMono-Regular.ttf)}
 html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas#c,#gui{position:absolute;left:0;top:0}#gui{width:100%;height:100%}#gui div{position:absolute;box-sizing:border-box}</style>
 <canvas id=c></canvas><div id=gui></div>
 <script type=importmap>{"imports":{"three":"/three/three.module.js","three/addons/":"/jsm/"}}</script>
@@ -8,7 +8,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 const css=(c,a=1)=>'rgba('+c.map(v=>Math.round(v*255)).join(',')+','+a.toFixed(3)+')'
 const arr=v=>Array.isArray(v)?v:[],lin=c=>new T.Color().setRGB(c[0],c[1],c[2],T.SRGBColorSpace)
-const EM={m:1.219,r:1.319}
+const EM={m:1.219,r:1.319,h:1.261,k:1.427,s:1.257,o:1.482}
 const G={Block:new T.BoxGeometry(1,1,1),Ball:new T.SphereGeometry(.5,28,18),Cylinder:new T.CylinderGeometry(.5,.5,1,32).rotateZ(Math.PI/2)}
 const mat4=c=>new T.Matrix4().set(c[3],c[4],c[5],c[0],c[6],c[7],c[8],c[1],c[9],c[10],c[11],c[2],0,0,0,1)
 const files=new Map,loader=new GLTFLoader()
@@ -26,7 +26,8 @@ function camera(c,fov,aspect){const k=new T.PerspectiveCamera(fov,aspect,.1,3000
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replaceAll('\uE002','<svg viewBox="0 0 20 20" style="height:.86em;vertical-align:-.08em;margin-right:.18em"><path fill="none" stroke="currentColor" stroke-width="2.4" d="M10 1.6 17.4 5.8v8.4L10 18.4 2.6 14.2V5.8z"/><path fill="currentColor" d="M7.4 7.4h5.2v5.2H7.4z"/></svg>')
 const across={Left:'flex-start',Right:'flex-end',Center:'center'},down={Top:'flex-start',Bottom:'flex-end',Center:'center'}
 let views=[],sheets={}
-function tint(i){const k=(i.art?'a':'i')+[i.x,i.y,...i.rgb].join();if(!sheets[k]){const c=document.createElement('canvas');c.width=c.height=i.s;const x=c.getContext('2d');x.drawImage(i.art?art:icons,i.x,i.y,i.s,i.s,0,0,i.s,i.s);if(!i.art){x.globalCompositeOperation='multiply';x.fillStyle=css(i.rgb);x.fillRect(0,0,i.s,i.s);x.globalCompositeOperation='destination-in';x.drawImage(icons,i.x,i.y,i.s,i.s,0,0,i.s,i.s)}sheets[k]=c.toDataURL()}return sheets[k]}
+const sheetOf={};
+function tint(i){const k=[i.sheet,i.art?'a':'i',i.x,i.y,i.s,i.t,...i.rgb].join();if(!sheets[k]){const c=document.createElement('canvas'),src=i.sheet?sheetOf[i.sheet]:i.art?art:icons,w=c.width=i.s||src.width,h=c.height=i.t||i.s||src.height;const x=c.getContext('2d');x.drawImage(src,i.x,i.y,w,h,0,0,w,h);if(!i.art){x.globalCompositeOperation='multiply';x.fillStyle=css(i.rgb);x.fillRect(0,0,w,h);x.globalCompositeOperation='destination-in';x.drawImage(src,i.x,i.y,w,h,0,0,w,h)}sheets[k]=c.toDataURL()}return sheets[k]}
 function draw(n,px,py){let s='left:'+(n.x-px)+'px;top:'+(n.y-py)+'px;width:'+n.w+'px;height:'+n.h+'px;z-index:'+(n.z??0)+';'
  if(n.turn)s+='transform:rotate('+n.turn+'deg);';if(n.clip&&!n.turn)s+='overflow:hidden;';if(n.alpha>0)s+='background:'+css(n.back,n.alpha)+';';if(n.round)s+='border-radius:'+n.round+'px;'
  const k=n.stroke;if(k)s+=k.border?'box-shadow:0 0 0 '+k.thick+'px '+css(k.color,k.alpha)+';':'-webkit-text-stroke:'+k.thick*2+'px '+css(k.color,k.alpha)+';paint-order:stroke fill;'
@@ -34,12 +35,17 @@ function draw(n,px,py){let s='left:'+(n.x-px)+'px;top:'+(n.y-py)+'px;width:'+n.w
   s+='display:flex;justify-content:'+across[n.across]+';align-items:'+down[n.down]+';color:'+css(n.color,n.ink)+';text-align:'+n.across.toLowerCase()+';white-space:'+(n.wrap?'pre-wrap':'pre')+';font-family:'+n.font+';font-weight:'+n.weight+';font-size:'+n.size/em+'px;line-height:'+n.size+'px;'
   inner='<span style="'+(n.cut&&!n.wrap?'overflow:hidden;text-overflow:ellipsis;max-width:100%':'')+'">'+esc(n.text)+(n.focus?'<i style="border-left:2px solid;margin-left:2px"></i>':'')+'</span>'}
  if(n.cover)s+='background:url(/store/'+n.cover+'.png) center/cover;'
- if(n.img)s+='background-image:url('+tint(n.img)+');background-size:100% 100%;opacity:'+n.img.a+';'
+ if(n.img&&n.img.slice){s+='isolation:isolate;';inner+='<img src="'+nine(n.img,n.w,n.h)+'" style="opacity:'+n.img.a+';position:absolute;inset:0;width:100%;height:100%;z-index:-1">'}else if(n.img)s+='background-image:url('+tint(n.img)+');background-size:100% 100%;opacity:'+n.img.a+';'
  if(n.view){const id='v'+views.length;views.push({id,...n.view,w:n.w,h:n.h});inner+='<canvas id='+id+' style="position:absolute;left:0;top:0;width:100%;height:100%"></canvas>'}
  return '<div data-n="'+esc(n.name)+'" style="'+s+'">'+inner+arr(n.children).map(c=>draw(c,n.x,n.y)).join('')+'</div>'}
+const memo={}
+// девять частей: углы как есть, середина тянется
+function nine(i,w,h){const key=JSON.stringify([i,w,h]);if(memo[key])return memo[key];const D=2,src=i.sheet?sheetOf[i.sheet]:icons,m=i.slice,q=m[4],f=Math.min(1,h/((m[0]+m[2])*q),w/((m[1]+m[3])*q)),W=Math.round(w*D),H=Math.round(h*D),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),X=[0,Math.round(m[3]*q*f*D),W-Math.round(m[1]*q*f*D),W],Y=[0,Math.round(m[0]*q*f*D),H-Math.round(m[2]*q*f*D),H],u=[0,m[3],i.s-m[1],i.s],v=[0,m[0],i.t-m[2],i.t]
+ const put=()=>{for(let a=0;a<3;a++)for(let b=0;b<3;b++)if(X[a+1]>X[a]&&Y[b+1]>Y[b])x.drawImage(src,i.x+u[a],i.y+v[b],u[a+1]-u[a],v[b+1]-v[b],X[a],Y[b],X[a+1]-X[a],Y[b+1]-Y[b])}
+ put();const t=document.createElement('canvas');t.width=W;t.height=H;t.getContext('2d').drawImage(c,0,0);x.globalCompositeOperation='multiply';x.fillStyle=css(i.rgb);x.fillRect(0,0,W,H);x.globalCompositeOperation='destination-in';x.drawImage(t,0,0);return memo[key]=c.toDataURL()}
 const image=u=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(document.createElement('canvas'));i.src=u})
 let icons,art,main,second
-window.show=async d=>{[icons,art]=await Promise.all([image('/ui/icons.png'),image('/ui/art.png')]);await Promise.all(['500 20px m','700 20px m','900 20px m','20px r'].map(f=>document.fonts.load(f,'aЖ')))
+window.show=async d=>{for(const n of ['paper','wall','toys','fans'])sheetOf[n]??=await image('/ui/'+n+'.png');[icons,art]=await Promise.all([image('/ui/icons.png'),image('/ui/art.png')]);await Promise.all(['500 20px m','700 20px m','900 20px m','20px r','20px h','20px k','20px s','20px o'].map(f=>document.fonts.load(f,'aЖ')))
  const [w,h]=d.view,r=main??=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(w,h);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.15
  const s=new T.Scene();s.background=new T.Color('#5a4a63');s.fog=new T.Fog('#6b5364',90,330);s.add(new T.HemisphereLight(0xb9c6ea,0x8a7060,2.6));const sun=new T.DirectionalLight(0xffb27a,1.6);sun.position.set(-70,60,-80);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:1,far:320});sun.shadow.bias=-.0006;sun.shadow.normalBias=.1;s.add(sun)
  const eye=new T.Vector3(...d.cam.slice(0,3));for(const l of arr(d.lamps).sort((a,b)=>eye.distanceTo(new T.Vector3(...a.p))-eye.distanceTo(new T.Vector3(...b.p))).slice(0,5)){const q=new T.PointLight(lin(l.rgb),l.k*34,l.r*1.6,1.6);q.position.set(...l.p);s.add(q)}

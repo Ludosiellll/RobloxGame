@@ -45,12 +45,19 @@ local layer = Ui.layer("Fight", 6)       -- ScreenGui внутри вырезо�
 Ui.size(): (number, number)              -- ширина и высота в единицах
 Ui.top(): number                         -- левее этого x сверху лежат кнопки Roblox (высота полосы 44)
 Ui.onSize(fn)                            -- экран поменялся: перерисуйся
-Ui.C                                     -- plate, plate2, line, text, dim, ink, paper, tape, bad, good, wood
+Ui.C                                     -- краски из Style.C: ink, soft (мелкий текст), quiet (на серой кнопке), light, red, blue, good, bad…
 Ui.make(class, parent, { свойства, round = 10 })
 Ui.frame(parent, x, y, w, h, color?, round?)
-Ui.plate(parent, x, y, w, h)             -- плашка
-Ui.text(parent, x, y, w, h, text, size, color?, style?, more?)   -- style: "body" (по умолчанию), "bold", "black", "mono"
-Ui.button(parent, x, y, w, h, text, kind, press, { icon, size, sub, name, off })  -- kind: "main" (цвет фракции, одна на экран), "plain", "quiet"
+Ui.board(parent, x, y, w, h, paint?, { tilt, shape, name })  -- табличка; paint — имя из Style.paint или цвет. Перекрасить: Ui.paint(табличка, paint)
+Ui.plate / Ui.sticker                    -- белая ровная табличка / то же с наклоном и краской
+Ui.wall(parent, x, y, w, h)              -- картон во весь экран: фон страницы
+Ui.photo(parent, x, y, w, h, paint?)     -- снимок на скотче: внутри окошко, которое обрезает
+Ui.toy / Ui.pic(parent, x, y, size, name)  -- цветная наклейка (Style.toys); pic берёт наклейку по имени значка, нет её — значок
+Ui.mark / Ui.tape / Ui.burst / Ui.fan    -- след маркера, скотч, звезда со словом, болельщик
+Ui.tap(parent, x, y, w, h, name, paint, press)  -- табличка-кнопка, содержимое своё
+Ui.text(parent, x, y, w, h, text, size, color?, style?, more?)   -- style: "body" — печатный, "bold", "black", "mono" — от руки, "loud" — крупно в мире
+Ui.write(label, text, size, style)       -- сменить слова готовой надписи: шрифт зависит от букв, поэтому не label.Text и не label.TextSize
+Ui.button(parent, x, y, w, h, text, kind, press, { icon, size, sub, name, off, paint, tilt })  -- kind: "main" (розовая, одна на экран), "plain", "label", "quiet" (без таблички)
 Ui.icon(parent, x, y, size, name, color?)
 Ui.bar(parent, x, y, w, h, color): (k: number) -> ()     -- полоса, вызов ставит долю 0…1
 Ui.num(n): string                        -- 12 400, 1,2 млн
@@ -68,7 +75,17 @@ Ui.note(parent, x, y, w, text, color?)   -- пояснение 16
 Ui.picture(parent, x, y, size, name)     -- картинка товара
 ```
 
-Правила вида: серо-синяя плашка без обводки и тени, один цвет — цвет фракции игрока, набранное игроком и слова ИИ — моноширинным (`mono`), остальное Montserrat. Без градиентов, свечений, эмодзи и надписей заглавными. Кнопка не меньше 60×44, важная от 60 в высоту. Справа снизу 100×100 единиц на телефоне занято кнопкой прыжка Roblox (в бою персонаж стоит, место свободно).
+Вид — «Таблички фанатов»: картонки, маркер, болельщики. Весь он в `client/Style`: краски, шрифты, номера картинок и вырезы на них, наклон. Другой вид — другой `Style` с теми же именами, экраны не трогаем. Картинки лежат в `store/img/ui_*.png` (листы и маркер рисует `tools/paper.mjs`), новую выложить — `store.upload` из `tools/store.py`, номер вписать в `Style.sheet`.
+
+Правила вида:
+- розовая табличка на экране одна — главное действие; цена и второе действие — на белой;
+- цвет бумаги что-то значит: жёлтая — выбрано или важно сейчас, зелёная — готово или твоё, серая — закрыто или проиграл, белая — всё остальное; товары в ряду просто разные. Цвет фракции — на полосах жизни и карточках ИИ;
+- пишем от руки: по-русски Amatic SC (кириллицы в Permanent Marker нет), по-английски и числа — Permanent Marker, мелкое — Source Sans Pro. Все три есть в Roblox. Ширины — `client/Widths`, мерить только через `Ui.measure`, `Ui.fit`, `Ui.lines`;
+- рамка в рамке — только у снимка на скотче. Без градиентов, стекла, свечений и эмодзи;
+- наклон до полутора градусов. Roblox не обрезает содержимое внутри повёрнутого, поэтому у всего, что обрезает или листается, наклон 0; `Ui.bar` обрезает картинкой и наклона не боится;
+- ярлычок над приказом в бою говорит словом («сильнее», «слабее») или синей точкой («тратит»), а не множителем.
+ 
+Кнопка не меньше 60×44, важная от 60 в высоту. Справа снизу 100×100 единиц на телефоне занято кнопкой прыжка Roblox (в бою персонаж стоит, место свободно).
 
 ## Prompt: поле и пять карточек-слов
 
@@ -149,7 +166,7 @@ Talk.about("win"|"lose"|"glitch"|"heat"|"bored"|"part"|"word"|"morning", сло�
 
 ## Снимки без Roblox
 
-`tools/shots/all.sh <папка> [touch] [en] [view=1280x720] [ai=deep]` проигрывает сцены из `tools/shots/scenes.luau` настоящими клиентом и сервером и рисует png. Нужны `ROBLOX_TOOLS, THREE, FONTS, GLB` и `U` — рабочая папка с `icons.png` и `art.png` (их делают `tools/icons.mjs` и `tools/art.mjs`). Не успел за минуту — запусти `draw.mjs` ещё раз, дорисует остаток.
+`tools/shots/all.sh <папка> [touch] [en] [view=1280x720] [ai=deep]` проигрывает сцены из `tools/shots/scenes.luau` настоящими клиентом и сервером и рисует png. Нужны `ROBLOX_TOOLS, THREE, FONTS, GLB` и `U` — рабочая папка с `icons.png`, `art.png` (их делают `tools/icons.mjs` и `tools/art.mjs`) и `paper.png`, `wall.png`, `toys.png`, `fans.png` (из `store/img/ui_*.png`). Не успел за минуту — запусти `draw.mjs` ещё раз, дорисует остаток.
 
 ## Первые три минуты
 

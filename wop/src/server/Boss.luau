@@ -13,6 +13,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
 local Base = require("./Base")
 local Bout = require("./Bout")
 local Daily = require("./Daily")
+local Dream = require("./Dream")
 local Filter = require("./Filter")
 local Goals = require("./Goals")
 local Match = require("./Match")
@@ -84,6 +85,16 @@ end
 -- Свой промпт игрок видит целиком, остальные — словами словаря.
 function Boss.seen(player: Player): any
 	local f, v = crew[player], Boss.view
+	if v then
+		for i, r in v.fighters do
+			local masked = Dream.mask(player, r)
+			if masked ~= r then
+				v = table.clone(v)
+				v.fighters = table.clone(v.fighters)
+				v.fighters[i] = masked
+			end
+		end
+	end
 	if not v or not f or not f.text or not f.recipe or f.recipe.prompt == f.text then
 		return v
 	end
@@ -161,6 +172,10 @@ function Boss.write(player: Player, raw: any): boolean
 	local round = v.round
 	f.checking = true
 	local text = Filter(player, raw, Config.prompt, Base.words(player, true))
+	if text then
+		Dream.order(player, text)
+		Dream.settle()
+	end
 	f.checking = false
 	if not text or crew[player] ~= f or not on or v.round ~= round or v.state ~= "write" then
 		return true

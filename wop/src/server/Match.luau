@@ -276,7 +276,11 @@ function Match.join(player: Player)
 	for _, d in Bout.live do
 		Net.get("Match"):FireClient(player, "stage", Bout.view(d, player))
 		for _, message in d.log do
-			Net.get("Match"):FireClient(player, table.unpack(message))
+			if message[1] == "open" then
+				Net.get("Match"):FireClient(player, "open", Bout.masked(player, message[2]), message[3])
+			else
+				Net.get("Match"):FireClient(player, table.unpack(message))
+			end
 		end
 	end
 end

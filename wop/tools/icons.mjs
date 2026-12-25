@@ -57,7 +57,7 @@ const icons = {
   key: `<circle cx="7.4" cy="12" r="4.4" ${W.replace('2.6', '3')}/><path ${W.replace('2.6', '3')} d="M12 12h9.4M17.6 12v4"/>`,
 }
 const cell = 128, cols = 8, names = Object.keys(icons)
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">${names.map((n, i) => `<svg x="${(i % cols) * cell + 8}" y="${Math.floor(i / cols) * cell + 8}" width="112" height="112" viewBox="0 0 24 24">${icons[n]}</svg>`).join('')}</svg>`
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="9" xChannelSelector="R" yChannelSelector="G"/></filter><g filter="url(#ink)">${names.map((n, i) => `<svg x="${(i % cols) * cell + 8}" y="${Math.floor(i / cols) * cell + 8}" width="112" height="112" viewBox="0 0 24 24">${icons[n]}</svg>`).join('')}</g></svg>` // фильтр — дрожь руки: значок нарисован маркером
 const out = process.argv[2]
 const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1024, height: 1024 } })
 await p.setContent(`<body style="margin:0;background:transparent">${svg}`)
@@ -65,7 +65,7 @@ await p.screenshot({ path: out, omitBackground: true })
 if (process.argv[3]) { await p.setContent(`<body style="margin:0;background:#222">${svg}`); await p.screenshot({ path: process.argv[3] }) }
 await b.close()
 const file = new URL('../src/client/Icons.luau', import.meta.url), old = existsSync(file) ? readFileSync(file, 'utf8') : ''
-const keep = (k) => old.match(new RegExp(`\\t${k} = "([^"]*)"`))?.[1] ?? ''
+const keep = (k) => old.match(new RegExp(`\\b${k} = "([^"]*)"`))?.[1] ?? ''
 const art = 'double night gold album skins scenes starter pile1 pile2 pile3 hurry cloth retry boss rain gift plus'.split(' ') // порядок — как в tools/art.mjs
 writeFileSync(file, `--!strict
 -- Создаёт tools/icons.mjs. Номера картинок ставит загрузка: id — белые значки, artId — цветные картинки товаров.

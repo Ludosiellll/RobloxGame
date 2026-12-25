@@ -1,0 +1,33 @@
+# Род предмета, где WordNet ошибается или молчит. «-» — без рода.
+person: robot cyborg android droid mech golem skeleton zombie mummy vampire ghost demon devil imp angel elf dwarf gnome goblin orc troll ogre giant titan fairy mermaid genie yeti werewolf monk king queen prince princess tsar tsarina hero heroine superhero superheroine supervillain villain alien martian humanoid noob gamer streamer blogger youtuber hacker rapper dude guy boss fighter champion ninja samurai viking pirate wizard witch sorceress necromancer shaman druid snowman scarecrow doll puppet mannequin astronaut clown jester spirit mutant kid boy girl man woman lady mom dad grandma grandpa baby toddler child nanny creature cop bodybuilder strongman bouncer teacher professor scientist chef plumber wrestler boxer knight soldier marine nurse doctor cowboy santa claus chief archer assassin mercenary acrobat thief driver officer general captain sailor singer dancer rocker statue ballerina idol vip pro monster beast minotaur centaur cyclops butcher
+beast: cat dog kitten puppy wolf fox bear lion tiger horse pony unicorn donkey cow bull goat ram lamb sheep pig piglet boar deer moose elephant mammoth rhino hippo giraffe zebra camel llama alpaca monkey gorilla ape chimpanzee kangaroo rabbit bunny hare hamster mouse rat squirrel chipmunk hedgehog raccoon beaver otter badger ferret skunk mole panda koala sloth capybara frog lizard chameleon gecko iguana turtle tortoise crocodile alligator dinosaur dino rex raptor triceratops newt axolotl cub calf pug corgi husky bulldog poodle chihuahua lynx panther leopard cheetah jaguar puma hyena chimera cerberus
+winged: bat dragon wyvern phoenix griffin pterodactyl bat bird eagle hawk owl raven crow pigeon sparrow parrot seagull duck goose chicken hen rooster chick duckling turkey penguin peacock swan ostrich flamingo stork heron toucan butterfly moth bee dragonfly mosquito wasp pegasus vulture woodpecker hummingbird
+fish: shark whale dolphin orca fish piranha pike carp catfish octopus squid jellyfish kraken snake cobra python boa worm slug snail eel seahorse ray starfish crab lobster shrimp crayfish walrus seal clam oyster serpent
+bug: spider tarantula scorpion ant beetle cockroach centipede caterpillar grasshopper mantis ladybug flea bug insect
+car: car truck van bus minibus taxi ambulance tram trolleybus jeep sedan tractor bulldozer excavator harvester limousine racer carriage cart suv locomotive train firetruck buggy roller
+ride: bicycle bike motorcycle moped scooter skateboard surfboard snowboard sled skis unicycle hoverboard segway tank helicopter airplane plane jet spaceship rocket ship boat yacht submarine raft broom carpet skates saucer balloon stroller snowmobile
+wear: hat cap helmet crown tiara hood mask glasses sunglasses goggles monocle jacket coat cape robe cloak hoodie sweater shirt blouse vest suit tuxedo tie necktie bowtie dress skirt kimono jeans pants shorts leggings pajamas overalls spacesuit armor chainmail sneakers boots boot shoes shoe slippers socks mittens gloves scarf belt apron chain necklace bracelet medal bandana headscarf headphones uniform costume tutu tracksuit tights suspenders beanie turban sombrero beret poncho toga backpack headband earring earrings visor balaclava bathrobe sundress heels sandals
+body: hair beard mustache horn horns wing wings tail claw claws fang fangs tusk tusks beak trunk mane ear ears nose head belly muscles biceps arm arms leg legs fist fists shell scales fur feathers eye eyes tooth teeth mouth tongue brain skull braid braids ponytail pigtails mohawk dreadlocks paw paws tentacle tentacles spikes fin fins hump antennae antlers hoof hooves hands hand feet foot face neck back sideburns stubble haircut hairstyle abs chest
+food: shawarma kebab burrito taco ramen sushi nugget nuggets sandwich burger cheeseburger donut cupcake muffin waffle pancake croissant pizza cake cookie candy cheese sausage dumpling potato tomato cucumber banana apple watermelon pineapple pumpkin carrot onion garlic corn bread egg honey ice-cream marshmallow gingerbread soup porridge noodles fries popcorn chips pickle avocado soda kvass juice milk
+arm: sword saber knife dagger axe hammer sledgehammer mace club spear trident scythe bow arrow crossbow shield gun rifle pistol blaster launcher cannon bomb grenade dynamite flamethrower chainsaw staff wand whip slingshot nunchucks katana boomerang saw drill shovel rake hook pitchfork broom mop pan plunger
+play: guitar drum piano violin flute trumpet accordion balalaika microphone boombox saxophone harp
+tech: computer laptop smartphone phone television monitor printer router keyboard speaker console gamepad camera
+place: space forest school city village sea ocean river lake jungle desert hell heaven kitchen world planet galaxy swamp cave
+-: ice snow water fire lava box sack thing cloud star moon sun
+-: accumulator adapter adder amazon antique barker bass batter beater bogey bombshell booster bowler breaker brownie calculator camper cancer canon carrier caster changer checker chesterfield clapper coach coaster cog conditioner conductor controller conveyor cutter crane crumb decoder decoy derelict developer diesel digger diner distributor divider domino doormat dummy ensign extra fixer fossil garland gore hammerhead hanger harrier hob hotdog hydra jumper landau lister macaroni mailer mantle maroon marquise merlin mug opener ottoman pacifier peel pick picket pitcher pivot planter popper poster puck puff quad quarry quiche reformer rep repeater retainer rounder sax scanner scorer screamer screw selector sender separator server setter shaker sharpie shaver shifter shredder siren slider smoothie snapper spoiler spinner streamers stringer sucker suppressor swift synthesizer tackle target tender tester thruster tier tipper toaster torpedo tracer trailer transmitter trawler trimmer tumbler tuner washer washington wiener wiper zeppelin top cancer trunk socket thatch stubble sticker spud germ
+food: brownie hotdog macaroni quiche smoothie wiener sucker bologna cheddar
+beast: ewe hog nag weasel wolverine dalmatian pussycat vermin watchdog thoroughbred jackass
+winged: cuckoo gull harrier loon cardinal warbler canary thrush booby ani
+fish: angler hammerhead hydra snapper adder
+arm: torpedo screw hanger
+tech: toaster calculator synthesizer scanner transmitter tuner conditioner siren
+wear: tunic armor cardigan coat jacket skirt veil top backpack skates
+body: tails
+wear: cloth sheet singlet shorts
+body: afro
+wear: eyepatch collar suit
+place: canteen doorway
+ride: hoverboard segway unicycle
+car: rover
+person: pharaoh
+tool: hose

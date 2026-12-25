@@ -13,6 +13,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
 local Actions = require("./Actions")
 local Base = require("./Base")
 local Bout = require("./Bout")
+local Dream = require("./Dream")
 local Filter = require("./Filter")
 local Goals = require("./Goals")
 local Match = require("./Match")
@@ -74,6 +75,7 @@ function Moves.word(player: Player, raw: any): boolean
 		return true
 	end
 	s.text = text
+	Dream.order(player, text) -- сразу: пока соперник думает, модель уже делается
 	hand(d, i)
 	return true
 end
@@ -110,6 +112,7 @@ local function swap(player: Player, old: any, new: any)
 		return
 	end
 	s.text = clean
+	Dream.order(player, clean)
 	if winner then
 		s.swapped = true
 	else
