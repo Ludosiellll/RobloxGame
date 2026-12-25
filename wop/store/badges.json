@@ -1,0 +1,12 @@
+[
+ {"key":"win","id":0,"name":"First Win","desc":"Win a fight with your own prompt.","ru":"Первая победа","ruDesc":"Выиграй бой своим промптом.","picture":"Боец-тостер вскинул руки, из щели летят искры; фон жёлтый."},
+ {"key":"floor2","id":0,"name":"Second Floor","desc":"Build the second floor of your base.","ru":"Второй этаж","ruDesc":"Построй второй этаж базы.","picture":"Двухэтажный домик-датацентр, на втором этаже светится окно; фон голубой."},
+ {"key":"gen5","id":0,"name":"Generation Five","desc":"Train your AI to generation 5.","ru":"Пятое поколение","ruDesc":"Доучи ИИ до пятого поколения.","picture":"Голова ИИ-робота с пятью горящими огоньками на лбу; фон фиолетовый."},
+ {"key":"boss","id":0,"name":"Boss Fighter","desc":"Hit the Yard boss together with everyone.","ru":"Против босса","ruDesc":"Ударь босса Двора вместе со всеми.","picture":"Огромный холодильник-босс смотрит сверху на маленький кулак; фон красный."},
+ {"key":"cage","id":0,"name":"Cage Keeper","desc":"Lock a defeated fighter in your cage.","ru":"Хозяин клетки","ruDesc":"Забери побеждённого бойца к себе в клетку.","picture":"Грустный тостер за прутьями клетки, на клетке замок; фон оранжевый."},
+ {"key":"floor4","id":0,"name":"The Tower","desc":"Build the fourth floor.","ru":"Башня","ruDesc":"Построй четвёртый этаж.","picture":"Высокая башня в четыре этажа среди облаков, наверху флаг; фон синий."},
+ {"key":"star5","id":0,"name":"Word Master","desc":"Take one word to five stars.","ru":"Мастер слова","ruDesc":"Доведи одно слово до пяти звёзд.","picture":"Раскрытая книга-словарь, над ней дугой пять золотых звёзд; фон тёмно-зелёный."},
+ {"key":"rooms","id":0,"name":"Room to Spare","desc":"Build six add-ons.","ru":"Дом с террасой","ruDesc":"Поставь шесть пристроек.","picture":"Дом на базе с террасой и ангаром, на крыше гирлянда; фон вечерний, розовый."},
+ {"key":"season","id":0,"name":"Season Finisher","desc":"Reach all 30 season steps.","ru":"Сезон до конца","ruDesc":"Пройди все 30 ступеней сезона.","picture":"Кубок с лентой, вокруг по кругу конфетти; фон бирюзовый."},
+ {"key":"ladder","id":0,"name":"Top of the Ladder","desc":"Beat every rival on the ladder.","ru":"Вся лестница","ruDesc":"Победи всех соперников лестницы.","picture":"Лестница снизу вверх, на верхней ступени трёхголовый кот в короне; фон золотой."}
+]
