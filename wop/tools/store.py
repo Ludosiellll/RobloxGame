@@ -1,5 +1,5 @@
 """Заводит пропуска и товары War of Prompts и картинки к ним; повторный запуск ничего не дублирует.
-python3 tools/store.py goods [on]      создать или обновить всё из store/goods.json, записать store/ids.json; без on — снято с продажи
+python3 tools/store.py goods [on]      создать или обновить всё из store/goods.json, записать store/ids.json; без on — снято с продажи; goods off a b — только эти ключи
 python3 tools/store.py icon a.png      значок игры
 python3 tools/store.py thumbs a.png …  обложки страницы и главной
 python3 tools/store.py about           название и описание из store/about.json
@@ -27,8 +27,8 @@ def listall(kind):
         for g in j.get("gamePasses") or j.get("developerProducts") or []: out[g["name"]]=g.get("gamePassId") or g.get("productId")
         tok=j.get("nextPageToken")
         if not tok: return out
-def goods(sale="off"):
-    G=json.load(open(R+"/store/goods.json")); f=R+"/store/ids.json"; ids=json.load(open(f)) if os.path.exists(f) else {}
+def goods(sale="off",*only):
+    G=[g for g in json.load(open(R+"/store/goods.json")) if not only or g["key"] in only]; f=R+"/store/ids.json"; ids=json.load(open(f)) if os.path.exists(f) else {}
     have={k:listall(k) for k in("pass","product")}
     for g in G:
         base=f"game-passes/v1/universes/{U}/game-passes" if g["kind"]=="pass" else f"developer-products/v2/universes/{U}/developer-products"
