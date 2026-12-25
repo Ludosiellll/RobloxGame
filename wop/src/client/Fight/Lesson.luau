@@ -1,7 +1,5 @@
 --!strict
--- Чему учит экран боя: первые бои светится верный ответ, дальше по одному появляются воля, шкала и множители. Только расчёт, без экрана.
-local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
-
+-- Чему учит экран боя: первые бои светится верный ответ, дальше по одному появляются воля, шкала и множители. Сам ответ считает core/Fight.answer.
 export type Look = { light: boolean, will: boolean, meter: boolean, mult: boolean, news: string? }
 local Lesson = {}
 local LIGHT = 5 -- сколько боёв светится ответ
@@ -19,9 +17,4 @@ function Lesson.at(fights: number?): Look
 	end
 	return out
 end
--- чем ответить на замах врага; замах скрыт — подсказать нечего
-function Lesson.answer(tell: string?): string?
-	return if tell then Numbers.counter[tell] else nil
-end
-
 return Lesson

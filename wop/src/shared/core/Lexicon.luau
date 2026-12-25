@@ -13,7 +13,7 @@ Lexicon.byId = Words.byId
 
 export type Parsed = {
 	main: any, second: any, secondWord: string?, secondLead: boolean, items: { any }, traits: { { t: any, prep: boolean } }, el: string?,
-	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, dual: any?, count: number?, heads: number?, -- only: тело не названо, взято по признаку
+	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, dual: any?, count: number?, heads: number?, eyes: number?, -- only: тело не названо, взято по признаку
 }
 type Token = { more: { string }?, w: string, noun: any?, mod: any?, prep: boolean, lead: boolean, extra: boolean, nv: number, mv: number }
 
@@ -128,7 +128,7 @@ local function stand(out: Parsed): any
 		return nil
 	end
 	local by: any = Words.byId
-	return if x.place then by[(BY_PLACE :: any)[x.place] or "человек"] elseif out.el and x.slot ~= "item" then by[(BY_EL :: any)[out.el]] elseif x.id == "angry" or x.id == "evil" or x.id == "scary" then by["монстр"] else by[(BY_SLOT :: any)[x.slot] or "человек"]
+	return if x.place then by[(BY_PLACE :: any)[x.place] or "человек"] elseif out.el and x.slot ~= "item" then by[(BY_EL :: any)[out.el]] elseif x.eyes or x.id == "angry" or x.id == "evil" or x.id == "scary" then by["монстр"] else by[(BY_SLOT :: any)[x.slot] or "человек"]
 end
 
 function Lexicon.parse(text: string): Parsed
@@ -200,7 +200,11 @@ function Lexicon.parse(text: string): Parsed
 		out.main, out.only = stand(out), true
 	end
 	for _, x in out.traits do -- «трёхголовый дракон» — один дракон с тремя головами
-		out.heads = out.heads or x.t.heads
+		out.heads, out.eyes = out.heads or x.t.heads, out.eyes or x.t.eyes
+	end
+	local body: any = out.main
+	if out.heads == 3 and body and body.id == "дракон" then -- «dragon with 3 heads»: тело с тремя шеями
+		out.main = Words.byId["дракон-трёхголов"]
 	end
 	for _, k in nouns do
 		if k ~= main and k.noun ~= out.main then
@@ -248,7 +252,7 @@ function Lexicon.fromWords(text: string, hint: string?): any
 	local known = p.main or if hint then Words.byId[hint] else nil
 	local m, s = known or stranger(Rng.new(h)), p.second
 	local f: any = {
-		name = Text.trim(text), id = m.id, plan = m.plan, fly = m.fly == true, scale = m.scale or 1, wide = 1, neck = m.neck, nowings = m.nowings, body = m.body, eyes = m.eyes or 2, heads = p.heads,
+		name = Text.trim(text), id = m.id, plan = m.plan, fly = m.fly == true, scale = m.scale or 1, wide = 1, neck = m.neck, nowings = m.nowings, body = m.body, eyes = p.eyes or m.eyes or 2, heads = p.heads or m.heads,
 		element = m.element, colors = table.clone(m.colors), stats = table.clone(m.stats), attacks = m.attacks, stuff = m.stuff,
 		guess = p.main == nil, typo = p.typo, unknown = p.unknown[1], count = p.count, tags = {}, moves = {}, plus = { hit = 0, guard = 0, dodge = 0 }, cost = 0,
 	}

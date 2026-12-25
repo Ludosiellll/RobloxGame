@@ -85,14 +85,14 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 | --- | --- |
 | `name` | промпт, до 26 знаков |
 | `id` | id тела из `Nouns` или nil (не узнали) |
-| `plan, body, fly, nowings, scale` (0,65–1,6), `wide, neck, eyes` (2 или 3), `skin?` | форма |
+| `plan, body, fly, nowings, scale` (0,65–1,6), `wide, neck, eyes` (1, 2 или 3), `skin?` | форма |
 | `colors` | три цвета `#rrggbb`. Слово-краска и материал меняют первый; светящиеся слова (`mat` fire, neon, electric) оставляют свои первый и второй, их цвет — третий |
 | `painted` | игрок сам назвал цвет, он в `colors[1]` |
 | `kit` | имена вещей, самые важные первыми |
 | `mat` | материал из слова игрока или nil: `iron steel gold silver bronze copper diamond crystal stone wood ice glass paper cardboard rubber plastic cloth wool leather plush lava slime chocolate candy cheese jelly bone brick concrete sand mud snow neon foam bubblegum clay marble porcelain pixel hologram water fire cloud leaf` |
 | `stuff` | материал для правил: из слова или свой у тела |
 | `element` | стихия, ключ `Numbers.elements` |
-| `char, mood` | характер (`angry, coward, sly…`) и лицо для `Puppet.mood`: `calm angry sly happy hurt scared sleepy dizzy shout` |
+| `char, mood` | характер (`angry, coward, sly…`) и лицо для `Puppet.mood`: `calm angry sly happy hurt scared sleepy dizzy shout mad goofy proud kind` |
 | `place` | место рождения: `hell heaven space ocean jungle desert north city school kitchen dump future past dream game` или nil |
 | `heads` | сколько голов назвал игрок (2–5) или nil |
 | `gift` | польза вещи: `volley edge cover lift` или nil, правила — `FIGHT.md` |

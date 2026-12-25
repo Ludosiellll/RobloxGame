@@ -14,18 +14,39 @@ local text = [[
 кот big: шлеп шлепа больш-шлеп большой-шлепа рысь рыси каракал caracal lynx
 крыс bald pink: голый-землекоп гол-землекоп землекоп naked-mole-rat mole-rat naked-mole
 баскетболист: lebron lebron-james stephen-curry steph-curry michael-jordan jordan kobe shaq basketball-player nba леброн леброн-джеймс
-монстр long scary мигалк: siren-head sirenhead сиреноголов сиреноголовый
-космонавт red: among-us among-us-impostor amongus sus impostor imposter crewmate impasta sussy sussy-baka amogus red-impostor амогус амонг амонг-ас импостер импостор
 маг white: gojo satoru gojo-satoru satoru-gojo годжо
 призрак invisible: nothing nothingness emptiness ничто ничего пустота the-void void
 dark: infinite-void domain-expansion расширен-территор
+длиннорук: huggy-wuggy huggy huggywuggy huggie-wuggie poppy-playtime playtime хагги хагги-вагги хаги-ваги вагги кисси-мисси kissy-missy hugging-monster монстр-обнимашк long-armed-monster
+рупорник: siren-head sirenhead сиреноголов сиреноголовый sirens-head speakerman speaker-man спикермен titan-speakerman рупорноголовый megaphone-head
+пухляк: grimace grimace-shake гримас гримейс толстяч пухляш колобк колоб purpleguy blobby fatties фиолетов-монстр
+зубастик: labubu labubus fuggler furby gizmo gremlin-cute лабубу лабуб ферби toothy-monster зубастики
+взрывун: creeper creepers creeeper aw-man крипер криппер крипир
+акул-кроссовк: tralalero tralalero-tralala tralala tralalelo tralalero-tralalero тралалело тралалеро тралалеро-тралала акул-в-кед акул-в-ботинк
+крокодил-самолёт: bombardiro bombardiro-crocodilo bombardino bombardino-crocodilo bombardilo bombardier-crocodile bombardillo бомбардиро бомбардиро-крокодило крокодил-с-крыл
+кофе-балерин: ballerina-cappuccina cappuccina cappuccino-ballerina балерина-капучина капучина ballet-dancer балет танцовщиц ballerinas
+домашк: homeworks homework-book тетрадь тетрадк дневники домашнее-задание домашняя-работа
+унитаз-голов: skibidi skibidi-toilet skibidi-toilets skibidy skibidi-toliet toilet-monster gman gman-toilet g-man skibity skibiti скибиди скибиди-туалет скибидист
+космонавт-подозрительн: among-us among-us-impostor amongus sus sussy sussy-baka amogus crewmate crewmates red-impostor impasta impostors амогус амонг амонг-ас импостер импостор предатели
+дракон-трёхголов: ghidorah king-ghidorah hydra-dragon гидр-дракон
+бензопил-человек: chainsaw-man chainsawman denji pochita texas-chainsaw бензопила-человек денджи
+король-слиз: slimeking слизевой-король king-of-slime king-of-slimes
+робот-пылесос: roomba roombas робопылесос robot-hoover
+тв-человек: tv-man tvman tv-woman television-man тв-мен твмен тв-мэн тивимен titan-tv-man
+камер-человек: cameramen camerawoman камермен оператор titan-cameraman upgraded-titan cameraman-titan
+глаз-летун: глазик flying-eyes eyeballs глаз-монстр
+мимик: mimics мимики живой-сундук
+аксолотл: axolotls axolotle аксалотл
+заводн-зверь: freddy fazbear freddy-fazbear fnaf animatronics five-nights golden-freddy фредди фнаф аниматроники заводн-игрушк
+поезд-паук: choo-choo-charles charles-train choo-choo паукопоезд
+циклоп: cyclop cyclopes cyclops-monster циклопы одноглазый-монстр
+goofy: goofy-ahh goofy-ah derp derpy-looking
 такс: dachshund wiener-dog weiner-dog sausage-dog weenie-dog
 собак ghost: scooby scooby-doo
 волк: wolfie direwolf dire-wolf coyote jackal hyena husky-wolf wolfman lycan werwolf warewolf werewolfs lobo шакал гиен койот вервольф серый-волк
 лис: foxy kitsune fennec vixen tails лисенок лисич
 лис magic: kurama nine-tails nine-tailed ninetails kyubi
 медвед: teddy teddybear teddy-bear polar-bear polarbear grizzly grizzlie bears beer-bear oso bearr medved мишутк косолап топтыг белый-медвед умк
-медвед robot scary: freddy fazbear freddy-fazbear fnaf animatronic animatronics five-nights golden-freddy фредди фнаф аниматроник
 медвед sweet: gummy-bear gummybear gummy-bears gummibear haribo
 медвед yellow: winnie pooh winnie-the-pooh винни винни-пух винни-пуха
 медвед brown: masha-and-the-bear маша-и-медвед мишк-гамми
@@ -56,7 +77,7 @@ dark: infinite-void domain-expansion расширен-территор
 крыс: rats rat-king splinter крысен крысюк
 хомяк: hamsters guinea-pig guineapig gerbil chinchilla hampter hamtaro хомячок морск-свинк шиншилл суслик сурок тушканчик hampster хома
 белк: squirrels chipmunk squirell squirel squirril скрат бурундук белочк
-ёж fast blue: sonic-the-hedgehog соник
+ёж fast blue: sonic sonic-the-hedgehog соник
 ёж: hedgehogs porcupine echidna knuckles shadow-the-hedgehog дикобраз ехидн ежон
 слон: elephants dumbo elefant elaphant elephent слоник слонот
 мамонт: mammoths mamont wooly-mammoth woolly-mammoth
@@ -65,13 +86,12 @@ dark: infinite-void domain-expansion расширен-территор
 капибар: capybaras capibara capy kapibara copybara capibarra капибарк
 капибар cool: ok-i-pull-up
 крокодил: crocodiles alligators gator croc aligator crocs crocodil caiman croco гена крокодил-ген аллигатр кайман
-самолёт военный крокодил: bombardiro bombardiro-crocodilo bombardino bombardino-crocodilo bombardilo bombardier-crocodile bombardillo бомбардиро бомбардиро-крокодило
 черепах: turtles tortoise sea-turtle squirtle koopa bowser terrapin черепашк тортил
 черепах ninja: ninja-turtle ninja-turtles tmnt teenage-mutant-ninja teenage-mutant leonardo donatello raphael michelangelo черепашк-ниндз ниндзя-черепах
 жираф: giraffes girafe giraff
 верблюд: camels
 лам: llamas alpacas pokimane
-лягуш: frogs froggy froggo toads tadpole bullfrog pepe pepe-the-frog kermit toadette newt salamander axolotl axolotls axalotl ribbit пеп лягух квакш аксолотл головастик тритон саламандр царевна-лягушк
+лягуш: frogs froggy froggo toads tadpole bullfrog pepe pepe-the-frog kermit toadette newt salamander axalotl ribbit пеп лягух квакш головастик тритон саламандр царевна-лягушк
 коал: koalas quala quokka wombat коалы вомбат
 скунс: skunks
 зверь: creature animal animals critter mammal furry-beast hybrid-beast chimera chimaera manticore fursona furry-animal pet pets животн питом тварь существо химер мантикор
@@ -79,23 +99,21 @@ dark: infinite-void domain-expansion расширен-территор
 зверь fast small: ferret weasel mongoose meerkat otter beaver mink stoat otters beavers platypus armadillo anteater mole groundhog hog-badger выдр бобр бобер хорек ласк норк куниц сурикат утконос муравьед крот броненос
 зверь sea fat: walrus seal seals sealion sea-lion manatee dugong морж тюлен ламантин морск-котик
 монстр: demogorgon creatures behemoth leviathan abomination beasts monstrosity gremlin gremlins imp-monster bogeyman boogeyman boogieman mothman mothra chupacabra basilisk basilisks xenomorph predator predators horror kaijus critters cryptid cryptids monstre monstro монстрик чупакабр бабайк бабай бука чудо-юдо чуди левиафан бегемот-демон василиск хищник гремлин
-монстр blue long: huggy-wuggy huggy huggywuggy huggie-wuggie poppy-playtime playtime хагги хагги-вагги хаги-ваги вагги кисси-мисси kissy-missy
-монстр purple: grimace grimace-shake catnap гримас гримейс
+монстр purple: catnap
 монстр long scary: cartoon-cat long-horse
 монстр invisible: the-thing doors rush-doors ambush doors-monster seek figure-doors
 монстр tree: huorn groot treant ent грут
 монстр pink: kirby jigglypuff кирби
-монстр cute: labubu labubus fuggler furby gizmo gremlin-cute grogu baby-yoda yoda лабубу лабуб ферби йод
+монстр cute: grogu baby-yoda yoda йод
 монстр: digimon pokemon pokémon pokemons pokeman покемон покемош
 монстр cookie blue: cookie-monster
-монстр homework paper: homework homeworks домашк домашн-задан
 цербер: hellhound hell-hound three-headed-dog fluffy-the-three
-дракон: dragons drake-dragon wyrm drago dragoon dragn draggon dragun dargon drogon smaug toothless spyro draco dragón dragao drachen charizard charzard charizad charmander bahamut alduin змей-горыныч змей-горынич горыныч дракончик драконч дракоша беззубик drakon ender-dragon enderdragon эндер-дракон
+дракон: dragons drake-dragon wyrm drago dragoon dragn draggon dragun dargon drogon smaug toothless spyro draco dragón dragao drachen charizard charzard charizad charmander bahamut alduin змей-горынич дракончик драконч дракоша беззубик drakon ender-dragon enderdragon эндер-дракон
 дракон green: rayquaza shenron shenlong
 виверн: wyverns
 динозавр: dinosaurs dinosour dinasour dinosore dinosaurus dinossauro dinos dynosaur t-rex trexx tyrannosaurus tyrannosaur tyranosaurus velociraptor raptor raptors spinosaurus stegosaurus triceratops brontosaurus brachiosaurus ankylosaurus allosaurus indominus indominus-rex barney dilophosaurus динозаврик динозавер рапторы раптор трицератопс стегозавр велоцираптор диплодок спинозавр барни
 динозавр flying: pterodactyl pteranodon pterodactal птеродактил
-годзилл: gojira godzila godzillas mechagodzilla mecha-godzilla ghidorah king-ghidorah gozilla godzlla кайдзю годзила
+кайдзю: godzilla годзилла годзилл gojira godzila godzillas mechagodzilla mecha-godzilla gozilla godzlla годзила
 ящериц: lizards iguana komodo komodo-dragon chameleon bearded-dragon skink игуан варан
 утк: ducks ducky duckie duckk quack quacker mallard donald donald-duck daffy pato duk duckies утк-убийц селезен крякв дональд
 утк rubber yellow: rubber-duck rubber-ducky rubberduck резинов-уточк
@@ -122,7 +140,7 @@ dark: infinite-void domain-expansion расширен-территор
 улитк: snails turbo-snail gary escargot улиточк гэри
 сосиск: sausages bratwurst weenie wiener frankfurter corndog corn-dog pepperoni salami bacon ham колбас сервелат ветчин бекон сал сосис
 гидр: hydras lernaean
-слиз: slimes blob blobby blobfish blob-fish goop ooze jello-monster gelatinous slimey flubber шоггот капл-слиз слаймик лизун слизняг каша холодец холодц студень кисель
+слиз: slimes blob blobfish blob-fish goop ooze jello-monster gelatinous slimey flubber шоггот капл-слиз слаймик лизун слизняг каша холодец холодц студень кисель
 слиз green: creeper-slime swamp-thing
 кракен: krakens octopuses octopi octapus octupus squids giant-squid colossal-squid cthulhu tentacle-monster cuttlefish squidward calamari pulpo squidgame-squid ктулх осьминожк осминог кальмарчик сквидвард
 медуз: jellyfishes jelly-fish jellyfishs медузк
@@ -138,14 +156,11 @@ dark: infinite-void domain-expansion расширен-территор
 планет star: galaxy milky-way universe-planet космос-планет
 метеорит: meteorite meteors asteroids comets meteoroid shooting-star метеориты
 бомб: bombs nuke nuclear-bomb atomic-bomb atom-bomb hydrogen-bomb grenades landmine firecracker firework fireworks missile-bomb kaboom bob-omb bobomb creeper-bomb c4-bomb бомбочк петард фейерверк салют мина ядерк ядерная-бомб атомная-бомб бомбил
-монстр explosive green: creeper creepers creeeper aw-man крипер криппер
 мяч: balls football soccer-ball soccerball soccer basketball volleyball tennis-ball tennisball beach-ball baseball bowling-ball golf-ball pokeball poke-ball dodgeball bouncy-ball beachball футбольн-мяч баскетбольн-мяч боулинг шарик-мяч
 смайл: emojis smiley smiley-face smileyface skull-emoji troll-face trollface among-us-meme смайлик улыбк
-человек red space: предател сус
 вирус: viruses corona covid covid-19 bacteria microbe pathogen malware trojan flu parasite computer-virus корона-вирус коронавирус ковид троян микробы паразит грипп
 рыб: fishes fishy goldfish gold-fish nemo dory pufferfish puffer-fish clownfish swordfish piranha piranhas anglerfish angler catfish salmon tuna carp betta koi magikarp barracuda stingray seahorse sea-horse sardine sardines pez пиранья пиран удильщик лосос тунец тунц карп сом сомик окун селедк шпрот немо скат рыба-меч рыба-фугу фугу морск-конек морск-конь
 акул: sharks sharky baby-shark megalodon meg megladon hammerhead great-white sharknado jaws shrk sharkboy left-shark мегалодон акулен акуленок
-акул shoe: tralalero tralalero-tralala tralala tralalelo tralalero-tralalero тралалело тралалеро тралалеро-тралала
 кит: whales orca orcas killer-whale killerwhale beluga narwhal humpback moby-dick blue-whale касатк косатк белух нарвал моби-дик
 дельфин: dolphins dolfin porpoise flipper дельфинч
 краб: crabs crabby lobsters shrimp shrimps prawn crawfish crayfish mr-krabs mrkrabs krabs hermit-crab king-crab larry-the-lobster креветк лангуст крабс мистер-крабс крабик
@@ -178,12 +193,10 @@ dark: infinite-void domain-expansion расширен-территор
 робот: robots robo roboto bots bot automaton androids cyborgs terminator t800 t-800 c3po r2d2 r2-d2 bb8 wall-e walle bender baymax megabot humanoid-robot robocop astro-boy megaman mega-man droids robit robbot robort роботы роботик бот боты валли бендер робокоп робокот эва бимо bmo
 робот giant: transformers transformer optimus optimus-prime megatron bumblebee-transformer mechs mecha mech-suit gundam evangelion eva-unit voltron power-ranger power-rangers megazord titanfall jaeger iron-giant ironman-suit big-robot трансформеры оптимус оптимус-прайм мегатрон гандам мех меха бамблби
 робот red gold flying: iron-man ironman iron-men tony-stark tony war-machine железный-человек железного-человек тони-старк
-робот scary skibidi: titan-tv-man titan-cameraman titan-speakerman upgraded-titan
-человек tv: tv-man tvman tv-woman television-man тв-мен твмен тв-мэн
-человек phone: cameraman camera-man cameramen camerawoman камерамен камермен оператор видеокамер
-человек loud speaker: speakerman speaker-man спикермен спикер саббуфер магнитол
+человек phone: видеокамер
+человек loud speaker: спикер саббуфер магнитол
 голем: golems iron-golem stone-golem snow-golem gargoyle gargoyles statue statues earth-elemental rock-monster rockman thing-monster ледяной-голем големчик статуя горгуль истукан easter-island moai moyai 🗿
-тролл: trolls ogres giants titans cyclopes cyclop polyphemus gaints colossus colossal-titan attack-titan armored-titan goliath trol циклопы исполин голиаф атлант
+тролл: trolls ogres giants titans gaints colossus colossal-titan attack-titan armored-titan goliath trol исполин голиаф атлант
 тролл green: shrek shreck fiona hulk incredible-hulk halk she-hulk шрек шрэк халк фион
 тролл purple gold: thanos танос
 горилл: gorillas kong king-kong kingkong donkey-kong donkeykong silverback harambe big-gorilla guerilla orangutan кинг-конг кинконг орангутан донки-конг
@@ -230,18 +243,18 @@ dark: infinite-void domain-expansion расширен-территор
 человек: person people men humans guys bro bros brother dude-man fella mister mr mans individual somebody someone neighbor neighbour roommate john bob steve-man jeff jim mike dave joe-man gentleman peasant villager villagers citizen civilian npc npcs homeless hobo caveman cavemen neanderthal stranger friend friends bestie buddy homie boyfriend husband cousin sibling my-brother tom adam joe myself me-irl люди мужчина мужичок дядьк-степ сосед друг друзья братан брат братишк бро чел челик челов кент персонаж житель прохожий бомж бездомный пещерный неандертал незнаком гражданин крестьянин холоп муж парень-в-кепк вася петя саша дима иван ваня миша егор артем никита максим слендер
 человек red blue spider: spider-man spiderman spidermen spider-men spoderman spider-verse miles-morales peter-parker spidr-man человек-паук человека-паук спайдермен спайдер-мен
 человек long scary black: slenderman slender slender-man enderman endermen endermans enderdude слендермен слендер-мен эндермен эндермэн
-человек purple: aubergine-man purple-guy purpleguy william-afton afton
+человек purple: aubergine-man william-afton afton
 человек bald strong: saitama one-punch-man one-punch onepunchman one-punchman caillou bald-man bald-guy baldie baldy mr-clean kratos-man dwayne dwayne-johnson the-rock dwayne-the-rock vin-diesel jason-statham сайтам ванпанчмен стетхем джейсон-стетхем дуэйн-джонсон лысый-мужик вин-дизел
 человек cool: sigma-male sigma-boy sigmaboy ohio-rizzler rizzler chad-man gigachad-man giga-chad patrick-bateman bateman skibidi-rizzler john-wick baby-gronk livvy-dunne fanum сигма сигма-бой гигачад джон-уик мажор
 человек blocky blue: steve minecraft-steve alex-minecraft herobrine hero-brine стив херобрин майнкрафт-стив
 человек wood tall loud: tung-tung tung-tung-tung tung-sahur tung-tung-sahur tung sahur triple-t tung-tung-tung-sahur тунг тунг-тунг тунг-тунг-тунг сахур
 человек leg: matteo bri-bri br-br-patapim patapim brr-brr-patapim brr патапим
-человек coffee: cappuccino-assassino assassino ballerina-cappuccina cappuccina капучино-ассасин балерина-капучина капучина
+человек coffee: cappuccino-assassino assassino капучино-ассасин
 человек wood small: pinocchio pinochio буратино пиноккио
-человек round small bread: gingerbread gingerbread-man gingerbreadman ginger-bread пряничн-человеч колобок колобк колоб
+человек round small bread: gingerbread gingerbread-man gingerbreadman ginger-bread пряничн-человеч
 человек paper: stickman stick-man stick-figure stickfigure henry-stickmin paper-man стикмен стикман палочный-человеч
 человек plastic yellow: lego-man legoman lego-guy lego-person minifigure playmobil лего-человеч
-человек fat happy: fat-guy fatman fat-man peter-the-fat толстяк толстяч пухляш
+человек fat happy: fat-guy fatman fat-man peter-the-fat
 человек funny: mr-bean mrbean mister-bean мистер-бин goofball prankster comedian comedian-man комик юморист петросян
 человек wolf: furry furries фурри
 человек evil: villain villains psychopath criminal criminals crook gangster gangsters mafia mobster thug bandit bandits robber robbers thief thieves burglar prisoner convict jason jason-voorhees michael-myers myers ghostface freddy-krueger leatherface hannibal bad-guy bad-guys outlaw-man злодей преступник бандит бандиты вор воры воришк грабител мафи мафиоз гангстер маньяк псих-убийц зек уголовник джейсон хулиган разбойник гопник гопн гопота пацанчик
@@ -252,12 +265,12 @@ dark: infinite-void domain-expansion расширен-территор
 человек metal: tin-man cyberman железный-дровосек
 человек rich: billionaire-man millionaire-man businessman business-man banker lawyer lawyers judge accountant salesman boss-lady manager-guy landlord entrepreneur butler waiter investor scrooge monopoly-man бизнесмен банкир адвокат юрист судья бухгалтер олигарх продавец кассир официант дворецк риелтор нотариус менеджер
 человек sea fish: aquaman merman mermen diver scuba-diver snorkeler водяной водян водолаз ныряльщик аквамен
-человек: athletes swimmer runner-man cyclist skater skateboarder snowboarder skier gymnast surfer golfer tennis-player hockey-player hockey baseball-player acrobat olympian racer driver jogger спортсменк хоккеист теннисист пловец пловц бегун лыжник сноубордист скейтер скейтбордист велосипедист гимнаст гонщик водител шофер таксист байкер дальнобойщик тракторист машинист шахматист
+человек: athletes swimmer runner-man cyclist snowboarder skier gymnast surfer golfer tennis-player hockey-player hockey baseball-player acrobat olympian racer driver jogger спортсменк хоккеист теннисист пловец пловц бегун лыжник сноубордист скейтбордист велосипедист гимнаст гонщик водител шофер таксист байкер дальнобойщик тракторист машинист шахматист
 человек flying: pilot pilots parachutist skydiver birdman bird-man пилот летчик парашютист карлсон
 человек artist: artist painter sculptor photographer actor actress writer-man author poet художник скульптор фотограф актер актерк писател поэт пушкин
 человек tool: mechanic carpenter repairman handyman blacksmith welder plumber plumbers mario super-mario luigi wario electrician plumer janitor custodian сантехник слесар плотник столяр электрик сварщик кузнец механик автомеханик водопроводчик марио луиджи дворник уборщик рабоч работяг грузчик
 человек hunter: hunter hunters trapper steve-irwin охотник лесник егерь
-человек dance: dancer dancers ballerina ballet-dancer breakdancer танцор танцовщиц балерин танцоры
+человек dance: dancer dancers breakdancer танцор танцовщиц танцоры
 девушк: girls women womans ladies girlfriend gf wife sister female-person maiden goddess-girl anime-girl anime-waifu waifu catgirl-girl teenage-girl teen-girl vsco-girl bff aunt aunty hatsune hatsune-miku miku ada-wong lara-croft lara tomboy goth-girl goth egirl e-girl girlboss mean-girl cheerleader stewardess secretary receptionist model supermodel bridesmaid алиса маша даша катя настя аня оля лена вика девк девчонк девчуш девуля тян тянк аниме-девочк аниме-тян жена сестра сестр сестренк подруг тетя тетк тет стюардесс секретарш модель чирлидерш блондинк мику
 девушк cat: cat-girl catgirl nekogirl neko-girl catwoman cat-woman кошкодевочк женщина-кошк
 мальчик: boys boi little-boy little-brother lil-bro lilbro teenager-boy teen-boy anime-boy ben-10 ben10 ash ash-ketchum morty jimmy jimmy-neutron steven shaggy jonah gregory эш морти мальчишк пацаны подросток юноша сынок сын внук племянник братик братишка-мелк
@@ -283,7 +296,7 @@ dark: infinite-void domain-expansion расширен-территор
 гоблин: goblins hobgoblin gollum kobold bokoblin green-goblin dobbin goblen gremlin-goblin голлум кобольд гоблины хобгоблин
 орк: orcs uruk-hai uruk ork orks warcraft thrall ogre-warrior орки урук урук-хай гаррош
 минотавр: minotaurs bullman bull-man satyr centaur centaurs faun baphomet кентавр сатир фавн
-русалк: mermaids siren sirens little-mermaid ariel-mermaid merfolk sea-princess русалочк сирен ариэль ундин наяд
+русалк: mermaids siren sirens little-mermaid ariel-mermaid merfolk sea-princess русалочк ариэль ундин наяд
 бог: gods goddess deity deities odin loki ares apollo hades athena hera aphrodite hermes artemis cronus kronos zeuss poseiden thor-god ra-god jupiter-god allfather titan-god primordial creator overlord supreme omnipotent боги богиня богин один локи арес аполлон аид афина гера гермес перун велес сварог будда кронос тор-бог громовержец
 бог angry red: kratos god-of-war gow кратос
 нуб: noobs newbie nooby roblox-noob noob-guy roblox-character robloxian robloxians roblox-player bacon-hair bacon-hairs baconhair roblox-guy guest guest-666 1x1x1x1 builderman john-doe jane-doe нубик нубы нубас нубяра бекон-роблокс роблоксер лох дно крестик-нуб чайник-игр
@@ -299,7 +312,7 @@ dark: infinite-void domain-expansion расширен-территор
 гоночн: race-car racecars racing-car sports-car sportscar supercar super-car lamborghini lambo bugatti porsche mclaren lighting-mcqueen lightning-mcqueen mcqueen ka-chow formula-1 formula-one f1 f1-car hot-wheels hotwheels nascar koenigsegg corvette camaro dodge-charger gtr drift-car ferrarri маккуин молни-маккуин ламборгин ламба феррари порш бугатти спортивн-машин гоночн-машин формул-1
 грузовик: trucks lorries semi semi-truck semitruck pickup pickup-truck monster-truck monstertruck monster-trucks dump-truck food-truck big-rig garbage-truck fire-truck firetruck fire-engine tow-truck трак монстр-трак грузовички мусоровоз газель пожарн-машин фура
 автобус: buses school-bus schoolbus busses magic-school-bus battle-bus double-decker troll-bus автобусы школьн-автобус пазик газелька
-поезд: trains locomotive steam-train choo-choo thomas thomas-the-tank thomas-the-train subway metro bullet-train monorail charles-train choo-choo-charles поезда метро локомотив тепловоз сапсан трамвай томас паровозик
+поезд: trains locomotive steam-train thomas thomas-the-tank thomas-the-train subway metro bullet-train monorail поезда метро локомотив тепловоз сапсан трамвай томас паровозик
 трактор: tractors combine-harvester harvester lawnmower lawn-mower lawnmover plow белаз трактор-беларус газонокосилк
 экскаватор: digger backhoe steamroller steam-roller crane-truck forklift fork-lift cement-mixer construction-vehicle loader wrecking-ball каток погрузчик кран подъемный-кран бетономешалк экскаваторы самосвал
 такси: taxis cab uber lyft taxi-driver яндекс-такси
@@ -312,7 +325,7 @@ dark: infinite-void domain-expansion расширен-территор
 самолёт paper: paper-plane paper-airplane paper-airplanes paperplane бумажн-самолет бумажный-самолетик самолетик
 вертолёт: helicopters helicoptor heli choppers attack-helicopter apache copter gyrocopter rc-helicopter hellicopter апач вертолеты вертушк-воздуш вертолетик ми-8 ми-24 черная-акул
 нло: ufos flying-saucer saucer mothership alien-ship тарелк летающ-тарелка звездолет-чуж
-дрон: drones quadcopter quad-copter spy-drone predator-drone satellite sputnik hubble satelite roomba robot-vacuum спутник спутники робот-пылесос робопылесос дроны мкс
+дрон: drones quadcopter quad-copter spy-drone predator-drone satellite sputnik hubble satelite спутник спутники дроны мкс
 холодильник: fridges refridgerator refrigirator frige freezers ice-box icebox air-conditioner ac mini-fridge vending-machine vending кондиционер холодос морозильник торгов-автомат автомат-с-газировк cooling-fan
 тостер: toasters toster toast тост тосты гренк бутерброд бутер sandwich sandwiches sandwhich grilled-cheese panini subway-sandwich blt sub сэндвич сандвич бутики
 чайник: teapots kettles tea-pot tea boba bubble-tea чай чаек заварк самоварчик кипяток teacup
@@ -377,15 +390,15 @@ dark: infinite-void domain-expansion расширен-территор
 микроволновк: microwaves microwaved ovens stoves air-fryer airfryer blender mixer grill cooker pressure-cooker crockpot slow-cooker rice-cooker juicer pot pots pan-pot frying-pan cauldron микроволн свч печь духовка блендер миксер мультиварк гриль плита кастрюл сковородка кастрюля казан мангал аэрогрил котел-ведьм мясорубк печка вафельниц
 пылесос: vacuums vacuum-cleaner vaccum vaccuum vacum vacuums-cleaner hoover dyson leaf-blower leafblower пылесосы моющ-пылесос
 пылесос wood: mop broom brooms broomstick метла швабра веник швабр ершик
-унитаз: toilets toilet-bowl skibidi-toilet skibidi-toilets skibidy skibidi-toliet toliet toilet-monster gman gman-toilet g-man porta-potty potty skibity skibiti restroom bathroom shower sink urinal bidet скибиди скибиди-туалет скибидист сортир толчок туалеты душ раковин горшок биде унитазик вантуз-унитаз
+унитаз: toilets toilet-bowl toliet porta-potty potty restroom bathroom shower sink urinal bidet сортир толчок туалеты душ раковин горшок биде унитазик вантуз-унитаз
 муми paper: toiletpaper paper-towel paper-towels toilet-paper-mummy салфетк
 кроват: beds couches sofas throne bench beanbag bean-bag bunk-bed hammock futon table tables desk desks трон скамейк лавочк диваны диванчик кровати раскладушк стол стола столик парт парта тумбочк матрас гамак
 шкаф: wardrobes closets dresser bookshelf book-shelf shelf cabinet cupboard drawer drawers bookcase mirror mirrors шкафы полк полка зеркал зеркало тумб сервант комоды стенк-мебел
 ламп: lamps lights flashlight flash-light lightbulb light-bulb chandelier lava-lamp lanterns street-light streetlight light-saber-lamp фонарик фонарь лампочка люстр лампы прожектор гирлянд маячок торшеры
 час: clocks watch watches grandfather-clock stopwatch timer cuckoo-clock wristwatch rolex часики секундомер таймер метроном ролекс
-книг: books textbook textbooks math-book mathbook dictionary encyclopedia spell-book bible comic comics comic-book notebook homework-book diary newspaper magazine paper papers sheet-of-paper worksheet test test-paper report-card letter newspaper-man envelope книжк книги тетрадь тетрад тетрадк дневник учебники комикс комиксы журнал газет газета письмо двойка двойк экзамен контрольн егэ бумага бумаг бумажк лист-бумаг домашка-по-мат энциклопед
+книг: books textbook textbooks math-book mathbook dictionary encyclopedia spell-book bible comic comics comic-book notebook diary newspaper magazine paper papers sheet-of-paper worksheet test test-paper report-card letter newspaper-man envelope книжк книги учебники комикс комиксы журнал газет газета письмо двойка двойк экзамен контрольн егэ бумага бумаг бумажк лист-бумаг домашка-по-мат энциклопед
 карандаш: pencils pens crayon crayons markers highlighter paintbrush paint-brush chalk eraser erasers ruler rulers scissors stapler glue glue-stick gluestick tape duct-tape ducktape protractor paint pencil-case sharpener ручки фломастер мелок мел ластик стирательн линейк циркул клей клеек скотч степлер кисточк кисть краск точилк пенал маркеры карандаши изолент ножниц
-сундук: chests treasure-chest treasure mimic mimics coffin casket locker safe vault backpack-monster bag bags lunchbox lunch-box purse-bag trunk-box сундуки мимик клад сокровищ гроб сейф портфель сумка сумк авоськ пакет пакетик мешок
+сундук: chests treasure-chest treasure coffin casket locker safe vault backpack-monster bag bags lunchbox lunch-box purse-bag trunk-box сундуки клад сокровищ гроб сейф портфель сумка сумк авоськ пакет пакетик мешок
 мусор: garbage-man garbageman trash-bag trashbag garbage-bag dumpster-fire litter junk poop poo turd poopy pooh-poop fart farts diaper dung dookie doodoo sewage buckets trash-man oscar-the-grouch помойн какашк какашка какаха кака пук отход ведро ведерк хлам
 носок: socks stinky-sock sock-puppet sockpuppet stocking stockings puppet puppets muppet elmo gonzo glove mitten mittens носки носочек варежк перчатка марионетк вонючий-носок чулок
 тапок: shoes slippers boots flip-flop flip-flops flipflop flipflops croc-shoe high-heel high-heels heels sandal sandals yeezy yeezys sneakerhead slides rainboots тапки тапочк ботинки туфл валенок валенк сапоги сланцы шлепанц шлепк калош сандал лапоть лапти
@@ -399,7 +412,7 @@ dark: infinite-void domain-expansion расширен-территор
 звезд: stars superstar starfish star-fish gold-star north-star neutron-star starman mario-star asterisk звездочк морск-звезд сверхновая звезды
 сердц: hearts lovers valentine valentines heartbeat human-heart сердечко валентинк
 кроват: nap bedtime
-сердц: tooth teeth-tooth finger ear nose foot toe leg-bone hand head зуб нос ухо палец рука голова brain brains eyeball eye eyes lungs kidney stomach liver organ organs мозг мозги глаз глаза глазик печень-орган желудок почк
+сердц: tooth teeth-tooth finger ear nose foot toe leg-bone hand head зуб нос ухо палец рука голова brain brains lungs kidney stomach liver organ organs мозг мозги печень-орган желудок почк
 монет: coins golden-coin gold-coin quarter penny dime nickel dollars bills bucks euro euros pound money-bag moneybag cash-money robuxs bitcoins crypto dogecoin nft credit-card gold-bar gold-bars gold-ingot jackpot bank stonks деньги деньга денежк рубль рубли робукс робуксы евро доллары копейк крипт криптовалют слиток золот-слиток золотой-слиток купюр кошелек кошельк банк банкомат стонкс
 алмаз: diamonds crystals gems rubies emeralds sapphires jewel jewels jewelry amethysts pearl pearls ring rings diamond-ring infinity-stone infinity-stones diamond-block chaos-emerald алмазы кристаллы бриллианты самоцвет жемчуг жемчужин кольцо кольц украшен изумруды рубины драгоцен
 подар: gifts presents boxes cardboard-box cardboard-boxes loot-box lootbox mystery-box package-box amazon-box amazon-package parcel birthday-present christmas-present crate crates коробка коробки посылк картонная-коробк лутбокс ящик яшик подарки подарочек новогодн-подарок
@@ -415,7 +428,6 @@ dark: infinite-void domain-expansion расширен-территор
 рыцар light: jedi jedis luke-skywalker luke obi-wan obiwan anakin anakin-skywalker darth-maul sith джедай джедаи ситх люк-скайуокер энакин оби-ван
 молот: hammers mjolnir mjölnir sledgehammer sledge-hammer mallet jackhammer jack-hammer drill drills screwdriver screwdrivers wrench wrenches toolbox tool-box tool tools nail nails saw power-drill sledge club clubs bat baton shovel shovels pickaxe pickaxes pick-axe diamond-pickaxe crowbar pliers молотки молоточек кувалд дрель перфоратор отвертк гаечн-ключ инструмент гвозд гвоздь болт шуруп шурупов лопат лопата лом монтировк дубинк кайло бур стамеск рубанок рулетк
 молот sharp loud: chainsaws-man buzzsaw saw-blade sawblade circular-saw пила болгарк циркулярк
-человек sharp loud: chainsaw-man chainsawman denji pochita texas-chainsaw человек-бензопил бензопила-человек денджи
 танк gun: gun guns pistol pistols rifle rifles shotgun shotguns machine-gun machinegun minigun mini-gun ak47 ak-47 ak glock deagle desert-eagle revolver uzi awp m16 ar15 bazooka rpg rocket-launcher cannon cannons canon turret turrets sentry sentry-gun laser-gun laser-guns raygun ray-gun nerf-gun nerfgun flamethrower flame-thrower catapult trebuchet weapon weapons blaster blasters laser lasers laser-cannon railgun плазмомет огнемет пистолет пистолетик автомат калаш калашников ружь ружье дробовик винтовк пулемет миномет базук гранатомет пушка пушк турель турел катапульт лазер лазерн-пушк бластер оружие гаубиц зенитк нерф
 рыцар shield: shield shields captain-america-shield щит щиты
 рыцар armor: armor armour diamond-armor netherite-armor gold-armor iron-armor suit-of-armor доспехи доспех брон броня
@@ -432,18 +444,18 @@ dark: infinite-void domain-expansion расширен-территор
 angry: fuming irate hangry malicious hostile aggressive grrr mad-as-hell raged vengeful wrathful бешенный агрессивн раздражен
 scary: spoopy eerie nightmarish cursed uncanny horrific grotesque жуть стремн
 sly: mischievous slippery ninja-like shady плутоват
-happy: joy excited hyper hyped laughy delighted jolly merry goofy-ahh goofy-ah радост довольн прикольн угарн ржачн
+happy: joy excited hyper hyped laughy delighted jolly merry радост довольн прикольн угарн ржачн
 sad: heartbroke crybaby sobby melancholy gloomy-sad depresso плакс уныл тосклив
 cute: qt cutie cuteness cutie-pie adorbs lovable precious huggable snuggly fluffly кавайн
 cool: sick nasty fire-af bussin poggers pog yolo fly-af cracked gangsta gangster-style thug-life savage-cool skibidi-sigma steezy drippy crazy-cool классн клев офигенн топ имбов имба зачетн нереальн шикарн прокачанн потрясающ
 strong: strength stronk strongk forceful tanky hench herculean bulky sturdy mighty-strong strongset силен сильный-пресильн непробиваем неубиваем
 fast: faster-than-light sonic-speed zooming zoom zoomy fastly speeding quicker lightning-fast спидран
 smart: big-brain bigbrain galaxy-brain iq 200-iq 1000-iq вумн
-dumb: smooth-brain smoothbrain derp derpy-looking dopey dopy дебильн дурачок тупиц
+dumb: smooth-brain smoothbrain dopey dopy дебильн дурачок тупиц
 lazy: slowpoke sleepyhead sluggish slo-mo slow-motion napping
 giant: gaint gient bigg biggie biger enourmous masssive supermassive planet-sized building-sized skyscraper-sized city-sized 100-foot 10-foot 50-foot 1000-foot ten-foot xxl xl xxxl огроменн большущ большуч здоровущ преогромн гигансткий
 tiny: tinyy baby-sized minuscule microscopic minature smallest littlest little-tiny itty-bitty teeny-tiny pint-sized малюсеньк махоньк крохотул мелюзг
-fat: fatty fatso fluffy-fat obeese chunky chunk hefty big-belly жиробас жиртрест
+fat: fatso fluffy-fat obeese chunky chunk hefty big-belly жиробас жиртрест
 rainbow: rainbows rainbowy prism prismatic радуг
 gold: goldish 24k 24-karat solid-gold gold-plated
 black: jet-black blackish pitch-black

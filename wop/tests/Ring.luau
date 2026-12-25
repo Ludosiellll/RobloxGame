@@ -32,6 +32,7 @@ for _, name in { "Sound", "Fx", "Camera", "Arena", "FightUi", "Crowd", "Raid" } 
 end
 State.sound = function(name) all.played[name] = (all.played[name] or 0) + 1 end
 all.Puppet = require("./Puppet")
+all.Mark, all.Orders = require("./Fight/Mark"), require("./Fight/Orders")
 all.Prompt, all.Ui = require("./Prompt"), require("./Ui")
 all.Words, all.Caption, all.Bodies, all.Lesson, all.Learned, all.Acts = require("./Fight/Words"), require("./Fight/Caption"), require("./Fight/Bodies"), require("./Fight/Lesson"), require("./Fight/Learned"), require("./Fight/Acts")
 all.ready = true

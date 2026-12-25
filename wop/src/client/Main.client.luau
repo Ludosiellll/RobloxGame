@@ -9,6 +9,7 @@ local StarterGui = game:GetService("StarterGui")
 local Base = require("./Base")
 local Boost = require("./Boost")
 local Crate = require("./Crate")
+local Cup = require("./Cup")
 local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local Guide = require("./Guide")
 local Home = require("./Home")
@@ -143,13 +144,17 @@ local function update()
 	Things.place()
 	refresh()
 	State.changed()
-	if State.screen == "base" then
+	if State.screen ~= "base" then
+		Cup.back()
+	else
 		if tale then
 			tale = nil
 			Hud.open("ladder", "page")
 		elseif cage then
 			Hud.open("cage", cage)
 			cage = nil
+		elseif Cup.back() then
+			Hud.open("tour")
 		end
 	end
 end
@@ -187,6 +192,7 @@ Net.get("World").OnClientEvent:Connect(function(what: string, a: any, b: any)
 		end
 	elseif what == "yard" then
 		State.yard = a
+		Cup.see(if a then a.tour else nil)
 		State.version += 1
 	elseif what == "week" then
 		State.week = a
@@ -245,6 +251,11 @@ Net.get("Tell").OnClientEvent:Connect(function(kind: string, a: any, b: any, ...
 			State.play("chime")
 			local j = Jails.by[a.key]
 			Hud.toast(tr("Фраза «{w}» теперь у тебя", { w = if State.lang == "ru" then j.ru else j.en }), "shadow")
+		elseif a.kind == "tour" then
+			Cup.won(a)
+			if Hud.page ~= "tour" and a.cups > 0 then -- на странице турнира награда уже видна
+				Hud.toast(tr("Турнир: +{n} к кубкам", { n = a.cups }), "cup")
+			end
 		elseif a.kind == "season" and not a.tokens then
 			State.play("chime")
 			Hud.toast(tr("Ступень сезона: награда уже у тебя"), "cup")

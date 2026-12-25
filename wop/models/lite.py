@@ -2,7 +2,7 @@
 Запуск после bodies.py: $P lite.py"""
 import sys,os,glob,re,json,struct
 from clay import *
-KEEP=re.compile(r'^(hd_|jw_|ea_|nk_|horn_|mane_|crest_|hair|longhair|clownhair|beard|bullhorns|horns|antlers|longears|eye|lid|ossi|tr_|sn_|mouth_(grit|open|stitch|coal|jack))')
+KEEP=re.compile(r'^(hd_|jw_|ea_|nk_|horn_|mane_|crest_|hair|longhair|clownhair|beard|bullhorns|horns|antlers|longears|eye|lid$|ossi|tr_|sn_|mouth_(grit|open|stitch|coal|jack))')
 def tris(p): b=open(p,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; g=json.loads(b[20:20+n]); return sum(g['accessors'][q['indices']]['count']//3 for m in g['meshes'] for q in m['primitives'])
 def goal(n,t): return max(150 if n.startswith(('eye','lid')) else 200,int(t*(.33 if n.startswith('hd_') else .38)))
 if __name__=='__main__':

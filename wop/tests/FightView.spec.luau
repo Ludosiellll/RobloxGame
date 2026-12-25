@@ -87,9 +87,9 @@ return function(t: any)
 			for _, theirs in ORDERS do
 				local F = Duel.new(match(s, TEACH))
 				Duel.beat(F)
-				F.tell[2] = theirs
+				F.tell[2], F.ask[2].order = theirs, theirs
 				local before = { F.who[1].hp, F.who[2].hp }
-				Duel.go(F, { { order = Lesson.answer(theirs) }, { order = theirs } })
+				Duel.go(F, { { order = Duel.answer(F, 1) }, { order = theirs } })
 				local me, foe = before[1] - F.who[1].hp, before[2] - F.who[2].hp
 				t.truthy(foe > 8 and foe > me * 3, `против «{theirs}» отдал {me}, снял {foe}`)
 			end
@@ -105,7 +105,7 @@ return function(t: any)
 					local b = Duel.beat(F)
 					local mine = Duel.bot(F, 1, 0.1)
 					if b.kind == "clash" then
-						mine.order = if mode == 1 then Lesson.answer(b.tells[2].order) or "hit" else F.tell[1]
+						mine.order = if mode == 1 then Duel.answer(F, 1) or "hit" else F.tell[1]
 					end
 					Duel.go(F, { mine, Duel.bot(F, 2, 0.1) })
 				end
@@ -147,8 +147,77 @@ return function(t: any)
 			clean(r)
 		end
 	end)
-	t.test("замах спрятан сбоем: подсвечивать нечего", function()
-		t.eq(Lesson.answer(nil), nil)
+	t.test("светится ровно то, что велит ядро: и при «Маршрут перестроен», и когда замах скрыт", function()
+		for _, key in { "reroute", "", "hide" } do
+			local r = Ring.new()
+			r.client().State.me.fights = 0
+			r.fight({ a = "огненный рыцарь с мечом", b = "ледяной дракон", stay = true, force = if key == "reroute" then { { key = key, who = 1 } } else nil })
+			local seen = 0
+			r.run(40, function()
+				local d = r.client().Arena.mine()
+				if d and d.phase == "choose" and named(r, "order-hit") == 1 and d.n ~= seen then
+					seen = d.n
+					if key == "hide" then
+						d.F.ask[2].order = nil
+					end
+					local want = Duel.answer(d.F, 1)
+					r.client().Orders.show(r.client().Ui.layer("Fight", 6), d, d.beat, 844, 390)
+					for _, o in ORDERS do
+						local lit = button(r, o):FindFirstChild("Cap").BackgroundColor3 == r.client().State.color()
+						t.eq(lit, o == want, `{key} {o}, ядро: {want}`)
+					end
+				end
+				return seen > 0 and d.F.clash > 4
+			end)
+			t.truthy(seen > 0)
+			clean(r)
+		end
+	end)
+	t.test("след стихии и вещи: каждый виден, назван один раз и уходит сам", function()
+		local Effects = require("../src/shared/data/Effects") :: any
+		for _, key in { "fire", "ice", "water", "electric", "nature", "metal", "dark", "light", "poison", "wind", "volley", "edge" } do
+			local r, d = fighting()
+			local T = r.client()
+			local text = (if Effects.el[key] then Effects.el[key].say else Effects.gift[key]).ru
+			T.Caption.clear()
+			T.Play.one(d, { t = 0, k = "effect", who = 2, v = { key = key, by = 1, el = if Effects.el[key] then key else "fire", text = text } })
+			local act = d.fx[`mark{key}2`]
+			t.truthy(act, key)
+			local said = false
+			local gone = r.run(16, function()
+				said = said or T.Caption.text() == text
+				return said and (act.t >= act.dur or d.fx[`mark{key}2`] ~= act)
+			end)
+			t.truthy(said, `{key}: подпись`)
+			t.truthy(gone, `{key}: след не ушёл`)
+			clean(r)
+		end
+	end)
+	t.test("бой с эффектами: урон следа на экране не раньше удара, здоровье не прыгает вверх", function()
+		local seen = {}
+		for _, a in { "огненный рыцарь с мечом", "ледяной дракон", "ядовитая змея", "робот с пистолетом" } do
+			local r = Ring.new()
+			r.fight({ a = a, b = "тёмный маг", seed = 4, stay = true })
+			local low, bad = {}, nil :: string?
+			r.run(70, function()
+				local d = r.client().Arena.mine()
+				for i, h in if d then d.hud else {} do
+					for key in d.fx do
+						if tostring(key):sub(1, 4) == "mark" then
+							seen[key] = true
+						end
+					end
+					if h.hp > (low[i] or math.huge) + 0.01 and not bad and h.hp - low[i] < 1 then
+						bad = `{a}: {low[i]} → {h.hp}`
+					end
+					low[i] = h.hp
+				end
+				return d ~= nil and d.phase == "over"
+			end)
+			t.eq(bad, nil)
+			clean(r)
+		end
+		t.truthy(next(seen), "эффекты в настоящем бою")
 	end)
 	t.test("добивание: ни одна надпись не ложится на другую и на полосы жизни", function()
 		for _, pair in { { "огненный рыцарь с мечом", "ледяной дракон" }, { "кот", "очень злой деревянный пират с большим молотом" }, { "огромный робот с лазером", "мышь" } } do

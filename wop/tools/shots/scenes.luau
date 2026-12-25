@@ -269,6 +269,63 @@ return function(scene: string, x: any)
 		end)
 		e:run(0.5)
 		x.shoot(c, "call")
+	elseif scene == "tour" then -- турнир: запись, сетка на четверых и восьмерых, победитель, плашка на базе
+		save(1)
+		local c = join("Den", 1)
+		home(c)
+		local N = if en then { "Den", "Uncle Vic Spare Part", "Kira_plays", "SleepyFox", "maxxx2014", "Rusty", "bober", "Ann" } else { "Den", "Дядя Витя Лишняя Деталь", "Kira_plays", "SleepyFox", "maxxx2014", "Кассир Свободная Касса", "bober", "Аня" }
+		local AI, KIND = { "claw", "gpd", "gem", "deep", "grok", "gpd", "claw", "gem" }, { [2] = "bot", [3] = "ghost", [6] = "bot", [7] = "ghost" } :: any
+		local FOOD = if en then { "taco king", "angry pizza", "donut ninja", "cake with a cannon", "fire burger", "iron cucumber", "ice watermelon", "banana with a sword" } else { "огурец король", "злой борщ", "пельмень ниндзя", "торт с пушкой", "огненная пицца", "железный батон", "ледяной арбуз", "блин с мечом" }
+		local function circle(list: { number }, wins: { number }): { any }
+			local got = {}
+			for i = 1, #list, 2 do
+				local a, b, w = list[i], list[i + 1], wins[(i + 1) // 2]
+				local last = #list == 2
+				table.insert(got, { a = N[a], b = N[b], ka = KIND[a], kb = KIND[b], aa = AI[a], ab = AI[b], id = if w == 0 then 90 + i else nil, win = if w == 0 then nil else w, pa = if w ~= 0 and (last or w == 2) then FOOD[a] else nil, pb = if w ~= 0 and (last or w == 1) then FOOD[b] else nil })
+			end
+			return got
+		end
+		local function tell(more: any, seconds: number, as: string?)
+			client(c, function(need)
+				local S = need("State")
+				local v: any = { rule = "Только еда", key = "food", text = "Боец должен быть съедобным. Хотя бы на вид.", state = "sign", till = S.now() + 32, round = 0, pairs = {}, names = {}, cup = false, solo = false, prize = { cups = 25, shadow = 2 } }
+				for key, w in more do
+					v[key] = w
+				end
+				S.yard = { phase = "tour", till = S.now() + 180, cup = S.now() + 90000, tour = v }
+				need("Cup").see(v)
+				S.version += 1
+				need("Hud").draw(true)
+			end)
+			e:run(seconds)
+			if as then
+				x.shoot(c, as)
+			end
+		end
+		if has(c, "offer-no") then
+			press(c, "offer-no")
+		end
+		tell({}, 1.2, "tour_home")
+		page(c, "tour", nil, 1.5, "tour_sign")
+		tell({ solo = true, prize = { cups = 10, shadow = 1 } }, 1, "tour_solo")
+		tell({ cup = true, prize = { cups = 75, shadow = 5, look = "cup" } }, 1, "tour_cup")
+		tell({ state = "fight", round = 1, pairs = circle({ 1, 2, 3, 6 }, { 0, 2 }), solo = true }, 1.5, "tour_four")
+		tell({ state = "sign" }, 0.3)
+		client(c, function(need)
+			need("Hud").open("tour")
+		end)
+		tell({ state = "fight", round = 1, pairs = circle({ 1, 2, 3, 4, 5, 6, 7, 8 }, { 0, 2, 0, 1 }) }, 1.5, "tour_eight")
+		tell({ state = "fight", round = 1, pairs = circle({ 1, 2, 3, 4, 5, 6, 7, 8 }, { 1, 2, 1, 1 }) }, 0.42, "tour_move")
+		e:run(1)
+		tell({ state = "fight", round = 2, pairs = circle({ 1, 4, 5, 7 }, { 1, 2 }) }, 1.5)
+		tell({ state = "fight", round = 3, pairs = circle({ 1, 7 }, { 1 }) }, 1.5, "tour_final")
+		tell({ state = "done", round = 3, pairs = circle({ 1, 7 }, { 1 }), champ = "Den" }, 1.5, "tour_won")
+		tell({ state = "done", round = 3, pairs = circle({ 1, 7 }, { 2 }), champ = "bober", kind = "ghost" }, 0.1)
+		client(c, function(need)
+			need("Cup").won({ kind = "tour", place = 2, cups = 12, shadow = 0 })
+		end)
+		e:run(1.5)
+		x.shoot(c, "tour_ghost")
 	elseif scene == "talk" then
 		save(1, { credits = { bossword = 1, bossback = 2, rain = 1 } })
 		local c = join("Den", 1)

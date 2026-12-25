@@ -119,5 +119,14 @@ local en: { [string]: string } = {
 	["обычный"] = "common", ["необычный"] = "uncommon", ["редкий"] = "rare", ["Это слово сразу станет сильнее"] = "This word gets stronger right away", ["Чему научить ИИ?"] = "What to teach your AI?", ["Что умеет ИИ"] = "AI skills",
 	["Уроки с умениями попадутся на следующих поколениях."] = "Skill lessons show up in later generations.", ["ИИ учится"] = "Your AI is training", ["Доучится, и выберешь одно из трёх"] = "When it's done, you pick one of these", ["Учится и без тебя"] = "It trains without you too", ["доучить быстрее"] = "speed up",
 	["Поколение {n} будет готово через"] = "Generation {n} will be ready in", ["Жарко: учится медленнее"] = "Too hot: it learns slower",
+
+	-- турнир
+	["Условие"] = "The rule", ["кубки"] = "cups", ["теневые монеты"] = "shadow coins", ["Участвовать"] = "Join", ["Передумал"] = "Leave",
+	["Ты записан"] = "You're in", ["Ты записан. Скоро начнём."] = "You're in. Starting soon.", ["Чем дальше пройдёшь, тем больше кубков."] = "The further you get, the more cups you win.",
+	["Живой здесь только ты. Соперники: записи и боты, приз меньше."] = "You're the only live player: rivals are recordings and bots, so the prize is smaller.",
+	["ты"] = "you", ["бот"] = "bot", ["Финал"] = "Final", ["Турнир выиграл"] = "The winner is", ["Ты выиграл турнир!"] = "You won the tournament!",
+	["Это запись боя, а не живой игрок. Приз остался во Дворе."] = "It's a recording, not a live player. The prize stays in the Yard.", ["Это бот. Приз остался во Дворе."] = "It's a bot. The prize stays in the Yard.",
+	["Ты дошёл до финала: +{n} к кубкам"] = "You reached the final: +{n} cups", ["Ты дошёл до полуфинала: +{n} к кубкам"] = "You reached the semifinal: +{n} cups", ["Турнир: +{n} к кубкам"] = "Tournament: +{n} cups",
+	["Никто не записался. Следующий турнир через круг."] = "Nobody signed up. The next tournament is one round away.",
 }
 return en

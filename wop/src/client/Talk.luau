@@ -52,7 +52,7 @@ local function follow()
 	local x = math.clamp(px - b.w / 2, 12, math.max(12, W - 276 - b.w))
 	local y = math.clamp(py - b.h - 8, 64, math.max(64, H - 170 - b.h))
 	b.frame.Position = UDim2.fromOffset(x, y)
-	b.tail.Position = UDim2.fromOffset(math.clamp(px - x, 16, b.w - 16) - 6, b.h - 6)
+	b.tail.Position = UDim2.fromOffset(math.clamp(px - x, 16, math.max(16, b.w - 16)) - 6, b.h - 6)
 	b.tail.Visible = p.Z > 0 and py > y + b.h - 4 and px > x and px < x + b.w
 end
 local function say(kind: string, word: string?, at: CFrame)

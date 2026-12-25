@@ -4,6 +4,7 @@ local Actor = require("./Actor")
 local Duel = require("./Duel")
 local Fx = require("../Fx")
 local Glitch = require("./Glitch")
+local Mark = require("./Mark")
 local Moves = require("./Moves")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
 local Puppet = require("../Puppet") :: any
@@ -384,9 +385,14 @@ function Play.clash(d: D, events: { Event }, after: number): number
 			end)
 		end
 	end
+	local marked = false
 	for _, e in rest do
+		marked = marked or e.k == "effect"
 		-- шкала и лечение — после удара; всё остальное — по времени ядра
 		local at = if e.k == "meter" and e.t > start + 0.5 then start + plan.hit + 0.35 else e.t
+		if marked and e.k ~= "glitch" then -- след стихии и всё, что он сделал, — сразу после удара на экране
+			at = math.max(at, start + plan.hit + 0.12)
+		end
 		Duel.cue(d, after + at, function()
 			Play.one(d, e, more)
 		end)
@@ -445,6 +451,8 @@ function Play.one(d: D, e: Event, more: any?)
 			end
 		end
 		Play.legend(d, e.who, v, dur)
+	elseif e.k == "effect" then
+		Mark.show(d, e.who, v)
 	elseif e.k == "strike" then
 		if v.star and d.near and d.mine == e.who then
 			Fx.float(Duel.body(d, e.who, 1.3), "★", "num", Color3.fromHex("#ffd23c"), d.A[e.who])

@@ -54,7 +54,7 @@ local looks: { [string]: any } = {
 	["дракон"] = { head = "hd_dragon", eyes = "eye_slit", eyec = "y", has = { "horns" } },
 	["виверн"] = { head = "hd_dragon", eyes = "eye_slit", eyec = "g", armk = 0.7, neck = 0.5, has = { "horns" } },
 	["динозавр"] = { head = "hd_rex", eyes = "eye_slit", eyec = "o", armk = 0.7, neck = 0.3, headk = 1.25, lean = 24 },
-	["годзилл"] = { head = "hd_rex", eyes = "eye_slit", eyec = "r", armk = 0.95, neck = 0.34, headk = 1.0, lean = 8, spikes = true },
+	["кайдзю"] = { head = "hd_rex", eyes = "eye_slit", eyec = "r", armk = 0.95, neck = 0.34, headk = 1.0, lean = 8, spikes = true },
 	["ящериц"] = { head = "hd_rex", eyes = "eye_slit", eyec = "g", armk = 0.9, neck = 0.3, headk = 1.0, lean = 18 },
 	-- птицы
 	["утк"] = { belly = false, body = "duck", head = "hd_duck", foot = "bl_web" },

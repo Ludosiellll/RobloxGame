@@ -4,7 +4,7 @@
 export type Trait = {
 	id: string, slot: string, stems: { string }, tags: string, -- slot: color size count mat char move place item misc
 	color: string?, color2: string?, scale: number?, wide: number?, fly: boolean?, element: string?, kit: { string }, order: string?, move: any?,
-	mat: string?, stuff: string?, mood: string?, lean: { hit: number, guard: number, dodge: number }?, place: string?, count: number?, verb: boolean?, heads: number?,
+	mat: string?, stuff: string?, mood: string?, lean: { hit: number, guard: number, dodge: number }?, place: string?, count: number?, verb: boolean?, heads: number?, eyes: number?,
 }
 local all: { Trait } = {}
 local function row(slot: string, id: string, words: string, tags: string, more: any?): Trait
@@ -51,24 +51,26 @@ for n, words in { [2] = "двуглав двухголов двухглав дв
 	row("misc", "heads" .. n, words, "", { heads = n })
 end
 
+row("misc", "циклоп", "циклоп одноглаз одним-глаз cyclops one-eyed one-eye single-eyed", "", { eyes = 1 })
+
 -- Характер: веса замаха hit, guard, dodge и лицо
 local function char(id: string, words: string, h: number, g: number, d: number, mood: string, tags: string?, more: any?)
 	local x: any = more or {}
 	x.lean, x.mood = { hit = h, guard = g, dodge = d }, mood
 	row("char", id, words, tags or "", x)
 end
-char("angry", "злой злая злое злые злого злоб злющ сердит разъярен яростн бешен гневн angry mad furious rage raging enraged grumpy cranky triggered salty pissed", 6, 2, 2, "angry", "angry")
+char("angry", "злой злая злое злые злого злоб злющ сердит разъярен яростн гневн angry furious rage raging enraged grumpy cranky triggered salty pissed", 6, 2, 2, "angry", "angry")
 char("evil", "зловещ коварн жесток убийц кровожадн смертельн evil wicked cruel vicious villain villainous killer deadly lethal murder murderous sinister ruthless demonic brutal savage", 5, 2, 3, "angry", "scary")
 char("coward", "трусл трус испуган пуглив боязлив робк cowardly coward scared afraid frightened shy timid nervous anxious", 2, 6, 2, "scared")
 char("sly", "хитр лукав подл ловк скользк sly sneaky tricky cunning stealthy stealth clever devious slick smooth", 2, 2, 6, "sly", "sly")
 char("lazy", "ленив сонн спящ сон уставш усталь lazy sleepy sleeping asleep tired bored exhausted slow slowest медленн", 3, 5, 2, "sleepy", "lazy")
 char("calm", "спокойн мудр calm wise peaceful chill chilling zen patient relaxed", 2, 5, 3, "calm")
 char("brave", "храбр смел отважн геройск brave heroic fearless courageous bold", 5, 4, 1, "angry", "hero")
-char("crazy", "сумасшедш безумн бешенств чокнут псих ненормальн долбанут crazy insane psycho wild mental unhinged goofy bonkers nuts derpy", 4, 1, 5, "dizzy")
-char("happy", "весел счастлив радостн смеющ улыбчив happy joyful cheerful smiling laughing funny смешн забавн silly", 4, 3, 3, "happy")
+char("crazy", "сумасшедш безумн бешен бешенств чокнут псих ненормальн долбанут crazy insane mad psycho wild mental unhinged bonkers nuts", 4, 1, 5, "mad")
+char("happy", "весел счастлив радостн смеющ улыбчив happy joyful cheerful smiling laughing funny смешн забавн", 4, 3, 3, "happy")
 char("sad", "грустн печальн плачущ депрессивн несчастн обижен sad crying depressed lonely unhappy emo miserable heartbroken", 2, 5, 3, "hurt")
-char("kind", "добр мил милый милая ласков вежлив любящ нежн kind cute cutest nice adorable sweet friendly gentle lovely wholesome polite kawaii beautiful pretty красив прекрасн няшн gorgeous handsome", 3, 5, 2, "happy", "cute")
-char("proud", "горд важн надменн королевск proud royal noble arrogant fancy majestic mighty classy", 5, 3, 2, "calm", "royal")
+char("kind", "добр мил милый милая ласков вежлив любящ нежн kind cute cutest nice adorable sweet friendly gentle lovely wholesome polite kawaii beautiful pretty красив прекрасн няшн gorgeous handsome", 3, 5, 2, "kind", "cute")
+char("proud", "горд важн надменн королевск proud royal noble arrogant fancy majestic mighty classy", 5, 3, 2, "proud", "royal")
 char("hungry", "голодн прожорлив hungry starving greedy жадн", 6, 1, 3, "angry", "predator")
 char("smart", "умн гениальн хитроумн smart genius brainy intelligent nerdy nerd geeky", 3, 4, 3, "calm", "wise", { kit = { "glasses" } })
 char("cool", "крут кул стильн четк модн cool epic awesome swag drip stylish based badass sigma rad legendary легендарн эпичн rizz rizzler aura alpha chad gigachad goated dope lit", 4, 3, 3, "sly", "", { kit = { "shades" } })
@@ -84,7 +86,8 @@ char("inlove", "влюблен романтичн loving romantic in-love crush"
 char("old", "древн стар старинн ancient old oldest elder elderly prehistoric vintage retro classic rusty", 3, 5, 2, "calm", "old", { kit = { "beard" } })
 char("young", "молод юн молодой young new newborn teen teenage teenager подростков", 4, 2, 4, "happy", "kid")
 char("lucky", "удачлив везуч lucky", 3, 3, 4, "happy", "lucky")
-char("dumb", "глуп туп дурацк тупой dumb stupid idiot brainrot brainrotted", 5, 1, 4, "dizzy")
+char("dumb", "глуп туп тупеньк дурацк тупой dumb stupid idiot brainrot brainrotted", 5, 1, 4, "goofy")
+char("goofy", "дурашлив придурковат goofy derpy silly", 4, 2, 4, "goofy", "funny")
 char("normal", "обычн простой простая нормальн random regular normal ordinary basic average simple plain real realistic fake настоящ common", 1, 1, 1, "calm")
 char("best", "лучш самый-лучший великий великая великое топов идеальн best better greatest great good perfect amazing incredible ultimate final main original top elite pro godly mythical mythic rare", 4, 4, 2, "calm")
 char("bad", "плох ужасный worst bad horrible terrible useless weak слаб", 2, 4, 4, "hurt")
@@ -402,7 +405,7 @@ move("walk", "идет ходит гуляет walking walks marching", "hit", "
 move("shine", "сияет светит shines glows blinding", "guard", "beam", "вспышка", "blinding light", "light", "shiny")
 move("magicmove", "колдует заколдов casting casts", "dodge", "cast", "заклинание", "spell", "light", "magic")
 
-local ends: { string } = { "", "а", "я", "о", "е", "ы", "и", "у", "ю", "ь", "й", "ом", "ем", "ой", "ей", "ою", "ею", "ам", "ям", "ах", "ях", "ов", "ев", "ый", "ий", "ая", "яя", "ое", "ее", "ые", "ие", "ого", "его", "ому", "ему", "ым", "им", "ами", "ями", "ых", "их", "ую", "юю", "ик", "ек", "ок", "ка", "ко", "ки", "ку", "кой", "ке", "чик", "чика", "ика", "очка", "очки", "ушка", "ушки", "ица", "ицы", "ицу", "иц", "ицей", "ья", "ье", "ьи", "ью", "ьев", "ьям", "ьями", "ьях", "ьей", "ца", "цы", "цу", "ень", "ня", "ни", "ет", "ит", "ют", "ят", "ут", "ат", "ают", "яют", "ающий", "ающая", "ющий", "ющая", "ящий", "ящая", "ный", "ная", "ное", "ные", "ной", "ским", "ский", "ская", "ское", "ские", "s", "es", "y", "ies", "ed", "er", "ers", "ing", "ish", "ie", "ies", "n", "en" }
+local ends: { string } = { "", "а", "я", "о", "е", "ы", "и", "у", "ю", "ь", "й", "ом", "ем", "ой", "ей", "ою", "ею", "ам", "ям", "ах", "ях", "ов", "ев", "ый", "ий", "ая", "яя", "ое", "ее", "ые", "ие", "ого", "его", "ому", "ему", "ым", "им", "ами", "ями", "ыми", "ими", "ых", "их", "ую", "юю", "ик", "ек", "ок", "ка", "ко", "ки", "ку", "кой", "ке", "чик", "чика", "ика", "очка", "очки", "ушка", "ушки", "ица", "ицы", "ицу", "иц", "ицей", "ья", "ье", "ьи", "ью", "ьев", "ьям", "ьями", "ьях", "ьей", "ца", "цы", "цу", "ень", "ня", "ни", "ет", "ит", "ют", "ят", "ут", "ат", "ают", "яют", "ающий", "ающая", "ющий", "ющая", "ящий", "ящая", "ный", "ная", "ное", "ные", "ной", "ским", "ский", "ская", "ское", "ские", "s", "es", "y", "ies", "ed", "er", "ers", "ing", "ish", "ie", "ies", "n", "en" }
 local elementStems: { any } = {
 	{"fire",{"огн","огнен","огон","пламен","пламя","горя","горящ","горюч","пылающ","жарк","лав","лавов","раскал","магм","fire","fiery","firey","lava","flam","flaming","burn","blaz","magma","molten","infern"}},
 	{"ice",{"лед","льдист","ледян","ледов","снег","снеж","заснеж","мороз","морозн","холодн","замерз","замороз","заморож","ice","icy","icey","iced","snow","frozen","frost","freez","frigid","glacial"}},

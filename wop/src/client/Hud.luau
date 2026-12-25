@@ -25,7 +25,7 @@ export type Page = {
 }
 local MONEY = { buy = true, floor = true, gift = true } :: { [string]: boolean } -- где нужен кошелёк: на остальных страницах лишнее число
 local pages: { [string]: { title: string, draw: (Page) -> (), keep: boolean? } } = {}
-for _, name in { "Menu", "Buy", "Floor", "Train", "Night", "Album", "Ladder", "Daily", "Week", "Shop", "Cage", "Dealer", "Gift", "Codes", "Settings", "Looks", "Friends", "Season", "Endless" } do
+for _, name in { "Menu", "Buy", "Floor", "Train", "Night", "Album", "Ladder", "Daily", "Week", "Shop", "Cage", "Dealer", "Gift", "Codes", "Settings", "Looks", "Friends", "Season", "Endless", "Tour" } do
 	local m = script.Parent.Pages:FindFirstChild(name)
 	if m then
 		pages[name:lower()] = (require :: any)(m)

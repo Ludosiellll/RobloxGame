@@ -360,8 +360,9 @@ return function(t: any)
 		local e = k.arena()
 		k.on(e, function(need: any)
 			local prize = need("Tour").prize
-			t.eq(prize(1, true), { cups = 75, shadow = 5, look = "cup" })
-			t.eq({ prize(2, true).look, prize(1, false).look, prize(1, false).cups, prize(3, false).shadow }, { nil, nil, 25, 0 } :: any)
+			t.eq(prize(1, true, 1), { cups = 10, shadow = 1 }) -- один живой: облика нет
+			t.eq(prize(1, true, 2), { cups = 75, shadow = 5, look = "cup" })
+			t.eq({ prize(2, true, 8).look, prize(1, false, 8).look, prize(1, false, 2).cups, prize(3, false, 2).shadow }, { nil, nil, 25, 0 } :: any)
 		end)
 		k.clean(e)
 	end)

@@ -93,20 +93,60 @@ end
 
 -- Что сейчас идёт во Дворе: одна плашка, нажал — участвуешь.
 local YARD: { [string]: { string } } = { boss = { "boss", "Босс Двора" }, tour = { "cup", "Турнир" }, night = { "moon", "Торговец" } }
-local function yard(x: number, W: number)
+local rang = false -- на запись уже показали
+-- Идёт запись на турнир: плашка цветом фракции и крупное время. Не влезла в верхний ряд — встаёт под ним посередине.
+local function signup(x: number, right: number, tour: any)
+	local w, W = 286, Ui.size()
+	local free = right - x - 20
+	local at = if free >= 244 then x + 10 else math.max(12, (W - w) / 2)
+	local y = if free >= 244 then 5 else 68
+	w = if free >= 244 then math.min(w, free) else w
+	local b = Ui.make("TextButton", home, { Name = "yard", Position = UDim2.fromOffset(at, y), Size = UDim2.fromOffset(w, 56), Text = "", AutoButtonColor = false, BackgroundColor3 = State.color(), round = 6 })
+	Ui.icon(b, 12, 13, 30, "cup", C.ink)
+	local clock = Ui.text(b, w - 88, 0, 76, 56, "", 28, C.ink, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = "Time" })
+	local text = if State.me.busy == "tour" then tr("Ты записан") elseif tour.cup then tr("Кубок") else tr("Турнир")
+	Ui.text(b, 52, 0, w - 144, 56, text, Ui.fit(text, w - 148, 24, "black", 20), C.ink, "black")
+	table.insert(ticks, function()
+		clock.Text = Ui.clock(tour.till - State.now())
+	end)
+	b.Activated:Connect(function()
+		State.play("tap")
+		Home.open("tour")
+	end)
+	if not rang then
+		rang = true
+		Ui.pop(b, 1.2)
+		State.play("chime")
+	end
+end
+local function yard(x: number, right: number)
 	local y = State.yard
 	local v = y and YARD[y.phase]
-	if not y or not v or W - x < 190 or State.me.gen < (if y.phase == "night" then 5 else 4) then
+	local tour: any = if y then y.tour else nil
+	rang = rang and tour ~= nil and tour.state == "sign"
+	if not y or not v or State.me.gen < (if y.phase == "night" then 5 else 4) then
+		return
+	elseif y.phase == "tour" then
+		if tour and tour.state == "sign" then
+			signup(x, right, tour)
+			return
+		elseif not tour or tour.state == "few" then
+			return -- турнир этого круга уже кончился
+		end
+	end
+	if right - x < 190 then
 		return
 	end
 	local b = Ui.make("TextButton", home, { Name = "yard", Position = UDim2.fromOffset(x + 8, 7), Size = UDim2.fromOffset(172, 48), Text = "", AutoButtonColor = false, BackgroundColor3 = C.plate, BackgroundTransparency = Ui.CLEAR, round = 6 })
 	Ui.icon(b, 10, 11, 26, v[1], State.color())
-	local text = if y.phase == "tour" and y.tour and (y.tour :: any).cup then tr("Кубок") else tr(v[2])
+	local text = if tour and tour.cup then tr("Кубок") else tr(v[2])
 	Ui.text(b, 44, 0, 126, 48, text, Ui.fit(text, 122, 20, "bold", 20), C.text, "bold")
 	b.Activated:Connect(function()
 		State.play("tap")
 		if y.phase == "night" then
 			Home.open("dealer")
+		elseif y.phase == "tour" then
+			Home.open("tour")
 		else
 			State.go("join", y.phase)
 		end
@@ -246,7 +286,7 @@ local function sign(): string
 	local g = Guide.note()
 	return table.concat({
 		State.screen, me.gen, if me.lessons then 1 else 0, if me.train then me.train.till else 0, b.bank // math.max(1, b.cap // 40), b.compute, b.watts, b.power, b.heat, b.cool, me.rung, me.busy or "", me.fights, me.step,
-		if me.grudge then me.grudge.p else "", if State.yard then State.yard.phase else "", if g then g.title .. (g.sub or "") .. tostring(g.k) else "", me.daily.gift,
+		if me.grudge then me.grudge.p else "", if State.yard then State.yard.phase else "", if State.yard and State.yard.tour then State.yard.tour.state else "", if g then g.title .. (g.sub or "") .. tostring(g.k) else "", me.daily.gift,
 	}, "|")
 end
 function Home.draw(force: boolean?)

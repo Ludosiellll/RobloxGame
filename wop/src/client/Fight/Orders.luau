@@ -2,6 +2,7 @@
 -- Замах врага крупно у его головы, вокруг значка тает кольцо времени. Внизу три кнопки: Бей, Закройся, Обойди.
 -- На каждой написано, что она бьёт. Первые бои светится верный ответ на замах врага; цена и множители приходят позже (Lesson).
 local Duel = require("./Duel")
+local Fight = require("@game/ReplicatedStorage/Shared/core/Fight") :: any
 local Lesson = require("./Lesson")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
 local State = require("../State")
@@ -61,7 +62,7 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 	local will = d.hud[me].will
 	local star = d.F.who[me].star
 	local look = Lesson.at(State.me.fights)
-	local answer = if look.light then Lesson.answer(b.tells[3 - me].order) else nil
+	local answer = if look.light then Fight.answer(d.F, me) else nil
 	local open: { string } = {}
 	for _, o in LIST do
 		if d.m.teach == nil or (d.m.teach :: any)[o] then

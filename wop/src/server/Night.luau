@@ -69,8 +69,14 @@ function Night.stock(d: number): ({ Jails.Jail }, Jails.Jail, Tours.Wish)
 		end
 	end
 	local out: { Jails.Jail } = {}
-	for _, i in Cycle.some(d, Night.STOCK, #plain) do
-		table.insert(out, plain[i])
+	local cheap = false
+	for n, i in Cycle.some(d, #plain, #plain) do
+		local j = plain[i]
+		-- одна простая фраза есть всегда: на неё хватает теней за один круг Двора и в одиночку
+		if #out < Night.STOCK - 1 or #out < Night.STOCK and (cheap or j.rarity == 1 or n == #plain) then
+			table.insert(out, j)
+			cheap = cheap or j.rarity == 1
+		end
 	end
 	table.sort(out, function(a: Jails.Jail, b: Jails.Jail)
 		return a.rarity < b.rarity or a.rarity == b.rarity and a.key < b.key

@@ -53,7 +53,7 @@ export type Plot = { user: number, nick: string, ai: string?, gen: number, floor
 export type Yard = {
 	phase: string, till: number, -- calm, boss, tour, night
 	boss: { key: string, hp: number, max: number, weak: string, round: number, state: string, till: number, fighters: { Recipe }, name: string?, hits: { any }?, down: { any }?, word: string?, won: boolean?, crew: number?, best: any }?,
-	tour: { rule: string, state: string, till: number, round: number, pairs: { { a: string, b: string, win: number? } }, key: string?, name: string?, text: string?, need: any, names: any, champ: any }?,
+	tour: { rule: string, state: string, till: number, round: number, pairs: { { a: string, b: string, win: number?, ka: string?, kb: string? } }, key: string?, name: string?, text: string?, need: any, names: any, champ: any, solo: boolean?, prize: any, kind: string? }?,
 	n: number?, rain: any,
 	dealer: number?, -- номер места торговца
 }

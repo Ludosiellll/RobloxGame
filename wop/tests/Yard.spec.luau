@@ -235,13 +235,12 @@ return function(t: any)
 		end)
 		k.clean(e)
 	end)
-	t.test("на турнир пришёл один: не набралось, игрок свободен", function()
+	t.test("на турнир не записался никто: тихо закрылся", function()
 		local e = k.arena({ at = 358 })
 		local c = crowd(e, 1)[1]
 		wait(e, 10, function()
 			return k.yard(c).tour
 		end, "турнир")
-		k.act(c, "join", "tour")
 		e:run(42)
 		t.eq(k.yard(c).tour.state, "few")
 		t.eq(c.me.busy, nil)
@@ -249,6 +248,119 @@ return function(t: any)
 		t.eq(k.yard(c).tour, nil)
 		k.clean(e)
 	end)
+	t.test("один живой: сетка на четверых, записи раньше ботов, метки, меньший приз", function()
+		local e = k.arena({ at = 358 })
+		local c = crowd(e, 1)[1]
+		wait(e, 10, function()
+			return k.yard(c).tour
+		end, "турнир")
+		local r = rule(e)
+		k.on(e, function(need: any)
+			local Seat = need("Seat")
+			local of = Seat.of
+			Seat.of = function()
+				return { lang = "ru" }
+			end
+			for i = 1, 2 do
+				need("Ghosts").save({ UserId = 70 + i, DisplayName = `G{i}` }, { texts = { r.prompts[i][1] }, ai = "gpd" })
+			end
+			Seat.of = of
+		end)
+		t.eq({ k.yard(c).tour.solo, k.yard(c).tour.prize.look }, { true, nil } :: any)
+		t.truthy(k.told(c, "toast"):find("Живых соперников пока нет", 1, true), "о призе не сказано до записи")
+		c.say = function(_: any, _: number, n: number): string
+			return r.prompts[n % #r.prompts + 1][1]
+		end
+		local from = e.t
+		k.act(c, "join", "tour")
+		wait(e, 14, function()
+			return k.yard(c).tour.state == "fight" and #k.yard(c).tour.pairs == 2
+		end, "сетка на четверых")
+		t.truthy(e.t - from <= 14)
+		local kinds: any = {}
+		for _, x in k.yard(c).tour.pairs do
+			-- победитель пары — будущий соперник: его бойца до финала никто не видит, проигравшего видят все
+			if x.win then
+				t.eq(if x.win == 1 then x.pa else x.pb, nil)
+				t.truthy(if x.win == 1 then x.pb else x.pa)
+			end
+			for _, key in { x.ka or "human", x.kb or "human" } do
+				kinds[key] = (kinds[key] or 0) + 1
+			end
+		end
+		t.eq(kinds, { human = 1, ghost = 2, bot = 1 })
+		local free, worst = nil :: number?, 0
+		wait(e, 190, function()
+			local mine = k.mine(c)
+			if mine and mine.state ~= "done" then
+				worst = math.max(worst, if free then e.t - free else 0)
+				free = nil
+			else
+				free = free or e.t
+			end
+			return k.yard(c).tour.state == "done"
+		end, "итог")
+		t.truthy(worst <= 10, `ждал {worst} с между боями`)
+		e:run(1)
+		local prize = k.told(c, "reward", "tour")
+		t.truthy(prize and prize.cups > 0 and prize.cups <= 10 and prize.look == nil)
+		t.eq(c.me.busy, nil)
+		k.clean(e)
+	end)
+	t.test("один живой проходит полный круг: босс, турнир, ночь — и везде награды", function()
+		local e = k.arena({ at = 0, fps = 10 })
+		k.skilled(e, 1, { shadow = 0, gen = 6 })
+		local c = k.fighter(e, { id = 1, name = "Ann", locale = "ru-ru", boss = hit })
+		k.act(c, "join", "boss")
+		wait(e, 185, function()
+			return k.told(c, "reward", "boss")
+		end, "босс")
+		-- обычные разные бойцы, слабость не угадана нарочно: победа всё равно возможна
+		t.truthy(k.told(c, "reward", "boss").win, "один не победил босса")
+		e:run(0.5)
+		local tokens, points = c.me.tokens, c.me.points
+		t.truthy(points > 0, "война ИИ не заметила победы над боссом")
+		k.act(c, "queue", true)
+		wait(e, 170, function()
+			return k.told(c, "reward", "fight")
+		end, "бой на площадке")
+		k.act(c, "leave")
+		wait(e, 250, function()
+			return k.yard(c).tour
+		end, "турнир")
+		local r = rule(e)
+		c.say = function(_: any, _: number, n: number): string
+			return r.prompts[n % #r.prompts + 1][1]
+		end
+		k.act(c, "join", "tour")
+		wait(e, 200, function()
+			return k.told(c, "reward", "tour")
+		end, "награда турнира")
+		t.truthy(c.me.tokens > tokens and k.told(c, "reward", "tour").cups > 0)
+		wait(e, 215, function()
+			return k.told(c, "offer", "night")
+		end, "торговец")
+		t.truthy(c.me.shadow >= 2)
+		local shop = k.told(c, "offer", "night")
+		k.act(c, "deal", shop.items[1].key)
+		t.truthy((c.me.jails[shop.items[1].key] or 0) >= 1)
+		wait(e, 160, function()
+			return k.yard(c).phase == "boss"
+		end, "новый круг")
+		t.eq(c.me.busy, nil)
+		k.clean(e)
+	end)
+	t.test("на босса пришёл поздно: здоровья ему прибавилось меньше", function()
+		local e = k.arena({ at = 90 })
+		local c = crowd(e, 1, { boss = hit })[1]
+		k.act(c, "join", "boss")
+		wait(e, 90, function()
+			return k.told(c, "reward", "boss")
+		end, "награда")
+		t.truthy(k.told(c, "reward", "boss").win)
+		k.clean(e)
+	end)
+
 	t.test("перед боссом и турниром площадку не занимают", function()
 		local e = k.arena({ at = 300 })
 		local cs = crowd(e, 2)

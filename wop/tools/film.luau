@@ -2,7 +2,7 @@
 -- Киноплёнка боя без Roblox: играет настоящий бой на поддельном движке и пишет кадры (детали, камера, экран) в один json.
 -- Быстро смотреть — node tools/film.mjs, красиво — models/film.py.
 --   lune run tools/film.luau выход.json a="огненный кот" b="ледяной рыцарь" [seed=5] [fps=15] [from=0] [to=60] [view=844x390] [glitch=ключ]
---   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно] [menu] [bare] [watch] [stay]
+--   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно] [menu] [effect=ключ] [bare] [watch] [stay]
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
 local serde = require("@lune/serde") :: any
@@ -12,6 +12,7 @@ local Physics = require("../../roblox/tests/engine/Physics") :: any
 local Ring = require("../tests/Ring") :: any
 local Stage = require("../tests/Stage") :: any
 local Glitches = require("../src/shared/data/Glitches") :: any
+local Effects = require("../src/shared/data/Effects") :: any
 local prop = Physics.prop
 local ROOT = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tools/film%.?l?u?a?u?$", ""))
 
@@ -248,6 +249,10 @@ local from, to, step = num("from", 0), num("to", 60), 1 / num("fps", 15)
 local start, next = r.e.t, from
 local frames, log = {}, {}
 local seen, played = "", false
+local shown = r.client().Mark.show
+if o.effect then -- свои следы боя не мешают снимку
+	r.client().Mark.show = function() end
+end
 r.run(to, function(): boolean?
 	local t = r.e.t - start
 	if o.world and #still == 0 and t > 0.3 then -- камера уже наша, ринг развёрнут
@@ -269,6 +274,13 @@ r.run(to, function(): boolean?
 	if o.menu and d and d.phase == "patch" and not played and r.button("jail") then -- открыть выбор джейлбрейка
 		played = true
 		r.press("jail")
+	end
+	if o.effect and t > num("when", 4.9) and d and not played then -- поставить след стихии или вещи на второго
+		played = true
+		local el = Effects.el[o.effect]
+		r.client().Mark.show = shown
+		r.client().Play.one(d, { t = 0, k = "effect", who = num("who", 2), v = { key = o.effect, by = 1, el = if el then o.effect else "metal", text = (if el then el.say else Effects.gift[o.effect]).ru } })
+		r.client().Mark.show = function() end
 	end
 	if o.legend and t > 4.9 and d and not played then -- поставить одну сцену легендарного приёма
 		played = true

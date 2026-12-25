@@ -4,6 +4,7 @@ local Rigs = require("./Rigs") :: any
 local Rig = Rigs.load("src/shared/Rig")
 local Anim = Rigs.load("src/client/Anim")
 local Nouns = Rigs.load("src/shared/data/Nouns")
+local Face = Rigs.load("src/client/Face")
 
 local WHO = { biped = "человек", beast = "кот", bird = "орёл", dragon = "дракон", serpent = "змея", blob = "слиз", machine = "машин", thing = "холодильник" }
 local LIVE = { "tail", "wing", "tip", "ear", "trunk", "ten", "fin", "rotor", "turret", "boom", "sting", "claw", "wheel", "prop" }
@@ -103,6 +104,36 @@ return function(t)
 		for _, n in Rigs.all(Nouns) do
 			local mood = Rig.build(Rigs.fighter(Nouns, n.id)).mood
 			t.truthy(Anim.faces[mood], `{n.id}: {mood}`)
+			local R = Rig.build(Rigs.fighter(Nouns, n.id))
+			if next(R.mouths) then
+				for name, e in Anim.faces do
+					t.truthy(R.mouths[Face.mouth(R, e)], `{n.id}: нет рта для {name}`)
+				end
+			end
+		end
+	end)
+
+	t.test("стойки: у двуногого и зверя свои клипы, соседи по папке стоят по-разному", function()
+		for _, x in { "box", "boast", "slouch", "stately", "bounce", "sneak" } do
+			t.eq(Anim.stance("biped", x), if x == "box" then Anim.stance("biped", "box") else "idle_" .. x)
+			t.truthy(x == "box" or Anim.stance("beast", x) == "idle_" .. x, x)
+		end
+		t.eq(Anim.stance("machine", "boast"), "idle")
+		t.eq(Anim.stance("serpent", nil), "idle")
+		-- стойки на глаз разные: кулаки далеко друг от друга хотя бы у одной пары рук
+		local R = Rig.build(Rigs.fighter(Nouns, "человек"))
+		local seen: { any } = {}
+		for _, x in { "box", "boast", "slouch", "stately", "bounce", "sneak" } do
+			local F = Rig.pose(R, Anim.sample("biped", Anim.stance("biped", x), 0.3))
+			local now = { F[R.index.handR].Position, F[R.index.handL].Position, F[R.index.head].Position }
+			for _, old in seen do
+				local far = 0
+				for i, p in now do
+					far = math.max(far, (p - old[i]).Magnitude)
+				end
+				t.truthy(far > 0.22, `{x}: {far}`)
+			end
+			table.insert(seen, now)
 		end
 	end)
 

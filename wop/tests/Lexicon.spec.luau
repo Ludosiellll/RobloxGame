@@ -47,9 +47,9 @@ return function(t: any)
 		-- тело, что обязано быть в наборе, чего быть не должно
 		for _, x in {
 			{ "steve with diamond sword", "шахтёр", "sword" }, { "cat with diamond sword", "кот", "sword" }, { "кот с алмазным мечом", "кот", "sword" }, { "cat with golden axe", "кот", "axe" }, { "knight with a big iron hammer", "рыцар", "hammer" },
-			{ "banana cat crying", "кот" }, { "gojo with infinite void", "маг", "shadow" }, { "lebron james", "баскетболист" }, { "леброн джеймс", "баскетболист" }, { "siren head", "монстр", "siren" }, { "сиреноголовый", "монстр", "siren" },
-			{ "among us impostor", "космонавт" }, { "амогус", "космонавт" }, { "dragon with 3 heads", "дракон" }, { "three headed dragon", "дракон" }, { "трёхголовый дракон", "дракон" }, { "двуглавый дракон", "дракон" }, { "three-headed snake", "змея" },
-			{ "динозавр с тремя головами и ракетами", "динозавр", "rockets" }, { "рыцарь с катаной", "рыцар", "sword" }, { "cat with a longsword", "кот", "sword" }, { "longsword", "меч" }, { "two headed dog", "собак" }, { "хомяк с лазером из глаз", "хомяк" }, { "dragun with sunglases", "дракон", "shades", "tophat" }, { "dragon with sunglasses", "дракон", "shades", "tophat" },
+			{ "banana cat crying", "кот" }, { "gojo with infinite void", "маг", "shadow" }, { "lebron james", "баскетболист" }, { "леброн джеймс", "баскетболист" }, { "siren head", "рупорник" }, { "сиреноголовый", "рупорник" },
+			{ "among us impostor", "космонавт-подозрительн" }, { "амогус", "космонавт-подозрительн" }, { "dragon with 3 heads", "дракон-трёхголов" }, { "three headed dragon", "дракон-трёхголов" }, { "трёхголовый дракон", "дракон-трёхголов" }, { "двуглавый дракон", "дракон" }, { "three-headed snake", "змея" },
+			{ "динозавр с тремя головами и ракетами", "динозавр", "rockets" }, { "рыцарь с катаной", "рыцар", "sword" }, { "кот с пиксельными очками", "кот", "pixelshades" }, { "cat with a longsword", "кот", "sword" }, { "longsword", "меч" }, { "two headed dog", "собак" }, { "хомяк с лазером из глаз", "хомяк" }, { "dragun with sunglases", "дракон", "shades", "tophat" }, { "dragon with sunglasses", "дракон", "shades", "tophat" },
 			{ "шлёпа", "кот" }, { "большой шлёпа", "кот" }, { "голый землекоп", "крыс" }, { "naked mole rat", "крыс" }, { "nothing", "призрак" }, { "ничего", "призрак" }, { "пустота", "призрак" },
 		} :: { { string } } do
 			local f = build(x[1])

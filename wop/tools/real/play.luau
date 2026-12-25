@@ -36,7 +36,7 @@ if SHORT then return end
 local Hud = require(RS.Client.Hud) :: any
 for _, c in RS.Client.Pages:GetChildren() do
 	local name = c.Name:lower()
-	local ok, e = pcall(Hud.open, name, if name == "buy" then "1:rack1" else nil) task.wait(0.5)
+	local ok, e = pcall(Hud.open, name, if name == "buy" then "1-compute-1" else nil) task.wait(0.5)
 	if not ok then say("СТРАНИЦА", name, e) end
 	pcall(Hud.drop) task.wait(0.15)
 end

@@ -12,6 +12,7 @@ local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 local Base = require("./Base")
 local Bout = require("./Bout")
+local Daily = require("./Daily")
 local Filter = require("./Filter")
 local Goals = require("./Goals")
 local Match = require("./Match")
@@ -24,6 +25,7 @@ type Fighter = { player: Player, dealt: number, best: number, text: string?, rec
 local Boss = {}
 Boss.WRITE, Boss.FIGHT, Boss.PER, Boss.HIT = 15, 10, 650, 100
 Boss.view = nil :: any
+Boss.stop = 0 -- когда бой с боссом кончится
 Boss.touch = function() end -- ставит Yard
 local on = false
 local crew: { [Player]: Fighter } = {}
@@ -49,7 +51,9 @@ end
 
 local function grow(f: Fighter) -- пришёл новый: боссу прибавилось здоровья
 	if f.hp == 0 and Boss.view then
-		f.hp = Boss.PER
+		-- пришёл к середине — и здоровья добавил меньше: один новый боец в раунд валит босса и без его слабости
+		local left = (Boss.stop - now()) / (Boss.WRITE + Boss.FIGHT) + 1
+		f.hp = math.floor(Boss.PER * math.clamp(left / 6, 0.2, 1) / 10) * 10
 		Boss.view.max += f.hp
 		Boss.view.hp += f.hp
 	end
@@ -239,6 +243,7 @@ local function finish(b: Bosses.Boss, won: boolean)
 			local shadow = if won then 2 + (if f == best then 1 else 0) else 0
 			p.shadow += shadow
 			Goals.count(player, "boss")
+			Daily.point(player, if won then 2 else 1)
 			Seat.tell(player, "reward", { kind = "boss", key = b.key, win = won, tokens = tokens, shadow = shadow, dealt = f.dealt, share = f.dealt / sum, top = f == best })
 		end
 		Boss.leave(player)
@@ -255,6 +260,7 @@ function Boss.run(c: Cycle.Now)
 	local b = Bosses.list[c.boss]
 	local weak = b.weak[c.weak]
 	crew, bodies, on = {}, {}, true
+	Boss.stop = c.till
 	local v: any = {
 		key = b.key, name = b.name, hp = 0, max = 0, weak = weak.say, round = 0, state = "gather", till = math.min(c.till, now() + 40), fighters = {}, hits = {}, down = {}, crew = 0,
 	}

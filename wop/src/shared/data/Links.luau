@@ -332,6 +332,11 @@ plunger>toilet|Вантуз прочистил трубы|The plunger cleared th
 plunger>slimy|Вантуз протолкнул слизь|The plunger pushed the slime
 boomerang>flying|Бумеранг достал летуна|The boomerang hits flyers
 boomerang>runner|Бумеранг догнал бегуна|The boomerang catches runners
+homework>pupil|Домашка съела выходные|Homework ate the weekend
+homework>lazy|Лень проиграла домашке|Homework beat laziness
+dog>homework|Собака съела домашку|The dog ate the homework
+teacher>homework|Учитель проверил домашку|The teacher graded it
+water>homework|Чернила расплылись|The ink ran
 bird>popcorn|Птицы склевали попкорн|Birds pecked the popcorn
 ]]
 

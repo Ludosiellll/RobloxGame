@@ -14,7 +14,7 @@ local Shop = require("./Shop")
 local Store = require("./Store")
 local Words = require("./Words")
 
-export type Over = { kind: string, win: boolean, prompt: string, ai: string?, human: boolean?, foe: number?, rung: number? }
+export type Over = { kind: string, win: boolean, prompt: string, ai: string?, human: boolean?, ghost: boolean?, foe: number?, rung: number? }
 
 local Goals = {}
 local LIST = {
@@ -131,6 +131,8 @@ function Goals.fought(player: Player, r: Over): number
 	end
 	if counted then
 		Daily.point(player, if r.win then 3 else 1)
+	elseif r.ghost and r.win then -- живых рядом нет: победа над записью тоже идёт в войну ИИ
+		Daily.point(player, 1)
 	end
 	Seasons.add(player, points)
 	if r.win then

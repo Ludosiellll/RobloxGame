@@ -22,8 +22,8 @@ local el: { [string]: Element } = {
 
 -- вещь: volley стреляет и в ничьей, edge больнее бьёт в первой победе, cover встречает бой со щитом, lift даёт разгон шкале
 local gift: { [string]: Text } = {
-	volley = { ru = "Выстрел и в ничьей!", en = "Fires even on a tie!" },
-	edge = { ru = "Удар вещью!", en = "Weapon strike!" },
+	volley = { ru = "Выстрел вдогонку!", en = "Parting shot!" },
+	edge = { ru = "Бьёт больнее!", en = "Extra sharp!" },
 	cover = { ru = "Прикрыт вещью!", en = "Covered!" },
 	lift = { ru = "Взлёт!", en = "Lift-off!" },
 }

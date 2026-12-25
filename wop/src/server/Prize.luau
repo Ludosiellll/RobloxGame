@@ -60,7 +60,7 @@ function Prize.give(d: any, i: number, won: boolean, left: boolean)
 	end
 	remember(p, s.bodies)
 	local out: any = { kind = "fight", match = d.kind, win = won, left = left, score = { d.score[i], d.score[3 - i] }, prompt = prompt, foe = Public.text(foe.last or foe.text or ""), nick = foe.nick }
-	out.tokens = Goals.fought(player, { kind = d.kind, win = won, prompt = prompt, ai = p.ai, human = foe.player ~= nil, foe = if foe.player then foe.user else nil, rung = d.o.rung })
+	out.tokens = Goals.fought(player, { kind = d.kind, win = won, prompt = prompt, ai = p.ai, human = foe.player ~= nil, ghost = foe.ghost == true, foe = if foe.player then foe.user else nil, rung = d.o.rung })
 	out.cups = cups(p, d, i, won)
 	if won and (foe.player or foe.ghost) and TAKES[d.kind] and foe.last then
 		out.cage = Capture.won(player, foe, prompt)

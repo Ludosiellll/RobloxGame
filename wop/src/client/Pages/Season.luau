@@ -61,7 +61,7 @@ local function draw(P: any)
 	-- дорожка: пройденное с галочкой, следующая ступень выше остальных
 	local size, gap = 92, 8
 	local h = math.min(P.h - 160 - (if plus and not s.has then 58 else 0), 150)
-	local list = Ui.make("ScrollingFrame", P.f, { Name = "List", Position = UDim2.fromOffset(0, 154), Size = UDim2.fromOffset(P.w, h), BackgroundTransparency = 1, CanvasSize = UDim2.fromOffset(STEPS * (size + gap), 0), ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 0, CanvasPosition = Vector2.new(math.clamp((next_ - 3) * (size + gap), 0, STEPS * (size + gap) - P.w), 0) })
+	local list = Ui.make("ScrollingFrame", P.f, { Name = "List", Position = UDim2.fromOffset(0, 154), Size = UDim2.fromOffset(P.w, h), BackgroundTransparency = 1, CanvasSize = UDim2.fromOffset(STEPS * (size + gap), 0), ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 0, CanvasPosition = Vector2.new(math.clamp((next_ - 3) * (size + gap), 0, math.max(0, STEPS * (size + gap) - P.w)), 0) })
 	local go = list.CanvasPosition
 	task.defer(function() -- Roblox может сбросить прокрутку, пока размеры не посчитаны
 		list.CanvasPosition = go

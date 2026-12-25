@@ -3,8 +3,10 @@
 local Kits = require("../src/shared/data/Kits") :: { [string]: any }
 local Lexicon = require("../src/shared/core/Lexicon")
 local Nouns = require("../src/shared/data/Nouns")
+local Public = require("../src/shared/core/Public") :: any
 local Recipe = require("../src/shared/Recipe")
 local Rigs = require("./Rigs") :: any
+local Second = require("./Second") :: { any }
 local Things = require("../src/shared/data/Things") :: { [string]: any }
 local Traits = require("../src/shared/data/Traits")
 local Why = require("../src/shared/core/Why")
@@ -89,6 +91,81 @@ return function(t: any)
 		for _, x in Nouns do
 			if Things[x.id] and Things[x.id].colors then
 				t.truthy(#x.attacks == 3 and x.mood and x.lean, `тело {x.id}`)
+			end
+		end
+	end)
+
+	t.test("вторая волна: каждое тело достижимо на двух языках, со своими приёмами и связями, слова видны всем", function()
+		local bad = {}
+		local byId: { [string]: any } = {}
+		for _, x in Nouns do
+			byId[x.id] = x
+		end
+		local foes = {}
+		for id in byId do
+			foes[id] = build(((bodies.ru[id] or id):gsub("%-", " ")))
+		end
+		for _, x in Second do
+			local n = byId[x.id]
+			t.truthy(n, `{x.id}: нет в словаре`)
+			t.eq({ n.plan, n.colors, n.kit, n.scale, n.fly == true, n.mon == true or x.id == "скейтер-скелет" } :: any, { x.plan, x.colors, x.kit, x.scale, x.fly == true, x.mon == true or x.id == "скейтер-скелет" } :: any, x.id)
+			t.truthy(#n.attacks == 3 and n.mood and n.lean, x.id)
+			local own, theirs = 0, 0
+			for _, foe in foes do
+				own += if Why.link(foes[x.id].tags, foe.tags) then 1 else 0
+				theirs += if Why.link(foe.tags, foes[x.id].tags) then 1 else 0
+			end
+			if own < 8 or theirs < 8 then
+				table.insert(bad, `{x.id}: связи {own}/{theirs}`)
+			end
+			for lang, seen in bodies :: any do
+				if not seen[x.id] then
+					table.insert(bad, `{x.id}: нет слова {lang}`)
+				end
+			end
+			for _, s in n.stems do -- каждое слово из списка ведёт сюда и показывается другим целиком
+				local text = s:gsub("%-", " ")
+				local shown = Public.text(text)
+				if build(text).id ~= x.id or shown:find(Public.GAP, 1, true) or build(shown).id ~= x.id then
+					table.insert(bad, `{x.id}: «{text}» → {build(text).id}, видно «{shown}»`)
+				end
+			end
+		end
+		t.eq(table.concat(bad, "; "), "")
+	end)
+
+	t.test("головы и глаза из слов: столько же и на собранном теле, и у зрителя", function()
+		local Rig = Rigs.load("src/shared/Rig")
+		for s, n in { ["dragon with 3 heads"] = 3, ["three headed dragon"] = 3, ["трёхголовый дракон"] = 3, ["двуглавый орёл"] = 2, ["two headed eagle"] = 2, ["двуглавый цербер"] = 2, ["четырёхголовый кот"] = 4, ["five headed cat"] = 5, ["горыныч"] = 3 } do
+			for _, text in { s, Public.text(s) } do
+				local f = build(text)
+				t.eq(f.heads, n, text)
+				t.eq(f.count, 1, text)
+			end
+			t.truthy(not Public.text(s):find(Public.GAP, 1, true), s)
+			t.truthy(#Rig.build(build(s)).pieces >= 8, s)
+		end
+		for _, s in { "циклоп", "cyclops", "одноглазый кот", "one eyed cat" } do
+			t.eq(build(s).eyes, 1, s)
+		end
+	end)
+
+	t.test("чужих имён в подписях нет: имя ведёт на тело, но не попадает в основы и приёмы", function()
+		local NAMES = "huggy хагги grimace гримас labubu лабубу creeper крипер tralalero bombardiro cappuccin skibidi скибиди amogus among-us амогус chainsaw-man denji freddy fnaf ghidorah charles roomba tivimen тивимен speakerman"
+		for _, x in Second do
+			for _, n in Nouns do
+				if n.id == x.id then
+					local all = table.clone(n.stems)
+					for _, a in n.attacks do
+						table.insert(all, a.name)
+						table.insert(all, a.en)
+					end
+					for _, s in all do
+						for name in NAMES:gmatch("%S+") do
+							t.truthy(not s:find(name, 1, true), `{n.id}: «{s}»`)
+						end
+					end
+				end
 			end
 		end
 	end)
