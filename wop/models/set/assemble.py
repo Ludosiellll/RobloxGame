@@ -96,10 +96,19 @@ def reach(S, H, l1, l2, pole):
     """Локоть или колено: две кости от S к H, сгиб в сторону pole. Назад сустав и достижимый конец."""
     d = H - S; L = np.linalg.norm(d); u = unit(d); L = max(abs(l1 - l2) + .02, min(L, (l1 + l2) * .995)); a = (l1 * l1 - l2 * l2 + L * L) / (2 * L); h = math.sqrt(max(0, l1 * l1 - a * a)); p = pole - u * (pole @ u); return S + u * a + unit(p) * h, S + u * L
 
+# Повадка: подъём, сдвиг, наклон корпуса, стопы (x в шагах, y, разворот), кисти левая и правая: точка от плеча, локоть, куда кисть, куда тыл
+POSES = dict(
+    watch=(.52, (0, .03, 0), (6, 0, 0), ((-1.15, .0, -14), (1.15, .0, 14)), ((-.4, -.2, -.36), (-1, .5, 0), (.3, -.25, -.9), (-.8, -.6, 0)), ((.4, -.2, -.36), (1, .5, 0), (-.3, -.25, -.9), (.8, -.6, 0))),   # стоит глыбой, кулаки вниз
+    crouch=(.3, (0, -.04, 0), (13, 5, 12), ((-1.5, -.1, -38), (1.45, .06, 38)), ((-.2, -.5, -.52), (-1, .1, .5), (.1, -.5, -.85), (-.2, -.8, .5)), ((.5, -.22, .3), (.6, .3, -1), (.3, -.55, .75), (.1, .9, .4))),   # присел, рука у земли, вторая наготове
+    roar=(.48, (0, -.08, 0), (12, -3, 0), ((-1.35, .1, -22), (1.35, -.12, 22)), ((-.55, -.34, .02), (-1, .2, .35), (.35, -.8, .3), (-.3, .3, 1)), ((.55, -.34, .02), (1, .2, .35), (-.35, -.8, .3), (.3, .3, 1))),   # навис, кулаки в стороны
+    guard=(.46, (.04, 0, 0), (5, 4, -24), ((-1.25, .2, -30), (1.2, -.26, 6)), ((-.42, -.42, -.12), (-.9, .2, -1), (-.05, -.8, .6), (-.2, .4, 1)), ((.3, -.3, -.3), (1, .3, -.6), (-.5, -.8, .1), (.3, -.2, 1))),   # боевая стойка
+    cheer=(.55, (0, 0, 0), (-5, 5, 10), ((-.9, .05, -16), (1.1, -.08, 20)), ((-.3, -.1, .66), (-1, .1, -.4), (-.1, -.1, 1), (.2, 1, 0)), ((.08, -.3, -.42), (1, .4, 0), (-.7, -.4, -.4), (.6, -.7, .2))),   # кулак вверх, рука в бок
+)
+
 def build(body, passport, read=None, at=(0, 0, 0), yaw=0.0, mouth='calm'):
     if read is None: from dec import read
     p = passport; b = Body(body, read); new = []; creature = p.get('kind') == 'creature'; mood = p.get('mood', 'cowardly')
-    face = p.get('face'); face = face if face in FACES else 'sly' if mood in SLY else 'coward'; pose = p.get('pose') or face; pose = pose if pose in ('coward', 'sly') else face
+    face = p.get('face'); face = face if face in FACES else 'sly' if mood in SLY else 'coward'; pose = p.get('pose') or face; pose = pose if pose in POSES or pose in ('coward', 'sly') else 'coward' if face == 'coward' else 'sly'; po = POSES.get(pose)
     ak = KIND.get(p.get('arms'), 'brawn'); lk = KIND.get(p.get('legs'), 'boots'); q = SIZE.get(p.get('size'), 1) if isinstance(p.get('size', 1), str) else p.get('size', 1)
     f = find(b, p.get('own_eyes')); s = f['s']; col = dict(zip(SLOTS, p['colors']))
     W = lambda M: Matrix.Translation(V3(at)) @ Matrix.Rotation(math.radians(yaw), 4, 'Z') @ Matrix.Scale(q, 4) @ M
@@ -120,9 +129,10 @@ def build(body, passport, read=None, at=(0, 0, 0), yaw=0.0, mouth='calm'):
     # поза корпуса
     if pose == 'coward': lift, shift, R, feet = .47, A(0, .06, 0), rot(-7, 4, 0), ((-step * .86, .02, 20), (step * .86, -.05, -20))   # съёжился и отпрянул, носки внутрь
     else: lift, shift, R, feet = .56, A(-.13, 0, 0), rot(3, -7, -20), ((-step * .8, .04, -12), (step * 1.5, -.2, 34))   # вес на левой ноге, правая отставлена
+    if po: lift, shift, R, feet = po[0], A(*po[1]), rot(*po[2]), tuple((x * step, y, t) for x, y, t in po[3])
     lift *= ks; hips = []
     for d in (-1, 1): h = b.ray((cx + d * step * .8, cy, -1), (0, 0, 1)); hips.append(min(h[0][2], b.h * .3) if h else b.h * .12)
-    lift = max(.3, min(lift, .26 * ks + (LONG[lk][0] + LONG[lk][1]) * ks * .9 - max(hips) - .06)); base = A(cx, cy, 0); B = lambda v: R @ (A(*v) - base) + shift + A(0, 0, lift); MB = mat(B((0, 0, 0)), R); new.append(b.show(W(MB)))
+    lift = max(.22, min(lift, .26 * ks + (LONG[lk][0] + LONG[lk][1]) * ks * .9 - max(hips) - .06)); base = A(cx, cy, 0); B = lambda v: R @ (A(*v) - base) + shift + A(0, 0, lift); MB = mat(B((0, 0, 0)), R); new.append(b.show(W(MB)))
     if not col.get('main') or p.get('match', True):   # кожа рук и ног — цвет самого тела у плеч
         C = [b.color(h) for d in (-1, 1) for z in (.35, .45, .55) for y in (-.15, .1) if (h := b.ray((d * b.w, y * b.d, z * b.h), (-d, 0, 0)))]
         if C: o = [int(col.get('main', hexc(np.median(C, 0)))[k:k + 2], 16) / 255 for k in (1, 3, 5)]; m = np.median(C, 0); col['main'] = hexc(m * .65 + A(*o) * .35 if np.linalg.norm(m - A(*o)) < .6 else m)
@@ -152,7 +162,8 @@ def build(body, passport, read=None, at=(0, 0, 0), yaw=0.0, mouth='calm'):
     def surf(x, z): h = b.front(x, z); return h[0][1] if h else near
     for i, d in enumerate((-1, 1)):
         So = B(sh[i]); m = (lambda t: t) if d > 0 else (lambda t: t.mirror())
-        if pose == 'coward':   # кулаки у подбородка, локти прижаты
+        if po: at_, pole, hd, fr = (A(*v) for v in po[4 + i]); wrist = So + at_ * ka * (1.0 if ak == 'brawn' else 1.1); wrist[2] = max(wrist[2], .2)
+        elif pose == 'coward':   # кулаки у подбородка, локти прижаты
             z = max(b.h * .12, f['z'] - .7 * s); pole = A(d * .7, -.1, -1)
             if ak == 'brawn': x = d * max(.44 * ka, b.w * .42) + f['x'] * .5; z -= .22; wrist = B((x, min(surf(x * u, z + v) for u in (.3, .7, 1, 1.3) for v in (-.15, 0, .15)) - .22 * ka, z + .03 * d)); hd, fr = A(-d, -.08, .22), A(0, -1, .12)   # кулаки костяшками друг к другу под подбородком
             else: x = d * (.4 * s + .13 * ka) + f['x']; z = f['z'] - (.52 + .05 * d) * s; wrist = B((x, min(surf(f['x'] + d * u * s, z + v) for u in (.25, .4, .5) for v in (0, .2, .35)) - .1 * ka, z)); hd, fr = A(-d * .16, .05, 1), A(-d * .25, -1, 0)   # схватился за щёки

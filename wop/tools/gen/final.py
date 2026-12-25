@@ -36,6 +36,6 @@ if __name__=='__main__':
     A=[]
     for p in json.load(open(sys.argv[2])):
         s,r=R[p['id']]; g=merge(s,p['id'],r,out); k=zlib.crc32(p['name'].encode()); cr=p.get('creature')
-        A.append(dict(p,kind='creature' if cr else 'thing',colors=colors(*g),face='coward' if p['mood'] in('scared','shy','sleepy','sad','silly') else 'sly',arms=['brawler','claws'][k%2],legs=['boots','paws'][k//2%2],size='normal',own_eyes=bool(cr),tris=len(g[1])))
+        A.append(dict(p,kind='creature' if cr else 'thing',colors=colors(*g),face='coward' if p['mood'] in('scared','shy','sleepy','sad','silly') else 'sly',arms=['brawler','claws'][k%2],legs=['boots','paws'][k//2%2],size='normal',own_eyes=bool(cr),tris=len(g[1]))); A[-1].update(p.get('set',{}))
         print(p['id'],A[-1]['mood'],A[-1]['face'],A[-1]['arms'],A[-1]['legs'],A[-1]['colors'],A[-1]['tris'])
     json.dump(A,open(out+'/passports.json','w'),indent=1)
