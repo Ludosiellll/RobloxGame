@@ -95,4 +95,50 @@ def geroy():
     for t in 'LR': S['lid' + t] = S['shut' + t] = S['eye' + t]
     return P, S
 
-FACES = dict(coward=trus, sly=hitrec, hero=geroy)
+# ==== Маска, щели, ярость: простые лица без пухлых глаз ====
+def simple(eye, brow=None, mouths=None, at=(.17, 0), slot='white', pupil=None, my=-.3):
+    """eye — контур правого глаза; brow — контур брови; mouths — чем рисовать рот (None — рта нет)."""
+    P = {}
+    for tag in 'LR':
+        for n, f in (('eye', lambda q: (q.plate('ink', inset(eye, -.028), .03, back=.12, bevel=.01), q.plate(slot, eye, .042, bevel=.012, y=-.01))),
+                     ('shut', lambda q: q.plate('ink', strip([(-.13, -.02), (0, -.05), (.13, .0)], [.02, .04, .02]), .05, back=.05, bevel=.008))):
+            q = Part(n + 'R'); f(q); q = q if tag == 'R' else q.mirror(); q.name = n + tag; P[q.name] = q
+        if pupil: q = Part('pupil' + tag); q.plate('ink', gon(7, pupil, pupil * 1.2, 0, 0, .2), .06, back=-.02, bevel=.008, y=-.01); P[q.name] = q
+        if brow: q = Part('browR'); q.plate('dark', brow, .085, back=.06, bevel=.025); q = q if tag == 'R' else q.mirror(); q.name = 'brow' + tag; P[q.name] = q
+    if mouths:
+        for n, g in mouths.items(): q = Part('mouth_' + n); g(q); P[q.name] = q
+    x, z = at; S = dict(eyeL=(-x, z, 0), eyeR=(x, z, 0), pupilL=(-x + .02, z - .01, 0), pupilR=(x - .02, z - .01, 0), browL=(-x, z + .15, 0), browR=(x, z + .15, 0), mouth=(0, my, 0))
+    for t in 'LR': S['shut' + t] = S['eye' + t]
+    return P, S
+def line(pts, w): return lambda q: q.plate('ink', strip(pts, w), .035, back=.1, bevel=.01)
+def grit(w, h):   # стиснутые зубы
+    def g(q):
+        hole(q, [(-w, -h * .6), (-w * .8, -h), (w * .8, -h), (w, -h * .6), (w * .85, h * .8), (0, h), (-w * .85, h * .8)]); X = [-w * .72, -w * .36, 0, w * .36, w * .72]; teeth(q, X, h * .75, h * .72, -.03); teeth(q, X, -h * .8, h * .72, -.03, up=True)
+    return g
+def smile(w, d):
+    def g(q): hole(q, [(-w, .05), (-w * .7, -d * .6), (0, -d), (w * .7, -d * .6), (w, .05), (0, .02)]); q.plate('teeth', [(-w * .78, .02), (0, -.0), (w * .78, .02), (w * .62, -d * .32), (0, -d * .42), (-w * .62, -d * .32)], .02, bevel=.01, y=-.03)
+    return g
+WEDGE = [(-.14, -.055), (.02, -.075), (.15, .02), (.17, .105), (-.0, .05)]
+def maska(): return simple(WEDGE, None, dict(calm=line([(-.12, -.03), (0, .0), (.12, -.03)], [.02, .035, .02]), hit=grit(.13, .06), win=line([(-.12, .02), (0, -.02), (.14, .05)], [.02, .035, .02]), fear=line([(-.1, 0), (0, .03), (.1, 0)], [.02, .03, .02])), my=-.27)
+def litso_maski(): return simple([(-.12, -.07), (.03, -.115), (.15, -.05), (.18, .13), (.03, .07)], None, None, at=(.165, 0))
+def shcheli(): return simple([(-.13, -.035), (.13, -.02), (.14, .045), (-.12, .015)], None, None, at=(.16, 0), slot='white')
+def yarost(): return simple([(-.12, -.05), (.0, -.08), (.12, -.045), (.13, .05), (-.11, .0)], [(-.19, -.1), (.17, .03), (.19, .11), (-.16, .02)], dict(calm=grit(.17, .075), hit=grit(.13, .08), win=smile(.2, .16), fear=line([(-.12, -.03), (0, .02), (.12, -.03)], [.03, .05, .03])), pupil=.034, my=-.28)
+def zadira():
+    """Аниме-задира: высокие глаза, жирная только верхняя кромка, короткая бровь, ухмылка без толстой каймы."""
+    P = {}; eye = [(-.075, -.09), (0, -.115), (.075, -.085), (.095, .02), (.075, .095), (-.06, .08), (-.09, .0)]
+    for tag in 'LR':
+        def put(n, f): q = Part(n + 'R'); f(q); q = q if tag == 'R' else q.mirror(); q.name = n + tag; P[q.name] = q
+        put('eye', lambda q: (q.plate('white', eye, .035, back=.1, bevel=.01), q.plate('ink', strip([(-.105, .06), (-.05, .1), (.06, .115), (.125, .07)], [.02, .034, .036, .014]), .055, back=.08, bevel=.006)))
+        put('shut', lambda q: q.plate('ink', strip([(-.1, -.03), (0, -.055), (.1, -.03)], [.014, .03, .014]), .05, back=.05, bevel=.006))
+        q = Part('pupil' + tag); q.plate('ink', gon(8, .042, .072, 0, 0, .5), .055, back=-.02, bevel=.008, y=-.005); q.plate('glint', [(-.004, .02), (-.028, .018), (-.022, .052), (.0, .048)], .062, back=-.04, y=-.005); P[q.name] = q
+        put('brow', lambda q: q.plate('dark', [(-.115, -.035), (.1, .03), (.115, .06), (-.1, .008)], .07, back=.05, bevel=.012))
+    def grin(w, d):
+        o = [(-w, .035), (-w * .6, -d * .7), (0, -d), (w * .65, -d * .6), (w * 1.1, .06), (0, .01)]
+        return lambda q: (q.plate('mouth', o, .02, back=.09, bevel=.006), q.plate('teeth', [(-w * .8, .012), (0, -.008), (w * .9, .03), (w * .7, -d * .25), (0, -d * .42), (-w * .66, -d * .3)], .018, back=0, bevel=.004, y=-.02))
+    for n, g in dict(calm=grin(.1, .075), hit=grit(.08, .04), win=grin(.14, .13), fear=line([(-.07, -.01), (0, .015), (.07, -.01)], [.014, .025, .014])).items(): q = Part('mouth_' + n); g(q); P[q.name] = q
+    x = .145; S = dict(eyeL=(-x, 0, 0), eyeR=(x, 0, 0), pupilL=(-x + .015, -.015, 0), pupilR=(x - .015, -.015, 0), browL=(-x, .165, 0), browR=(x, .165, 0), mouth=(.01, -.215, 0))
+    for t in 'LR': S['shut' + t] = S['eye' + t]
+    return P, S
+def zver(): return simple(gon(10, .075, .095, 0, 0, .5), None, dict(calm=line([(-.11, .02), (-.055, -.03), (0, .015), (.055, -.03), (.11, .02)], [.02, .03, .03, .03, .02]), hit=grit(.09, .05), win=smile(.12, .11), fear=line([(-.08, 0), (0, .03), (.08, 0)], [.02, .03, .02])), at=(.19, 0), slot='ink', my=-.16)
+
+FACES = dict(coward=trus, sly=hitrec, hero=geroy, cowl=maska, mask=litso_maski, visor=shcheli, rage=yarost, cheeky=zadira, beast=zver, own=lambda: ({}, simple(WEDGE)[1]))   # own — лицо уже нарисовано на теле

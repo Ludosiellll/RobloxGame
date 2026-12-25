@@ -16,7 +16,7 @@ for i, q in LIST do
 			r.parts = {}
 			for _, x in m:GetDescendants() do if x:IsA("MeshPart") then local c = x.CFrame table.insert(r.parts, { n = x.Name, up = x.Parent.Name, s = { x.Size.X, x.Size.Y, x.Size.Z }, cf = { c:GetComponents() } }) end end
 			local ok2, res, id
-			for try = 1, 5 do
+			for try = 1, 14 do
 				while busy do task.wait(0.1) end
 				busy = true
 				ok2, res, id = pcall(function() return AS:CreateAssetAsync(m, Enum.AssetType.Model, { Name = "prompts probe", Description = "probe", CreatorId = 1407395033, CreatorType = Enum.AssetCreatorType.User, IsPackage = false }) end)

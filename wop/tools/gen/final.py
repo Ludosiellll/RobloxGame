@@ -5,16 +5,16 @@ from types import SimpleNamespace as N
 from dec import read as rd
 from PIL import Image
 def read(path):
-    z=np.load(path+'.npz'); return N(core=z['c'] if 'c' in z else None,head=z['h'] if 'h' in z and z['h'].any() else None,points=z['p'],faces=z['f'],attributes=[dict(attribute_type=3,data=z['u'])])
+    z=np.load(path+'.npz'); return N(core=z['c'] if 'c' in z else None,part=z['k'] if 'k' in z else None,head=z['h'] if 'h' in z and z['h'].any() else None,points=z['p'],faces=z['f'],attributes=[dict(attribute_type=3,data=z['u'])])
 def merge(src,i,rec,out):
-    parts=rec['parts']; many=len(parts)>1; P=[];F=[];U=[];T=[];HD=[];CO=[];o=0
+    parts=rec['parts']; many=len(parts)>1; P=[];F=[];U=[];T=[];HD=[];CO=[];KK=[];G=['head','body','left arm','right arm','left leg','right leg'];o=0
     fs=[f'{src}/{i}_{k}' for k in range(len(parts))] if many else [f'{src}/{i}']
     for k,(f,p) in enumerate(zip(fs,parts)):
         m=rd(f+'.mesh'); v=np.array(m.points,float); uv=np.array([a for a in m.attributes if a['attribute_type']==3][0]['data'],float)
         if many: c=p['cf']; v=v@np.array(c[3:]).reshape(3,3).T+np.array(c[:3])
-        CO.append(np.full(len(v),not(many and p['up'] in('wings','tail')))); HD.append(np.full(len(v),many and p['up']=='head')); P.append(v);F.append(np.array(m.faces)+o);o+=len(v);T.append(Image.open(f+'.png').convert('RGB').resize((512,512),0)); w=uv.copy(); w[:,0]=(k+np.clip(uv[:,0],0.001,.999))/len(fs); U.append(w)
+        KK.append(np.full(len(v),G.index(p['up']) if many and p['up'] in G else 1)); CO.append(np.full(len(v),not(many and p['up'] in('wings','tail')))); HD.append(np.full(len(v),many and p['up']=='head')); P.append(v);F.append(np.array(m.faces)+o);o+=len(v);T.append(Image.open(f+'.png').convert('RGB').resize((512,512),0)); w=uv.copy(); w[:,0]=(k+np.clip(uv[:,0],0.001,.999))/len(fs); U.append(w)
     im=Image.new('RGB',(512*len(fs),512)); [im.paste(t,(512*k,0)) for k,t in enumerate(T)]; im.save(f'{out}/{i}.png')
-    p=np.concatenate(P);f=np.concatenate(F);u=np.concatenate(U); np.savez(f'{out}/{i}.mesh.npz',p=p,f=f,u=u,h=np.concatenate(HD),c=np.concatenate(CO)); return p,f,u,np.array(im)/255
+    p=np.concatenate(P);f=np.concatenate(F);u=np.concatenate(U); np.savez(f'{out}/{i}.mesh.npz',p=p,f=f,u=u,h=np.concatenate(HD),c=np.concatenate(CO),k=np.concatenate(KK)); return p,f,u,np.array(im)/255
 def colors(p,f,u,im):
     a=np.linalg.norm(np.cross(p[f[:,1]]-p[f[:,0]],p[f[:,2]]-p[f[:,0]]),axis=1); t=u[f].mean(1); h,w,_=im.shape
     c=im[(np.clip(t[:,1],0,.999)*h).astype(int),(np.clip(t[:,0],0,.999)*w).astype(int)]

@@ -1,0 +1,186 @@
+[
+ {
+  "id": "bat",
+  "p": "bat knight hero, dark navy hood with two tall pointy bat ears and open chin, long wide black cape, muscular grey armor, bronze belt, navy gloves and boots, blank face without eyes and mouth, standing upright, arms held out from the body, big head, short legs, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg",
+   "cape"
+  ]
+ },
+ {
+  "id": "spider",
+  "p": "slim spider kid acrobat, red hood with white web lines, red and dark blue suit, thin arms and legs, red gloves and boots, blank face without eyes and mouth, standing upright, arms held out from the body, big head, short legs, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg"
+  ]
+ },
+ {
+  "id": "hulk",
+  "p": "huge green ogre brute, enormous muscular arms and chest, small head with messy dark hair, ripped brown shorts, bare feet, blank face without eyes and mouth, standing upright, arms held out from the body, big head, short legs, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg"
+  ]
+ },
+ {
+  "id": "iron",
+  "p": "steam knight robot hero, dark red and gold metal armor, gold face plate, round glowing light in the chest, armored gloves and boots, blank face without eyes and mouth, standing upright, arms held out from the body, big head, short legs, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg"
+  ]
+ },
+ {
+  "id": "ninja",
+  "p": "ninja boy, very spiky yellow hair, orange ninja jacket with dark blue shoulders, orange pants, blue sandals, long blue scarf, blank face without eyes and mouth, standing upright, arms held out from the body, big head, short legs, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg",
+   "scarf"
+  ]
+ },
+ {
+  "id": "goku",
+  "p": "martial artist boy, huge spiky black hair, orange red training robe with sleeveless arms, blue belt, blue boots, blank face without eyes and mouth, standing upright, arms held out from the body, big head, short legs, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg"
+  ]
+ },
+ {
+  "id": "pika",
+  "p": "chubby electric squirrel, bright yellow fur, long pointed ears, round red cheeks, lightning bolt shaped tail, blank face without eyes and mouth, standing upright, arms held out from the body, big head, short legs, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg",
+   "tail"
+  ]
+ },
+ {
+  "id": "luffy",
+  "p": "skinny pirate boy, wide straw hat with green band, black messy hair, open red vest, bare arms, blue shorts, sandals, blank face without eyes and mouth, standing upright, arms held out from the body, big head, short legs, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg"
+  ]
+ },
+ {
+  "id": "pika",
+  "p": "chubby electric squirrel mascot, saturated lemon yellow body, two long pointed ears with dark tips, round red cheeks, two short yellow arms spread to the sides, yellow zigzag lightning tail, blank face without eyes and mouth, standing upright, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   4,
+   5,
+   4
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg",
+   "tail"
+  ]
+ },
+ {
+  "id": "hulk",
+  "p": "huge green ogre brute, enormous muscular arms and chest, small head with messy black hair, ripped purple brown shorts, bare green feet, blank face without eyes and mouth, arms held out from the body, standing upright, low poly cartoon game character, big flat facets, clean flat painted colors",
+  "s": [
+   5,
+   5,
+   3
+  ],
+  "n": 5000,
+  "g": [
+   "head",
+   "body",
+   "left arm",
+   "right arm",
+   "left leg",
+   "right leg"
+  ]
+ }
+]

@@ -1,0 +1,212 @@
+[
+ {
+  "id": "bat",
+  "asked": "Бэтмен",
+  "object": "chubby bat knight",
+  "mood": "brave",
+  "name": "chubby bat knight",
+  "kind": "person",
+  "creature": true,
+  "set": {
+   "colors": [
+    "#5b6270",
+    "#232a45",
+    "#c9ced8",
+    "#151a2c",
+    "#c98a3a"
+   ],
+   "arms": "brawler",
+   "legs": "boots",
+   "size": "normal",
+   "face": "cowl",
+   "pose": "watch",
+   "face_colors": {},
+   "whole": true
+  }
+ },
+ {
+  "id": "spider",
+  "asked": "Человек-паук",
+  "object": "spider kid hero",
+  "mood": "brave",
+  "name": "spider kid hero",
+  "kind": "person",
+  "creature": true,
+  "set": {
+   "colors": [
+    "#d8322f",
+    "#23262f",
+    "#f4f4f4",
+    "#23262f",
+    "#f4f4f4"
+   ],
+   "arms": "claws",
+   "legs": "boots",
+   "size": "normal",
+   "face": "mask",
+   "pose": "crouch",
+   "face_colors": {},
+   "whole": true
+  }
+ },
+ {
+  "id": "hulk",
+  "asked": "Халк",
+  "object": "huge green ogre brute",
+  "mood": "brave",
+  "name": "huge green ogre brute",
+  "kind": "person",
+  "creature": true,
+  "set": {
+   "colors": [
+    "#58b045",
+    "#3f8a35",
+    "#d6efc2",
+    "#23401f",
+    "#8a5a34"
+   ],
+   "arms": "brawler",
+   "legs": "paws",
+   "size": "huge",
+   "face": "rage",
+   "pose": "roar",
+   "face_colors": {
+    "dark": "#23401f"
+   },
+   "whole": true
+  }
+ },
+ {
+  "id": "iron",
+  "asked": "Железный человек",
+  "object": "steam knight robot hero",
+  "mood": "brave",
+  "name": "steam knight robot hero",
+  "kind": "person",
+  "creature": true,
+  "set": {
+   "colors": [
+    "#b32a26",
+    "#d9a13b",
+    "#ffe9b0",
+    "#4a1a1c",
+    "#7fe3ff"
+   ],
+   "arms": "brawler",
+   "legs": "boots",
+   "size": "normal",
+   "face": "visor",
+   "pose": "watch",
+   "face_colors": {
+    "white": "#bff4ff"
+   },
+   "whole": true
+  }
+ },
+ {
+  "id": "ninja",
+  "asked": "Наруто",
+  "object": "fox ninja kid",
+  "mood": "brave",
+  "name": "fox ninja kid",
+  "kind": "person",
+  "creature": true,
+  "set": {
+   "colors": [
+    "#f0862c",
+    "#2b3a66",
+    "#ffe2b8",
+    "#1d2542",
+    "#ffd24a"
+   ],
+   "arms": "brawler",
+   "legs": "boots",
+   "size": "normal",
+   "face": "cheeky",
+   "pose": "crouch",
+   "face_colors": {
+    "dark": "#c9962a"
+   },
+   "whole": true
+  }
+ },
+ {
+  "id": "goku",
+  "asked": "Гоку",
+  "object": "monkey martial artist kid",
+  "mood": "brave",
+  "name": "monkey martial artist kid",
+  "kind": "person",
+  "creature": true,
+  "set": {
+   "colors": [
+    "#e9a877",
+    "#d2452b",
+    "#ffe6c9",
+    "#26222c",
+    "#ffc93d"
+   ],
+   "arms": "brawler",
+   "legs": "boots",
+   "size": "normal",
+   "face": "cheeky",
+   "pose": "guard",
+   "face_colors": {
+    "dark": "#1c1a22"
+   },
+   "whole": true
+  }
+ },
+ {
+  "id": "pika",
+  "asked": "Пикачу",
+  "object": "chubby electric hamster",
+  "mood": "brave",
+  "name": "chubby electric hamster",
+  "kind": "person",
+  "creature": true,
+  "set": {
+   "colors": [
+    "#ffd93b",
+    "#f08a2c",
+    "#fff6cf",
+    "#5a3a1c",
+    "#7fe3ff"
+   ],
+   "arms": "brawler",
+   "legs": "paws",
+   "size": "small",
+   "face": "own",
+   "pose": "guard",
+   "face_colors": {},
+   "whole": true
+  }
+ },
+ {
+  "id": "luffy",
+  "asked": "Луффи",
+  "object": "rubber pirate boy",
+  "mood": "brave",
+  "name": "rubber pirate boy",
+  "kind": "person",
+  "creature": true,
+  "set": {
+   "colors": [
+    "#efb183",
+    "#d63a32",
+    "#ffe6c9",
+    "#2a2430",
+    "#f0c75a"
+   ],
+   "arms": "brawler",
+   "legs": "boots",
+   "size": "normal",
+   "face": "cheeky",
+   "pose": "cheer",
+   "face_colors": {
+    "dark": "#1c1a22"
+   },
+   "whole": true
+  }
+ }
+]
