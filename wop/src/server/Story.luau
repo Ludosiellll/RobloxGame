@@ -2,11 +2,10 @@
 -- Бои с ботами: первый бой новичка, лестница, утренний боец и задание дня.
 local Climb = require("@game/ReplicatedStorage/Shared/core/Climb")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
-local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
+local First = require("@game/ReplicatedStorage/Shared/core/First")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
 local Puzzles = require("@game/ReplicatedStorage/Shared/data/Puzzles")
 local Ladder = require("@game/ReplicatedStorage/Shared/data/Story")
-local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 local Actions = require("./Actions")
 local Bout = require("./Bout")
@@ -19,33 +18,7 @@ local Store = require("./Store")
 local Train = require("./Train")
 
 local Story = {}
-Story.FIRST = { 1.15, 1.1 } -- первый бой: сила игрока и врага. Оба бьют сильнее обычного, чтобы уложиться в 75 секунд; без нажатий побед меньше половины
 Story.DAILY = 5 -- поколение, с которого открыто задание дня
-type Seed = (m: Types.Match) -> number
-
--- Первый бой: подбирает зерно, при котором после второй стычки игроку выпадает «Великан», а врагу ничего.
-function Story.giant(m: Types.Match): number
-	local x: any = table.clone(m)
-	for _ = 1, 3000 do
-		x.seed = math.random(1, 2 ^ 30)
-		local F = Fight.new(x)
-		for _ = 1, 3 do
-			local b = Fight.beat(F)
-			if b.kind == "over" then -- боец валит врага до сбоя: сделать его слабее, иначе новичок сбоя не увидит
-				m.a.power = math.max(0.4, (m.a.power or 1) - 0.05)
-				break
-			elseif b.kind == "glitch" then
-				local g = b.glitch :: any
-				if #g == 1 and g[1].key == "giant" and g[1].who == 1 then
-					return x.seed
-				end
-				break
-			end
-			Fight.go(F, { { order = Fight.answer(F, 1) }, {} })
-		end
-	end
-	return m.seed
-end
 
 local function words(pairs_: { { string } }, lang: string): { string }
 	local out = {}
@@ -58,10 +31,10 @@ end
 local function tutorial(player: Player, seat: Seat.Seat)
 	local boss = Ladder.chapters[1].list[6]
 	local me = Queue.me(player)
-	me.power = Story.FIRST[1]
+	me.power = First.POWER[1]
 	Match.begin({
-		kind = "tutorial", place = seat.plot, best = 1, plain = true, write = 45, teach = Bout.teach(0), seed = Story.giant,
-		sides = { me, { nick = boss.nick, ai = boss.ai, bot = true, prompts = words(boss.prompts, seat.lang), power = Story.FIRST[2], skill = 0 } },
+		kind = "tutorial", place = seat.plot, best = 1, plain = true, write = 45, teach = Bout.teach(0), seed = First.giant,
+		sides = { me, { nick = boss.nick, ai = boss.ai, bot = true, prompts = words(boss.prompts, seat.lang), power = First.POWER[2], skill = 0 } },
 		again = function()
 			Story.play(player)
 		end,

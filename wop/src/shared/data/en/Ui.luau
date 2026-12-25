@@ -121,7 +121,7 @@ local en: { [string]: string } = {
 	["Поколение {n} будет готово через"] = "Generation {n} will be ready in", ["Жарко: учится медленнее"] = "Too hot: it learns slower",
 
 	-- турнир
-	["Условие"] = "The rule", ["кубки"] = "cups", ["теневые монеты"] = "shadow coins", ["Участвовать"] = "Join", ["Передумал"] = "Leave",
+	["Условие"] = "The rule", ["кубков"] = "cups", ["теневых монет"] = "shadow coins", ["теневые монеты"] = "shadow coins", ["теневая монета"] = "shadow coin", ["Участвовать"] = "Join", ["Передумал"] = "Leave",
 	["Ты записан"] = "You're in", ["Ты записан. Скоро начнём."] = "You're in. Starting soon.", ["Чем дальше пройдёшь, тем больше кубков."] = "The further you get, the more cups you win.",
 	["Живой здесь только ты. Соперники: записи и боты, приз меньше."] = "You're the only live player: rivals are recordings and bots, so the prize is smaller.",
 	["ты"] = "you", ["бот"] = "bot", ["Финал"] = "Final", ["Турнир выиграл"] = "The winner is", ["Ты выиграл турнир!"] = "You won the tournament!",

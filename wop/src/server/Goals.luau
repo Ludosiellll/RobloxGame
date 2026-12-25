@@ -118,6 +118,7 @@ function Goals.fought(player: Player, r: Over): number
 	end
 	p.fights += 1
 	p.wins += if r.win then 1 else 0
+	p.more.fell = if r.win then nil else true -- новичку после поражения соперник слабее (core/First)
 	if p.fights == 1 then
 		Log.funnel(player, 4)
 	end

@@ -132,7 +132,7 @@ end
 -- Какие кнопки открыты: по одной новой за бой; первые десять боёв окно приказа длиннее. nil — открыто всё.
 function Bout.teach(fights: number): { [string]: boolean }?
 	if fights == 0 then
-		return { hit = true, guard = true, glitch = true } -- со второй стычки враг явно бьёт: нужна «Закройся»
+		return { hit = true, guard = true, glitch = true, led = true } -- led: первые стычки ждём верную кнопку; со второй стычки враг явно бьёт: нужна «Закройся»
 	elseif fights == 1 then
 		return { hit = true, guard = true, glitch = true, patch = true }
 	end
@@ -197,6 +197,7 @@ local function recipe(d: Live, s: Side): Types.Recipe
 	local r: any
 	if s.player then
 		r = Base.recipe(s.player, text, nil, d.human)
+		r.power = s.power or r.power -- первый бой: своя сила (core/First)
 		local p = Store.get(s.player)
 		local body = Bout.bodyOf(text)
 		local used: { string } = if p and type(p.more.bodies) == "table" then p.more.bodies :: any else {}
@@ -259,12 +260,13 @@ function Bout.fight(d: Live): (number, any)
 			Bout.pause(d, function()
 				return at + beat.close + Config.grace
 			end, function()
+				local must = Fight.must(d.F, 1) or Fight.must(d.F, 2) -- ждём верную кнопку: нажал — дальше сразу
 				for _, s in d.sides do
-					if beat.kind == "clash" or s.player and not s.auto and not s.input then
+					if beat.kind == "clash" and not must or s.player and not s.auto and not s.input then
 						return false
 					end
 				end
-				return Bout.now() > at + 1
+				return Bout.now() > at + (if must then beat.open + 0.6 else 1)
 			end)
 		end
 		if Bout.out(d) then

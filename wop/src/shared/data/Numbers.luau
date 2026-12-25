@@ -28,7 +28,8 @@ return {
 	patch = { shield = 10, heal = 12, strike = 10, grow = 1.2, speed = 2, rush = 45, help = 0.5, element = 8, hat = 11, again = 0.7 },
 	ai = { gpdWin = 1.04, gpdGlitch = 0.06, clawJail = 0.05, deepSlow = 0.5, deepFast = 1.3, gemHp = 4, gemHalf = 0.8, grokGood = 0.6, grokGlitch = 0.06 },
 	bot = { cool = 3, wild = 15, sharp = 0.8, trust = 0.92, trick = 0.24 }, -- trick: как часто обычный бот нарочно обманывает замахом; насколько метко выбирают обычный бот и новичок; сильный: точность и доверие к своей догадке
-	time = { clash = 4, open = 1.2, close = 3, slow = 2.5, glitch = 2, patch = 6, over = 3 }, -- slow: окно приказа у новичка
+	time = { clash = 4, open = 1.2, close = 3, slow = 2.5, glitch = 2, patch = 6, over = 3, led = 6 }, -- slow: окно приказа у новичка, led: в стычках, где ждём верную кнопку
+	led = 3, -- столько стычек первого боя сервер принимает только верную кнопку
 	elements = {
 		normal = { "обычный", "#f3e9d6", "plain" }, fire = { "огонь", "#ff6a2b", "fire" }, water = { "вода", "#2f9bff", "water" }, ice = { "лёд", "#a5e8ff", "ice" },
 		electric = { "молния", "#ffd62e", "lightning" }, nature = { "природа", "#59b83c", "nature" }, metal = { "металл", "#aab4bd", "metal" }, dark = { "тьма", "#5b3f86", "dark" },

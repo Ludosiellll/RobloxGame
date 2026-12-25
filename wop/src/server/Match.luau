@@ -5,6 +5,7 @@
 local Conds = require("@game/ReplicatedStorage/Shared/data/Conds")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
+local First = require("@game/ReplicatedStorage/Shared/core/First")
 local Net = require("@game/ReplicatedStorage/Shared/Net")
 
 local Base = require("./Base")
@@ -12,6 +13,7 @@ local Bout = require("./Bout")
 local Goals = require("./Goals")
 local Prize = require("./Prize")
 local Seat = require("./Seat")
+local Store = require("./Store")
 
 export type Who = Bout.Who
 export type Side = Bout.Side
@@ -179,6 +181,13 @@ function Match.begin(o: Options): Live?
 		s.bodies, s.texts, s.used, s.last = {}, {}, {}, nil
 		s.user = if w.player then w.player.UserId else w.user
 		sides[i] = s
+	end
+	for i, s in sides do -- первые бои: бот слабее, после поражения ещё слабее
+		local foe = sides[3 - i]
+		local p = if s.bot and foe.player then Store.get(foe.player) else nil
+		if p and o.kind ~= "tutorial" then
+			s.power, s.skill = First.foe(s.power or 1, s.skill or 0.4, p.fights, p.more.fell == true)
+		end
 	end
 	if not sides[1].player and sides[2].player then
 		sides[1].lang = sides[2].lang

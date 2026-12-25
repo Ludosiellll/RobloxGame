@@ -3,7 +3,7 @@ python3 tools/real.py build            собрать build/real.rbxlx и отп
 python3 tools/real.py run НОМЕР [файл] прогнать сценарий (tools/real/play.luau)"""
 import json,os,re,shutil,subprocess,sys
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0,R+"/tools"); import cloud,place
-FAKE="Players RunService ContextActionService GuiService UserInputService SocialService StarterGui CaptureService DataStoreService MarketplaceService PolicyService LocalizationService AnalyticsService TextService".split()
+FAKE="Players RunService ContextActionService GuiService UserInputService SocialService StarterGui CaptureService DataStoreService MemoryStoreService MarketplaceService PolicyService LocalizationService AnalyticsService TextService".split()
 def build():
     O=R+"/build/real"; shutil.rmtree(O,ignore_errors=True); shutil.copytree(R+"/src",O+"/src")
     for d,_,fs in os.walk(O+"/src"):

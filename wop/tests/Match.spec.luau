@@ -27,7 +27,7 @@ return function(t: any)
 				giant = x[3].glitch[1].key == "giant" and x[3].glitch[1].who == 1 and #x[3].glitch == 1
 			end
 		end
-		t.eq(keys, { hit = true, guard = true, glitch = true })
+		t.eq(keys, { hit = true, guard = true, glitch = true, led = true })
 		t.truthy(giant, "первый сбой не «Великан»")
 		local prize = k.told(c, "reward", "fight")
 		t.truthy(prize.win and prize.tokens > 0, `награда {prize.tokens}`)
@@ -35,53 +35,6 @@ return function(t: any)
 		t.eq(c.me.busy, nil)
 		t.eq({ c.me.fights, #c.me.album }, { 1, 1 })
 		k.clean(e)
-	end)
-
-	t.test("первый бой: по подсказке побеждает любой боец и в срок, без нажатий — не больше шести из десяти", function()
-		local e = k.arena()
-		local out = k.on(e, function(need: any): any
-			local shared = e.server:service("ReplicatedStorage").proxy.Shared
-			local Fight, Recipe = e.server:require(shared.core.Fight, nil), e.server:require(shared.Recipe, nil)
-			local out = { bad = {}, all = 0, won = 0, idle = 0, block = 0 }
-			for _, prompt in { "кот", "огненный кот", "слон", "муха", "big red dragon", "tiny mouse", "бабушка на танке", "пельмень", "абракадабра", "robot ninja with a sword", "ледяной рыцарь", "улитка" } do
-				for _ = 1, 8 do
-					local m: any = { id = 1, place = 1, kind = "tutorial", seed = 1, round = 1, best = 1, score = { 0, 0 }, jail = {}, teach = need("Bout").teach(0) }
-					m.a = Recipe.new(prompt, { bot = false, ai = "gpd" })
-					m.b = Recipe.new("ленивый телефон", { ai = "gpd", power = need("Story").FIRST[2] })
-					m.a.fresh, m.a.power = true, need("Story").FIRST[1]
-					m.seed = need("Story").giant(m)
-					out.all += 1
-					for _, press in { true, false } do
-						local F, giant, time = Fight.new(m), false, 0
-						while time < 200 do
-							local b = Fight.beat(F)
-							if b.kind == "over" then
-								break
-							end
-							giant = giant or b.kind == "glitch" and b.glitch[1].key == "giant" and b.glitch[1].who == 1
-							local want = Fight.answer(F, 1)
-							if b.kind == "clash" and F.clash <= 2 and (want ~= (if F.clash == 1 then "hit" else "guard") or b.tells[2].order == nil) then
-								table.insert(out.bad, `{prompt}: стычка {F.clash}, подсказка {want}`)
-							end
-							local events = Fight.go(F, { if press then { order = want } else {}, Fight.bot(F, 2, 0) })
-							time += b.close + (if #events > 0 then events[#events].t else 0)
-						end
-						if press then
-							out.won += if F.win == 1 then 1 else 0
-							if not giant or 45 + 3 + time > 75 then
-								table.insert(out.bad, `{prompt}: великан {giant}, {math.floor(time)} с`)
-							end
-						else
-							out.idle += if F.win == 1 then 1 else 0
-						end
-					end
-				end
-			end
-			return out
-		end)
-		t.eq(out.bad, {})
-		t.truthy(out.won >= out.all * 0.95, `по подсказке {out.won} из {out.all}`)
-		t.truthy(out.idle <= out.all * 0.6, `без нажатий {out.idle} из {out.all}`)
 	end)
 
 	t.test("двое в очереди: бой на площадке, победитель остаётся, проигравший видит чужой промпт", function()

@@ -24,10 +24,10 @@ local function prize(parent: Instance, x: number, y: number, w: number, p: any, 
 		y += 44
 	end
 	if (p.cups or 0) > 0 then
-		row("cup", p.cups, tr("кубки"))
+		row("cup", p.cups, tr("кубков"))
 	end
 	if (p.shadow or 0) > 0 then
-		row("shadow", p.shadow, tr("теневые монеты"))
+		row("shadow", p.shadow, if p.shadow == 1 then tr("теневая монета") elseif p.shadow < 5 then tr("теневые монеты") else tr("теневых монет"))
 	end
 	if p.look then
 		row("crown", nil, tr("Корпус «{t}»", { t = tr("Субботний кубок") }))
@@ -43,7 +43,7 @@ local function sign(P: any, tour: any)
 	local f = Ui.sticker(P.f, 0, 0, lw, P.h)
 	local row = 132
 	Ui.text(f, 18, 10, lw - 36, 28, tr("Условие"), 20, C.soft, "bold")
-	Ui.story(f, 18, 40, lw - 32, P.h - row - 54, tr(tour.text or ""), 36, C.ink, "black").Name = "Rule"
+	Ui.story(f, 18, 40, lw - 32, P.h - row - 54, tr(tour.text or ""), if lw > 640 then 50 else 36, C.ink, "black").Name = "Rule"
 	local hole = Ui.frame(f, 8, P.h - row - 8, lw - 16, row, State.deep(), 5, { ClipsDescendants = true })
 	for _, r in Tours.rules do
 		if r.key == tour.key then

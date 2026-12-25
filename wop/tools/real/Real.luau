@@ -106,6 +106,8 @@ Real.MarketplaceService = setmetatable({}, { __index = function(_, k)
 	return function() return false end
 end, __newindex = function() end })
 -- хранилище настоящее, но под другими именами: игроков не трогаем
+local ms = game:GetService("MemoryStoreService") -- пробные бойцы не должны попадать к живым игрокам
+Real.MemoryStoreService = wrap("MemoryStoreService", { GetSortedMap = function(_, n) return ms:GetSortedMap("probe_" .. n) end })
 local ds = game:GetService("DataStoreService")
 Real.DataStoreService = wrap("DataStoreService", {
 	GetDataStore = function(_, n) return ds:GetDataStore("probe_" .. n) end, GetOrderedDataStore = function(_, n) return ds:GetOrderedDataStore("probe_" .. n) end })

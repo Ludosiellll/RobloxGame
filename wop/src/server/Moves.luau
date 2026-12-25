@@ -3,7 +3,9 @@
 local Ask = require("@game/ReplicatedStorage/Shared/core/Ask")
 local Cards = require("@game/ReplicatedStorage/Shared/Cards")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
+local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
+local Net = require("@game/ReplicatedStorage/Shared/Net")
 local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
@@ -114,11 +116,16 @@ end
 
 -- решение в открытом окне такта
 local function choose(player: Player, kind: string, input: Types.Input)
-	local d, s = mine(player)
+	local d, s, i = mine(player)
 	local b = if d then d.beat else nil
 	if d and s and b and b.kind == kind and Bout.now() <= d.at + b.close + Config.grace and Bout.now() >= d.at + b.open - 0.4 then
-		s.input = input
 		s.acted, s.auto, s.idle = true, false, 0
+		local must = if kind == "clash" then Fight.must(d.F, i) else nil
+		if must and input.order ~= must then -- первый бой: не та кнопка — приказ не засчитан, окно ещё открыто
+			Net.get("Match"):FireClient(player, "no", d.id, b.n, input.order, must)
+			return
+		end
+		s.input = input
 	end
 end
 

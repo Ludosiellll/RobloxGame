@@ -1,8 +1,9 @@
 --!strict
 -- Баланс боя в числах. Каждый бой считается настоящим ядром, играют боты.
 --   lune run tools/balance.luau <что> [сколько боёв] [часть] [частей]
--- что: all | body | answer | ai | glitch | jail | patch | mind | order | words | conds | time | speed | even | els | gear | ladder
+-- что: all | body | answer | ai | glitch | jail | patch | mind | order | words | conds | time | speed | even | els | gear | ladder | first
 local process = require("@lune/process") :: any
+local Newbie = require("./Newbie")
 local Sim = require("./Sim")
 
 local what, n = process.args[1] or "all", tonumber(process.args[2]) or 4000
@@ -24,6 +25,12 @@ end
 local run: { [string]: () -> () } = {
 	body = function()
 		table_("тело против случайных", Sim.bodies(n, part, parts), 12)
+	end,
+	first = function()
+		for _, style in Newbie.styles do
+			local r = Newbie.run(style, math.max(1, n // 40))
+			print(string.format("%-7s бои 1–4: %3.0f %3.0f %3.0f %3.0f %%, после поражения %3.0f %%, два подряд %4.1f %%, первый бой до %d с", style, r.win[1] * 100, r.win[2] * 100, r.win[3] * 100, r.win[4] * 100, r.fell * 100, r.twice * 100, r.most))
+		end
 	end,
 	answer = function()
 		local a = Sim.answers(n)

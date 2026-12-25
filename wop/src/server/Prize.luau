@@ -82,6 +82,7 @@ function Prize.quit(d: any, i: number)
 	local foe = d.sides[3 - i]
 	if p and (foe.player or foe.ghost) then -- вышел из боя с человеком или его записью: проиграл
 		p.fights += 1
+		p.more.fell = true
 		cups(p, d, i, false)
 	end
 end

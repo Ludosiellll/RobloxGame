@@ -70,6 +70,11 @@ local function tell(F: F, me: Who): Order
 	return "hit"
 end
 
+-- первый бой, первые стычки: сервер ждёт только верную кнопку
+local function led(F: F): boolean
+	return F.m.teach ~= nil and (F.m.teach :: any).led == true and F.clash <= N.led
+end
+
 local function clash(F: F): Types.Beat
 	F.clash += 1
 	if F.clash == 2 then -- запомнить на случай сбоя «Время назад»
@@ -98,7 +103,7 @@ local function clash(F: F): Types.Beat
 		end
 	end
 	local T = N.time
-	local close = if mute then T.open elseif F.m.teach then T.open + T.slow else T.close
+	local close = if mute then T.open elseif led(F) then T.open + T.led elseif F.m.teach then T.open + T.slow else T.close
 	return { n = F.n, kind = "clash", dur = close + (T.clash - T.close) + long, open = T.open, close = close, tells = tells, bonus = if F.clash >= N.lateFrom then N.late else 1 }
 end
 
@@ -203,6 +208,11 @@ function Fight.answer(F: F, who: number): Order?
 		end
 	end
 	return nil
+end
+
+-- Единственная кнопка, которую сейчас примет сервер: первые стычки первого боя. nil — годится любая открытая.
+function Fight.must(F: F, who: number): Order?
+	return if led(F) and not F.who[who].skip then Fight.answer(F, who) else nil
 end
 
 function Fight.bot(F: F, who: number, skill: number): Types.Input
