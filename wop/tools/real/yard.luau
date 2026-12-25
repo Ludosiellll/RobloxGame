@@ -38,6 +38,7 @@ while os.clock() - t0 < 262 do
 	end
 	if y and not State.own() then if y.phase == "boss" then State.go("join", "boss") State.go("word", "giant fire dragon with a hammer") elseif y.phase == "tour" then State.go("join", "tour") end end
 	if y and not State.own() and y.phase == "night" and y.till - State.now() > 110 then State.go("story") end
+	if y and y.phase == "boss" then local b = y.boss say("босс", b and b.state, "экипаж", b and b.crew, "бойцов", b and #b.fighters, "жизнь", b and b.hp, "свой бой", State.own() ~= nil, "занят", State.me.busy) end
 	task.wait(5)
 end
 perf("двор") say("тактов", beats, "развязок", went, "боёв", p.fights, "кубков", p.cups, "теней", p.shadow, "джейлбрейки", json(p.jails))

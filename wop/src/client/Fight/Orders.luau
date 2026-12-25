@@ -24,6 +24,8 @@ type Badge = { box: Frame, who: number, ticks: { Frame }, shown: number }
 local badges: { Badge } = {}
 local buttons: { [string]: TextButton } = {}
 local chosen: string? = nil
+local shaky: { b: TextButton, at: UDim2, t: number }? = nil -- качается нажатая не та кнопка
+local guide: { cap: Frame, arrow: ImageLabel, x: number, color: Color3, t: number }? = nil -- ведём к верной
 local N = 22
 
 -- order nil: замах спрятан сбоем
@@ -100,24 +102,85 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 	end
 end
 
+-- пригасить или вернуть надписи кнопки
+local function fade(b: TextButton, k: number)
+	for _, x in b:GetDescendants() do
+		if x:IsA("TextLabel") then
+			x.TextTransparency = k
+		elseif x:IsA("ImageLabel") then
+			x.ImageTransparency = k
+		end
+	end
+end
+
+local function unlead()
+	local g = guide
+	if g then
+		g.arrow:Destroy()
+		g.cap.BackgroundColor3 = g.color
+		guide = nil
+	end
+end
+local function lead(dt: number)
+	local s, g = shaky, guide
+	if s then
+		s.t += dt
+		local k = math.max(0, 1 - s.t / 0.35)
+		s.b.Position = s.at + UDim2.fromOffset(math.sin(s.t * 48) * 9 * k, 0)
+	end
+	if g then
+		g.t += dt
+		local k = 0.5 - 0.5 * math.cos(g.t * 7)
+		g.cap.BackgroundColor3 = g.color:Lerp(Color3.new(1, 1, 1), 0.15 + 0.4 * k)
+		g.arrow.Position = UDim2.fromOffset(g.x, -66 + 12 * k)
+	end
+end
+
 function Orders.press(d: D, o: string)
 	if chosen or not buttons[o] then
 		return
 	end
-	chosen = o
+	local must = Fight.must(d.F, d.mine) -- до отправки: ответ сервера сдвинет бой
 	Orders.send(o)
+	if must and must ~= o then -- первый бой: показываем верную сразу, ответа сервера не ждём
+		Orders.no(o, must)
+		return
+	end
+	chosen = o
+	unlead()
 	for name, b in buttons do
 		if name == o then
 			Ui.pop(b, 1.12)
 		else
-			for _, x in b:GetDescendants() do
-				if x:IsA("TextLabel") then
-					x.TextTransparency = 0.6
-				elseif x:IsA("ImageLabel") then
-					x.ImageTransparency = 0.6
-				end
-			end
+			fade(b, 0.6)
 		end
+	end
+end
+
+-- Нажал не ту: она коротко качнулась, верная дышит светом, над ней стрелка. Жать можно снова.
+function Orders.no(o: string, must: string)
+	local wrong, right = buttons[o], buttons[must]
+	if not wrong or not right or chosen == must then
+		return
+	end
+	chosen = nil
+	for _, b in buttons do
+		fade(b, 0)
+	end
+	if not shaky or shaky.b ~= wrong or shaky.t > 0.45 then -- сервер подтвердил то, что уже показали
+		if shaky then
+			shaky.b.Position = shaky.at
+		end
+		shaky = { b = wrong, at = wrong.Position, t = 0 }
+		State.play("tick", 0.8, 0.7)
+	end
+	if not guide then
+		local color = State.color()
+		local arrow = Ui.icon(right, right.Size.X.Offset / 2 - 27, -62, 54, "down", color)
+		arrow.Name = "Must"
+		local cap = right:FindFirstChild("Cap") :: Frame
+		cap.BackgroundColor3 = color
+		guide = { cap = cap, arrow = arrow, x = right.Size.X.Offset / 2 - 27, color = color, t = 0 }
 	end
 end
 Orders.send = function(_o: string) end -- ставит FightUi
@@ -142,14 +205,15 @@ function Orders.clear()
 		b:Destroy()
 	end
 	table.clear(buttons)
-	chosen = nil
+	chosen, shaky, guide = nil, nil, nil
 end
 function Orders.open(): boolean
 	return next(buttons) ~= nil and chosen == nil
 end
 
 -- left: доля оставшегося времени; from: левее этого x место занято
-function Orders.step(d: D, left: number, W: number, H: number, from: number)
+function Orders.step(d: D, left: number, W: number, H: number, from: number, dt: number)
+	lead(dt)
 	local cam = workspace.CurrentCamera
 	if not cam then
 		return

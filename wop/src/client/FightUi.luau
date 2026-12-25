@@ -9,6 +9,7 @@ local Caption = require("./Fight/Caption")
 local Dictionary = require("@game/ReplicatedStorage/Shared/core/Words")
 local Fx = require("./Fx")
 local Names = require("./Fight/Names")
+local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
 local Orders = require("./Fight/Orders")
 local Panels = require("./Fight/Panels")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
@@ -194,6 +195,8 @@ local function event(d: Arena.Duel, k: string, who: number, v: any)
 		Orders.show(r, d, v, W, H)
 		Bars.news(r, d.mine ~= nil)
 		Words.hush()
+	elseif k == "no" then
+		Orders.no(v.order, v.must)
 	elseif k == "go" then
 		beat = nil
 		Orders.clear()
@@ -307,7 +310,8 @@ function FightUi.step(dt: number)
 		if b and b.kind == "clash" then
 			local W, H = Ui.size()
 			local left = d.beatAt + b.close - State.now()
-			Orders.step(d, left / math.max(0.1, b.close - b.open), W, H, Bars.side)
+			-- окно длиннее обычного: кольцо полное, пока не останется обычное время
+			Orders.step(d, left / math.clamp(b.close - b.open, 0.1, Numbers.time.slow), W, H, Bars.side, dt)
 		end
 		finish(d)
 	end

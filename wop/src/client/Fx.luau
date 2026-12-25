@@ -123,14 +123,19 @@ function Fx.unbeam(b: Beam)
 	end
 	b.core, b.shell = nil, nil
 end
-type Bolt = { bits: { Pool.Bit }, left: number, from: Vector3, to: Vector3, thick: number, jig: number }
+-- Молния: тонкая ломаная, внутри белая нить, вокруг цветное свечение.
+type Bolt = { core: { Pool.Bit }, glow: { Pool.Bit }, left: number, from: Vector3, to: Vector3, thick: number, jig: number }
 local bolts: { Bolt } = {}
+local BENDS = 7
 function Fx.bolt(from: Vector3, to: Vector3, color: Color3, thick: number, life: number?)
-	local x: Bolt = { bits = {}, left = life or 0.22, from = from, to = to, thick = thick, jig = 0 }
-	for i = 1, 7 do
-		local b = Pool.take("box", Vector3.one * 0.1, if i % 2 == 0 then WHITE else color, NEON)
+	local x: Bolt = { core = {}, glow = {}, left = life or 0.22, from = from, to = to, thick = thick, jig = 0 }
+	for _ = 1, BENDS do
+		local a, b = Pool.take("box", Vector3.one * 0.1, WHITE, NEON), Pool.take("box", Vector3.one * 0.1, color, NEON, 0.6)
+		if a then
+			table.insert(x.core, a)
+		end
 		if b then
-			table.insert(x.bits, b)
+			table.insert(x.glow, b)
 		end
 	end
 	table.insert(bolts, x)
@@ -141,22 +146,28 @@ local function stepBolts(dt: number)
 		x.left -= dt
 		x.jig -= dt
 		if x.left <= 0 then
-			for _, b in x.bits do
-				Pool.give(b)
+			for _, list in { x.core, x.glow } do
+				for _, b in list do
+					Pool.give(b)
+				end
 			end
 			table.remove(bolts, i)
 		elseif x.jig <= 0 then -- ломаная меняется 20 раз в секунду
 			x.jig = 0.05
-			local n, was = #x.bits, x.from
-			local wild = (x.to - x.from).Magnitude * 0.13
-			for k, b in x.bits do
-				local p = x.from:Lerp(x.to, k / n)
-				if k < n then
-					p += V(rnd:NextNumber() - 0.5, rnd:NextNumber() - 0.5, rnd:NextNumber() - 0.5) * 2 * wild
+			local line = x.to - x.from
+			local long = math.max(0.05, line.Magnitude)
+			local side = line:Cross(V(rnd:NextNumber() - 0.5, rnd:NextNumber() - 0.5, rnd:NextNumber() - 0.5))
+			side = if side.Magnitude > 0.001 then side.Unit else V(1, 0, 0)
+			local n, was = math.max(#x.core, 1), x.from
+			for k = 1, n do
+				-- изломы по очереди в разные стороны, шаг неровный
+				local p = if k == n then x.to else x.from:Lerp(x.to, (k + (rnd:NextNumber() - 0.5) * 0.5) / n) + side * long * (0.05 + rnd:NextNumber() * 0.09) * (if k % 2 == 0 then 1 else -1)
+				local step = math.max(0.05, (p - was).Magnitude)
+				local at = CFrame.lookAt((was + p) / 2, p + V(0, 0.001, 0))
+				for w, b in { [0.34] = x.core[k], [1.25] = x.glow[k] } :: { [number]: Pool.Bit } do
+					Pool.size(b, V(x.thick * w, x.thick * w, step + x.thick * w * 0.6))
+					Pool.move(b, at)
 				end
-				local long = math.max(0.05, (p - was).Magnitude)
-				Pool.size(b, V(x.thick, x.thick, long * 1.06))
-				Pool.move(b, CFrame.lookAt((was + p) / 2, p + V(0, 0.001, 0)))
 				was = p
 			end
 		end

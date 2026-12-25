@@ -2,7 +2,7 @@
 -- Киноплёнка боя без Roblox: играет настоящий бой на поддельном движке и пишет кадры (детали, камера, экран) в один json.
 -- Быстро смотреть — node tools/film.mjs, красиво — models/film.py.
 --   lune run tools/film.luau выход.json a="огненный кот" b="ледяной рыцарь" [seed=5] [fps=15] [from=0] [to=60] [view=844x390] [glitch=ключ]
---   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно] [menu] [effect=ключ] [bare] [watch] [stay]
+--   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно] [menu] [press=кнопка:секунда] [effect=ключ] [bare] [watch] [stay]
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
 local serde = require("@lune/serde") :: any
@@ -239,6 +239,7 @@ else r.fight({
 		end
 		return nil
 	end,
+	live = o.press ~= nil, teach = if o.press then { hit = true, guard = true, glitch = true, led = true } else nil,
 	jail = if o.jail then { { key = o.jail, chance = 0.6 } } else nil,
 }) end
 if o.film then
@@ -249,6 +250,10 @@ local from, to, step = num("from", 0), num("to", 60), 1 / num("fps", 15)
 local start, next = r.e.t, from
 local frames, log = {}, {}
 local seen, played = "", false
+local taps = {}
+for name, at in (o.press or ""):gmatch("(%a+):([%d.]+)") do
+	table.insert(taps, { o = name, t = tonumber(at) :: number })
+end
 local shown = r.client().Mark.show
 if o.effect then -- свои следы боя не мешают снимку
 	r.client().Mark.show = function() end
@@ -274,6 +279,13 @@ r.run(to, function(): boolean?
 	if o.menu and d and d.phase == "patch" and not played and r.button("jail") then -- открыть выбор джейлбрейка
 		played = true
 		r.press("jail")
+	end
+	for k, x in taps do -- press=dodge:6,guard:8 — первый бой, нажать кнопки в эти секунды
+		if t >= x.t then
+			table.remove(taps, k)
+			r.press("order-" .. x.o)
+			break
+		end
 	end
 	if o.effect and t > num("when", 4.9) and d and not played then -- поставить след стихии или вещи на второго
 		played = true

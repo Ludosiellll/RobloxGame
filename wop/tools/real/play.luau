@@ -17,10 +17,10 @@ Real.Net.get("Tell").OnClientEvent:Connect(function(...) say("письмо", (ga
 local beats, went = 0, 0
 local M = Real.Net.get("Match")
 M.OnClientEvent:Connect(function(what, id, x)
-	if what == "no" then say("не та кнопка", x) elseif what ~= "beat" and what ~= "go" then say("матч", what, if type(id) == "table" then `{id.state} раунд {id.round} до {id.till and math.floor(id.till - State.now())} готов {id.sides[1].ready} {id.sides[2].ready}` else id) end
+	if what == "no" then say("не та кнопка", x) task.delay(0.4, function() State.go("order", ({ "hit", "guard" })[math.random(2)]) end) elseif what ~= "beat" and what ~= "go" then say("матч", what, if type(id) == "table" then `{id.state} раунд {id.round} до {id.till and math.floor(id.till - State.now())} готов {id.sides[1].ready} {id.sides[2].ready}` else id) end
 	if what == "beat" then beats += 1
 		task.delay((x.open or 0) + 0.6, function() State.go("order", ({ "hit", "guard", "dodge" })[beats % 3 + 1]) State.go("patch", ({ "laser", "army", "bigger" })[beats % 3 + 1]) State.go("fix", beats % 2 == 0) end)
-	elseif what == "go" then went += 1 end
+	elseif what == "go" then went += 1 if went < 16 then say("ход", game:GetService("HttpService"):JSONEncode(x):sub(1, 330)) end end
 end)
 local words = { "fire knight with a sword", "angry toaster", "flying shark with a laser", "ice dragon" }
 local function fight(n)

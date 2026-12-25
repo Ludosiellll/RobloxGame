@@ -70,23 +70,39 @@ local STAY: { [string]: Look } = {
 			tint(d, who, color, 0.4)
 		end
 	end,
-	fire = function(x, d, who) -- языки пламени по всему телу и дым
-		local u, list, puff = d.u, {}, 0
-		for i = 1, 22 do
-			list[i] = x.bit("wedge", V(1, 1, 1), Color3.fromHex(if i % 4 == 0 then "#ffd23c" elseif i % 2 == 1 then "#ff4a1c" else "#ff7f24"), M.Neon)
+	fire = function(x, d, who) -- языки пламени, узкие кверху: рыжий снаружи, жёлтый внутри
+		local u, puff = d.u, 0
+		local tongues = {}
+		for i = 1, 13 do
+			local inner = i > 8 -- внутренний язычок стоит в одном из внешних
+			local color = Color3.fromHex(if inner then "#ffe066" elseif i % 2 == 0 then "#ff5a1f" else "#ff8a24")
+			tongues[i] = { x.bit("wedge", V(1, 1, 1), color, M.Neon), x.bit("wedge", V(1, 1, 1), color, M.Neon), x.bit("ball", V(1, 1, 1), color, M.Neon) }
 		end
 		return function(t: number, k: number)
-			for i, b in list do
-				local q = (t * 1.7 + i * 0.37) % 1
-				local s = (1 - q) * (0.6 + i % 3 * 0.2) * u * k * math.min(1, q * 6) + 0.02
-				Acts.size(b, V(s * 0.5, s * 1.4, s * 0.5))
-				Acts.move(b, skin(d, who, i * 2.4, 0.08 + (i % 7) * 0.15 + q * 0.22, 0.08) * turn(0, i * 1.7, math.sin(t * 7 + i) * 0.35))
+			for i, pair in tongues do
+				local inner = i > 8
+				local n = if inner then i - 8 else i
+				local lick = 0.78 + 0.22 * math.sin(t * 12 + n * 2.3)
+				local h = (1.2 + n % 3 * 0.45) * lick * (if inner then 0.55 else 1) * u * k * math.min(1, t * 5)
+				local w = (if inner then 0.3 else 0.58) * u * k
+				-- по кругу: у ног, на поясе, на плечах и на макушке
+				local base = skin(d, who, n * 2.4, (n % 4) * 0.27, 0.06).Position
+				local root = CFrame.new(base) * at(d, who, 0, 0, 0).Rotation * turn(0, 0, math.sin(t * 7 + n * 1.7) * 0.2) * cf(0, h / 2 + w / 2, if inner then 0.3 * u else 0)
+				-- капля: шар снизу, на нём два клина спинами — острый верх
+				Acts.size(pair[3], V(w, w, w) + V(0.02, 0.02, 0.02))
+				Acts.move(pair[3], root * cf(0, -h / 2, 0))
+				for side = 1, 2 do
+					local b, s = pair[side], if side == 1 then 1 else -1
+					Acts.size(b, V(w * 0.55 + 0.02, h + 0.02, w / 2 + 0.02))
+					Acts.move(b, root * cf(s * w / 4, 0, 0) * turn(0, -s * HALF, 0))
+				end
 			end
 			if t - puff > 0.3 then
 				puff = t
 				Fx.puff(Duel.body(d, who, 1.05), 2, Color3.fromHex("#4a4038"), u, 0.8, 0.7)
+				Fx.throw(Fx.chip("box", M.Neon, V(0.1, 0.1, 0.1), { grav = -5, up = 3, speed = 1.5, life = 0.7 }), Duel.body(d, who, 0.6), V(0, 1, 0), 2, Color3.fromHex("#ffb03a"), u)
 			end
-			tint(d, who, Fx.color("fire"), 0.6 + math.sin(t * 9) * 0.12)
+			tint(d, who, Fx.color("fire"), 0.62 + math.sin(t * 9) * 0.1)
 		end
 	end,
 	poison = function(x, d, who) -- позеленел, пузыри поднимаются, под ногами лужа
@@ -117,7 +133,7 @@ local STAY: { [string]: Look } = {
 			n += 1
 			local a = n * 2.4
 			for i = 0, 1 do
-				Fx.bolt(skin(d, who, a + i * 2.6, 0.95, 0.35).Position, skin(d, who, a + i * 2.6 + 1.6, 0.1, 0.35).Position, if i == 0 then GOLD else WHITE, 0.2 * u, 0.22)
+				Fx.bolt(skin(d, who, a + i * 2.6, 0.95, 0.35).Position, skin(d, who, a + i * 2.6 + 1.6, 0.1, 0.35).Position, GOLD, 0.17 * u, 0.22)
 			end
 			if n % 2 == 1 then
 				tint(d, who, GOLD, 0.25)

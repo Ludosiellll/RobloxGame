@@ -109,6 +109,11 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 		return pts, side + turn + (if s.who == 1 then -0.3 else 0.3) * math.min(1, s.t), 0.06, 38, false, 5
 	elseif kind == "tell" then
 		-- из-за плеча своего бойца: чужой замах крупнее
+		local near = math.clamp(((if s then s.t else 0) - 1) / 5, 0, 1) * 0.16 -- окно долгое: медленно подъезжаем, бой не застыл
+		local mid = d.cf:PointToWorldSpace(V((d.A[1].x + d.A[2].x) / 2, math.max(d.A[1].h, d.A[2].h), 0) * d.u)
+		for i, p in pts do
+			pts[i] = p:Lerp(mid, near)
+		end
 		local from = if s and s.who > 0 then (if s.who == 1 then -0.2 else 0.2) else 0
 		return pts, side + turn + (if tall then 0 else from) + sway * 0.3, rise * 0.75, 37, false, 2.6
 	elseif kind == "glitch" then

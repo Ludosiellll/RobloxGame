@@ -1,6 +1,7 @@
 --!strict
 -- Экран боя на телефоне: одно решение за раз, приказы и ответы уходят на сервер, у каждой строки есть английский.
 local fs = require("@lune/fs") :: any
+local Fight = require("../src/shared/core/Fight") :: any
 local Ring = require("./Ring") :: any
 local Stage = require("./Stage") :: any
 
@@ -61,6 +62,48 @@ return function(t: any)
 		t.eq(r.got("order"), "guard") -- второй раз не передумать
 		t.truthy(phase(r, "act", 3))
 		t.eq(orders(r), 0)
+		clean(r)
+	end)
+	t.test("первый бой: неверная кнопка не засчитана и не блокирует, верная засчитана сразу", function()
+		local r = Ring.new()
+		r.client().State.me.fights = 0
+		r.fight({ a = "деревянный пират с мечом", b = "железный робот", seed = 11, live = true, teach = { hit = true, guard = true, glitch = true, led = true } })
+		t.truthy(phase(r, "choose", 12))
+		r.run(0.5)
+		local d = r.client().Arena.mine()
+		local must = Fight.must(d.F, 1)
+		local wrong = if must == "hit" then "guard" else "hit"
+		local n = d.n
+		t.truthy(must, "в первой стычке ядро ждёт одну кнопку")
+		local function arrows(): number
+			return #r.c:find(function(x: any) return x.name == "Must" end)
+		end
+		t.eq(arrows(), 0)
+		for _ = 1, 2 do -- и дважды подряд ошибиться можно
+			r.press("order-" .. wrong)
+			r.run(0.3)
+			t.eq(r.got("order"), wrong)
+			t.eq(d.order, nil)
+			t.eq(d.phase, "choose")
+			t.eq(arrows(), 1, "стрелка к верной кнопке одна")
+		end
+		-- окно ещё долгое: кольцо времени полное, враг держит замах
+		local ticks = 0
+		for _, x in r.c:find(function(x: any) return x.name == "Intent" end)[1].proxy:GetChildren() do
+			ticks += if x:IsA("Frame") and x.BackgroundTransparency == 0 then 1 else 0
+		end
+		t.eq(ticks, 22)
+		local hp = d.hud[2].hp
+		r.press("order-" .. must)
+		r.run(0.1)
+		t.eq(r.got("order"), must)
+		r.tell("Match", "no", d.id, n, wrong, must) -- опоздавший отказ уже ничего не меняет
+		t.truthy(phase(r, "act", 1.5), "бой пошёл, не дожидаясь конца окна")
+		t.eq(orders(r), 0)
+		t.eq(arrows(), 0)
+		r.run(1.5)
+		t.eq(must, "hit")
+		t.truthy(d.hud[2].hp < hp, "верный удар дошёл до врага")
 		clean(r)
 	end)
 	t.test("новичку видны только открытые кнопки", function()

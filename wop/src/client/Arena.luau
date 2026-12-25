@@ -271,14 +271,35 @@ end
 function Arena.order(order: string)
 	local d = Arena.mine()
 	if d and d.mine and d.phase == "choose" and not d.order then
-		d.order = order
+		local must = Fight.must(d.F, d.mine)
+		local fits = must == nil or must == order -- первый бой ждёт верную кнопку: другая не засчитана, жать можно сразу
+		if fits then
+			d.order = order
+		end
 		State.go("order", order)
+		if not fits then
+			return
+		end
 		local a = d.A[d.mine]
 		if not a.still and not a.gone then
 			Actor.play(a, "tell_" .. order, { fade = 0.08, hold = true })
 			Puppet.squash(a.P, 0.4)
 		end
 	end
+end
+
+-- Сервер не засчитал приказ: боец снова ждёт. Верный успели нажать — опоздавший ответ уже ни при чём.
+local function refuse(id: number, n: number, order: string, must: string)
+	local d = duels[id]
+	if not d or not d.mine or d.n ~= n or d.phase ~= "choose" or d.order == must then
+		return
+	end
+	local a = d.A[d.mine]
+	if d.order and not a.still and not a.gone then
+		Actor.play(a, "tell_" .. d.F.tell[d.mine], { fade = 0.12, hold = true })
+	end
+	d.order = nil
+	Duel.on(d, "no", d.mine, { order = order, must = must })
 end
 
 -------------------------------------------------------------------------- музыка
@@ -338,6 +359,8 @@ function Arena.start()
 			Arena.open(a, b, c)
 		elseif what == "beat" then
 			Arena.beat(a, c)
+		elseif what == "no" then
+			refuse(a, b, c, e)
 		elseif what == "go" then
 			Arena.go(a, b, c, e)
 		elseif what == "over" then

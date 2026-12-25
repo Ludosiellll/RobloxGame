@@ -1,6 +1,6 @@
 --!strict
 -- Ринг для проверок и съёмки: весь клиентский бой на поддельном движке, а вместо сервера — свой ведущий с тем же Fight.
--- r = Ring.new(o); r.fight({ a, b, orders, force, seed }) → m; r.run(сек, каждый_кадр)
+-- r = Ring.new(o); r.fight({ a, b, orders, force, seed, live }) → m; r.run(сек, каждый_кадр)
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
 local Fight = require("../src/shared/core/Fight") :: any
@@ -105,6 +105,9 @@ function Ring.new(o: any?): any
 	r.tell = tell;
 	(e.server:service("ReplicatedStorage").proxy.Net :: any).Do.OnServerEvent:Connect(function(_p: any, ...: any)
 		table.insert(r.sent, { ... })
+		if r.live then
+			r.live(...)
+		end
 	end)
 	function r.at(after: number, fn: () -> ())
 		table.insert(r.todo, { t = e.t + after, fn = fn })
@@ -144,7 +147,7 @@ function Ring.new(o: any?): any
 	-- бой целиком. plan(n, kind, who) → Input или nil (тогда решает бот); glitch — ключ сбоя вместо выпавшего
 	function r.fight(x: any): any
 		r.id += 1
-		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1, stars = x.stars, scene = x.scene })
+		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1, stars = x.stars, scene = x.scene, bot = if x.live then false else nil })
 		local b = Recipe.new(x.b, { ai = x.aiB or "deep", nick = "Мира", user = 2, seed = (x.seed or 5) + 1, accuracy = 0.5, heat = 0, patches = 2, power = 1 })
 		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, teach = x.teach, used = { {}, {} }, force = x.force }
 		local s: any = { id = m.id, place = m.place, kind = "duel", state = x.state or "born", till = e:serverTime() + 3, round = 1, score = { 0, 0 }, guess = { 0, 0 }, max = 1, best = 1, sides = {} }
@@ -155,11 +158,19 @@ function Ring.new(o: any?): any
 		tell("Match", "stage", s)
 		tell("Match", "open", m, e:serverTime() + 0.2)
 		local beat: any
-		local function go(at: number, bt: any)
+		local done = 0 -- такт, который уже развязан
+		local function go(at: number, bt: any, own: string?)
+			if done >= bt.n then
+				return
+			end
+			done = bt.n
 			local inputs = {}
 			for i = 1, 2 do
 				inputs[i] = (if x.plan then x.plan(bt.n, bt.kind, i, F, bt) else nil) or Fight.bot(F, i, 0.7)
 				inputs[i].luck = inputs[i].luck or 0.01
+				if i == 1 and own then
+					inputs[i].order = own
+				end
 			end
 			local events = Fight.go(F, inputs)
 			local start = e:serverTime() + 0.25
@@ -188,6 +199,15 @@ function Ring.new(o: any?): any
 		beat = function(at: number)
 			local bt = Fight.beat(F)
 			tell("Match", "beat", m.id, bt, at)
+			-- live: приказ игрока принимаем, как server/Moves: в первом бою только верный
+			r.live = if x.live and bt.kind == "clash" then function(what: string, order: any)
+				local must = Fight.must(F, 1)
+				if what == "order" and done < bt.n and must and must ~= order then
+					tell("Match", "no", m.id, bt.n, order, must)
+				elseif what == "order" then
+					go(at, bt, order)
+				end
+			end else nil
 			r.at(at - e:serverTime() + bt.close, function()
 				go(at, bt)
 			end)
