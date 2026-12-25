@@ -31,7 +31,7 @@ local function price(P: any, parent: Instance, it: any, x: number, y: number, w:
 	local mine = paid and (it.key == "rain" or it.key == "bossword" or it.key == "poster") -- оплачено: осталось написать слово
 	local again = paid and it.key == "retry" -- попытка в запасе
 	local label = if again then tr("Переиграть") elseif mine then tr("Написать") elseif have then tr("Твоё") else (if verb then `{tr("Купить")}  \u{E002}{cost}` else `\u{E002}{cost}`)
-	Ui.button(parent, x, y, w, h, label, if have then "label" else "main", function()
+	Ui.button(parent, x, y, w, h, label, if verb and not have then "main" else "plain", function()
 		if again then
 			State.go("retry")
 		elseif it.key == "poster" and mine then
@@ -44,18 +44,18 @@ local function price(P: any, parent: Instance, it: any, x: number, y: number, w:
 		elseif not have then
 			State.go("shop", it.key)
 		end
-	end, { name = "shop-" .. it.key, size = 22 })
+	end, { name = "shop-" .. it.key, size = 24, tilt = 0 })
 end
 
 -- Один товар крупно: картинка и что он даёт.
 local function one(P: any, it: any)
 	P.title(tr(it.name))
-	local side = math.min(P.h, 320)
-	local hole = Ui.frame(P.f, 0, 0, side, side, C.shelf, 6)
-	art(hole, it.key, side, side, 20)
+	local side = math.min(P.h - 8, 320)
+	local hole = Ui.photo(P.f, 0, 8, side, side, "blue")
+	art(hole, it.key, side - 16, side - 20, 20)
 	local x = side + 24
 	local w = P.w - x
-	Ui.story(P.f, x, 0, w, side - 100, tr(it.about), 26, C.text, "bold")
+	Ui.story(P.f, x, 8, w, side - 100, tr(it.about), 28, C.text, "bold")
 	price(P, P.f, it, x, side - 78, math.min(w - 210, 280), 74, true)
 	Ui.button(P.f, P.w - 196, side - 78, 196, 74, tr("Вся лавка"), "plain", function()
 		P.open("shop")
@@ -89,28 +89,27 @@ local function draw(P: any)
 		Ui.text(P.f, 0, 0, P.w, P.h, tr("Лавка пока закрыта"), 24, C.text, "bold", Ui.MIDDLE)
 		return
 	end
-	local w, gap = 190, 10
+	local w, gap = 196, 12
+	local paints = { "yellow", "blue", "white", "green", "orange" } -- соседние таблички разные
 	local h = math.min(P.h - 4, 330)
 	local row = Ui.make("ScrollingFrame", P.f, { Name = "List", Size = UDim2.fromOffset(P.w + 12, h), BackgroundTransparency = 1, CanvasSize = UDim2.fromOffset(#list * (w + gap) + 12, 0), ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 0, CanvasPosition = Vector2.new(scroll, 0) })
 	row:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scroll = row.CanvasPosition.X
 	end)
 	for i, it in list do
-		local ph = h - 136
-		local card = Ui.make("TextButton", row, { Name = "goods-" .. it.key, Position = UDim2.fromOffset((i - 1) * (w + gap), 0), Size = UDim2.fromOffset(w, h), BackgroundColor3 = C.label, Text = "", AutoButtonColor = false, round = 6 })
-		card.Activated:Connect(function()
-			State.play("tap")
+		local ph = h - 138
+		local card = Ui.tap(row, (i - 1) * (w + gap), 0, w, h, "goods-" .. it.key, paints[(i - 1) % #paints + 1], function()
 			P.open("shop", it.key)
-		end)
-		local full = COVER[it.key] and Ids[it.key] ~= nil -- своя картинка идёт до краёв карточки
-		local hole = if full then Ui.frame(card, 0, 0, w, ph + 6, C.shelf, 6) else Ui.frame(card, 6, 6, w - 12, ph, C.shelf, 4)
-		art(hole, it.key, if full then w else w - 12, if full then ph + 6 else ph, 6)
-		if full then -- на пёстрой картинке стрелке нужна плашка
-			Ui.frame(hole, w - 42, 8, 34, 34, C.plate, 6)
+		end, 0)
+		if COVER[it.key] and Ids[it.key] ~= nil then -- своя картинка со своим фоном: снимок на скотче
+			art(Ui.frame(card, 10, 10, w - 20, ph - 4, C.light, 4, { Name = "Hole" }), it.key, w - 20, ph - 4, 0)
+			Ui.tape(card, w / 2 - 30, -2, 60)
+		else
+			art(Ui.frame(card, 6, 4, w - 12, ph + 2, nil, nil, { Name = "Hole" }), it.key, w - 12, ph + 2, 4)
 		end
-		Ui.icon(hole, if full then w - 37 else w - 42, if full then 13 else 6, 24, "next", C.text)
-		Ui.text(card, 10, ph + 8, w - 16, 56, tr(it.name), 20, C.ink, "black", { TextWrapped = true })
-		price(P, card, it, 6, h - 66, w - 12, 60)
+		local name = tr(it.name)
+		Ui.text(card, 12, ph + 8, w - 22, 58, name, if Ui.lines(name, 22, "black", w - 26) > 2 then 20 else 22, C.ink, "black", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+		price(P, card, it, 10, h - 70, w - 20, 60)
 	end
 end
 

@@ -9,6 +9,7 @@ local Marks = require("@game/ReplicatedStorage/Shared/data/Marks")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local State = require("./State")
 local Ui = require("./Ui")
+local C = Ui.C
 
 local tr = State.tr
 export type Note = { title: string, sub: string?, k: number?, act: (() -> ())? }
@@ -141,11 +142,7 @@ local function goal(): Note
 	end
 	if me.wake then
 		return { title = tr("Проверь «{w}» в бою", { w = me.wake }), sub = tr("ИИ выучила его за ночь"), act = Guide.story }
-	elseif me.lessons then
-		return { title = tr("Выбери урок"), act = function()
-			Guide.open("train")
-		end }
-	elseif not me.train then
+	elseif not me.train and not Guide.allows("train") then -- потом об учёбе говорит табличка сверху, второй раз не повторяем
 		return { title = tr("Учи ИИ дальше"), act = function()
 			Guide.open("train")
 		end }
@@ -161,10 +158,10 @@ local function goal(): Note
 			for _, it in Hardware.list do
 				if it.kind == "compute" and it.tier >= me.base.floors then
 					if it.price > me.tokens then
-						return { title = tr("Накопи на: {name}", { name = tr(it.name) }), k = me.tokens / it.price }
+			return { title = tr("Накопи на: {name}", { name = tr(it.name) }), k = me.tokens / it.price }
 					end
 					return { title = tr("Поставь: {name}", { name = tr(it.name) }), act = function()
-						Guide.open("buy", id)
+			Guide.open("buy", id)
 					end }
 				end
 			end
@@ -226,7 +223,7 @@ local function build()
 	beam.Segments = 1
 	beam.Parent = anchor
 	sign = Ui.make("BillboardGui", anchor, { Name = "GuideArrow", Size = UDim2.fromOffset(52, 52), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 400 })
-	arrow = Ui.icon(sign, 0, 0, 52, "down", State.color())
+	arrow = Ui.mark(sign, 0, 0, 52, 48, "down", C.red)
 	arrow.Size = UDim2.fromScale(1, 1)
 	anchor.Parent = workspace
 end
@@ -279,8 +276,7 @@ function Guide.step(dt: number)
 		beam.Enabled = goal ~= nil and root ~= nil and near > 9
 		if goal then
 			anchor.CFrame = CFrame.new(goal + Vector3.new(0, 1.4 + math.abs(math.sin(clock * 3.6)) * 0.9, 0))
-			arrow.ImageColor3 = State.color()
-			beam.Color = ColorSequence.new(State.color())
+			beam.Color = ColorSequence.new(C.red)
 			if root and from.Parent ~= root then
 				from.Parent = root
 			end
@@ -294,14 +290,13 @@ function Guide.step(dt: number)
 	local layer = Ui.layer("Base", 5)
 	local button = if r and r.ui then (layer:FindFirstChild(r.ui, true) :: GuiObject?) else nil
 	if button and not finger then
-		local o = Ui.icon(layer, 0, 0, 38, "down", State.color())
+		local o = Ui.mark(layer, 0, 0, 44, 40, "down", C.red)
 		o.ZIndex = 5
 		finger = o
 	end
 	if finger then
 		finger.Visible = button ~= nil
 		if button then
-			finger.ImageColor3 = State.color()
 			local k = Ui.unit()
 			local at, size = button.AbsolutePosition - layer.AbsolutePosition, button.AbsoluteSize
 			local below = at.Y < 80

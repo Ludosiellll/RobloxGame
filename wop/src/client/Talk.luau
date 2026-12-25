@@ -64,12 +64,11 @@ local function say(kind: string, word: string?, at: CFrame)
 	last = line
 	local text = tr(line, { w = word or "" })
 	local lines, w = Ui.lines(text, 20, "mono", 330)
-	local W, H = w + 30, lines * 24 + 16
+	local W, H = w + 30, lines * 26 + 18
 	local root = Ui.layer("Voice", 4)
-	local f = Ui.frame(root, 0, 0, W, H, C.label, 5, { Name = "Bubble" })
-	local tail = Ui.frame(f, W / 2 - 6, H - 6, 12, 12, C.label, 1, { Rotation = 45, Name = "Tail" })
-	Ui.frame(f, 0, 0, 5, H, State.color(), 3)
-	local l = Ui.text(f, 16, 0, w + 6, H, text, 20, C.ink, "mono", { TextWrapped = true, Name = "Line", MaxVisibleGraphemes = 0 })
+	local f = Ui.board(root, 0, 0, W, H, "white", { name = "Bubble" })
+	local tail = Ui.frame(f, W / 2 - 6, H - 11, 14, 14, C.label, nil, { Rotation = 45, Name = "Tail" })
+	local l = Ui.text(f, 15, 0, w + 6, H - 4, text, 20, C.ink, "mono", { TextWrapped = true, Name = "Line", MaxVisibleGraphemes = 0 })
 	said = { kind = kind, word = word }
 	bubble = { frame = f, tail = tail, label = l, at = at, w = W, h = H, t = 0, n = utf8.len(text) or #text, life = 2.6 + #text * 0.028 }
 	follow()
@@ -83,7 +82,7 @@ end
 function Talk.step(dt: number)
 	rest -= dt
 	idle += dt
-	local free = State.screen == "base" and os.clock() > Gain.quiet and State.me ~= nil and State.me.busy ~= "boss" and State.me.busy ~= "tour" and not Toast.on()
+	local free = State.screen == "base" and os.clock() > Gain.quiet and State.me ~= nil and State.me.busy ~= "boss" and State.me.busy ~= "tour" and not Toast.on() and not Toast.card
 	local b = bubble
 	if b and said and Toast.on() then -- ответ игроку важнее: реплику договорит после тоста
 		Talk.about(said.kind, said.word)

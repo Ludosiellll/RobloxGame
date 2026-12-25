@@ -47,7 +47,7 @@ local function show(d: Deal)
 	local fight = State.screen == "fight" -- на итоге полос жизни нет, верх свободен
 	local f = Ui.sticker(root, if fight then Ui.top() + 8 else 12, if fight then 8 else 66, 66 + tw + bw + 62, H)
 	f.Name = "OfferCard"
-	Ui.picture(Ui.frame(f, 6, 6, 54, 54, C.shelf, 4), 3, 3, 48, x.art)
+	Ui.picture(f, 6, 4, 56, x.art)
 	Ui.text(f, 68, 8, tw, 26, name, 20, C.ink, "black")
 	Ui.note(f, 68, 35, tw, note, C.soft)
 	Ui.button(f, 66 + tw, 6, bw, 54, price, "main", function()

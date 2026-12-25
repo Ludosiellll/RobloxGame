@@ -87,7 +87,7 @@ local function sticker(text: string, size: number, reach: number): Part
 	local w = Ui.measure(text, 40, "mono") + 40
 	local g = Ui.make("BillboardGui", p, { Name = "Word", Size = UDim2.fromScale(size * w / 64, size), LightInfluence = 0.3, MaxDistance = reach, Adornee = p })
 	local f = Ui.make("Frame", g, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.label, BorderSizePixel = 0, Name = "Paper" })
-	Ui.make("TextLabel", f, { Size = UDim2.fromScale(0.9, 0.74), Position = UDim2.fromScale(0.05, 0.13), BackgroundTransparency = 1, Text = text, TextScaled = true, FontFace = Ui.font.mono, TextColor3 = C.ink })
+	Ui.make("TextLabel", f, { Size = UDim2.fromScale(0.9, 0.74), Position = UDim2.fromScale(0.05, 0.13), BackgroundTransparency = 1, Text = text, TextScaled = true, FontFace = Ui.face("", "body").font, TextColor3 = C.ink })
 	p.Parent = folder
 	return p
 end

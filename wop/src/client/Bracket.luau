@@ -11,35 +11,32 @@ type Spot = { x: number, y: number }
 
 -- Квадрат бойца: портрет, а пока промпт скрыт — значок ИИ на её цвете.
 function Bracket.face(parent: Instance, x: number, y: number, size: number, s: Cup.Seat)
-	local f = Ui.frame(parent, x, y, size, size, if s.prompt then State.deep(s.ai) else State.color(s.ai or "gpd"), 5, { ClipsDescendants = true, Name = "Face" })
+	local f = Ui.frame(parent, x, y, size, size, if s.prompt then C.shelf else State.color(s.ai or "gpd"), 2, { ClipsDescendants = true, Name = "Face" })
 	if s.prompt then
 		Portrait.prompt(f, s.prompt, s.ai or "gpd", 0, 0, size, size, { face = s.face })
 	else
-		Ui.icon(f, size * 0.16, size * 0.16, size * 0.68, "compute", State.deep(s.ai or "gpd"))
+		Ui.icon(f, size * 0.16, size * 0.16, size * 0.68, "compute", C.ink)
 	end
 end
 
 local function card(parent: Instance, at: Spot, w: number, h: number, s: Cup.Seat): Frame
-	local ink = if s.mine then C.ink else C.text
-	local f = Ui.frame(parent, at.x, at.y, w, h, if s.mine then State.color() else C.plate2, 6, { Name = if s.mine then "Mine" else "Seat" })
-	if s.won == false then
-		f.BackgroundTransparency = if s.mine then 0.3 else 0.6
-	end
+	local ink = if s.won == false then C.quiet else C.ink
+	local f = Ui.board(parent, at.x, at.y, w, h, if s.won == false then "off" elseif s.mine then "yellow" else "white", { name = if s.mine then "Mine" else "Seat" })
 	local two = h > 120 -- на просторной карточке имя в две строки
 	local foot = if two then 54 else 27
-	local size = h - foot - 6
-	Bracket.face(f, 5, 5, size, s)
+	local size = h - foot - (if two then 11 else 15)
+	Bracket.face(f, 7, 6, size, s)
 	local x = size + 13
 	local mark = if s.mine then tr("ты") elseif s.kind == "ghost" then tr("запись") elseif s.kind == "bot" then tr("бот") else nil
 	local y = 4
 	if mark then
-		Ui.note(f, x, y, w - x - 4, mark, ink).FontFace = Ui.font.bold
+		Ui.note(f, x, y, w - x - 4, mark, ink)
 		y += 20
 	end
 	if s.ai then
-		Ui.note(f, x, y, w - x - 4, State.named(s.ai), if s.mine then C.ink else C.dim)
+		Ui.note(f, x, y, w - x - 4, State.named(s.ai), ink)
 	end
-	Ui.text(f, 8, h - foot - 1, w - 12, foot, s.nick, 20, ink, "bold", { Name = "Nick", TextWrapped = two })
+	Ui.text(f, 9, h - foot - (if two then 5 else 9), w - 16, foot, s.nick, 20, ink, "bold", { Name = "Nick", TextWrapped = two })
 	return f
 end
 
@@ -89,13 +86,13 @@ function Bracket.draw(P: any, now: Cup.Now)
 			if level < size then
 				local to = spot(level + 1, (i + 1) // 2)
 				if s and s.won then
-					table.insert(lit, { at, to, if s.mine then State.color() else C.dim, s.mine })
+					table.insert(lit, { at, to, if s.mine then C.red else C.ink, s.mine })
 				else
 					wire(at, to, C.line, 2)
 				end
 			end
 			if not s then
-				Ui.frame(P.f, at.x, at.y, w, h, C.plate2, 6, { BackgroundTransparency = 0.7, Name = "Empty" })
+				Ui.board(P.f, at.x, at.y, w, h, "card", { name = "Empty" })
 				continue
 			end
 			local f = card(P.f, at, w, h, s)
@@ -115,13 +112,14 @@ function Bracket.draw(P: any, now: Cup.Now)
 			end
 			now.shown[key] = true
 			if level == size and s.won then
-				local c = Ui.icon(P.f, at.x + w - 36, at.y + 6, 28, "crown", if s.mine then C.ink else State.color())
+				local c = Ui.toy(P.f, at.x + w - 40, at.y - 14, 46, "crown", 10)
 				c.ZIndex = 4
 				Ui.pop(c, 1.6)
 			end
 			if s.live and i % 2 == 1 and level < size then -- этот бой ещё идёт
-				local d = 28
-				Ui.icon(Ui.frame(P.f, at.x + w - d - 6, at.y + h + near / 2 - d / 2, d, d, C.ink, 14, { ZIndex = 4, Name = "Live" }), 5, 5, d - 10, "fight", C.text)
+				local d = 38
+				local live = Ui.toy(P.f, at.x + w - d - 4, at.y + h + near / 2 - d / 2, d, "glove")
+				live.ZIndex, live.Name = 4, "Live"
 			end
 		end
 	end
@@ -129,9 +127,9 @@ function Bracket.draw(P: any, now: Cup.Now)
 		wire(l[1], l[2], l[3], if l[4] then 5 else 3)
 	end
 	local x = left + (size - 1) * (w + gap)
-	Ui.icon(P.f, x + w / 2 - 18, mid - 18, 36, "cup", State.color())
+	Ui.toy(P.f, x + w / 2 - 25, mid - 25, 50, "cup")
 	if mid - 22 - h > 30 then
-		Ui.text(P.f, x, mid - 22 - h - 30, w, 28, tr("Финал"), 20, C.text, "black", Ui.MIDDLE)
+		Ui.text(P.f, x, mid - 22 - h - 30, w, 28, tr("Финал"), 24, C.text, "black", Ui.MIDDLE)
 	end
 end
 

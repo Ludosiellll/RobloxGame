@@ -41,7 +41,7 @@ return function(t: any)
 	local function clean(r: any)
 		t.eq(Stage.errors(r.e), "")
 	end
-	t.test("приказ: три большие кнопки, множитель на своём замахе, нажал — ушло и кнопок больше нет", function()
+	t.test("приказ: три большие кнопки, «сильнее» на своём замахе, нажал — ушло и кнопок больше нет", function()
 		local r = Ring.new()
 		r.fight({ a = "кот с мечом", b = "робот" })
 		t.truthy(phase(r, "choose", 12))
@@ -51,7 +51,7 @@ return function(t: any)
 		for _, o in { "hit", "guard", "dodge" } do
 			local b = r.button("order-" .. o)
 			t.truthy(b.props.Size.X.Offset >= 60 and b.props.Size.Y.Offset >= 60)
-			t.eq(text(b):find("×1,4", 1, true) ~= nil, d.F.tell[1] == o)
+			t.eq(text(b):find("сильнее", 1, true) ~= nil, d.F.tell[1] == o)
 		end
 		t.truthy(#r.c:find(function(x: any) return x.name == "Intent" end) == 1, "замах врага виден")
 		r.press("order-guard")
@@ -87,12 +87,9 @@ return function(t: any)
 			t.eq(d.phase, "choose")
 			t.eq(arrows(), 1, "стрелка к верной кнопке одна")
 		end
-		-- окно ещё долгое: кольцо времени полное, враг держит замах
-		local ticks = 0
-		for _, x in r.c:find(function(x: any) return x.name == "Intent" end)[1].proxy:GetChildren() do
-			ticks += if x:IsA("Frame") and x.BackgroundTransparency == 0 then 1 else 0
-		end
-		t.eq(ticks, 22)
+		-- окно ещё долгое: черта времени под замахом полная, враг держит замах
+		local intent = r.c:find(function(x: any) return x.name == "Intent" end)[1].proxy
+		t.truthy(intent.Bar.Fill.Size.X.Scale > 0.99, "время не тает")
 		local hp = d.hud[2].hp
 		r.press("order-" .. must)
 		r.run(0.1)
@@ -203,6 +200,35 @@ return function(t: any)
 		t.truthy(x[q[1]] < x[3 - q[1]], `игрок {q[1]}, место {q[2]}: {x[1]} {x[2]}`)
 		clean(r)
 		end
+	end)
+	t.test("пожаловаться можно только на чужого бойца, которого слепил ИИ, и один раз", function()
+		local r = Ring.new()
+		r.fight({ a = "кот", b = "робот" })
+		r.run(5)
+		local T = r.client()
+		local d = T.Arena.mine()
+		local function done(): number
+			T.Panels.close()
+			local W, H = T.Ui.size()
+			local press = function() end
+			T.Panels.done(T.Ui.layer("Fight"), W, H, d, 2, { 0, 1 }, { by = "ko" }, { again = press, next = press, share = press })
+			return count(r, function(name)
+				return name == "report"
+			end)
+		end
+		d.m.a.dream, d.m.b.dream = "мой", nil
+		t.eq(done(), 0, "запасное тело и свой боец")
+		d.m.b.dream = "чужой"
+		t.eq(done(), 1)
+		local b = r.button("report")
+		t.truthy(b.props.Size.X.Offset >= 60 and b.props.Size.Y.Offset >= 60)
+		r.run(1)
+		r.press("report")
+		r.run(0.2)
+		t.eq(r.got("report"), "чужой")
+		t.eq(#r.c:find(function(x: any) return x.desc.isa.TextLabel and x.proxy.Text == "Спрятали. Спасибо" end), 1)
+		t.eq(done(), 0, "второй раз не дают")
+		clean(r)
 	end)
 	t.test("каждая строка боя переведена", function()
 		local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/FightUi%.spec%.?l?u?a?u?$", ""))

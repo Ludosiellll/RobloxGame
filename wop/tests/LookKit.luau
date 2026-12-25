@@ -1,9 +1,9 @@
 --!strict
 -- Помощники проверок вида: вошёл игрок с базой, нажал, все надписи читаются. Общие для Look, Cup и Wide.
 local Instances = require("../../roblox/tests/engine/Instances") :: any
+local Hand = require("./Hand") :: any
 local Kit = require("./PlayKit") :: any
 local Stage = require("./Stage") :: any
-local Widths = require("../src/client/Widths") :: any
 
 local FRIENDS = { [22] = true }
 Instances.class("Player").IsFriendsWithAsync = function(_d: any, id: number): boolean
@@ -48,26 +48,6 @@ return function(t: any): any
 	local function need(c: any, name: string): any
 		return c.world:require(c.world:service("Players").proxy.LocalPlayer.PlayerScripts.Client[name], nil)
 	end
-	local function lines(s: string, size: number, style: string, w: number): number
-		local n, line = 0, ""
-		for _, part in s:split("\n") do
-			n += 1
-			line = ""
-			for _, word in part:split(" ") do
-				local try = if line == "" then word else line .. " " .. word
-				if line ~= "" and Widths(try, size, style) > w then
-					n += 1
-					line = word
-				else
-					line = try
-				end
-				if Widths(line, size, style) > w + 2 then
-					n += 99 -- слово шире места
-				end
-			end
-		end
-		return n
-	end
 	-- все видимые надписи: кегль и влезает ли
 	local function readable(c: any, where: string)
 		for _, d in c:find(function(d: any): boolean
@@ -76,14 +56,13 @@ return function(t: any): any
 			local p = d.proxy
 			local s: string, size: number = p.Text, p.TextSize
 			t.truthy(size >= (if d.name == "Note" then 16 else 20), `{where}: «{s}» — {size}`)
-			local font = p.FontFace
-			local style = if tostring(font.Family):find("Mono") then "mono" elseif font.Weight.Value >= 800 then "black" elseif font.Weight.Value >= 700 then "bold" else "body"
 			local w, h = p.Size.X.Offset + p.Size.X.Scale * 9999, p.Size.Y.Offset + p.Size.Y.Scale * 9999
 			if p.TextWrapped then
-				local n = lines(s, size, style, w)
-				t.truthy(n * size * 1.17 <= h + 6, `{where}: «{s}» не влезает: строк {n}, место {w}×{h}, кегль {size}`)
+				local n = Hand.rows(p, w)
+				local _, tall = Hand.face(p)
+				t.truthy(n * size * tall <= h + 6, `{where}: «{s}» не влезает: строк {n}, место {w}×{h}, кегль {size}`)
 			elseif d.name ~= "Nick" then -- чужое имя бывает любой длины: в тесной сетке его хвост уходит в многоточие
-				t.truthy(Widths(s, size, style) <= w + 3, `{where}: «{s}» обрезано: {math.floor(Widths(s, size, style))} > {w}`)
+				t.truthy(Hand.wide(p) <= w + 3, `{where}: «{s}» обрезано: {math.floor(Hand.wide(p))} > {w}`)
 			end
 		end
 	end

@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 
 local Anim = require("./Anim")
 local Face = require("./Face")
+local Doll = require("@game/ReplicatedStorage/Shared/rig/Doll") :: any
 local Rig = require("@game/ReplicatedStorage/Shared/Rig") :: any
 local Ride = require("./Ride")
 
@@ -13,7 +14,7 @@ type Act = { clip: string, t: number, speed: number, len: number, stay: boolean 
 export type Puppet = {
 	f: any, rig: any, family: string, model: Model, parts: { BasePart }, sizes: { Vector3 }, unit: number, unit0: number, still: string, k: number, F: { CFrame }, at0: CFrame,
 	act: Act?, from: Pose?, fade: number, fadeT: number, pose: Pose, base: Pose, other: Pose, mix: Pose, phase: number, time: number, speed: number, want: number,
-	target: Vector3?, yaw: number, pitch: number, face: any, moodName: string, mouth: string, blink: number, last: Vector3?, leanX: number, leanZ: number,
+	target: Vector3?, yaw: number, pitch: number, face: any, moodName: string, mouth: string, closed: boolean?, blink: number, last: Vector3?, leanX: number, leanZ: number,
 	sq: number, sqv: number, shown: number, shownK: number, shaking: number, glow: Highlight?, glowT: number, fly: boolean, free: boolean, gone: boolean, skip: number, seed: number,
 	dist: number, go: Ride.Go, -- путь колёс и шаг верхового
 }
@@ -23,8 +24,70 @@ local sin, exp, min, max, clamp, deg = math.sin, math.exp, math.min, math.max, m
 local queueP: { BasePart }, queueC: { CFrame } = {}, {}
 local count = 0
 
+-- Модель, слепленная Roblox по словам игрока: сервер кладёт её в Dreams и старые убирает.
+local hidden: { [string]: boolean } = {} -- на что пожаловались: эту модель больше не берём
+local function dream(key: string?): Instance?
+	if not key or hidden[key] then
+		return nil
+	end
+	local folder = ReplicatedStorage:FindFirstChild("Dreams")
+	return folder and folder:FindFirstChild(key)
+end
+
+-- Примерка: копии частей на миг ставим высоко над миром и светим в них лучами. Одна модель — один раз.
+local SKY = Vector3.new(0, 6000, 0)
+local fitted: { string } = {}
+local function fit(f: any)
+	local key: string = f.dream
+	if Doll.seats[key] then
+		return
+	end
+	local model = dream(key)
+	if not model or not model:FindFirstChild("body") then
+		return
+	end
+	local parts: { [string]: any }, clones: { BasePart } = {}, {}
+	for _, from in model:GetChildren() do
+		if from:IsA("BasePart") then
+			local p = from:Clone()
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Transparency = true, false, false, true, 1
+			p.CFrame = CFrame.new(SKY + Vector3.new(#clones * 60, 0, 0))
+			p.Parent = Workspace
+			table.insert(clones, p)
+			local home, only = p.Position, RaycastParams.new()
+			only.FilterType, only.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { p }
+			local function cast(at: Vector3, way: Vector3): (Vector3?, Vector3?)
+				local hit = Workspace:Raycast(home + at, way, only)
+				if hit then
+					return hit.Position - home, hit.Normal
+				end
+				return nil, nil
+			end
+			-- сетка ещё не приехала — считаем по коробке
+			local solid = cast(Vector3.new(0, 0, -from.Size.Z), Vector3.new(0, 0, 2 * from.Size.Z)) or cast(Vector3.new(0, from.Size.Y, 0), Vector3.new(0, -2 * from.Size.Y, 0)) or cast(Vector3.new(from.Size.X, 0, 0), Vector3.new(-2 * from.Size.X, 0, 0))
+			parts[from.Name] = { at = from.Position, size = from.Size, cast = if solid then cast else nil }
+		end
+	end
+	local kind = model:GetAttribute("kind")
+	local ok, seat = pcall(Doll.measure, parts, if type(kind) == "string" then kind else "thing", f.way, f.face)
+	for _, p in clones do
+		p:Destroy()
+	end
+	if not ok then
+		warn("кукла не собралась", key, seat)
+		return
+	end
+	Doll.seats[key] = seat
+	table.insert(fitted, key)
+	if #fitted > 60 then
+		Doll.seats[table.remove(fitted, 1) :: string] = nil
+	end
+end
+Doll.find = fit
+
 local function part(kit: Instance?, q: any): BasePart
-	local from = kit and kit:FindFirstChild(q.part)
+	local home = if q.dream then dream(q.dream) else kit
+	local from = home and home:FindFirstChild(q.part)
 	local p: BasePart
 	if from and from:IsA("BasePart") then
 		p = from:Clone()
@@ -49,6 +112,7 @@ local function part(kit: Instance?, q: any): BasePart
 end
 
 -- Кто стоит в той же папке: новый боец не берёт лицо и стойку последнего соседа своего роста.
+local alive: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- все бойцы на экране: Puppet.hide ищет среди них
 local crowd: { [Instance]: { any } } = setmetatable({}, { __mode = "k" }) :: any
 local function neighbour(parent: Instance, unit: number): any
 	local list = crowd[parent] or {}
@@ -80,23 +144,38 @@ local function outline(P: Puppet)
 	h.FillTransparency, h.OutlineTransparency, h.OutlineColor = 1, 0.35, Color3.fromRGB(214, 238, 255)
 end
 
-function Puppet.new(f: any, unit: number, parent: Instance): Puppet
-	local R = Rig.build(f, neighbour(parent, unit))
+local function assemble(R: any, model: Model): ({ BasePart }, { Vector3 })
 	local kit = ReplicatedStorage:FindFirstChild("Kit")
-	local model = Instance.new("Model")
-	model.Name = "Puppet"
 	local parts: { BasePart }, sizes: { Vector3 } = {}, {}
 	for i, q in R.pieces do
 		parts[i], sizes[i] = part(kit, q), q.size
 		parts[i].Parent = model
 	end
+	return parts, sizes
+end
+-- модель примерили, а сервер её уже убрал: собираем запасное тело
+local function draw(f: any, near: any): any
+	if f.dream and Doll.seats[f.dream] and not dream(f.dream) then
+		f = table.clone(f)
+		f.dream = nil
+	end
+	return Rig.build(f, near)
+end
+
+function Puppet.new(f: any, unit: number, parent: Instance): Puppet
+	local R = draw(f, neighbour(parent, unit))
+	local family = Anim.of(R, f.way)
+	local model = Instance.new("Model")
+	model.Name = "Puppet"
+	local parts, sizes = assemble(R, model)
 	local seed = math.random() * 9
 	local P: Puppet = {
-		f = f, rig = R, family = R.family, model = model, parts = parts, sizes = sizes, unit = unit * R.scale, unit0 = unit, still = Anim.stance(R.family, R.stance), k = 1, F = {}, at0 = CFrame.identity,
+		f = f, rig = R, family = family, model = model, parts = parts, sizes = sizes, unit = unit * R.scale, unit0 = unit, still = Anim.stance(family, R.stance), k = 1, F = {}, at0 = CFrame.identity,
 		act = nil, from = nil, fade = 0, fadeT = 0, pose = {}, base = {}, other = {}, mix = {}, phase = 0, time = seed, speed = 0, want = 0,
-		target = nil, yaw = 0, pitch = 0, face = table.clone(Anim.face(R.mood)), moodName = R.mood, mouth = "", blink = seed % 3 + 1, last = nil, leanX = 0, leanZ = 0,
-		sq = 0, sqv = 0, shown = 9, shownK = 1, shaking = 0, glow = nil, glowT = 0, fly = f.fly == true and not R.under and Anim.info(R.family, "fly").name == "fly", free = not parent:IsDescendantOf(Workspace), gone = false, skip = 0, seed = seed, dist = 0, go = {},
+		target = nil, yaw = 0, pitch = 0, face = table.clone(Anim.face(R.mood)), moodName = R.mood, mouth = "", closed = nil, blink = seed % 3 + 1, last = nil, leanX = 0, leanZ = 0,
+		sq = 0, sqv = 0, shown = 9, shownK = 1, shaking = 0, glow = nil, glowT = 0, fly = f.fly == true and not R.under and Anim.info(family, "fly").name == "fly", free = not parent:IsDescendantOf(Workspace), gone = false, skip = 0, seed = seed, dist = 0, go = {},
 	}
+	alive[P] = true
 	Rig.pose(R, {}, P.F)
 	model.Parent = parent
 	if R.ghost then
@@ -109,6 +188,65 @@ function Puppet.new(f: any, unit: number, parent: Instance): Puppet
 		table.remove(list, 1)
 	end
 	return P
+end
+
+-- Детали бойца могли остаться в очереди кадра. settle — поставить их на место, прежде чем отдать.
+local function unqueue(P: Puppet, settle: boolean)
+	for i = count, 1, -1 do
+		if queueP[i].Parent == P.model then
+			if settle then
+				queueP[i].CFrame = queueC[i]
+			end
+			queueP[i], queueC[i] = queueP[count], queueC[count]
+			count -= 1
+		end
+	end
+end
+
+-- Подмена тела на ходу (письмо swap): клип, секунда, взгляд, рост и место прежние. f — новый вид; ждёт модель не дольше секунды, нет её — запасное тело.
+-- Старые детали уходят в тот же миг, когда готовы новые. false — бойца уже нет.
+function Puppet.swap(P: Puppet, f: any): boolean
+	if f.dream and not hidden[f.dream] and not dream(f.dream) then
+		local folder = ReplicatedStorage:FindFirstChild("Dreams")
+		if folder then
+			folder:WaitForChild(f.dream, 1)
+		end
+	end
+	if P.gone then
+		return false
+	end
+	local R = draw(f, nil)
+	unqueue(P, false)
+	local old = P.parts
+	P.parts, P.sizes = assemble(R, P.model)
+	for _, p in old do
+		p:Destroy()
+	end
+	local family = Anim.of(R, f.way)
+	P.f, P.rig, P.family, P.still, P.unit, P.F = f, R, family, Anim.stance(family, R.stance), P.unit0 * R.scale, {}
+	P.fly = f.fly == true and not R.under and Anim.info(family, "fly").name == "fly"
+	P.moodName, P.mouth, P.closed, P.shown = R.mood, "", nil, 9
+	P.from, P.base, P.other, P.mix = nil, {}, {}, {}
+	local act = P.act
+	if act then -- у нового тела тот же клип может быть длиннее или короче: держим долю
+		local len = Anim.info(family, act.clip).len
+		act.t, act.len = act.t * len / max(act.len, 0.01), len
+	end
+	if R.ghost then
+		outline(P)
+	end
+	Puppet.step(P, P.at0, 0)
+	return true
+end
+
+-- Письмо ("hide", ключ): модель спрятана до конца игры, кто в ней — тут же в запасном теле, поза прежняя.
+function Puppet.hide(key: string)
+	hidden[key] = true
+	for P in table.clone(alive) do
+		if not P.gone and P.f.dream == key then
+			Puppet.swap(P, P.f)
+		end
+	end
 end
 
 local function copy(from: Pose, to: Pose)
@@ -236,6 +374,17 @@ local function mimic(P: Puppet, dt: number)
 	end
 	Face.apply(P.rig, P.pose, now, P.yaw * 0.35, P.pitch * 0.4)
 	now.lid = lid
+	if P.rig.flat then -- у куклы век нет: открытый глаз меняем на закрытый
+		local closed = shut or Face.shut(P.rig, now)
+		if closed ~= P.closed then
+			P.closed = closed
+			for i, q in P.rig.pieces do
+				if q.tag == "open" or q.tag == "shut" then
+					P.parts[i].Transparency = if (q.tag == "shut") == closed then q.trans else 1
+				end
+			end
+		end
+	end
 	local mouth = Face.mouth(P.rig, now)
 	if mouth ~= P.mouth then -- видно один рот из четырёх
 		P.mouth = mouth
@@ -409,13 +558,8 @@ function Puppet.shatter(P: Puppet): { BasePart }
 	end
 	P.gone = true
 	local parent = P.model.Parent
-	for i = count, 1, -1 do -- в очереди кадра могли остаться его детали
-		if queueP[i].Parent == P.model then
-			queueP[i].CFrame = queueC[i]
-			queueP[i], queueC[i] = queueP[count], queueC[count]
-			count -= 1
-		end
-	end
+	alive[P] = nil
+	unqueue(P, true)
 	for _, p in P.parts do
 		if p.Transparency < 0.95 then
 			p.Parent = parent
@@ -428,13 +572,8 @@ end
 
 function Puppet.destroy(P: Puppet)
 	if not P.gone then
-		P.gone = true
-		for i = count, 1, -1 do
-			if queueP[i].Parent == P.model then
-				queueP[i], queueC[i] = queueP[count], queueC[count]
-				count -= 1
-			end
-		end
+		P.gone, alive[P] = true, nil
+		unqueue(P, false)
 		P.model:Destroy()
 	end
 end

@@ -92,8 +92,8 @@ return function(t: any): any
 					later(0.3 + id * 0.1, "word", c.boss(b, id))
 				end
 			end)
-			net.Match.OnClientEvent:Connect(function(kind: string, a: any, b: any, at: any)
-				table.insert(c.log, { kind, a, b, at, t = e.t })
+			net.Match.OnClientEvent:Connect(function(kind: string, a: any, b: any, at: any, x: any, y: any)
+				table.insert(c.log, { kind, a, b, at, x, y, t = e.t })
 				if kind == "stage" then
 					c.stages[a.id] = a
 				elseif kind == "close" then

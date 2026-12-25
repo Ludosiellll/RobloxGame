@@ -17,7 +17,14 @@ local SIDES = { { "L", -1 }, { "R", 1 }, { "M", 0 } }
 function Face.apply(R: any, pose: any, e: Expr, yaw: number, pitch: number)
 	for _, s in SIDES do
 		local tag, d = s[1] :: string, s[2] :: number
-		if R.index["eye" .. tag] then
+		if R.flat then -- плоское лицо куклы: зрачок ездит по глазу, бровь ходит меньше
+			if R.index["pupil" .. tag] then
+				local skew = (e.skew or 0) * d
+				local pupil, brow = add(pose, "pupil" .. tag), add(pose, "brow" .. tag)
+				pupil[4], pupil[5] = math.clamp(yaw * 0.0016, -0.035, 0.035), math.clamp((pitch + e.gaze) * -0.0016, -0.03, 0.03)
+				brow[3], brow[5] = d * e.roll * 0.45 - math.abs(skew) * 0.25, e.brow * 0.5 + skew * 0.002
+			end
+		elseif R.index["eye" .. tag] then
 			local eye = add(pose, "eye" .. tag)
 			eye[1], eye[2] = pitch + e.gaze, yaw
 			local lid = add(pose, "lid" .. tag)
@@ -36,11 +43,21 @@ function Face.apply(R: any, pose: any, e: Expr, yaw: number, pitch: number)
 	end
 end
 
+-- закрыты ли глаза куклы: моргнул, спит, без сознания
+function Face.shut(R: any, e: Expr): boolean
+	return R.flat == true and e.lid > 25
+end
+
+-- у куклы четыре рта на все выражения
+local FLAT: { [string]: string } = { grit = "hit", mad = "hit", open = "hit", smile = "win", tongue = "win", yawn = "fear", wave = "fear" }
 -- своего рта нет — ближайший из общих
 local NEAR: { [string]: string } = { smirk = "grin", wave = "grit", yawn = "open", mad = "smile", firm = "flat", sweet = "smile", tongue = "open", flat = "grit", smile = "open", grin = "grit" }
 -- какой рот показать: у кого рот один, тот и виден
 function Face.mouth(R: any, e: Expr): string
 	local name = e.mouth
+	if R.flat then
+		return if name == "open" and e.roll < 0 then "win" else FLAT[name] or "calm" -- радостный крик и злой просят один рот
+	end
 	for _ = 1, 4 do
 		if R.mouths[name] then
 			return name

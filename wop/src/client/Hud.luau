@@ -53,20 +53,21 @@ local function drawPage()
 	end
 	local W, H = Ui.size()
 	local p = pages[name]
-	-- комната темнеет целиком, окна посреди экрана нет
-	Ui.frame(paper, -300, -200, W + 600, H + 400, C.veil, nil, { BackgroundTransparency = 0.07, Name = "Veil", Active = true })
+	-- страница — большой лист картона во весь экран, окна посреди экрана нет
+	Ui.wall(paper, -120, -60, W + 240, H + 120)
 	local x, top = Ui.top()
-	local bar = math.max(54, top + 6)
-	local title = Ui.text(paper, x, 0, W - x - 90, bar, tr(p.title), 28, C.text, "black", { Name = "Title" })
-	Ui.button(paper, W - 72, 3, 64, 52, "", "plain", Hud.back, { icon = "close", name = "back", size = 20 })
+	local bar = math.max(64, top + 6)
+	local big = 30
+	local title = Ui.text(paper, x, 0, W - x - 90, bar, tr(p.title), big, C.text, "black", { Name = "Title" })
+	Ui.button(paper, W - 72, 2, 64, 60, "", "plain", Hud.back, { icon = "close", name = "back", size = 24, tilt = 2 })
 	Gain.wallets.page = nil :: any
 	local free = W - 84 -- докуда свободна строка названия: дальше кошелёк и крестик
 	local function purse(icon: string, n: number): TextLabel
-		local money = Ui.text(paper, W - 262, 0, 178, bar, Ui.num(math.max(0, n)), 24, C.text, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = if icon == "token" then "tokens" else icon })
-		local coin = Ui.icon(paper, 0, bar / 2 - 13, 26, icon, State.color())
+		local money = Ui.text(paper, W - 264, 0, 178, bar, Ui.num(math.max(0, n)), 26, C.text, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = if icon == "token" then "tokens" else icon })
+		local coin = Ui.pic(paper, 0, bar / 2 - 23, 46, icon)
 		local function place()
-			local at = W - 90 - Ui.measure(money.Text, 24, "black") - 30
-			coin.Position = UDim2.fromOffset(at, bar / 2 - 13)
+			local at = W - 90 - Ui.measure(money.Text, 26, "black") - 50
+			coin.Position = UDim2.fromOffset(at, bar / 2 - 23)
 			free = at - 12
 		end
 		place()
@@ -74,15 +75,15 @@ local function drawPage()
 		return money
 	end
 	Toast.room = function()
-		return x + Ui.measure(title.Text, title.TextSize, "black") + 18, free, bar, title
+		return x + Ui.measure(title.Text, big, "black") + 18, free, bar, title
 	end
 	if MONEY[name] then
 		Gain.wallets.page = purse("token", Gain.shown)
 	end
 	-- на большом экране содержимое не прилипает к верху: высота ограничена, остаток — поровну с уклоном вверх
-	local w, room = W - 24, H - bar - 12
+	local w, room = W - 24, H - bar - 10
 	local h = math.min(room, 390)
-	local f = Ui.frame(paper, 12, bar + 4 + math.floor((room - h) * 0.42), w, h, nil, nil, { Name = "Body" })
+	local f = Ui.frame(paper, 12, bar + 2 + math.floor((room - h) * 0.42), w, h, nil, nil, { Name = "Body" })
 	local P: Page = {
 		f = f, w = w, h = h, arg = Hud.arg,
 		tick = function(fn)
@@ -90,8 +91,8 @@ local function drawPage()
 		end,
 		open = Hud.open, close = Hud.back, redraw = drawPage,
 		title = function(s)
-			title.Text = s
-			title.TextSize = Ui.fit(s, W - x - (if MONEY[name] then 260 else 90), 28, "black", 20)
+			big = Ui.fit(s, W - x - (if MONEY[name] then 260 else 90), 30, "black", 20)
+			Ui.write(title, s, big, "black")
 		end,
 		purse = function(icon, n)
 			purse(icon, n)

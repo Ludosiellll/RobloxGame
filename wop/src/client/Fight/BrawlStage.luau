@@ -8,10 +8,12 @@ local Duel = require("./Duel")
 local Fx = require("../Fx")
 local Items = require("./Items")
 local Lite = require("./Lite")
+local Look = require("./Look")
 local Moves = require("./Moves")
 local Plan = require("./BrawlPlan")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Pool = require("./Pool")
+local Power = require("./Power")
 local Puppet = require("../Puppet") :: any
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Rig = require("@game/ReplicatedStorage/Shared/Rig") :: any
@@ -156,7 +158,7 @@ function Stage.new(m: any, mine: number?): Pit
 	end
 	for i, f in m.f do
 		local left = f.team == own
-		local a = Actor.new(if left then 1 else 2, grown(Recipe.build(f.r)), { cf = cf, u = u, folder = folder })
+		local a = Actor.new(if left then 1 else 2, grown(Look.of(f.r, Recipe.build(f.r))), { cf = cf, u = u, folder = folder })
 		local seat = Plan.lane(f.seat, if mine then m.f[mine].seat else 0, n[f.team])
 		local home, out = Plan.home(seat, n[f.team], left), Plan.out(seat, n[f.team], left)
 		a.x, a.z = out.x, out.z
@@ -204,6 +206,35 @@ function Stage.destroy(p: Pit)
 	Pool.cap = math.huge
 	table.clear(p.cues)
 	p.folder:Destroy()
+end
+
+-- модель догнала (письмо dream): перед ходом боец меняет тело, место и поза прежние
+function Stage.dream(p: Pit, i: number, at: number)
+	local m, a = p.men[i], p.A[i]
+	if not m or not Look.wish(m.r) then
+		return
+	end
+	Duel.cue(p, math.max(0, at - State.now()), function()
+		task.spawn(function()
+			local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Dreams")
+			if folder then
+				folder:WaitForChild(m.r.dream, 1)
+			end
+			if a.gone or p.A[i] ~= a or not p.folder.Parent then
+				return
+			end
+			if p.near and not a.hidden then
+				local q = Duel.body(p, i, 0.5)
+				Fx.star(q, WHITE, 2 * p.u, 9)
+				Fx.puff(q, 5, p.colors[m.team], p.u, 1, 1.1)
+				Duel.sound(p, "chime", 1.2, if i == p.mine then 0.8 else 0.4)
+			end
+			Actor.swap(a, grown(Look.of(m.r, Recipe.build(m.r))), function()
+				m.front = a.front
+				thin(p, i)
+			end)
+		end)
+	end)
 end
 
 -------------------------------------------------------------------------------- выход
@@ -272,6 +303,10 @@ local function chest(p: Pit, i: number): () -> Vector3
 	end
 end
 
+-- приём бойца: на телефоне только у своего и против своего, чужие бьют по-простому
+local function own(p: Pit, a: number, b: number?): boolean
+	return not Pool.small or a == p.mine or b == p.mine
+end
 local FAR = Moves.FAR
 local RUN: { [string]: (p: Pit, e: Types.Event, o: any) -> () } = {}
 RUN.strike = function(p: any, e: any, o: any)
@@ -289,6 +324,9 @@ RUN.strike = function(p: any, e: any, o: any)
 	if v.order == "guard" then
 		Actor.play(a, "guard", { fade = 0.06, hold = true })
 		Actor.go(a, spot.x, spot.z, 0.2)
+		if own(p, i, foe) then
+			Power.ward(p, i, 0.55)
+		end
 		if v.res == "win" then -- закрылся и ответил
 			Duel.clip(p, i, clip, 0.3, { cut = true })
 		end
@@ -303,7 +341,11 @@ RUN.strike = function(p: any, e: any, o: any)
 		local el = if v.el ~= "normal" then v.el else a.own.element or "normal"
 		Duel.cue(p, 0.1, function()
 			local item = if kind == "throw" or kind == "shot" then Items.thrown(m, a.f) else nil
-			if kind == "beam" then
+			if own(p, i, foe) and Power.shot(p, i, chest(p, foe), 0.22, nil, el) then
+				if item then
+					Strikes.shot(kind, "normal", hand(p, i), chest(p, foe), 0.2, p.u, { item = item })
+				end
+			elseif kind == "beam" then
 				Strikes.beam(el, function()
 					return hand(p, i)
 				end, chest(p, foe), 0.24, p.u)
@@ -348,6 +390,9 @@ RUN.hurt = function(p: any, e: any, o: any)
 			Fx.star(at, Fx.color(v.el), p.u * 1.2, 7)
 		end
 		Rim.show(p, i, WHITE, 0.1)
+		if by and main then
+			Power.hit(p, by, i, dir, power * 0.75, v.el)
+		end
 		Duel.punch(p, dir, power * 0.8)
 		Duel.sound(p, "heavy", nil, 0.7)
 		if by == p.mine or i == p.mine or v.hp <= 0 then

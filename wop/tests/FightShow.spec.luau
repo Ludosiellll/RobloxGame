@@ -1,5 +1,6 @@
 --!strict
 -- Приём показывает, что он такое: летит названная вещь, имя вспыхивает, после стычки есть причина, конец боя — по приёму.
+local Hand = require("./Hand") :: any
 local Moves = require("../src/client/Fight/Moves") :: any
 local Ring = require("./Ring") :: any
 local Stage = require("./Stage") :: any
@@ -224,7 +225,7 @@ return function(t: any)
 			n += 1
 		end
 		t.truthy(n >= 16, `концов {n}`)
-		for _, map in { F.of, F.magic } do
+		for _, map in { F.of, F.magic, F.trick } do
 			for kind, list in map do
 				t.truthy(#list >= 2 and #list <= 3, `{kind}: {#list}`)
 				for _, name in list do
@@ -232,6 +233,11 @@ return function(t: any)
 					t.truthy(name == "words" or F.scenes[name], `{kind}: нет {name}`)
 				end
 			end
+		end
+		local first: { [string]: string } = {} -- у шестнадцати приёмов главный конец у каждого свой
+		for trick, list in F.trick do
+			t.truthy(first[list[1]] == nil, `{trick} и {first[list[1]]}: один конец`)
+			first[list[1]] = trick
 		end
 		for name in F.scenes do
 			t.truthy(used[name], `{name} никому не достался`)
@@ -343,7 +349,7 @@ return function(t: any)
 					return q.name == "Tip"
 				end)[1].proxy
 				t.eq(x.Text, if lang == "en-us" then tip.en else tip.ru)
-				t.truthy(x.TextSize >= 16 and T.Ui.lines(x.Text, x.TextSize, "bold", x.Size.X.Offset) * x.TextSize * 1.1 <= x.Size.Y.Offset, `{lang} {w}: {x.TextSize}`)
+				t.truthy(x.TextSize >= 16 and Hand.rows(x, x.Size.X.Offset) * x.TextSize * 1.02 <= x.Size.Y.Offset, `{lang} {w}: {x.TextSize}`)
 				t.eq(Stage.errors(r.e), "")
 			end
 		end

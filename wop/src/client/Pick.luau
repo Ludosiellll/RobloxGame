@@ -25,14 +25,13 @@ local function take(key: string)
 		State.go("pick", key)
 	end
 end
--- кнопка цвета этой ИИ, а не своей
 local function own(parent: Instance, x: number, y: number, w: number, h: number, text: string, key: string, size: number)
-	local color = Color3.fromHex(Factions[key].color)
-	local b = Ui.button(parent, x, y, w, h, text, "main", function()
+	Ui.button(parent, x, y, w, h, text, if size > 28 then "main" else "plain", function()
 		take(key)
-	end, { name = "pick-" .. key, size = Ui.fit(text, w - 14, size, "black", 20) })
-	b.BackgroundColor3 = Color3.new(color.R * 0.62, color.G * 0.62, color.B * 0.62);
-	(b:FindFirstChild("Cap") :: Frame).BackgroundColor3 = color
+	end, { name = "pick-" .. key, size = Ui.fit(text, w - 14, size, "black", 20), paint = "white", tilt = 0 })
+end
+local function tint(key: string): Color3
+	return Color3.fromHex(Factions[key].color):Lerp(Color3.new(1, 1, 1), 0.2)
 end
 
 local draw: () -> ()
@@ -48,33 +47,28 @@ local function five(root: Frame, W: number, H: number)
 	local w = math.min(190, (W - 24 - gap * 4) / 5)
 	local from = (W - w * 5 - gap * 4) / 2
 	for i, key in Factions.list do
-		local a = Factions[key]
-		local f = Ui.make("TextButton", root, { Name = "mind-" .. key, Position = UDim2.fromOffset(from + (i - 1) * (w + gap), H - 192), Size = UDim2.fromOffset(w, 184), BackgroundColor3 = C.label, Text = "", AutoButtonColor = false, round = 8 })
-		f.Activated:Connect(function()
+		local f = Ui.tap(root, from + (i - 1) * (w + gap), H - 200, w, 196, "mind-" .. key, tint(key), function()
 			look(i)
-		end)
-		Ui.frame(f, 0, 0, w, 40, Color3.fromHex(a.color), 8)
-		Ui.text(f, 0, 0, w, 40, State.named(key), 24, C.ink, "black", Ui.MIDDLE)
-		Ui.text(f, 8, 44, w - 14, 78, tr(Minds[key].line), 20, C.ink, "bold", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
-		own(f, 7, 124, w - 14, 54, tr("Выбрать"), key, 22)
+		end, 0)
+		Ui.text(f, 0, 2, w, 40, State.named(key), 28, C.ink, "black", Ui.MIDDLE)
+		Ui.text(f, 10, 42, w - 18, 80, tr(Minds[key].line), 22, C.ink, "bold", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+		own(f, 9, 124, w - 18, 60, tr("Выбрать"), key, 26)
 	end
 end
 local function one(root: Frame, W: number, H: number, i: number)
 	local key = Factions.list[i]
-	local a, m = Factions[key], Minds[key]
-	local color = Color3.fromHex(a.color)
+	local m = Minds[key]
 	local w = math.min(W - 24, 860)
-	local f = Ui.plate(root, (W - w) / 2, H - 172, w, 162)
-	Ui.frame(f, 0, 0, 8, 162, color, 4)
-	Ui.text(f, 26, 8, w - 280, 40, State.named(key), 32, color, "black", { Name = "Name" })
+	local f = Ui.board(root, (W - w) / 2, H - 176, w, 168, tint(key), { name = "One" })
+	Ui.text(f, 22, 6, w - 280, 44, State.named(key), 36, C.ink, "black", { Name = "Name" })
 	local tw = w - 306
 	for n, line in { m.plus, m.minus } do
 		local y = 52 + (n - 1) * 52
-		Ui.text(f, 26, y, 18, 26, if n == 1 then "+" else "–", 24, if n == 1 then color else C.dim, "black")
-		Ui.text(f, 50, y, tw, 50, tr(line), 20, if n == 1 then C.text else C.dim, "body", Ui.WRAP)
+		Ui.text(f, 26, y, 18, 26, if n == 1 then "+" else "–", 28, C.ink, "black")
+		Ui.text(f, 50, y, tw, 50, tr(line), 20, C.ink, "body", Ui.WRAP)
 	end
-	own(f, w - 236, 14, 222, 70, tr("Выбрать"), key, 26)
-	Ui.button(f, w - 236, 94, 222, 56, tr("Все пять"), "plain", function()
+	own(f, w - 236, 12, 222, 72, tr("Выбрать"), key, 32)
+	Ui.button(f, w - 236, 92, 222, 60, tr("Все пять"), "plain", function()
 		look(nil)
 	end, { icon = "back", name = "all" })
 end

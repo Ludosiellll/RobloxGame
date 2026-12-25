@@ -11,7 +11,7 @@ local function draw(P: any)
 	local x = (P.w - w) / 2
 	-- поле стоит вверху страницы: клавиатура телефона занимает нижнюю половину
 	local paper = Ui.sticker(P.f, x, 8, w - 170, 58)
-	local input: TextBox = Ui.make("TextBox", paper, { Name = "code", Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -28, 1, 0), BackgroundTransparency = 1, Text = "", TextSize = 24, TextColor3 = C.ink, FontFace = Ui.font.mono, PlaceholderText = tr("код"), PlaceholderColor3 = Color3.fromHex("#8d8a82"), TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ClipsDescendants = true })
+	local input: TextBox = Ui.make("TextBox", paper, { Name = "code", Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -28, 1, 0), BackgroundTransparency = 1, Text = "", TextSize = 24, TextColor3 = C.ink, FontFace = Ui.face("", "body").font, PlaceholderText = tr("код"), PlaceholderColor3 = Color3.fromHex("#8d8a82"), TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ClipsDescendants = true })
 	local function send()
 		if #input.Text > 0 then
 			State.go("code", input.Text)

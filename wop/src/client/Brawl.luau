@@ -204,6 +204,8 @@ local function letter(k: string, a: any, b: any, c: any, d: any)
 		Stage.go(p, b)
 	elseif k == "over" then
 		Stage.over(p, b)
+	elseif k == "dream" then
+		Stage.dream(p, b, d)
 	elseif k == "close" then
 		close()
 	end

@@ -24,29 +24,30 @@ local function draw(P: any)
 	end)
 	for i, x in List.list do
 		local own = m.have[x.key] == true
-		local card = Ui.sticker(f, (i - 1) * (w + gap), 0, w, h)
+		local card = Ui.sticker(f, (i - 1) * (w + gap), 0, w, h, 0, if own then "green" elseif i == at then "yellow" else "white")
 		card.Name, card.ClipsDescendants = "mark-" .. x.key, true
 		local name, about = tr(x.name), tr(x.about)
-		local lines = Ui.lines(about, 20, "bold", w - 24)
-		local ph = h - 60 - 34 - lines * 23
-		local hole = Ui.frame(card, 6, 6, w - 12, ph, C.bench, 4)
+		local lines = Ui.lines(about, 20, "bold", w - 32)
+		local ph = h - 74 - 36 - lines * 25
+		local hole = Ui.frame(card, 6, 6, w - 12, ph, nil, nil, { Name = "Hole" })
 		if x.look == "robot" or x.look == "guard" then
 			local page = if x.look == "guard" then me.album[me.guard or 1] else nil
 			Portrait.prompt(hole, if page then page.p else "робот", me.ai, 0, 2, w - 12, ph - 4, { avatar = if page then me.avatar else nil })
 		else
 			Portrait.item(hole, if x.look == "core" then Factions[me.ai].core else x.look, 0, 2, w - 12, ph - 4, { bright = true })
 		end
-		Ui.text(card, 10, ph + 8, w - 18, 26, name, Ui.fit(name, w - 22, 20, "black", 16), C.ink, "black")
-		Ui.text(card, 10, ph + 34, w - 18, lines * 23 + 2, about, 20, C.ink, "bold", { TextWrapped = true })
+		Ui.text(card, 14, ph + 6, w - 24, 30, name, Ui.fit(name, w - 30, 24, "black", 20), C.ink, "black")
+		Ui.text(card, 14, ph + 36, w - 26, lines * 25 + 2, about, 20, C.ink, "bold", { TextWrapped = true })
 		if own then
-			Ui.icon(card, 12, h - 46, 30, "check", C.ink)
-			Ui.text(card, 50, h - 56, w - 60, 50, tr("Уже на базе"), 20, C.ink, "bold")
+			Ui.mark(card, 12, h - 62, 44, 38, "tick", C.ink)
+			Ui.text(card, 64, h - 64, w - 74, 46, tr("Уже на базе"), 24, C.ink, "bold")
 		else
 			if i == at then -- число только у ближайшей
-				Ui.text(card, 12, h - 54, w - 24, 26, tr("Ещё обучений: {n}", { n = x.need - m.n }), 20, C.ink, "bold")
+				Ui.text(card, 14, h - 70, w - 26, 30, tr("Ещё обучений: {n}", { n = x.need - m.n }), 22, C.ink, "bold")
 			end
-			Ui.frame(card, 12, h - 24, w - 24, 12, C.label2, 4)
-			Ui.frame(card, 12, h - 24, math.max(8, (w - 24) * math.clamp(m.n / x.need, 0, 1)), 12, State.color(), 4, { Name = "Progress" })
+			local set, back = Ui.bar(card, 14, h - 34, w - 28, 14, C.blue)
+			set(math.clamp(m.n / x.need, 0.03, 1));
+			(back:FindFirstChild("Fill") :: Frame).Name = "Progress"
 		end
 	end
 end

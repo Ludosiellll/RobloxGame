@@ -1,31 +1,22 @@
 --!strict
--- Кирпичи экрана: плашка, наклейка, клавиша, текст, значок, полоса. Как пользоваться — docs/CLIENT.md.
+-- Кирпичи экрана: табличка, кнопка, текст маркером, наклейка, полоса. Краски и картинки — в Style. Как пользоваться — docs/CLIENT.md.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Icons = require("./Icons") :: any
 local State = require("./State")
+local Style = require("./Style")
 local Widths = require("./Widths")
 
 local Ui = {}
-local hex = Color3.fromHex
-Ui.C = {
-	plate = hex("#2b363c"), plate2 = hex("#475660"), shelf = hex("#82929a"), bench = hex("#d3e2e8"), veil = hex("#33414a"), line = hex("#687a84"),
-	text = hex("#f6f3ec"), dim = hex("#d3dad8"), ink = hex("#15181a"), soft = hex("#4b504d"),
-	paper = hex("#f0e2b4"), label = hex("#f2efe8"), label2 = hex("#d9d5cb"), tape = hex("#dfe3df"),
-	bad = hex("#ff6b57"), good = hex("#7ddc8c"), wood = hex("#a8713f"),
-}
+Ui.C = Style.C -- краски, шрифты и картинки лежат в Style: сменить вид — сменить его
 local C = Ui.C
-Ui.CLEAR = 0.1 -- прозрачность плашки
 
-local MONT, MONO = "rbxasset://fonts/families/Montserrat.json", "rbxasset://fonts/families/RobotoMono.json"
-Ui.font = {
-	body = Font.new(MONT, Enum.FontWeight.Medium), bold = Font.new(MONT, Enum.FontWeight.Bold), black = Font.new(MONT, Enum.FontWeight.Heavy), mono = Font.new(MONO, Enum.FontWeight.Regular),
-}
-export type Style = "body" | "bold" | "black" | "mono"
+export type Style = "body" | "bold" | "black" | "mono" | "loud"
 export type Props = { [string]: any }
-export type ButtonOptions = { icon: string?, size: number?, sub: string?, name: string?, off: boolean?, left: boolean? }
+export type ButtonOptions = { icon: string?, size: number?, sub: string?, name: string?, off: boolean?, left: boolean?, paint: (string | Color3)?, tilt: number?, shape: string?, corner: boolean?, under: boolean? }
+export type BoardOptions = { tilt: number?, shape: string?, name: string? }
 
 ---------------------------------------------------------------------------- размер
 local PHONE = Vector2.new(844, 390)
@@ -133,19 +124,132 @@ function Ui.frame(parent: Instance?, x: number, y: number, w: number, h: number,
 	end
 	return f
 end
+
+-- Вырезка с листа картинок: линия маркером, скотч, вспышка. Тянется целиком.
+local function sprite(parent: Instance?, x: number, y: number, w: number, h: number, sheet: string, cut: { number }, color: Color3?, more: Props?): ImageLabel
+	local o = make("ImageLabel", parent, {
+		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Image = Style.sheet[sheet], ImageColor3 = color or Color3.new(1, 1, 1),
+		ImageRectOffset = Vector2.new(cut[1], cut[2]), ImageRectSize = Vector2.new(cut[3], cut[4]),
+	})
+	for k, v in more or {} do
+		o[k] = v
+	end
+	return o
+end
+function Ui.mark(parent: Instance?, x: number, y: number, w: number, h: number, name: string, color: Color3?, more: Props?): ImageLabel
+	local o = sprite(parent, x, y, w, h, "paper", Style.cut[name], color or C.ink, more)
+	if not (more and more.Name) then
+		o.Name = "mark-" .. name
+	end
+	return o
+end
+-- Цветная наклейка с белым краем.
+function Ui.toy(parent: Instance?, x: number, y: number, size: number, name: string, tilt: number?): ImageLabel
+	local n = (table.find(Style.toys, name) or error(`нет наклейки {name}`)) - 1
+	return sprite(parent, x, y, size, size, "toys", { n % 5 * Style.cell, n // 5 * Style.cell, Style.cell, Style.cell }, nil, { Name = "toy-" .. name, Rotation = tilt or 0 })
+end
+-- Болельщик по пояс, руки вверх. x — середина, y — где его кулаки. Рисуется под табличкой, если позвать раньше неё.
+function Ui.fan(parent: Instance?, x: number, y: number, size: number, n: number): ImageLabel
+	n = (n - 1) % #Style.fans
+	return sprite(parent, x - size / 2, y, size, size, "fans", { n % 4 * Style.fan, n // 4 * Style.fan, Style.fan, Style.fan }, nil, { Name = "Fan" })
+end
+
+-- Одинаковых табличек рядом не бывает: форма и наклон зависят от места.
+local function pick(x: number, y: number, w: number, n: number): number
+	return math.floor(math.abs(x) * 0.37 + math.abs(y) * 0.83 + w * 0.11) % n + 1
+end
+function Ui.lean(x: number, y: number, w: number): number
+	return Style.tilt[pick(x, y, w, #Style.tilt)] * math.clamp(170 / w, 0.25, 1)
+end
+local function paintOf(paint: (string | Color3)?): Color3
+	return if typeof(paint) == "Color3" then paint :: Color3 else Style.paint[(paint or "white") :: string]
+end
+Ui.paintOf = paintOf
+-- Табличка из картона: кривые края и тень уже на картинке, краску даёт paint — имя из Style.paint или цвет.
+function Ui.board(parent: Instance?, x: number, y: number, w: number, h: number, paint: (string | Color3)?, o: BoardOptions?): Frame
+	local more: BoardOptions = o or {}
+	local shape = more.shape or (if h < 40 then "strip" else "board")
+	local m = Style.slice[shape]
+	local cut = Style.cut[if shape == "board" then "board" .. pick(x, y, w, Style.boards) else shape]
+	return sprite(parent, x, y, w, h, "paper", cut, paintOf(paint), {
+		Name = more.name or "Board", ScaleType = Enum.ScaleType.Slice, SliceScale = Style.dense, SliceCenter = Rect.new(m[1], m[2], cut[3] - m[3], cut[4] - m[4]), Rotation = more.tilt or 0,
+	}) :: any
+end
+function Ui.paint(board: GuiObject, paint: string | Color3)
+	(board :: any).ImageColor3 = paintOf(paint)
+end
+-- Чем писать на листе такого цвета
+function Ui.on(paint: Color3): Color3
+	return if paint.R * 0.3 + paint.G * 0.59 + paint.B * 0.11 < 0.36 then C.light else C.ink
+end
 function Ui.plate(parent: Instance?, x: number, y: number, w: number, h: number): Frame
-	return Ui.frame(parent, x, y, w, h, C.plate, 6, { BackgroundTransparency = Ui.CLEAR })
+	return Ui.board(parent, x, y, w, h, "white")
+end
+
+-- Чем писать эту строку: рукой или печатно, и каким почерком (в маркере нет русских букв).
+function Ui.face(text: string, style: Style?): any
+	local way = Style.write[style or "body"]
+	if way == "print" then
+		return Style.faces.print
+	elseif not text:find("[\208\209]") and (State.lang == "en" or text:find("%d") and not text:find("%a")) then -- числа маркером и по-русски
+		return Style.faces.marker
+	end
+	return if way == "loud" then Style.faces.poster else Style.faces.brush
+end
+-- Настоящий кегль надписи: почерк крупнее названного числа, потому что буквы узкие.
+function Ui.scale(text: string, style: Style?, wrapped: boolean?): number
+	local face = Ui.face(text, style)
+	return if wrapped then face.wrap else face.k
+end
+-- Обводка своим же цветом делает тонкий почерк маркером. Идёт следом за цветом и прозрачностью надписи.
+local function fatten(l: TextLabel, fat: number)
+	local s = l:FindFirstChild("Fat") :: UIStroke?
+	if fat <= 0 then
+		if s then
+			s:Destroy()
+		end
+		return
+	end
+	if not s then
+		local new = make("UIStroke", l, { Name = "Fat", Color = l.TextColor3, Transparency = l.TextTransparency })
+		l:GetPropertyChangedSignal("TextColor3"):Connect(function()
+			new.Color = l.TextColor3
+		end)
+		l:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+			new.Transparency = l.TextTransparency
+		end)
+		s = new
+	end
+	(s :: UIStroke).Thickness = math.max(0.5, l.TextSize * fat)
+end
+-- Поменять слова или кегль у готовой надписи: size — в тех же числах, что и в Ui.text.
+function Ui.write(l: any, text: string?, size: number, style: Style?)
+	local face = Ui.face(text or l.Text, style)
+	if text then
+		l.Text = text
+	end
+	l.FontFace = face.font
+	l.TextSize = math.round(size * (if l.TextWrapped then face.wrap else face.k))
+	fatten(l, face.fat)
 end
 
 function Ui.text(parent: Instance?, x: number, y: number, w: number, h: number, text: string, size: number, color: Color3?, style: Style?, more: Props?): TextLabel
 	local props: Props = {
-		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Text = text, TextSize = size, TextColor3 = color or C.text, FontFace = Ui.font[style or "body"],
+		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, TextColor3 = color or C.text,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
 	}
 	for k, v in more or {} do
 		props[k] = v
 	end
-	return make("TextLabel", parent, props)
+	local l = make("TextLabel", parent, props)
+	Ui.write(l, text, size, style)
+	-- строка выше своего места: место растёт в обе стороны, буквы остаются посередине
+	local need = l.TextSize + 2
+	if not l.TextWrapped and h > 0 and h < need and l.TextYAlignment == Enum.TextYAlignment.Center then
+		l.Position -= UDim2.fromOffset(0, (need - h) / 2)
+		l.Size += UDim2.fromOffset(0, need - h)
+	end
+	return l
 end
 Ui.MIDDLE = { TextXAlignment = Enum.TextXAlignment.Center } :: Props
 Ui.RIGHT = { TextXAlignment = Enum.TextXAlignment.Right } :: Props
@@ -167,70 +271,77 @@ function Ui.picture(parent: Instance?, x: number, y: number, size: number, name:
 	})
 end
 
-local function darker(c: Color3, k: number): Color3
-	return Color3.new(c.R * k, c.G * k, c.B * k)
-end
-
--- Клавиша: плоский верх и тёмный нижний край. Нажал — верх садится. main — цвет фракции, plain — тёмная, quiet — без плашки, label — светлая наклейка.
 -- Рамка выбора для геймпада: одна на все кнопки.
 local ring = Instance.new("Frame")
 ring.BackgroundTransparency = 1
 ring.Position, ring.Size = UDim2.fromOffset(-4, -4), UDim2.new(1, 8, 1, 8)
 local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 11)
+corner.CornerRadius = UDim.new(0, 4)
 corner.Parent = ring
 local line = Instance.new("UIStroke")
-line.Thickness, line.Color = 3, Color3.fromHex("#f4f1ea")
+line.Thickness, line.Color = 4, Style.C.ink
 line.Parent = ring
 
+-- Кнопка — табличка. Нажал — её прижали пальцем. main — главная, одна на экран; plain — белая или paint; label — белый лист; quiet — без таблички.
 function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number, text: string, kind: string, press: () -> (), o: ButtonOptions?): TextButton
 	local more: ButtonOptions = o or {}
 	local off = more.off == true
-	local face = if off then C.plate2 elseif kind == "main" then State.color() elseif kind == "label" then C.label else C.plate2
-	local ink = if off then C.dim elseif kind == "main" or kind == "label" then C.ink else C.text
-	local edge = if kind == "quiet" then 0 else math.clamp(math.round(h * 0.07), 3, 5)
+	local face = paintOf(if off then "off" elseif kind == "main" then "main" else more.paint or "white")
+	local ink = if off then C.quiet else C.ink
 	local b = make("TextButton", parent, {
-		Name = more.name or "button", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), Text = "", AutoButtonColor = false,
-		BackgroundColor3 = darker(face, if kind == "main" and not off then 0.62 elseif kind == "label" then 0.7 else 0.55), BackgroundTransparency = if kind == "quiet" then 1 else 0, round = 8,
+		Name = more.name or "button", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+		Rotation = if kind == "quiet" then 0 else more.tilt or Ui.lean(x, y, w),
 	})
 	b.SelectionImageObject = ring
-	local cap = Ui.frame(b, 0, 0, w, h - edge, if kind == "quiet" then nil else face, 8, { Name = "Cap" })
+	local cap = if kind == "quiet" then Ui.frame(b, 0, 0, w, h, nil, nil, { Name = "Cap" }) else Ui.board(b, 0, 0, w, h, face, { name = "Cap", shape = more.shape })
 	local size = more.size or (if h >= 60 then 22 else 20)
-	local tall = h - edge
-	local step = if more.icon then math.min(size * 1.3, tall * 0.6) else 0
+	local tall = h - 3
+	local toy = if more.icon and kind ~= "quiet" then Style.toy[more.icon] else nil
+	local corner = more.corner and toy ~= nil and text ~= "" -- наклейка на верхнем углу: тексту вся ширина
+	local step = if corner then 0 else if toy then math.min(tall * 0.86, 66) elseif more.icon then math.min(size * 1.3, tall * 0.6) else 0
+	local function picture(px: number, py: number, s: number)
+		if toy then
+			Ui.toy(cap, px, py, s, toy, -6)
+		else
+			Ui.icon(cap, px, py, s, more.icon :: string, ink)
+		end
+	end
+	if corner then
+		local s = math.min(tall * 0.8, 62)
+		Ui.toy(cap, w - s * 0.66, -s * 0.36, s, toy :: string, 8)
+	end
 	if text == "" and more.icon then
-		Ui.icon(cap, (w - step * 1.15) / 2, (tall - step * 1.15) / 2, step * 1.15, more.icon, ink)
+		local s = if toy then step else step * 1.15
+		picture((w - s) / 2, (tall - s) / 2, s)
 	else
-		local pad = if more.icon then step + 8 else 0
+		local pad = if more.icon and not corner then step + 6 else 0
 		local style: Style = if kind == "main" then "black" else "bold"
-		-- значок и текст стоят вместе посередине
-		local small = if more.sub then Ui.fit(more.sub, w - pad - 20, 16, "body", 10) else 0
-		local wide = math.min(w - 20, pad + math.max(Ui.measure(text, size, style), if more.sub then Ui.measure(more.sub, small) else 0))
+		-- наклейка и текст стоят вместе посередине
+		local small = if more.sub then Ui.fit(more.sub, w - pad - 16, 16, "body", 10) else 0
+		local wide = math.min(w - 16, pad + math.max(Ui.measure(text, size, style), if more.sub then Ui.measure(more.sub, small) else 0))
 		local from = if more.left then 14 else (w - wide) / 2
-		local lift = if more.sub then 8 else 0
-		if more.icon then
-			Ui.icon(cap, from, (tall - step) / 2 - lift * 0, step, more.icon, ink)
+		local lift = if more.sub then 9 else 0
+		if more.icon and not corner then
+			picture(from, (tall - step) / 2, step)
 		end
 		Ui.text(cap, from + pad, -lift, w - from - pad - (if more.left then 8 else 4), tall, text, size, ink, style, { Name = "Title", TextTruncate = Enum.TextTruncate.AtEnd })
+		if more.under then
+			Ui.mark(cap, from + pad, tall / 2 + size * 0.52, wide - pad, 12, "under", ink)
+		end
 		if more.sub then
-			Ui.text(cap, from + pad, tall / 2 + size * 0.5 - 8, w - from - pad - 4, 18, more.sub, small, ink, "body", { Name = "Note" })
+			Ui.text(cap, from + pad, tall / 2 + size * 0.5 - 6, w - from - pad - 4, 18, more.sub, small, ink, "body", { Name = "Note" })
 		end
 	end
 	local function sit(on: boolean)
-		cap.Position = UDim2.fromOffset(0, if on then edge - 1 else 0)
+		cap.Position = UDim2.fromOffset(if on then 2 else 0, if on then 3 else 0)
 	end
 	b.InputBegan:Connect(function(i)
 		if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 or i.KeyCode == Enum.KeyCode.ButtonA then
 			sit(true)
-		elseif i.UserInputType == Enum.UserInputType.MouseMovement and kind ~= "quiet" then
-			cap.BackgroundColor3 = face:Lerp(Color3.new(1, 1, 1), 0.1)
 		end
 	end)
-	b.InputEnded:Connect(function(i)
+	b.InputEnded:Connect(function()
 		sit(false)
-		if i.UserInputType == Enum.UserInputType.MouseMovement and kind ~= "quiet" then
-			cap.BackgroundColor3 = face
-		end
 	end)
 	b.Activated:Connect(function()
 		State.play(if off then "no" else "tap")
@@ -239,22 +350,70 @@ function Ui.button(parent: Instance?, x: number, y: number, w: number, h: number
 	return b
 end
 
-function Ui.bar(parent: Instance?, x: number, y: number, w: number, h: number, color: Color3): ((number) -> (), Frame)
-	local back = Ui.frame(parent, x, y, w, h, Color3.new(1, 1, 1), 2, { BackgroundTransparency = 0.84, Name = "Bar" })
-	local fill = Ui.frame(back, 0, 0, 0, h, color, 2, { Name = "Fill" })
+-- Табличка со своим содержимым: рисуй в возвращённом листе.
+function Ui.tap(parent: Instance?, x: number, y: number, w: number, h: number, name: string, paint: (string | Color3)?, press: () -> (), tilt: number?): (Frame, TextButton)
+	local b = Ui.button(parent, x, y, w, h, "", "plain", press, { name = name, paint = paint, tilt = tilt })
+	return b:FindFirstChild("Cap") :: Frame, b
+end
+
+-- Полоса от руки: обводка и штриховка маркером. Тонкая (до 9) — просто линия.
+function Ui.bar(parent: Instance?, x: number, y: number, w: number, h: number, color: Color3, right: boolean?): ((number) -> (), Frame)
+	local thin = h < 9
+	local back = Ui.frame(parent, x, y, w, h, if thin then C.ink else C.light, 2, { BackgroundTransparency = if thin then 0.82 else 0, Name = "Bar" })
+	local side = if right then 1 else 0
+	local fill = Ui.frame(back, 0, 0, 0, h, if thin then color else nil, 2, { Name = "Fill", AnchorPoint = Vector2.new(side, 0), Position = UDim2.fromScale(side, 0) })
+	-- штриховка не растягивается и не обрезается рамкой (на наклонных листах Roblox не обрезает): берём с картинки кусок нужной длины
+	local cut = Style.cut.scribble
+	local long = math.min(cut[3], w / h * cut[4] * 1.15)
+	local ink: ImageLabel? = nil
+	if not thin then
+		ink = sprite(fill, 0, 0, 0, h, "paper", cut, color, { Name = "Ink", Size = UDim2.fromScale(1, 1) })
+		local m, r = Style.slice.rim, Style.cut.rim
+		sprite(back, -3, -3, w + 6, h + 6, "paper", r, C.ink, { Name = "Rim", ZIndex = 3, ScaleType = Enum.ScaleType.Slice, SliceScale = Style.dense, SliceCenter = Rect.new(m[1], m[2], r[3] - m[3], r[4] - m[4]) })
+	end
 	local was = -1
 	return function(k: number)
 		k = math.clamp(k, 0, 1)
 		if math.abs(k - was) > 0.002 or k == 0 or k == 1 then
 			was = k
 			fill.Size = UDim2.new(k, 0, 0, h)
+			if ink then
+				ink.ImageRectSize = Vector2.new(long * k, cut[4])
+				ink.ImageRectOffset = Vector2.new(cut[1] + (if right then long * (1 - k) else 0), cut[2])
+			end
 		end
 	end, back
 end
 
--- Белая наклейка с коробки: чёрная шапка, моноширинное слово. Карточка-слово, урок, товар.
-function Ui.sticker(parent: Instance?, x: number, y: number, w: number, h: number, tilt: number?): Frame
-	return Ui.frame(parent, x, y, w, h, C.label, 5, { Rotation = tilt or 0, Name = "Sticker" })
+-- Клочок скотча и звезда-вспышка с коротким словом.
+function Ui.tape(parent: Instance?, x: number, y: number, w: number, tilt: number?): ImageLabel
+	return Ui.mark(parent, x, y, w, w * 0.25, "tape", Color3.new(1, 1, 1), { Name = "Tape", Rotation = tilt or -3, ZIndex = 2 })
+end
+function Ui.burst(parent: Instance?, x: number, y: number, size: number, text: string, letter: number, paint: string?): (ImageLabel, TextLabel)
+	local f = Ui.mark(parent, x, y, size, size, "burst", paintOf(paint or "gold"), { Name = "Burst" })
+	return f, Ui.text(f, 0, 0, size, size, text, letter, C.ink, "black", Ui.MIDDLE)
+end
+
+-- Белый лист: карточка-слово, урок, товар.
+function Ui.sticker(parent: Instance?, x: number, y: number, w: number, h: number, tilt: number?, paint: string?): Frame
+	return Ui.board(parent, x, y, w, h, paint or "white", { tilt = tilt or 0, name = "Sticker" })
+end
+
+-- Картон во весь экран: фон страниц
+function Ui.wall(parent: Instance?, x: number, y: number, w: number, h: number): ImageLabel
+	return make("ImageLabel", parent, { Name = "Veil", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), Active = true, BackgroundColor3 = C.veil, Image = Style.sheet.wall, ScaleType = Enum.ScaleType.Crop })
+end
+-- Снимок на скотче: белые поля и цветной фон. Рисуй в возвращённом окне: оно меньше на 16 по ширине и на 20 по высоте.
+function Ui.photo(parent: Instance?, x: number, y: number, w: number, h: number, paint: (string | Color3)?, name: string?): Frame
+	local f = Ui.board(parent, x, y, w, h, "white", { name = "Photo" })
+	local hole = Ui.frame(f, 8, 8, w - 16, h - 20, paintOf(paint or "blue"), 2, { Name = name or "Hole", ClipsDescendants = true })
+	Ui.tape(f, w / 2 - 30, -8, 60)
+	return hole
+end
+-- Наклейка по имени значка; нет такой наклейки — значок маркером.
+function Ui.pic(parent: Instance?, x: number, y: number, size: number, name: string, color: Color3?): ImageLabel
+	local toy = Style.toy[name]
+	return if toy then Ui.toy(parent, x, y, size, toy) else Ui.icon(parent, x + size * 0.12, y + size * 0.12, size * 0.76, name, color or C.ink)
 end
 
 function Ui.clear(f: Instance)
@@ -267,7 +426,8 @@ end
 
 ---------------------------------------------------------------------------- числа
 function Ui.measure(text: string, size: number, style: Style?): number
-	return math.ceil(Widths(text, size, style or "body")) + 2
+	local face = Ui.face(text, style)
+	return math.ceil(Widths(text, size * face.k + 0.5, face.width)) + 3
 end
 -- Самый крупный кегль не больше size, при котором строка влезает в w.
 function Ui.fit(text: string, w: number, size: number, style: Style?, least: number?): number
@@ -278,18 +438,22 @@ end
 -- Сколько строк займёт текст с переносом по словам и какой ширины самая длинная.
 function Ui.lines(text: string, size: number, style: Style?, w: number): (number, number)
 	local n, widest = 0, 0
+	local face = Ui.face(text, style)
+	local function long(t: string): number
+		return math.ceil(Widths(t, size * face.wrap + 0.5, face.width)) + 3
+	end
 	for _, part in text:split("\n") do
 		n += 1
 		local line = ""
 		for _, word in part:split(" ") do
 			local try = if line == "" then word else line .. " " .. word
-			if line ~= "" and Ui.measure(try, size, style) > w then
+			if line ~= "" and long(try) > w then
 				n += 1
 				line = word
 			else
 				line = try
 			end
-			widest = math.max(widest, Ui.measure(line, size, style))
+			widest = math.max(widest, long(line))
 		end
 	end
 	return n, math.min(w, widest)

@@ -46,7 +46,7 @@ return function(t: any)
 		for _, fights in { 3, 9, 11, 13, 20 } do
 			local banner, lesson, both = watch(fights)
 			t.truthy(banner > 10, `бой {fights}: баннер показан, кадров {banner}`)
-			t.eq(lesson > 10, fights < 20, `бой {fights}`)
+			t.eq(lesson > 10, fights < 13, `бой {fights}`) -- «сильнее» на кнопке понятно без подсказки: на тринадцатом бою её больше нет
 			t.eq(both, 0, `бой {fights}: вместе`)
 		end
 	end)

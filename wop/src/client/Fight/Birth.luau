@@ -6,9 +6,11 @@ local Burst = require("./Burst")
 local Duel = require("./Duel")
 local Entry = require("./Entry")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
+local Forge = require("./Forge")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Fx = require("../Fx")
 local Learned = require("./Learned")
+local Look = require("./Look")
 local Kits = require("@game/ReplicatedStorage/Shared/data/Kits") :: { [string]: any }
 local Puppet = require("../Puppet") :: any
 local State = require("../State")
@@ -85,6 +87,10 @@ end
 
 -- слово долетело: боец меняется
 local function arrive(d: D, i: number, h: Half, w: Story.Word, p: Vector3)
+	if Forge.of(d, i) then -- модель ещё лепят: слово остаётся на силуэте
+		Duel.sound(d, "pop", 1.2, 0.5)
+		return
+	end
 	local a = d.A[i]
 	local color = Fx.color(a.f.element)
 	if not w.f then
@@ -93,7 +99,7 @@ local function arrive(d: D, i: number, h: Half, w: Story.Word, p: Vector3)
 		return
 	end
 	local fx = w.what
-	a.own = w.f
+	a.own = Look.of(if i == 1 then d.m.a else d.m.b, w.f)
 	Actor.dress(a, d, "", nil)
 	local mid = Duel.body(d, i, 0.5)
 	if fx == "body" then
@@ -155,6 +161,10 @@ function Birth.step(d: D, dt: number)
 			Things.put(h.thing, at)
 			h.board.CFrame = at * CFrame.new(0, 0, 0.15 * d.u)
 		end
+		local forge = Forge.of(d, i)
+		if forge and h.way then -- купленное рождение ждёт настоящего выхода
+			forge.entry, h.way = h.way, nil
+		end
 		if h.way and t >= h.bornAt - (Entry.lead[h.way] or 0) then
 			if d.near then
 				h.act = Entry.start(d, i, h.way, if h.full.scale then h.full.scale else 1)
@@ -181,7 +191,7 @@ function Birth.step(d: D, dt: number)
 				if x.tag then
 					local w = x.word
 					local to = if w.kit and not a.hidden then Actor.at(a, Kits[w.kit] and Kits[w.kit].on or "chest").Position else Duel.body(d, i, 0.55)
-					to = V(to.X, Duel.body(d, i, 1).Y + 1.1 * d.u, to.Z) -- слово гаснет над головой, а не поперёк бойца
+					to = if forge then Forge.slot(d, i, k) else V(to.X, Duel.body(d, i, 1).Y + 1.1 * d.u, to.Z) -- слово гаснет над головой, а не поперёк бойца
 					local e = q * q * (3 - 2 * q)
 					Words.put(x.tag, x.from:Lerp(to, e) + V(0, math.sin(q * math.pi) * 1.4 * d.u, 0))
 					if x.gold and d.near then
@@ -196,7 +206,9 @@ function Birth.step(d: D, dt: number)
 					x.tag = nil
 				end
 				arrive(d, i, h, x.word, p)
-				if x.gold then
+				if forge then
+					Forge.word(d, i, k, x.word.text, p)
+				elseif x.gold then
 					Learned.land(d, i, x.gold, x.word.text, h.full.element)
 				end
 				if x.word.what == "unknown" or h.full.guess and x.word.text:lower():find(h.full.unknown or "\0", 1, true) then
@@ -208,7 +220,7 @@ function Birth.step(d: D, dt: number)
 		if h.label.Text ~= text then
 			h.label.Text = text
 		end
-		if t > 2.35 and not a.held and a.own ~= h.full then
+		if t > 2.35 and not forge and not a.held and a.own ~= h.full then
 			a.own = h.full
 			Actor.dress(a, d, "", nil)
 			a.hidden = false
@@ -222,29 +234,41 @@ function Birth.step(d: D, dt: number)
 		end
 		Duel.sound(d, "chime", 1, 0.5)
 		for i in d.A do
-			Actor.play(d.A[i], "taunt", { fade = 0.12 })
+			if not Forge.of(d, i) then
+				Actor.play(d.A[i], "taunt", { fade = 0.12 })
+			end
 		end
 	end
 	if t > 3.2 then
-		Birth.stop(d)
+		Birth.close(d)
 	end
 end
 
 -- Закончить сразу: опоздавший видит уже готовых бойцов.
 function Birth.stop(d: D)
+	Birth.close(d)
+	Forge.stop(d)
+end
+-- обычное рождение кончилось; кого ещё лепят, того ведёт Forge
+function Birth.close(d: D)
 	local b = d.birth
 	if not b then
-		for _, a in d.A do
-			a.hidden, a.still = false, false
+		for i, a in d.A do
+			if not Forge.of(d, i) then
+				a.hidden, a.still = false, false
+			end
 		end
 		return
 	end
 	d.birth = nil
 	for i, h: Half in b.halves do
 		local a = d.A[i]
-		a.hidden, a.still = false, false
+		local forge = Forge.of(d, i)
+		if not forge then
+			a.hidden, a.still = false, false
+		end
 		Acts.stop(h.act)
-		if a.own ~= h.full then
+		if a.own ~= h.full and not forge then
 			a.own = h.full
 			Actor.dress(a, d, "", nil)
 		end
@@ -255,7 +279,7 @@ function Birth.stop(d: D)
 		end
 		Things.free(h.thing)
 		h.board:Destroy()
-		if h.full.unknown and not d.fx["chest" .. i] then
+		if h.full.unknown and not forge and not d.fx["chest" .. i] then
 			chest(d, i, h.full.unknown)
 		end
 	end

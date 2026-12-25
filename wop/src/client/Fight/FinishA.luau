@@ -237,6 +237,7 @@ local SCENES: { [string]: FinishKit.Scene } = {
 				Puppet.squash(a.P, 1.1)
 			end
 			hold(d, who, c, 1, dt)
+			d.fx.focus = { c.Position - V(0, a.h * 0.12 * u, 0) } -- кадр не выше самого бойца: над карточкой итога мало места
 			for i, s in stars do
 				local w = t * 5 + i / 4 * 6.28
 				Acts.put(s, cf(c.Position + V(math.cos(w) * 1.3, a.h * 0.5 + 0.5, math.sin(w) * 1.3) * u), math.clamp((t - 1.3) * 5, 0.02, 1))

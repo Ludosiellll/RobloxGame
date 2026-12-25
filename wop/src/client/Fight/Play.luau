@@ -10,6 +10,7 @@ local Items = require("./Items")
 local Mark = require("./Mark")
 local Moves = require("./Moves")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
+local Power = require("./Power")
 local Puppet = require("../Puppet") :: any
 local Rim = require("./Rim")
 local Shout = require("./Shout")
@@ -19,6 +20,7 @@ local Stuff = require("./Stuff")
 local Things = require("./Things")
 local Turns = require("./Turns")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
+local Weight = require("./Weight")
 
 type D = Duel.Duel
 type Event = Types.Event
@@ -44,6 +46,8 @@ local WAY = { fire = "fire", water = "water", ice = "ice", electric = "electric"
 function Play.land(d: D, on: number, dir: Vector3, power: number, el: string, k: number?)
 	local a = d.A[on]
 	local p = Duel.body(d, on, k or 0.58) - dir * a.r * 0.6 * d.u
+	local by = d.A[3 - on]
+	local push = if by then Weight.push(by.mass, a.mass) else 1 -- великан по коту отбрасывает, кот по великану едва качает
 	if d.near then
 		Fx.hit(a.f, p, dir, power, el, d.u)
 		if power > 0.45 then
@@ -52,10 +56,10 @@ function Play.land(d: D, on: number, dir: Vector3, power: number, el: string, k:
 		Puppet.shake(a.P, 0.4 + power * 0.6)
 		Puppet.squash(a.P, 0.4 + power * 0.5)
 		if dir.Y < 0.9 then -- не из-под ног
-			Actor.recoil(a, math.clamp(0.35 + power * 0.55, 0.4, 1))
+			Actor.recoil(a, math.clamp(0.35 + power * 0.55, 0.4, 1) * push)
 		end
-		Duel.freeze(d, if power < 0.45 then 0.045 else math.clamp(0.045 + power * 0.045, 0.06, 0.12))
-		Duel.punch(d, dir, power)
+		Duel.freeze(d, if power < 0.45 then 0.045 else math.clamp((0.045 + power * 0.045) * (0.6 + 0.4 * push), 0.06, 0.14))
+		Duel.punch(d, dir, power * (0.5 + 0.5 * push))
 		local stuff = Stuff.of(a.f)
 		Duel.sound(d, stuff.sound, 1.08 - power * 0.12, 0.5 + power * 0.4)
 		if power > 0.7 then
@@ -190,9 +194,65 @@ local function rebound(d: D, on: number, item: Items.Item, dir: Vector3)
 end
 
 local RUN: { [string]: (d: D, s: any, more: any) -> () } = {}
+-- Как он движется сам: робот на струе, ниндзя пропадает на полпути, громила приземляется так, что трясёт пол
+local JET = { Color3.fromHex("#ff8a2b"), Color3.fromHex("#fff2a8") }
+local function stride(d: D, who: number, mark: string, s: any)
+	local a = d.A[who]
+	local far = math.abs(s.x - a.x) + math.abs(s.z - a.z)
+	if mark == "jet" and (far > 1 or (s.up or 0) > 0.4) then
+		Duel.sound(d, "fire", 1.5, 0.4)
+		Acts.add(d, s.dur, function(x)
+			local b = { x.bit("wedge", V(0.1, 0.1, 0.1), JET[1], Enum.Material.Neon), x.bit("wedge", V(0.1, 0.1, 0.1), JET[2], Enum.Material.Neon) }
+			return function(t: number)
+				local foot = Duel.body(d, who, 0)
+				for i, w in b do
+					local long = (1.5 - i * 0.45) * (0.8 + 0.3 * math.sin(t * 90 + i)) * Acts.env(t, s.dur, 0.06) * d.u
+					Acts.size(w, V((0.62 - i * 0.16) * d.u, math.max(0.05, long), (0.62 - i * 0.16) * d.u))
+					Acts.move(w, CFrame.new(foot + V(0, -long * 0.4 + 0.15 * d.u, 0)) * CFrame.Angles(math.pi, i * 1.5, 0))
+				end
+			end
+		end)
+	elseif mark == "vanish" and far > 2 and s.dur > 0.2 then
+		local function smoke()
+			Fx.puff(Duel.body(d, who, 0.5), 8, Color3.fromHex("#4a4458"), d.u, 1.1, 1.1)
+			Duel.sound(d, "pop", 0.6, 0.5)
+		end
+		smoke()
+		Duel.cue(d, s.dur * 0.18, function()
+			a.vanish = s.dur * 0.5
+		end)
+		Duel.cue(d, s.dur * 0.7, smoke)
+	elseif mark == "stomp" then
+		Duel.cue(d, s.dur, function()
+			if not a.gone then
+				Duel.punch(d, V(0, -1, 0), 0.18 + Weight.quake(a.mass) * 1.6)
+				Duel.sound(d, "thud", 0.75, 0.6)
+				Puppet.squash(a.P, 0.35)
+				Fx.puff(Duel.point(d, a.x, 0.1, a.z), 6, DUST, d.u, 1.1, 1.3)
+			end
+		end)
+	elseif mark == "wings" or mark == "float" then
+		for i = 0, 2 do
+			Duel.cue(d, s.dur * i / 3, function()
+				if not a.gone then
+					Fx.puff(Duel.body(d, who, 0.05), 2, if mark == "wings" then WHITE else Power.color(d, who), d.u, 0.7, 0.5)
+				end
+			end)
+		end
+	end
+end
 RUN.go = function(d: D, s: any)
 	local a = d.A[s.who]
-	Actor.go(a, s.x, s.z, s.dur, s.up, s.turns)
+	local up, turns, mark = s.up, s.turns, ""
+	if s.thrown then -- летит от чужого удара: чем тяжелее, тем ниже
+		up = if up then up * math.clamp(a.mass ^ -0.4, 0.6, 1.35) else nil
+	else
+		up, turns, mark = Weight.step(a.f.way, up, turns)
+	end
+	if d.near and mark ~= "" and not a.gone then
+		stride(d, s.who, mark, s)
+	end
+	Actor.go(a, s.x, s.z, s.dur, up, turns)
 	if d.near then
 		if (s.up or 0) > 0.8 then
 			Duel.sound(d, "slide", 1.2, 0.35)
@@ -225,6 +285,11 @@ RUN.clip = function(d: D, s: any, more: any)
 	-- сюда попадаем заранее: more.after — сколько до удара
 	Duel.clip(d, s.who, s.clip, more.after, { hold = s.hold, cut = s.clip ~= "guard" and s.clip ~= "stun" and s.clip ~= "taunt" and s.clip ~= "dodge" })
 	local order = more.orders[s.who]
+	if s.clip == "guard" then -- у каждого своя защита: сеть, глыба льда, стена огня
+		Duel.cue(d, math.max(0, more.after - 0.12), function()
+			Power.ward(d, s.who, 0.62)
+		end)
+	end
 	if s.clip ~= "guard" and s.clip ~= "stun" and s.clip ~= "taunt" and s.clip ~= "dodge" and not d.A[s.who].still then
 		Actor.wind(d.A[s.who], more.after, if s.who == more.win then 1.15 else 0.9)
 	end
@@ -276,13 +341,27 @@ RUN.hit = function(d: D, s: any, more: any)
 	local power = s.power * more.power[s.who]
 	local order = more.orders[s.who]
 	Play.land(d, on, dir, power, elOf(d, s.who, order))
+	local charge = d.fx.charge and d.fx.charge[s.who] -- настучал на рождении: первый удар зрелищнее, числа те же
+	if d.near and (s.main ~= false or not more.struck) then
+		more.struck = true
+		Power.hit(d, s.who, on, dir, power * (if s.main == false then 0.6 else 0.85) + (charge or 0) * 0.7, elOf(d, s.who, order))
+		if charge and s.main ~= false then
+			d.fx.charge[s.who] = nil
+			local color = Power.color(d, s.who)
+			Fx.ring(Duel.point(d, d.A[on].x, 0.1, d.A[on].z), color, (3 + 4 * charge) * d.u, 0.6)
+			Fx.star(Duel.body(d, on, 0.55), color, (2 + 3 * charge) * d.u, 13)
+			Fx.element(elOf(d, s.who, order), Duel.body(d, on, 0.5), dir, 1 + 2 * charge, d.u)
+			Duel.punch(d, dir, 0.8 * charge)
+			Duel.sound(d, "boom", 1, 0.5 + 0.5 * charge)
+		end
+	end
 	if more.legend[s.who] and d.near then
 		Fx.element(elOf(d, s.who, order), Duel.body(d, on, 0.5), dir, 2.4, d.u)
 		Fx.ring(Duel.point(d, d.A[on].x, 0.1, d.A[on].z), Fx.color(d.F.who[s.who].el), 4 * d.u, 0.5)
 		Duel.sound(d, "boom", nil, 0.9)
 	end
 	local m = moveOf(d, s.who, order)
-	d.fx.last = { by = s.who, move = m, el = elOf(d, s.who, order), legend = more.legend[s.who] } -- чем добили: по нему выбирается финал
+	d.fx.last = { by = s.who, move = m, el = elOf(d, s.who, order), legend = more.legend[s.who], trick = d.A[s.who].f.trick } -- чем добили: по нему выбирается финал
 	if m and not more.said and d.near and (d.mine or d.main) and not more.legend[s.who] then
 		more.said = true
 		local text = Shout.line(Play.name(m))
@@ -333,8 +412,14 @@ RUN.fall = function(d: D, s: any)
 		if d.near then
 			local p = Duel.point(d, a.x, 0.12, a.z)
 			Fx.puff(p, 7, DUST, d.u, 1, 1.2)
-			Duel.punch(d, V(0, -0.5, 0), 0.35)
-			Duel.sound(d, "thud", nil, 0.7)
+			Duel.punch(d, V(0, -0.5, 0), 0.25 + a.mass * 0.2)
+			Duel.sound(d, "thud", math.clamp(1.25 - a.mass * 0.25, 0.6, 1.2), 0.7)
+			local hop = Weight.bounce(a.mass)
+			if hop > 0.1 and d.hud[s.who].hp > 0 then -- лёгкий отскакивает, тяжёлый впечатывается
+				Actor.go(a, a.x, a.z, 0.12 + hop * 0.3, hop, 0)
+			elseif a.mass > 1.6 then
+				Fx.ring(p, DUST, 2.6 * d.u, 0.35)
+			end
 		end
 		if d.hud[s.who].hp <= 0 then
 			return
@@ -505,7 +590,15 @@ RUN.shot = function(d: D, s: any, more: any)
 	local to = if s.on == 0 or not s.on then function()
 		return Duel.point(d, s.x or 0, 1.6, s.z or 0)
 	end else chest(d, s.on)
-	if kind == "cast" or kind == "heal" then
+	local m0 = moveOf(d, by, more.orders[by])
+	local thrown = if s.kind == (m0 and m0.kind) and kind ~= "cast" and kind ~= "heal" then Items.thrown(m0, d.A[by].f) else nil
+	-- приём бойца виден всегда; вещь из названия летит внутри него
+	if Power.shot(d, by, to, s.dur, if s.on and s.on ~= 0 and s.k == "shot" then s.on else nil, el) then
+		if thrown then
+			Strikes.shot(kind, "normal", hand(d, by), to, s.dur, d.u, { up = s.up, item = thrown, miss = s.k == "stray" and s.on ~= 0 })
+		end
+		Fx.light(hand(d, by), Fx.color(el), 1.4, 6 * d.u, 0.12)
+	elseif kind == "cast" or kind == "heal" then
 		Strikes.wave(el, Duel.body(d, by, 0), to, s.dur, d.u, d.floor)
 		Duel.sound(d, el, 0.9, 0.7)
 	else
@@ -530,7 +623,13 @@ RUN["return"] = function(d: D, s: any, more: any)
 	local m = moveOf(d, foe, more.orders[foe])
 	local item = if m and m.kind == s.kind then (if kind == "swarm" then Items.of(m) else Items.thrown(m, d.A[foe].f)) else nil
 	local el = elOf(d, foe, more.orders[foe])
-	if kind == "swarm" then
+	if kind == "swarm" and item then
+		Strikes.swarm(el, Duel.body(d, s.who, 0.6), chest(d, foe), s.dur, d.u, item)
+	elseif Power.shot(d, s.who, chest(d, foe), s.dur, foe, el, foe) then -- хозяину прилетел его же приём
+		if item then
+			Strikes.shot(kind, "normal", Duel.body(d, s.who, 0.6), chest(d, foe), s.dur, d.u, { item = item })
+		end
+	elseif kind == "swarm" then
 		Strikes.swarm(el, Duel.body(d, s.who, 0.6), chest(d, foe), s.dur, d.u, item)
 	else
 		Strikes.shot(kind, el, Duel.body(d, s.who, 0.6), chest(d, foe), s.dur, d.u, { item = if kind == "shot" or kind == "throw" then item else nil })
@@ -543,14 +642,19 @@ RUN.beam = function(d: D, s: any, more: any)
 	local to = if not s.on or s.on == 0 then function()
 		return Duel.point(d, s.x or 0, 1.6, 0)
 	end else chest(d, s.on)
-	Strikes.beam(el, function()
-		return hand(d, by)
-	end, to, s.dur, d.u, if s.on and s.on ~= 0 then wayOf(d, by, more.orders[by]) else 1)
-	Duel.sound(d, "laser", nil, 0.7)
+	if not Power.shot(d, by, to, s.dur, if s.on and s.on ~= 0 then s.on else nil, el) then
+		Strikes.beam(el, function()
+			return hand(d, by)
+		end, to, s.dur, d.u, if s.on and s.on ~= 0 then wayOf(d, by, more.orders[by]) else 1)
+		Duel.sound(d, "laser", nil, 0.7)
+	end
 end
 RUN.swarm = function(d: D, s: any, more: any)
 	local m = moveOf(d, s.who, more.orders[s.who])
-	Strikes.swarm(elOf(d, s.who, more.orders[s.who]), Duel.body(d, s.who, 0.9), chest(d, s.on), s.dur, d.u, if m and m.kind == "swarm" then Items.of(m) else nil, wayOf(d, s.who, more.orders[s.who]))
+	local el, item = elOf(d, s.who, more.orders[s.who]), if m and m.kind == "swarm" then Items.of(m) else nil
+	if not Power.shot(d, s.who, chest(d, s.on), s.dur, s.on, el) or item then
+		Strikes.swarm(el, Duel.body(d, s.who, 0.9), chest(d, s.on), s.dur, d.u, item, wayOf(d, s.who, more.orders[s.who]))
+	end
 	Duel.sound(d, "wind", 1.5, 0.5)
 end
 RUN.pass = function(d: D, s: any) -- прошёл насквозь
@@ -640,6 +744,15 @@ function Play.clash(d: D, events: { Event }, after: number): number
 		d.phase = "act"
 	end)
 	for _, s in plan.steps do
+		if s.k == "fall" then
+			for _, g in plan.steps do
+				if g.k == "go" and g.who == s.who and g.t == s.t then
+					(g :: any).thrown = true
+				end
+			end
+		end
+	end
+	for _, s in plan.steps do
 		if s.k == "clip" then
 			local lead = math.min(0.5, s.t)
 			Duel.cue(d, after + start + s.t - lead, function()
@@ -711,7 +824,9 @@ local function special(d: D, who: number, v: any)
 	if Moves.FAR[v.kind] then
 		Duel.clip(d, who, clip, 0.2)
 		Duel.cue(d, 0.12, function()
-			if v.kind == "beam" then
+			if Power.shot(d, who, chest(d, foe), 0.23, foe, v.el) then
+				return
+			elseif v.kind == "beam" then
 				Strikes.beam(v.el, function()
 					return hand(d, who)
 				end, chest(d, foe), 0.23, d.u)

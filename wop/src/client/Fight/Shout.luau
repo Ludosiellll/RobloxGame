@@ -1,5 +1,5 @@
 --!strict
--- Имя приёма вспышкой в миг удара: «Тапок!». Одна строка под плашкой, меньше секунды, дальше говорит подпись внизу.
+-- Имя приёма табличкой в миг удара: «Тапок!». Одна строка под плашкой, меньше секунды, дальше говорит подпись внизу.
 -- Вместе с другой крупной надписью не стоит: место одно (Loud).
 local Loud = require("./Loud")
 local Ui = require("../Ui")
@@ -9,6 +9,7 @@ local Shout = {}
 local LIFE, HIGH = 0.75, 60
 local slot: Loud.Slot? = nil
 local label: TextLabel? = nil
+local board: Frame? = nil
 local left = 0
 
 -- первая буква заглавная, и для русского
@@ -29,8 +30,8 @@ function Shout.clear()
 	local was = slot
 	slot = nil
 	Loud.free(was)
-	if label then
-		label.Visible = false
+	if board then
+		board.Visible = false
 	end
 end
 -- side: чей приём, −1 слева, 1 справа: имя встаёт над своим бойцом и не лезет на цифру урона
@@ -42,17 +43,23 @@ function Shout.show(text: string, color: Color3, side: number)
 	slot = got
 	local l = label
 	if not l then
-		local new = Ui.text(Ui.layer("Shout", 8), 0, 0, 0, 0, "", 46, nil, "black", { Name = "Shout", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
-		Ui.make("UIStroke", new, { Color = Ui.C.plate, Thickness = 4 })
-		label, l = new, new
+		local f = Ui.board(Ui.layer("Shout", 8), 0, 0, 200, 58, "white", { name = "ShoutBoard" })
+		local new = Ui.text(f, 0, 0, 0, 0, "", 36, nil, "black", { Name = "Shout", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
+		label, l, board = new, new, f
 	end
 	local x = l :: TextLabel
 	local W = Ui.size()
-	x.Text, x.TextColor3 = text, color
-	x.TextSize = Ui.fit(text, W * 0.35, 46, "black", 26)
-	x.Position, x.Size = UDim2.fromOffset(W * (if side < 0 then 0.1 else 0.36), Words.top + 6), UDim2.fromOffset(W * 0.46, 54)
-	x.Visible = true
-	Ui.pop(x, 1.5)
+	local f = board :: Frame
+	local size = Ui.fit(text, W * 0.35, 36, "black", 24)
+	Ui.write(x, text, size, "black")
+	Ui.paint(f, color)
+	x.TextColor3 = Ui.on(color)
+	local w = Ui.measure(text, size, "black") + 40
+	x.Size, f.Size = UDim2.fromOffset(w, 52), UDim2.fromOffset(w, 58)
+	f.Position = UDim2.fromOffset(W * (if side < 0 then 0.33 else 0.59) - w / 2, Words.top + 6)
+	f.Rotation = if side < 0 then -3 else 3
+	f.Visible = true
+	Ui.pop(f, 1.4)
 	left = LIFE
 	Words.roof = HIGH -- цифры и реплики мира встают под именем
 end

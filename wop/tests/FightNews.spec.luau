@@ -1,5 +1,6 @@
 --!strict
 -- Поля правил на экране: лента прошлых стычек, редкий приём, причина дописки, быстрая развязка против бота, свой плакат.
+local Hand = require("./Hand") :: any
 local Ring = require("./Ring") :: any
 local Stage = require("./Stage") :: any
 local COUNTER: any = { hit = "guard", guard = "dodge", dodge = "hit" }
@@ -157,7 +158,7 @@ return function(t: any)
 			t.truthy(found.TextScaled == false and found.TextSize >= 20, `{w}: {found.TextSize}`)
 			local wide = found.Parent.Parent.Size.X * 45 * 0.9
 			for part in w:gmatch("%S+") do
-				t.truthy(T.Ui.measure(part, found.TextSize, "black") <= wide, "слово рвётся: " .. part)
+				t.truthy(Hand.wide(found, part) <= wide, "слово рвётся: " .. part)
 			end
 			t.eq(Stage.errors(r.e), "")
 		end

@@ -50,15 +50,14 @@ local function draw(what: string, y: number)
 	local yes = tr("После боя")
 	local bw = if what == "ask" then Ui.measure(yes, 20, "bold") + 28 else 48
 	local w = 44 + tw + 72 + bw
-	local f = Ui.plate(root, (W - w) / 2, y, w, 46)
-	f.Name, f.BackgroundTransparency = "Strip", 0.04
-	Ui.icon(f, 11, 11, 24, if what == "ask" then "pen" else "check", State.color())
+	local f = Ui.board(root, (W - w) / 2, y, w, 48, "yellow", { name = "Strip" })
+	Ui.icon(f, 11, 11, 24, if what == "ask" then "pen" else "check", C.ink)
 	Ui.text(f, 44, 0, tw + 4, 46, text, 20, C.text, "bold")
 	clock = Ui.text(f, 44 + tw, 0, 60, 46, "", 20, C.dim, "bold", Ui.RIGHT)
 	if what == "ask" then
 		Ui.button(f, w - bw, 0, bw, 46, yes, "label", function()
 			State.go("join", "party")
-		end, { name = "strip-yes", size = 20 })
+		end, { name = "strip-yes", size = 20, paint = "green", tilt = 0 })
 	else
 		Ui.button(f, w - bw, 0, bw, 46, "", "plain", function()
 			State.go("join", "party", false)

@@ -4,16 +4,50 @@
 local Biped = require("./clips/Biped")
 local Beast = require("./clips/Beast")
 local Birds = require("./clips/Birds")
+local Retarget = require("./clips/Retarget")
+local Shape = require("./clips/WayShape")
 local Small = require("./clips/Small")
+local Ways = require("./clips/Ways")
 
 export type Pose = { [string]: { number } }
 export type Key = { any } -- { время, кривая, { узел = { … } } }
-export type Clip = { len: number, hit: number?, loop: boolean?, hold: boolean?, keys: { Key }?, fn: ((t: number, pose: Pose) -> ())?, mood: { { any } }?, tracks: { [string]: { { any } } }? }
-export type Family = { base: Pose, lag: { [string]: number }, clips: { [string]: Clip }, live: ((t: number, pose: any, clip: string) -> ())?, tune: ((pose: any) -> ())? }
+export type Clip = { len: number, hit: number?, loop: boolean?, hold: boolean?, keys: { Key }?, fn: ((t: number, pose: Pose) -> ())?, mood: { { any } }?, tracks: { [string]: { { any } } }?, base: Pose?, lag: { [string]: number }?, tune: ((pose: any, t: number, clip: string) -> ())? }
+export type Family = { base: Pose, lag: { [string]: number }, clips: { [string]: Clip }, live: ((t: number, pose: any, clip: string) -> ())?, tune: ((pose: any, t: number, clip: string) -> ())? }
 
 local Anim = {}
 local sin, abs, floor = math.sin, math.abs, math.floor
 local FAMILIES: { [string]: Family } = { biped = Biped :: any, beast = Beast, bird = Birds.bird, dragon = Birds.dragon, serpent = Small.serpent, blob = Small.blob, machine = Small.machine, thing = Small.thing }
+-- Семейство бывает составным: «biped@ninja», «thing@goof/round» — тело, повадка и форма предмета (Anim.of). Собирается при первом обращении.
+local function family(name: string): Family
+	local fam = FAMILIES[name]
+	if not fam then
+		local body, way, shape = name:match("^(%w+)@(%w+)/?(%w*)$")
+		fam = FAMILIES[body or name] or FAMILIES.blob
+		if way and Ways[way] then
+			fam = Retarget.family(body :: string, fam, Ways[way], if shape ~= "" then shape else nil, way)
+		end
+		FAMILIES[name] = fam
+	end
+	return fam
+end
+-- Имя семейства для чертежа и повадки. Предмету нужна форма: от неё зависит, катится он или хлещет; кукле (rig/Doll) — меньшие наклоны.
+function Anim.of(rig: any, way: string?): string
+	local body: string = rig.family
+	if not way or not Ways[way] then
+		return body
+	end
+	local more = if rig.doll and body == "biped" then "/doll" else ""
+	if body == "thing" then
+		for _, q in rig.pieces do
+			if rig.nodes[q.node].name == "torso" then
+				more = "/" .. Shape.of(q.size)
+				break
+			end
+		end
+	end
+	return `{body}@{way}{more}`
+end
+Anim.ways = Ways
 local BASIC = { "idle", "walk", "run", "tell_hit", "tell_guard", "tell_dodge", "jab", "slam", "bite", "charge", "shoot", "hurt", "hurt_big", "knockdown", "win1", "ko" }
 Anim.basic = BASIC
 -- нет своего клипа — играет ближайший
@@ -65,8 +99,8 @@ local function compile(c: Clip, base: Pose): { [string]: { { any } } }
 	return tracks
 end
 
-local function resolve(family: string, clip: string): (Family, Clip, string)
-	local fam = FAMILIES[family] or FAMILIES.blob
+local function resolve(of: string, clip: string): (Family, Clip, string)
+	local fam = family(of)
 	local name = clip
 	for _ = 1, 6 do
 		if fam.clips[name] then
@@ -87,17 +121,18 @@ local function put(pose: Pose, name: string): { number }
 end
 
 -- out переиспользуется: узлы, которых клип не трогает, возвращаются в стойку.
-function Anim.sample(family: string, clip: string, t: number, out: Pose?): Pose
-	local fam, c, played = resolve(family, clip)
+function Anim.sample(of: string, clip: string, t: number, out: Pose?): Pose
+	local fam, c, played = resolve(of, clip)
+	local base, lag, tune = c.base or fam.base, c.lag or fam.lag, c.tune or fam.tune
 	local raw = t
 	local pose: Pose = out or {}
 	for name, v in pose do
-		local b = fam.base[name]
+		local b = base[name]
 		for i = 1, 6 do
 			v[i] = if b then value(b, i) else 0
 		end
 	end
-	for name, b in fam.base do
+	for name, b in base do
 		if not pose[name] then
 			local v = put(pose, name)
 			for i = 1, 6 do
@@ -111,9 +146,9 @@ function Anim.sample(family: string, clip: string, t: number, out: Pose?): Pose
 		t = math.clamp(t, 0, c.len)
 	end
 	if c.keys then
-		for name, track in c.tracks or compile(c, fam.base) do
+		for name, track in c.tracks or compile(c, base) do
 			-- кисти, голова и хвост чуть опаздывают за телом
-			local at = if c.loop then t else math.max(0, t - (fam.lag[name] or 0) * math.min(1, (c.len - t) * 6))
+			local at = if c.loop then t else math.max(0, t - (lag[name] or 0) * math.min(1, (c.len - t) * 6))
 			local v = put(pose, name)
 			local last = track[1]
 			local done = false
@@ -137,7 +172,7 @@ function Anim.sample(family: string, clip: string, t: number, out: Pose?): Pose
 			end
 		end
 	end
-	if c.fn or fam.live or fam.tune then
+	if c.fn or fam.live or tune then
 		local free = setmetatable({}, {
 			__index = function(_, name)
 				return put(pose, name)
@@ -146,8 +181,8 @@ function Anim.sample(family: string, clip: string, t: number, out: Pose?): Pose
 		if c.fn then
 			c.fn(t, free)
 		end
-		if fam.tune then
-			fam.tune(free)
+		if tune then
+			tune(free, raw, played)
 		end
 		if fam.live then -- хвост, уши, щупальца живут всегда
 			fam.live(raw, free, played)
@@ -156,16 +191,16 @@ function Anim.sample(family: string, clip: string, t: number, out: Pose?): Pose
 	return pose
 end
 
-function Anim.info(family: string, clip: string): { len: number, hit: number, loop: boolean, hold: boolean, name: string }
-	local _, c, name = resolve(family, clip)
+function Anim.info(of: string, clip: string): { len: number, hit: number, loop: boolean, hold: boolean, name: string }
+	local _, c, name = resolve(of, clip)
 	return { len = c.len, hit = c.hit or 0, loop = c.loop == true, hold = c.hold == true, name = name }
 end
-function Anim.has(family: string, clip: string): boolean
-	return (FAMILIES[family] or FAMILIES.blob).clips[clip] ~= nil or LIKE[clip] ~= nil
+function Anim.has(of: string, clip: string): boolean
+	return family(of).clips[clip] ~= nil or LIKE[clip] ~= nil
 end
-function Anim.list(family: string): { string }
+function Anim.list(of: string): { string }
 	local out = {}
-	for name in (FAMILIES[family] or FAMILIES.blob).clips do
+	for name in family(of).clips do
 		table.insert(out, name)
 	end
 	table.sort(out)
@@ -220,13 +255,13 @@ function Anim.face(mood: string): Face
 	return FACES[mood] or FACES.calm
 end
 -- стойка бойца (R.stance): свой клип покоя или общий idle
-function Anim.stance(family: string, name: string?): string
+function Anim.stance(of: string, name: string?): string
 	local clip = "idle_" .. (name or "")
-	return if (FAMILIES[family] or FAMILIES.blob).clips[clip] then clip else "idle"
+	return if family(of).clips[clip] then clip else "idle"
 end
 -- какое лицо просит клип в эту секунду
-function Anim.mood(family: string, clip: string, t: number): string?
-	local _, c = resolve(family, clip)
+function Anim.mood(of: string, clip: string, t: number): string?
+	local _, c = resolve(of, clip)
 	local now: string? = nil
 	for _, m in c.mood or {} do
 		if t >= m[1] then

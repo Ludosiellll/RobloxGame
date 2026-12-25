@@ -1,5 +1,5 @@
 --!strict
--- Смешной конец по приёму добивания. Боец уже не живёт сам — его ведёт сценка; сценки лежат в FinishA, FinishB, FinishC.
+-- Смешной конец по приёму добивания. Боец уже не живёт сам — его ведёт сценка; сценки лежат в FinishA…FinishD.
 -- focus — точки, которые камера держит в кадре вместе с победителем (план finish).
 local Actor = require("./Actor")
 local Acts = require("./Acts")
@@ -13,7 +13,7 @@ type D = Duel.Duel
 type Last = FinishKit.Last
 local Finish = {}
 local SCENES: { [string]: FinishKit.Scene } = {}
-for _, list in { require("./FinishA"), require("./FinishB"), require("./FinishC") } :: { any } do
+for _, list in { require("./FinishA"), require("./FinishB"), require("./FinishC"), require("./FinishD") } :: { any } do
 	for name, s in list do
 		SCENES[name] = s
 	end
@@ -32,11 +32,20 @@ local MAGIC: { [string]: { string } } = {
 	fire = { "ash", "rocket", "frog" }, ice = { "cube", "statue" }, water = { "bubble", "frog" }, electric = { "ash", "tiny", "strip" }, nature = { "frog", "balloon" }, metal = { "statue", "nail" },
 	dark = { "hole", "tiny" }, light = { "statue", "tiny", "words" }, poison = { "frog", "balloon" }, wind = { "whirl", "balloon" },
 }
-Finish.of, Finish.magic = OF, MAGIC
+-- у приёма бойца свои концы: сначала самый узнаваемый, вторым — запасной, чтобы два боя подряд не кончились одинаково
+local TRICK: { [string]: { string } } = {
+	web = { "cocoon", "strip" }, stretch = { "sling", "balloon" }, lightning = { "zap", "ash" }, fire = { "ash", "rocket" }, ice = { "cube", "statue" }, smash = { "nail", "sticker" },
+	shadow = { "hole", "tiny" }, beam = { "boots", "words" }, magic = { "frog", "bubble" }, claws = { "slices", "deflate" }, sound = { "rattle", "glass" }, poison = { "puddle", "frog" },
+	food = { "pie", "gulp" }, wind = { "whirl", "carry" }, tech = { "upload", "rocket" }, clones = { "mob", "ropes" },
+}
+Finish.of, Finish.magic, Finish.trick = OF, MAGIC, TRICK
 
 function Finish.list(last: Last?): { string }
 	if not last or not last.move then
 		return { "words" }
+	end
+	if last.trick and TRICK[last.trick] then
+		return TRICK[last.trick]
 	end
 	local kind = last.move.kind
 	local far = kind == "beam" or kind == "cast" or kind == "shot" and not Items.of(last.move)

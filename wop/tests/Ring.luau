@@ -62,6 +62,7 @@ all.Duel, all.Scene = require("./Fight/Duel"), require("./Scene")
 all.Panels, all.Doubt = require("./Fight/Panels"), require("./Fight/Doubt")
 all.Prompt, all.Ui = require("./Prompt"), require("./Ui")
 all.Words, all.Caption, all.Bodies, all.Lesson, all.Learned, all.Acts = require("./Fight/Words"), require("./Fight/Caption"), require("./Fight/Bodies"), require("./Fight/Lesson"), require("./Fight/Learned"), require("./Fight/Acts")
+all.Forge, all.Power, all.Look = require("./Fight/Forge"), require("./Fight/Power"), require("./Fight/Look")
 all.Brawl, all.Stage = require("./Brawl"), require("./Fight/BrawlStage")
 all.ready = true
 RunService.RenderStepped:Connect(function(dt)
@@ -188,12 +189,41 @@ function Ring.new(o: any?): any
 		end
 		return nil
 	end
+	-- модель в ReplicatedStorage.Dreams у игрока: x = { kind, parts = { имя = { at, size } } }, glb — чем рисовать на снимке
+	function r.model(key: string, x: any, glb: string?)
+		local g = c.world.globals
+		local store = g.game:GetService("ReplicatedStorage")
+		local folder = store:FindFirstChild("Dreams")
+		if not folder then
+			folder = g.Instance.new("Folder")
+			folder.Name = "Dreams"
+			folder.Parent = store
+		end
+		local model = g.Instance.new("Model")
+		model.Name = key
+		model:SetAttribute("kind", x.kind)
+		for name, q in x.parts do
+			local p = g.Instance.new("MeshPart")
+			p.Name, p.Size = name, g.Vector3.new(q.size[1], q.size[2], q.size[3])
+			p.CFrame = g.CFrame.new(q.at[1], q.at[2], q.at[3])
+			if glb then
+				p:SetAttribute("Glb", `{glb}/{name}`)
+			end
+			p.Parent = model
+		end
+		model.Parent = folder
+	end
 	-- бой целиком. plan(n, kind, who) → Input или nil (тогда решает бот); glitch — ключ сбоя вместо выпавшего
 	function r.fight(x: any): any
 		r.id += 1
 		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1, stars = x.stars, scene = x.scene, birth = x.birth, cheer = x.cheer, bot = if x.live then false else nil })
 		local b = Recipe.new(x.b, { ai = x.aiB or "deep", nick = "Мира", user = 2, lie = x.lie, seed = (x.seed or 5) + 1, accuracy = 0.5, heat = 0, patches = 2, power = 1 })
 		a.poster, b.poster = x.poster, x.posterB
+		for i, q in { a, b } do -- вид бойца, как вписывает server/Dream: way, face, trick, size, dream
+			for k, v in (if i == 1 then x.lookA else x.lookB) or {} do
+				q[k] = v
+			end
+		end
 		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, teach = x.teach, pace = x.pace, used = { {}, {} }, force = x.force, cond = x.cond }
 		local s: any = { id = m.id, place = m.place, kind = "duel", cond = x.cond, state = x.state or "born", till = e:serverTime() + 3, round = 1, score = { 0, 0 }, guess = { 0, 0 }, max = 1, best = 1, sides = {} }
 		for i, q in { a, b } do
@@ -202,6 +232,19 @@ function Ring.new(o: any?): any
 		local F = Fight.new(m)
 		tell("Match", "stage", s)
 		tell("Match", "open", m, e:serverTime() + 0.2)
+		-- wait = { { sec, ok, own }, … } по бойцам: письма о лепке, как у server/Bout. sec — через сколько модель готова, edge — крайний срок
+		local start = 3
+		local edge = e:serverTime() + (x.edge or 30)
+		for i, w in x.wait2 or {} do
+			tell("Match", "dream", m.id, i, "wait", edge)
+			r.at(w[1], function()
+				if w[3] then
+					w[3]()
+				end
+				tell("Match", "dream", m.id, i, "out", e:serverTime() + 0.25, w[2])
+			end)
+			start = math.max(start, w[1] + 0.25 + 3)
+		end
 		local beat: any
 		local done = 0 -- такт, который уже развязан
 		local function go(at: number, bt: any, own: string?)
@@ -267,7 +310,7 @@ function Ring.new(o: any?): any
 			end)
 		end
 		r.over, r.F, r.stage, r.m = false, F, s, m
-		r.at(3, function()
+		r.at(start, function()
 			s.state = "fight"
 			tell("Match", "stage", s)
 			beat(e:serverTime() + 0.25)

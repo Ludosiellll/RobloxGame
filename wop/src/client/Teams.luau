@@ -19,13 +19,13 @@ local function title(k: number, own: number?, ai: string?): string
 	return tr("Команда {n}", { n = k })
 end
 local function seat(f: Instance, x: number, y: number, w: number, h: number, m: Man?, free: string)
-	local s = Ui.frame(f, x, y, w, h, if m and m.mine then State.color() else C.plate2, 5, { Name = "Seat", BackgroundTransparency = if m then 0 else 0.6 })
-	Ui.text(s, 10, 0, w - 16, h, if m then m.nick else free, 20, if not m then C.dim elseif m.mine then C.ink else C.text, "bold", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd, TextTransparency = if m and m.quiet then 0.45 else 0 })
+	local s = Ui.board(f, x, y, w, h, if not m then "card" elseif m.mine then "green" elseif m.quiet then "off" else "white", { name = "Seat", shape = "strip" })
+	Ui.text(s, 12, 0, w - 20, h - 4, if m then m.nick else free, 20, if not m then C.dim elseif m.quiet then C.quiet else C.ink, "bold", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd })
 end
 -- Столбец команды: название и четыре места
 local function column(P: any, x: number, y: number, w: number, row: number, name: string, main: boolean, men: { Man }, free: string)
 	local f = Ui.frame(P.f, x, y, w, 34 + SEATS * row, nil, nil, { Name = "Team" })
-	Ui.text(f, 2, 0, w - 4, 30, name, Ui.fit(name, w - 6, 22, "black", 20), if main then State.color() else C.text, "black")
+	Ui.text(f, 2, 0, w - 4, 30, name, Ui.fit(name, w - 6, 24, "black", 20), if main then C.red else C.text, "black")
 	for i = 1, SEATS do
 		seat(f, 0, 34 + (i - 1) * row, w, row - 4, men[i], free)
 	end
@@ -87,7 +87,7 @@ function Teams.next(P: any): number
 	end
 	local text = tr("Новый раунд через")
 	local w = Ui.measure(text, 20, "bold") + 8
-	Ui.text(P.f, P.w - 144 - w, 0, w, 28, text, 20, C.dim, "bold", Ui.RIGHT).Name = "Next"
+	Ui.text(P.f, P.w - 144 - w, 0, w, 28, text, 20, C.text, "bold", Ui.RIGHT).Name = "Next"
 	local time = Ui.text(P.f, P.w - 144 - w, 28, w, 32, "", 26, C.text, "black", Ui.RIGHT)
 	P.tick(function()
 		time.Text = Ui.clock(at - State.now())
@@ -117,23 +117,23 @@ function Teams.done(P: any, v: any)
 	local room = P.w - Teams.next(P) - 12
 	local head = if own then tr(if own == v.win then "Твоя команда победила" else "Твоя команда проиграла") elseif v.ai then tr("Победа: {name}", { name = State.named(v.ai) }) else tr("Победила команда {n}", { n = v.win })
 	local size = if Ui.measure(head, 26, "black") > room then 20 else 26
-	Ui.text(P.f, 0, 0, room, 60, head, size, if own == v.win then State.color() else C.text, "black", { TextWrapped = true })
+	Ui.text(P.f, 0, 0, room, 60, head, size, C.text, "black", { TextWrapped = true })
 	-- слева лучший момент
 	local y, h = 72, P.h - 72
 	local rw = math.clamp(P.w * 0.46, 280, 560)
 	local lw = P.w - rw - 16
 	local x, text = hero(v)
 	if x then
-		local f = Ui.sticker(P.f, 0, y, lw, h, 0)
+		local f = Ui.sticker(P.f, 0, y, lw, h, 0, "yellow")
 		f.Name = "Moment"
 		local big = if lw > 560 then 30 else 20
-		local lines = Ui.lines(text, big, "black", lw - 28)
-		local foot = lines * math.ceil(big * 1.2) + 34
+		local lines = Ui.lines(text, big, "black", lw - 32)
+		local foot = lines * math.ceil(big * 1.28) + 40
 		local ph = h - foot - 12
-		local hole = Ui.frame(f, 6, 6, lw - 12, ph, State.deep(x.ai), 5, { ClipsDescendants = true })
-		Portrait.prompt(hole, x.p, x.ai, 0, 0, lw - 12, ph, { bright = true, face = (x :: any).face } :: any)
-		Ui.text(f, 14, ph + 10, lw - 24, foot - 30, text, big, C.ink, "black", { TextWrapped = true, Name = "Say" })
-		Ui.text(f, 14, h - 32, lw - 24, 26, x.p, 20, C.soft, "mono", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd })
+		local hole = Ui.frame(f, 8, 8, lw - 16, ph - 2, C.shelf, 2, { ClipsDescendants = true })
+		Portrait.prompt(hole, x.p, x.ai, 0, 0, lw - 16, ph - 2, { bright = true, face = (x :: any).face } :: any)
+		Ui.text(f, 14, ph + 8, lw - 26, foot - 34, text, big, C.ink, "black", { TextWrapped = true, Name = "Say" })
+		Ui.text(f, 14, h - 40, lw - 26, 28, x.p, 20, C.ink, "mono", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd })
 	end
 	-- справа обе команды: упавшие тише
 	local men: { { Man } } = { {}, {} }

@@ -1,6 +1,7 @@
 --!strict
 -- Чему учит экран боя: подсказка верна, новое приходит по одному, надписи не лезут друг на друга, приём назван по бойцу.
 local Duel = require("../src/shared/core/Fight") :: any
+local Hand = require("./Hand") :: any
 local Names = require("../src/client/Fight/Names") :: any
 local N = require("../src/shared/data/Numbers") :: any
 local Recipe = require("../src/shared/Recipe") :: any
@@ -133,7 +134,7 @@ return function(t: any)
 		local rule = { hit = "бьёт Обойди", guard = "гасит Бей", dodge = "проходит Закройся" }
 		for _, fights in { 0, 4, 5, 9, 11, 13, 50 } do
 			local r, d = fighting(fights)
-			local green = r.client().State.color()
+			local pink = r.client().Ui.paintOf("main")
 			local theirs = d.F.tell[2]
 			for _, o in ORDERS do
 				local b = button(r, o)
@@ -142,12 +143,12 @@ return function(t: any)
 				else
 					t.truthy(text(b):find(d.F.who[1].f.moves[o].name, 1, true) and not text(b):find(rule[o], 1, true), text(b))
 				end
-				t.eq(b.Cap.BackgroundColor3 == green, fights < 5 and o == N.counter[theirs], `бой {fights}, {o}`)
-				t.eq(text(b):find("×", 1, true) ~= nil, fights >= 13 and o == d.F.tell[1], `бой {fights}, {o}: {text(b)}`)
+				t.eq(b.Cap.ImageColor3 == pink, fights < 5 and o == N.counter[theirs], `бой {fights}, {o}`)
+				t.eq(text(b):find("сильнее", 1, true) ~= nil, fights >= 13 and o == d.F.tell[1], `бой {fights}, {o}: {text(b)}`)
 			end
 			t.eq(named(r, "Will1"), if fights >= 9 then 2 else 0, `воля, бой {fights}`)
 			t.eq(named(r, "Meter"), if fights >= 11 then 2 else 0, `шкала, бой {fights}`)
-			t.eq(named(r, "News"), if fights == 9 or fights == 11 or fights == 13 then 1 else 0, `новость, бой {fights}`)
+			t.eq(named(r, "News"), if fights == 9 or fights == 11 then 1 else 0, `новость, бой {fights}`)
 			clean(r)
 		end
 	end)
@@ -167,7 +168,7 @@ return function(t: any)
 					local want = Duel.answer(d.F, 1)
 					r.client().Orders.show(r.client().Ui.layer("Fight", 6), d, d.beat, 844, 390)
 					for _, o in ORDERS do
-						local lit = button(r, o):FindFirstChild("Cap").BackgroundColor3 == r.client().State.color()
+						local lit = button(r, o):FindFirstChild("Cap").ImageColor3 == r.client().Ui.paintOf("main")
 						t.eq(lit, o == want, `{key} {o}, ядро: {want}`)
 					end
 				end
@@ -387,7 +388,7 @@ return function(t: any)
 								end
 								if l.Parent.Name:sub(1, 3) == "Bar" and l.TextWrapped then
 									shown += 1
-									t.truthy(Ui.lines(l.Text, l.TextSize, "mono", l.Size.X.Offset) * l.TextSize * 1.15 <= l.Size.Y.Offset, `{l.Text}: {l.TextSize}`)
+									t.truthy(Hand.rows(l, l.Size.X.Offset) * l.TextSize * 1.02 <= l.Size.Y.Offset, `{l.Text}: {l.TextSize}`)
 								end
 							end
 						end

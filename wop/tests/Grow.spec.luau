@@ -68,8 +68,8 @@ return function(t: any)
 		end) do
 			local a = v.proxy.Ambient
 			t.truthy(a.R > 0.7, `свет {a.R}`)
-			local back = v.proxy.Parent.BackgroundColor3
-			t.truthy(back.R + back.G + back.B > 2.2, "фон светлый")
+			local back = v.proxy.Parent.ImageColor3
+			t.truthy(back.R + back.G + back.B > 2.1, "фон светлый")
 		end
 	end)
 

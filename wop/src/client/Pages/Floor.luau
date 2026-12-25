@@ -3,16 +3,17 @@
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local State = require("../State")
+local Style = require("../Style")
 local Ui = require("../Ui")
 
 local tr, C = State.tr, Ui.C
 
 local function box(f: Frame, y: number, w: number, h: number, n: number, have: boolean, next_: boolean)
-	local b = Ui.frame(f, 0, y, w, h, if have then C.plate2 else nil, 3)
 	if have then
+		local b = Ui.board(f, 0, y, w, h, if n % 2 == 0 then "blue" else "orange", { name = "Floor" })
 		-- гофра контейнера и огоньки занятых мест
 		for i = 1, 12 do
-			Ui.frame(b, i * w / 13, 4, 2, h - 8, C.plate)
+			Ui.frame(b, i * w / 13, 6, 2, h - 14, C.ink, nil, { BackgroundTransparency = 0.8 })
 		end
 		local lit = 0
 		for slot in State.me.base.slots do
@@ -21,10 +22,15 @@ local function box(f: Frame, y: number, w: number, h: number, n: number, have: b
 			end
 		end
 		for i = 1, Places.count(n, "compute") do
-			Ui.frame(b, 14 + (i - 1) * 18, h - 14, 11, 5, if i <= lit then State.color() else C.line, 1)
+			Ui.frame(b, 16 + (i - 1) * 20, h / 2 - 7, 13, 11, if i <= lit then C.paper else C.ink, 2)
 		end
 	else
-		Ui.make("UIStroke", b, { Color = if next_ then State.color() else C.line, Thickness = if next_ then 2.5 else 1.5 })
+		local b = Ui.mark(f, 4, y + 2, w - 8, h - 4, "rim", if next_ then C.ink else C.line)
+		local m, r = Style.slice.rim, Style.cut.rim
+		b.ScaleType, b.SliceScale, b.SliceCenter = Enum.ScaleType.Slice, Style.dense, Rect.new(m[1], m[2], r[3] - m[3], r[4] - m[4])
+		if next_ then
+			Ui.text(b, 0, 0, w - 8, h - 6, "+", 34, C.ink, "black", Ui.MIDDLE)
+		end
 	end
 end
 
@@ -50,9 +56,9 @@ local function draw(P: any)
 		return
 	end
 	Ui.text(P.f, x, 0, w, 46, tr("Ещё один этаж"), 36, C.text, "black")
-	for i, r in { { "compute", "Больше мест для компьютеров" }, { "up", "Железо мощнее прежнего" }, { "power", "Место под питание и холод" } } do
-		Ui.icon(P.f, x, 58 + (i - 1) * 42, 28, r[1], State.color())
-		Ui.text(P.f, x + 42, 54 + (i - 1) * 42, w - 42, 36, tr(r[2]), 20, C.text, "bold")
+	for i, r in { "Больше мест для компьютеров", "Железо мощнее прежнего", "Место под питание и холод" } do
+		Ui.mark(P.f, x, 60 + (i - 1) * 42, 32, 28, "tick", C.good)
+		Ui.text(P.f, x + 44, 56 + (i - 1) * 42, w - 46, 36, tr(r), 24, C.text, "bold")
 	end
 	local poor = price > me.tokens
 	Ui.button(P.f, x, P.h - 82, math.min(if have >= 4 then w - 170 else w, 380), 72, tr("Построить за {n}", { n = Ui.num(price) }), "main", function()
@@ -61,7 +67,7 @@ local function draw(P: any)
 		else
 			State.go("floor")
 		end
-	end, { name = "floor", off = poor, icon = "floor", size = 22 })
+	end, { name = "floor", off = poor, size = 26, under = not poor })
 end
 
 return { title = "Новый этаж", draw = draw }

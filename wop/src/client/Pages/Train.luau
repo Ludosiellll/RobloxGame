@@ -10,6 +10,7 @@ local seen = 0 -- у какого поколения плёнку уже сня�
 local ICON: { [string]: string } = { context = "pen", params = "up", accuracy = "check", patches = "bag", word = "album", tokens = "token", shadow = "shadow", fame = "star" }
 local PERK: { [string]: string } = { miner = "token", wide = "bag", haggle = "shop", quick = "clock", handy = "broom", calm = "cool", climber = "ladder", scholar = "album", lucky = "gift" }
 
+local PAINT = { "white", "blue", "gold" } -- редкость видно по цвету листа
 local RARE = { "обычный", "необычный", "редкий" }
 
 local function describe(card: any): (string, string, string)
@@ -35,29 +36,27 @@ local function lessons(P: any)
 	end
 	for i, card in me.lessons do
 		local name, about, icon = describe(card)
-		local s = Ui.sticker(P.f, from + (i - 1) * (w + gap), (P.h - h) / 2, w, h, if i == 1 then -1 elseif i == 3 then 1 else 0)
+		local s = Ui.sticker(P.f, from + (i - 1) * (w + gap), (P.h - h) / 2, w, h, 0, PAINT[math.clamp(card.rarity, 1, 3)])
 		s.Name = `lesson-{i}`
 		s.ClipsDescendants = true
-		local color = if card.rarity >= 3 then State.color() elseif card.rarity == 2 then State.deep() else C.plate2
-		local ink = if card.rarity >= 3 then C.ink elseif card.rarity == 2 then State.color() else C.label
-		local head = Ui.frame(s, 0, 0, w, 64, color, 5)
-		Ui.icon(head, 12, 10, 44, icon, ink)
+		Ui.pic(s, 10, 6, 62, icon)
 		if rare then
-			Ui.text(head, 64, 0, w - 74, 64, tr(RARE[math.clamp(card.rarity, 1, 3)]), 20, ink, "bold", Ui.RIGHT)
+			Ui.text(s, 76, 0, w - 90, 64, tr(RARE[math.clamp(card.rarity, 1, 3)]), 20, C.ink, "bold", Ui.RIGHT)
 		end
-		local lines = Ui.lines(name, 22, "black", w - 24)
-		Ui.text(s, 12, 70, w - 20, lines * 27, name, 22, C.ink, "black", { TextWrapped = true })
-		Ui.story(s, 12, 74 + lines * 27, w - 20, h - 146 - lines * 27, about, 20, C.ink, "body")
-		Ui.button(s, 8, h - 70, w - 16, 62, tr("Научить"), "main", function()
+		local lines = Ui.lines(name, 24, "black", w - 32)
+		Ui.text(s, 14, 68, w - 26, lines * 31, name, 24, C.ink, "black", { TextWrapped = true })
+		Ui.story(s, 14, 72 + lines * 31, w - 26, h - 148 - lines * 31, about, 20, C.ink, "body")
+		Ui.button(s, 10, h - 74, w - 20, 62, tr("Научить"), "plain", function()
 			State.play("learn")
 			State.go("lesson", i)
 			P.close()
 			State.told("say", tr("ИИ выучила: {name}", { name = name }), icon)
-		end, { name = `learn-{i}`, size = 24 })
+		end, { name = `learn-{i}`, size = 26, tilt = 0, paint = "main" })
 		if fresh then
-			-- защитная плёнка: своего цвета, со значком; сползает вверх
-			local film = Ui.frame(s, 0, 0, w, h, State.color(), 5, { Name = "Film", ZIndex = 8, ClipsDescendants = true })
-			Ui.icon(film, w / 2 - 36, h / 2 - 36, 72, "learn", State.deep())
+			-- лист лежит рубашкой вверх; рубашка сползает
+			local film = Ui.board(s, 0, 0, w, h, "orange", { name = "Film" })
+			film.ZIndex = 8
+			Ui.text(film, 0, 0, w, h - 6, "?", 90, C.ink, "black", Ui.MIDDLE)
 			s.Position += UDim2.fromOffset(0, 330)
 			Ui.tween(s, 0.4, { Position = s.Position - UDim2.fromOffset(0, 330) }, Enum.EasingStyle.Back, (i - 1) * 0.09)
 			Ui.tween(film, 0.45, { Position = UDim2.fromOffset(0, -h - 4) }, Enum.EasingStyle.Quint, 0.5 + i * 0.28)
@@ -77,9 +76,9 @@ local function skills(P: any)
 	for i, k in { "context", "params", "accuracy", "patches" } do
 		local l = Lessons.by[k]
 		local y = (i - 1) * 60
-		Ui.icon(P.f, 2, y + 6, 36, ICON[k], if me.up[k] > 0 then State.color() else C.dim)
-		Ui.text(P.f, 52, y, w - 52, 30, tr(l.name), 20, C.text, "bold")
-		local set = Ui.bar(P.f, 52, y + 34, w - 60, 10, State.color())
+		Ui.pic(P.f, 0, y + 2, 44, ICON[k], if me.up[k] > 0 then C.ink else C.dim)
+		Ui.text(P.f, 54, y, w - 54, 30, tr(l.name), 22, C.text, "bold")
+		local set = Ui.bar(P.f, 56, y + 36, w - 66, 12, C.blue)
 		set(me.up[k] / l.max)
 	end
 	local list = Ui.make("ScrollingFrame", P.f, { Name = "List", Position = UDim2.fromOffset(w + 30, 0), Size = UDim2.fromOffset(w, P.h - 76), BackgroundTransparency = 1, CanvasSize = UDim2.fromOffset(0, #me.perks * 44), ScrollBarThickness = 4, ScrollBarImageColor3 = C.dim, ScrollingDirection = Enum.ScrollingDirection.Y })
@@ -88,8 +87,8 @@ local function skills(P: any)
 	end
 	for i, key in me.perks do
 		local l = Lessons.by[key]
-		Ui.icon(list, 2, (i - 1) * 44 + 6, 28, PERK[key] or "learn", State.color())
-		Ui.text(list, 42, (i - 1) * 44, w - 50, 40, if l then tr(l.name) else key, 20, C.text, "bold")
+		Ui.pic(list, 0, (i - 1) * 44 + 2, 38, PERK[key] or "learn")
+		Ui.text(list, 48, (i - 1) * 44, w - 56, 40, if l then tr(l.name) else key, 22, C.text, "bold")
 	end
 	Ui.button(P.f, 0, P.h - 66, 240, 62, tr("Обучение"), "plain", function()
 		P.open("train")
@@ -103,9 +102,9 @@ local function wait(P: any)
 	local me = State.me
 	local t = me.train
 	P.title(tr("ИИ учится"))
-	Ui.icon(P.f, 2, 8, 34, "clock", State.color())
-	local big = Ui.text(P.f, 48, 0, 270, 52, "", 40, C.text, "black", { Name = "Left" })
-	local set, line = Ui.bar(P.f, 330, 20, P.w - 334, 12, State.color())
+	Ui.toy(P.f, 0, 0, 56, "clock")
+	local big = Ui.text(P.f, 66, 0, 250, 52, "", 40, C.text, "black", { Name = "Left" })
+	local set, line = Ui.bar(P.f, 330, 17, P.w - 340, 20, C.blue)
 	line.Name = "TrainBar"
 	P.tick(function()
 		local left = t.till - State.now()
@@ -114,21 +113,19 @@ local function wait(P: any)
 	end)
 	-- три урока, из которых будет выбор: видно до покупки
 	local list = me.next or {}
-	local y, h = 90, P.h - 90 - 74
-	Ui.text(P.f, 2, 58, P.w, 28, if #list > 0 then tr("Доучится, и выберешь одно из трёх") else tr("Учится и без тебя"), 20, C.text, "bold")
+	local y, h = 94, P.h - 94 - 72
+	Ui.text(P.f, 4, 60, P.w, 28, if #list > 0 then tr("Доучится, и выберешь одно из трёх") else tr("Учится и без тебя"), 24, C.text, "bold")
 	local gap = 10
 	local w = (P.w - gap * 2) / 3
 	for i, card in list do
 		local name, about, icon = describe(card)
-		local s = Ui.sticker(P.f, (i - 1) * (w + gap), y, w, h)
+		local s = Ui.sticker(P.f, (i - 1) * (w + gap), y, w, h, 0, PAINT[math.clamp(card.rarity, 1, 3)])
 		s.Name = `next-{i}`
 		s.ClipsDescendants = true
-		local color = if card.rarity >= 3 then State.color() elseif card.rarity == 2 then State.deep() else C.plate2
-		local hole = Ui.frame(s, 8, 8, 48, 48, color, 5)
-		Ui.icon(hole, 8, 8, 32, icon, if card.rarity >= 3 then C.ink elseif card.rarity == 2 then State.color() else C.label)
-		local lines = Ui.lines(name, 20, "black", w - 72)
-		Ui.text(s, 64, 6, w - 70, 52, name, 20, C.ink, "black", { TextWrapped = lines > 1 })
-		Ui.story(s, 12, 62, w - 20, h - 66, about, 20, C.ink, "body")
+		Ui.pic(s, 8, 6, 50, icon)
+		local lines = Ui.lines(name, 20, "black", w - 82)
+		Ui.text(s, 66, 4, w - 76, 54, name, 20, C.ink, "black", { TextWrapped = lines > 1 })
+		Ui.story(s, 14, 60, w - 24, h - 70, about, 20, C.ink, "body")
 	end
 	-- доучить сразу: только если товар есть, и только подходящий по времени
 	local left = t.till - State.now()
@@ -180,20 +177,22 @@ local function draw(P: any)
 	local k = (if me.ai == "deep" then 0.85 else 1) * (if table.find(me.perks, "quick") then 0.9 else 1) * (1 - Economy.rooms(me.base.rooms, "train"))
 	local time = Economy.trainTime(me.gen, me.base.compute, k)
 	P.title(tr("Обучение"))
-	Ui.text(P.f, x, 0, w, 36, tr("Поколение {n} будет готово через", { n = me.gen + 1 }), 22, C.text, "bold", Ui.MIDDLE)
-	Ui.text(P.f, x, 38, w, 80, Ui.clock(time), 64, C.text, "black", Ui.MIDDLE)
+	local paper = Ui.board(P.f, x, 4, w, 122, "white", { name = "Paper", tilt = -0.6 })
+	Ui.tape(paper, w / 2 - 36, -8, 72)
+	Ui.text(paper, 0, 8, w, 36, tr("Поколение {n} будет готово через", { n = me.gen + 1 }), 24, C.text, "bold", Ui.MIDDLE)
+	Ui.text(paper, 0, 42, w, 72, Ui.clock(time), 56, C.text, "black", Ui.MIDDLE)
 	local bad = if me.base.off and next(me.base.off) then "power" elseif me.base.hot > 0 then "heat" else nil
 	if bad then
-		Ui.icon(P.f, x, 130, 28, bad, C.bad)
-		Ui.text(P.f, x + 40, 126, w - 40, 36, if bad == "power" then tr("Часть железа стоит без света") else tr("Жарко: учится медленнее"), 20, C.bad, "bold")
+		Ui.pic(P.f, x, 136, 44, bad, C.bad)
+		Ui.text(P.f, x + 54, 140, w - 56, 36, if bad == "power" then tr("Часть железа стоит без света") else tr("Жарко: учится медленнее"), 20, C.bad, "bold")
 	else
-		Ui.text(P.f, x, 126, w, 60, tr("Учится и без тебя. Поставишь железо сильнее — закончит раньше."), 20, C.text, "body", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+		Ui.text(P.f, x, 138, w, 60, tr("Учится и без тебя. Поставишь железо сильнее — закончит раньше."), 20, C.text, "body", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
 	end
 	Ui.button(P.f, x, P.h - 78, if me.gen > 1 then w - 200 else w, 72, tr("Учить"), "main", function()
 		State.play("learn")
 		State.go("train")
 		P.close()
-	end, { name = "start-train", icon = "learn", size = 26 })
+	end, { name = "start-train", icon = "learn", size = 32, under = true })
 	if me.gen > 1 then
 		Ui.button(P.f, x + w - 190, P.h - 78, 190, 72, tr("Что умеет ИИ"), "plain", function()
 			P.open("train", "skills")

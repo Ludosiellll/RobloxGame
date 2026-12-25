@@ -4,6 +4,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local Players = game:GetService("Players")
 
 local State = require("./State")
+local Style = require("./Style")
 local Ui = require("./Ui")
 
 local tr, C = State.tr, Ui.C
@@ -73,15 +74,19 @@ ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inp
 	local b = Ui.button(g, 0, 0, w, 56, "", "plain", function()
 		prompt:InputHoldBegin()
 		prompt:InputHoldEnd()
-	end, { name = "spot-" .. (key :: string) })
+	end, { name = "spot-" .. (key :: string), paint = "yellow", tilt = -1.2 })
 	local cap = b:FindFirstChild("Cap") :: Frame
-	Ui.icon(cap, 11, 14, 24, s.spot.icon, State.color())
+	if Style.toy[s.spot.icon] then
+		Ui.toy(cap, 2, 6, 42, Style.toy[s.spot.icon])
+	else
+		Ui.icon(cap, 11, 14, 24, s.spot.icon, C.ink)
+	end
 	Ui.text(cap, 44, if sub then 4 else 0, w - 50, if sub then 26 else 52, text, 20, C.text, "bold")
 	if sub then
 		Ui.note(cap, 44, 29, w - 50, sub)
 	end
 	if not finger then
-		local k = Ui.frame(cap, w - 38, 12, 27, 28, C.label, 5)
+		local k = Ui.frame(cap, w - 38, 12, 27, 28, C.light, 5)
 		Ui.text(k, 0, 0, 27, 28, if input == Enum.ProximityPromptInputType.Gamepad then "B" else "E", 20, C.ink, "bold", Ui.MIDDLE)
 	end
 	g.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")

@@ -20,6 +20,7 @@ local parts: { BasePart }, frames: { CFrame } = {}, {}
 Pool.count = 0
 Pool.used = 0 -- сколько сейчас в деле
 Pool.cap = math.huge -- больше этого мелочь не появляется: Свалка на телефоне держит общий счёт деталей
+local room: { [string]: number } = {} -- сколько простых деталей держать; созданные сверх того после приёма удаляем
 local KEEP, spare = 20, 0 -- столько деталей лепки ждёт следующего броска (рой из двух сеток — 18), лишние удаляем: запас не растёт
 
 -- кольцо: старая сетка самого Roblox, размер снят с файла
@@ -76,8 +77,9 @@ end
 
 function Pool.start()
 	local k = if Pool.small then 1 else 2
-	local stock: { [string]: number } = { box = 70 * k, ball = 60 * k, cyl = 32, wedge = 26 * k, ring = 5 }
+	local stock: { [string]: number } = { box = 70 * k, ball = 60 * k, cyl = 32, wedge = if Pool.small then 26 else 64, ring = if Pool.small then 6 else 10 } -- запас и есть предел мелочи: на телефоне счёт деталей расписан до штуки
 	for shape, n in stock do
+		room[shape] = n + 12
 		for _ = 1, n do
 			table.insert(free[shape], new(shape :: any))
 		end
@@ -142,6 +144,10 @@ function Pool.give(b: Bit)
 				return
 			end
 			spare += 1
+		elseif #free[b.shape] >= (room[b.shape] or math.huge) then
+			Pool.count -= 1
+			b.part:Destroy()
+			return
 		end
 		Pool.move(b, Pool.AWAY)
 		table.insert(free[b.shape], b)

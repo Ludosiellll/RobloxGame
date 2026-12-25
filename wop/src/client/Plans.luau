@@ -55,7 +55,7 @@ local function price(buy: Next.Buy?, plot: CFrame)
 	at.Parent = folder
 	local text = if buy.price > 0 then Ui.num(buy.price) else State.tr("Бесплатно")
 	local w = 62 + Ui.measure(text, 22, "black")
-	local g = Ui.make("BillboardGui", nil, { Name = "PlanTag", Adornee = at, Size = UDim2.fromOffset(w, 52), SizeOffset = Vector2.new(0, -0.5), AlwaysOnTop = true, LightInfluence = 0, Active = true, ResetOnSpawn = false, MaxDistance = 70, Enabled = State.screen == "base" })
+	local g = Ui.make("BillboardGui", nil, { Name = "PlanTag", Adornee = at, Size = UDim2.fromOffset(w, 52), SizeOffset = Vector2.new(0, 0.9), AlwaysOnTop = true, LightInfluence = 0, Active = true, ResetOnSpawn = false, MaxDistance = 70, Enabled = State.screen == "base" })
 	Ui.button(g, 0, 0, w, 52, text, if State.me.tokens >= buy.price then "main" else "plain", function()
 		Next.go(buy.slot)
 	end, { name = "plan", icon = "token", size = 22 })

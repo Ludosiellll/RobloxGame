@@ -173,7 +173,7 @@ local function screen(p: Instance)
 		return Ui.text(f, 0, 0, 0, 0, "", 60, Ui.C.text, "mono", { Position = UDim2.fromScale(0.04, y), Size = UDim2.fromScale(0.92, h), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center })
 	end
 	local a, s, b = line(0.06, 0.3), line(0.38, 0.22), line(0.64, 0.3)
-	s.FontFace = Ui.font.black
+	s.FontFace = Ui.face("", "black").font
 	gui.Parent = p
 	screens[p] = { gui = gui, a = a, b = b, s = s }
 end

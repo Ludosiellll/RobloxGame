@@ -112,7 +112,7 @@ local function blow(m: Man, h: any)
 		Fx.hit(b.f, p, dir, power, el, ring.u * 1.3)
 		Fx.float(p + V(0, 2, 0), `−{h.d}`, "big", if m.user == State.user then Color3.fromHex("#ffd23c") else nil)
 		if h.weak then
-			Fx.float(p, tr("В слабость ×2"), "note", Color3.fromHex("#8fe06a"))
+			Fx.float(p, tr("В слабость ×2"), "note", Ui.C.good)
 		elseif h.again then
 			Fx.float(p, tr("Такой уже был"), "note")
 		end
@@ -255,7 +255,7 @@ local function screen(v: any?)
 	numbers = Ui.text(f, w - 94, 4, 80, 28, "", 20, Ui.C.text, "bold", Ui.RIGHT)
 	set = (Ui.bar(f, 14, 35, w - 28, 16, Ui.C.bad))
 	local weak = tr(v.weak)
-	Ui.text(f, 14, 54, w - 28, 24, weak, Ui.fit(weak, w - 30, 18, "bold", 14), Color3.fromHex("#8fe06a"), "bold")
+	Ui.text(f, 14, 49, w - 28, 24, weak, Ui.fit(weak, w - 30, 20, "bold", 16), Ui.C.good, "bold")
 	Ui.button(root, W - 70, 7, 62, 60, "", "plain", function()
 		State.go("leave")
 	end, { icon = "leave", name = "leave", size = 20 })

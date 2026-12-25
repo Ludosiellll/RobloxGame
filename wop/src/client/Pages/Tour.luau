@@ -13,7 +13,7 @@ local tr, C = State.tr, Ui.C
 local function prize(parent: Instance, x: number, y: number, w: number, p: any, ink: Color3): number
 	local from = y
 	local function row(icon: string, n: number?, word: string)
-		Ui.icon(parent, x, y + 4, 34, icon, State.color())
+		Ui.pic(parent, x - 4, y - 2, 46, icon)
 		local left = x + 46
 		if n then
 			local text = `+{n}`
@@ -40,14 +40,14 @@ local function sign(P: any, tour: any)
 	local rw = 316
 	local lw = P.w - rw - 16
 	-- слева условие и бойцы, которые под него подходят
-	local f = Ui.sticker(P.f, 0, 0, lw, P.h)
+	local f = Ui.sticker(P.f, 0, 0, lw, P.h, 0, "yellow")
 	local row = 132
-	Ui.text(f, 18, 10, lw - 36, 28, tr("Условие"), 20, C.soft, "bold")
+	Ui.text(f, 18, 10, lw - 36, 28, tr("Условие"), 20, C.ink, "bold")
 	Ui.story(f, 18, 40, lw - 32, P.h - row - 54, tr(tour.text or ""), if lw > 640 then 50 else 36, C.ink, "black").Name = "Rule"
-	local hole = Ui.frame(f, 8, P.h - row - 8, lw - 16, row, State.deep(), 5, { ClipsDescendants = true })
+	local hole = Ui.frame(f, 10, P.h - row - 14, lw - 20, row, C.shelf, 2, { ClipsDescendants = true })
 	for _, r in Tours.rules do
 		if r.key == tour.key then
-			local w = (lw - 16) / 3
+			local w = (lw - 20) / 3
 			for i = 1, 3 do
 				Portrait.prompt(hole, r.prompts[i][if State.lang == "ru" then 1 else 2], State.me.ai, (i - 1) * w, 2, w, row - 4)
 			end
@@ -55,7 +55,7 @@ local function sign(P: any, tour: any)
 	end
 	-- справа приз, время и кнопка
 	local x = lw + 16
-	local box = Ui.frame(P.f, x, 0, rw, 0, C.plate2, 6)
+	local box = Ui.board(P.f, x, 0, rw, 0, "white", { name = "Prize" })
 	local h = prize(box, 14, 8, rw - 24, tour.prize or {}, C.text) + 14
 	box.Size = UDim2.fromOffset(rw, h)
 	local joined = State.me.busy == "tour"
@@ -63,8 +63,8 @@ local function sign(P: any, tour: any)
 	if h < 120 or joined then -- у кубка приз в три строки, лишние слова уходят
 		Ui.text(P.f, x + 4, h + 6, rw - 4, if h < 120 then 76 else 52, text, 20, C.text, "bold", { TextWrapped = true, Name = if tour.solo and not joined then "Alone" else "About" })
 	end
-	Ui.icon(P.f, x + 4, P.h - 116, 32, "clock", State.color())
-	local time = Ui.text(P.f, x + 48, P.h - 122, rw - 50, 44, "", 36, C.text, "black", { Name = "Time" })
+	Ui.toy(P.f, x, P.h - 124, 48, "clock")
+	local time = Ui.text(P.f, x + 54, P.h - 122, rw - 50, 44, "", 36, C.text, "black", { Name = "Time" })
 	P.tick(function()
 		-- записался единственный живой — ждать остальных незачем, начнут раньше
 		local till = if joined and tour.solo and tour.quick then math.min(tour.till, tour.quick) else tour.till
@@ -82,7 +82,7 @@ local function sign(P: any, tour: any)
 				State.go("queue", false) -- из очереди на турнир не пускают
 			end
 			State.go("join", "tour")
-		end, { name = "tour-join", icon = "cup", size = 26 })
+		end, { name = "tour-join", icon = "cup", size = 32, under = true })
 	end
 end
 
@@ -91,11 +91,11 @@ local function done(P: any, now: Cup.Now)
 	local s = Cup.champ()
 	P.title(if now.tour.cup then tr("Субботний кубок") else tr("Турнир"))
 	local lw = math.min(380, P.w * 0.45)
-	local floor = Ui.frame(P.f, 0, 0, lw, P.h, State.deep(s.ai), 6, { ClipsDescendants = true, Name = "Champ" })
+	local floor = Ui.photo(P.f, 0, 8, lw, P.h - 8, "yellow", "Champ")
 	if s.prompt then
-		Portrait.prompt(floor, s.prompt, s.ai or "gpd", 0, 0, lw, P.h, { live = true, face = s.face })
+		Portrait.prompt(floor, s.prompt, s.ai or "gpd", 0, 0, lw - 16, P.h - 28, { live = true, face = s.face })
 	else
-		Bracket.face(floor, (lw - 150) / 2, (P.h - 150) / 2, 150, s)
+		Bracket.face(floor, (lw - 166) / 2, (P.h - 178) / 2, 150, s)
 	end
 	Ui.pop(floor, 0.9)
 	local x, w = lw + 24, P.w - lw - 28
@@ -103,7 +103,7 @@ local function done(P: any, now: Cup.Now)
 	local function say(text: string, size: number, color: Color3, style: Ui.Style, name: string?)
 		size = math.max(20, size)
 		local lines = Ui.lines(text, size, style, w - 8)
-		local h = lines * math.ceil(size * 1.2) + 6
+		local h = lines * math.ceil(size * 1.28) + 6
 		Ui.text(P.f, x, y, w, h, text, size, color, style, { TextWrapped = true, Name = name or "Text" })
 		y += h + 4
 	end
@@ -112,7 +112,7 @@ local function done(P: any, now: Cup.Now)
 		y += 8
 		y += prize(P.f, x, y, w, now.prize or now.tour.prize or {}, C.text)
 	else
-		say(tr("Турнир выиграл"), 20, C.dim, "bold")
+		say(tr("Турнир выиграл"), 22, C.text, "bold")
 		say(s.nick, if Ui.lines(s.nick, 40, "black", w - 8) > 1 then 32 else 40, C.text, "black", "Nick")
 		if s.kind then
 			say(if s.kind == "ghost" then tr("Это запись боя, а не живой игрок. Приз остался во Дворе.") else tr("Это бот. Приз остался во Дворе."), 20, C.text, "bold")
@@ -122,7 +122,7 @@ local function done(P: any, now: Cup.Now)
 		local mine = now.prize
 		if mine and (mine.cups or 0) > 0 then
 			y += 6
-			say(tr(if mine.place == 2 then "Ты дошёл до финала: +{n} к кубкам" else "Ты дошёл до полуфинала: +{n} к кубкам", { n = mine.cups }), 22, State.color(), "bold")
+			say(tr(if mine.place == 2 then "Ты дошёл до финала: +{n} к кубкам" else "Ты дошёл до полуфинала: +{n} к кубкам", { n = mine.cups }), 24, C.text, "bold")
 		end
 	end
 	Ui.button(P.f, P.w - 236, P.h - 66, 236, 66, tr("Дальше"), "main", P.close, { name = "tour-close" })

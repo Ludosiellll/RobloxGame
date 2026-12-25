@@ -1,5 +1,6 @@
 --!strict
 -- Тост ничего не закрывает: ни реплику ИИ, ни записку, ни плитки страниц. Новость ждёт места, ответ на нажатие виден сразу.
+local Hand = require("./Hand") :: any
 local LookKit = require("./LookKit") :: any
 local Stage = require("./Stage") :: any
 -- самые длинные из настоящих: ответы сервера (без значка) и новости (со значком)
@@ -36,9 +37,9 @@ return function(t: any)
 		end) do
 			local x2, y2, r2, b2 = box(d)
 			if d.name == "Title" then
-				r2 = x2 + L.need(c, "Ui").measure(d.proxy.Text, d.proxy.TextSize, "black") * d.proxy.AbsoluteSize.Y / d.proxy.Size.Y.Offset -- настоящая ширина букв
+				r2 = x2 + Hand.wide(d.proxy) * d.proxy.AbsoluteSize.Y / d.proxy.Size.Y.Offset -- настоящая ширина букв
 			elseif d.name == "tokens" then
-				x2 = r2 - L.need(c, "Ui").measure(d.proxy.Text, d.proxy.TextSize, "black") * d.proxy.AbsoluteSize.Y / d.proxy.Size.Y.Offset
+				x2 = r2 - Hand.wide(d.proxy) * d.proxy.AbsoluteSize.Y / d.proxy.Size.Y.Offset
 			end
 			t.truthy(x >= r2 - 1 or x2 >= r - 1 or y >= b2 - 1 or y2 >= b - 1, `{where}: тост {x},{y},{r},{b} лежит на {d.name} {x2},{y2},{r2},{b2}`)
 		end

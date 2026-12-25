@@ -25,6 +25,7 @@ local Share = require("./Fight/Share")
 local Shout = require("./Fight/Shout")
 local Sound = require("./Sound")
 local State = require("./State")
+local Style = require("./Style")
 local Story = require("./Fight/Story")
 local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
@@ -195,7 +196,7 @@ end
 
 local function banner()
 	if held then
-		Caption.push(held, Color3.fromHex("#ffd23c"), true)
+		Caption.push(held, Style.paint.gold, true)
 		held = nil
 	end
 end
@@ -361,7 +362,7 @@ function FightUi.step(dt: number)
 	Again.step(d ~= nil and Panels.kind == "done" and Again.fits(stage(d), d.mine))
 	Loud.step(dt)
 	if d or Camera.film or Brawl.on() then
-		Caption.low = if Orders.live() then 132 elseif Brawl.open() then 84 else Panels.high -- над кнопками и ценниками
+		Caption.low = if Orders.live() then 150 elseif Brawl.open() then 98 else Panels.high -- над кнопками и ценниками
 		Shout.step(dt)
 		Caption.step(dt, Orders.open() or Brawl.open() or Panels.kind ~= "" or Prompt.shown or Panels.loud())
 	elseif Caption.text() or Shout.text() then

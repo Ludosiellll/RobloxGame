@@ -12,6 +12,8 @@ local queue: { Line } = {}
 local now: Line? = nil
 local slot: Loud.Slot? = nil
 local label: TextLabel? = nil
+local board: Frame? = nil
+local HIGH = 42
 local at = 0 -- при какой плашке строку поставили
 Caption.low = 0 -- сколько единиц снизу занято плашкой
 
@@ -45,8 +47,8 @@ local function hide()
 	local was = slot
 	slot = nil
 	Loud.free(was)
-	if label then
-		label.Visible = false
+	if board then
+		board.Visible = false
 	end
 end
 local function yield() -- вытеснили: недочитанное вернётся первым
@@ -68,20 +70,26 @@ end
 local function show(l: Line)
 	local x = label
 	if not x then
-		local new = Ui.text(Ui.layer("Caption", 7), 0, 0, 0, 34, "", 22, nil, "black", { Name = "Caption", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
-		Ui.make("UIStroke", new, { Color = Ui.C.plate, Thickness = 3 })
-		label, x = new, new
+		local f = Ui.board(Ui.layer("Caption", 7), 0, 0, 100, HIGH, "white", { name = "CaptionBoard", tilt = -0.5 })
+		local new = Ui.text(f, 0, 0, 0, HIGH - 4, "", 22, nil, "black", { Name = "Caption", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
+		label, x, board = new, new, f
 	end
 	local W, H = Ui.size()
 	local w = math.min(W - 24, H * 1.6)
 	local t = x :: TextLabel
-	t.Text, t.TextColor3 = l.text, l.color
-	t.TextSize = Ui.fit(l.text, w, 24, "black", 18)
-	t.Size = UDim2.fromOffset(w, 34)
-	t.Position = UDim2.fromOffset((W - w) / 2, H - 50 - (if l.must then Caption.low else 0))
+	local f = board :: Frame
+	local size = Ui.fit(l.text, w - 30, 24, "black", 18)
+	Ui.write(t, l.text, size, "black")
+	w = math.min(w, Ui.measure(l.text, size, "black") + 34)
+	-- цветная строка — цветная бумага, текст всегда читается
+	local paint = if l.color == Ui.C.text then Color3.fromHex("#fbf8f0") else l.color
+	Ui.paint(f, paint)
+	t.TextColor3 = Ui.on(paint)
+	t.Size, f.Size = UDim2.fromOffset(w, HIGH - 4), UDim2.fromOffset(w, HIGH)
+	f.Position = UDim2.fromOffset((W - w) / 2, H - 54 - (if l.must then Caption.low else 0))
 	at = Caption.low
-	t.Visible = true
-	Ui.pop(t, 1.25)
+	f.Visible = true
+	Ui.pop(f, 1.25)
 end
 
 -- busy: внизу кнопки или плашка, строка ждёт
@@ -89,8 +97,8 @@ function Caption.step(dt: number, busy: boolean)
 	local l = now
 	if l then
 		l.age += dt
-		if l.must and label and at ~= Caption.low then -- кнопки открылись под уже стоящей строкой
-			label.Position += UDim2.fromOffset(0, at - Caption.low)
+		if l.must and board and at ~= Caption.low then -- кнопки открылись под уже стоящей строкой
+			board.Position += UDim2.fromOffset(0, at - Caption.low)
 			at = Caption.low
 		end
 		if l.age > (if queue[1] and queue[1].must and not l.must then READ elseif #queue > 0 then SHORT else LONG) or busy and not l.must then

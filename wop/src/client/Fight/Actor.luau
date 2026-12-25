@@ -5,6 +5,7 @@ local Fx = require("../Fx")
 local Pool = require("./Pool")
 local Puppet = require("../Puppet") :: any
 local Rig = require("@game/ReplicatedStorage/Shared/Rig") :: any
+local Weight = require("./Weight")
 
 export type Path = { t: number, dur: number, x0: number, z0: number, y0: number, x: number, z: number, y: number, up: number, turns: number, line: boolean }
 export type Actor = {
@@ -19,6 +20,9 @@ export type Actor = {
 	wind: { t: number, lead: number, k: number }?, -- замах корпусом: отвёлся, вложился, вернулся
 	kick: { t: number, k: number }?, -- отдача от чужого удара
 	bend: number, roll: number, hop: number, -- наклон вперёд, вбок и подскок, пока выбирают приказ (Dance)
+	mass: number, -- вес (Weight): шаг, замах, дрожь пола, отдача
+	tug: { t: number, dur: number, x: number, z: number, y: number }?, dx: number, dz: number, dy: number, -- рывок туда и обратно поверх пути: притянули паутиной
+	foot: number, sleeve: { [string]: Pool.Bit }, -- какой ногой ступил; рукав там, где кулак улетел от локтя
 	stance: string, ease: number, tilt: number, -- hot пританцовывает и наступает, calm стоит ровно
 }
 type Ring = { cf: CFrame, u: number, folder: Folder }
@@ -36,6 +40,7 @@ local function measure(a: Actor)
 	a.family = R.family
 	a.h = math.clamp((if R.height > 0 then R.height else 3) * k, 1.2, 9)
 	a.r = math.clamp((if R.width > 0 then R.width else 1.6) * k * 0.36, 0.45, if k > 2.2 then 2.6 else 1.7)
+	a.mass = Weight.of(a.f.size, a.f.way, a.f.scale or 1, if R.width > 0 then R.width else 1.6)
 end
 
 -- f.pair: чертёж держит вещь одной рукой, вторую такую же ведём сами
@@ -65,19 +70,54 @@ local function twin(a: Actor)
 	end
 end
 
+-- Кулак отлетел от локтя: у резинового между ними тянется рукав, у робота — струя огня.
+local FLAME = Color3.fromHex("#ff8a2b")
+local function sleeves(a: Actor, away: boolean)
+	local P = a.P
+	local R = P.rig
+	for _, name in { "foreR", "foreL" } do
+		local i, v, b = R.index[name], P.pose[name], a.sleeve[name]
+		local gap = if v and i and not away then math.sqrt(v[4] * v[4] + v[5] * v[5] + v[6] * v[6]) else 0
+		if gap > 0.14 then
+			local n, k = R.nodes[i], P.unit * P.k
+			local from = P.at0 * ((P.F[n.p] * n.at).Position * k)
+			local to = P.at0 * (P.F[i].Position * k)
+			local jet = a.f.way == "machine"
+			local x: Pool.Bit = b or Pool.take("cyl", Vector3.one * 0.1, if jet then FLAME else Color3.fromHex(a.f.skin or a.f.colors and a.f.colors[1] or "#e8b98f"), if jet then Enum.Material.Neon else nil, nil, true) :: Pool.Bit
+			a.sleeve[name] = x
+			local long = (to - from).Magnitude
+			local wide = math.max(0.1, 0.34 - gap * 0.07) * k * (if jet then 0.7 + math.random() * 0.6 else 1) -- чем дальше, тем тоньше
+			Pool.size(x, Vector3.new(long, wide, wide))
+			if long > 0.01 then
+				Pool.move(x, CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0))
+			end
+		elseif b then
+			Pool.give(b)
+			a.sleeve[name] = nil
+		end
+	end
+end
+
 -- Насколько тело выступает к врагу: морда дракона длиннее его плеч. Вещи в руках не считаем.
 local function front(a: Actor)
-	local R, far = a.P.rig, a.r
+	local R, far, back = a.P.rig, a.r, a.r
 	local k = R.scale or 1
 	local hand = R.mounts.hand
 	for _, q in R.pieces do
 		if not hand or q.node ~= hand.node then
 			local c = a.P.F[q.node] * q.cf
 			local s = q.size
-			far = math.max(far, (c.Position.Z + (math.abs(c.RightVector.Z) * s.X + math.abs(c.UpVector.Z) * s.Y + math.abs(c.LookVector.Z) * s.Z) * 0.42) * k)
+			local half = (math.abs(c.RightVector.Z) * s.X + math.abs(c.UpVector.Z) * s.Y + math.abs(c.LookVector.Z) * s.Z) * 0.42
+			far = math.max(far, (c.Position.Z + half) * k)
+			back = math.max(back, (half - c.Position.Z) * k)
 		end
 	end
 	a.front = math.min(far, 2.4)
+	if a.f.dream then -- слепленный шире чертежа: по r камера решает, что влезло в кадр
+		local cam = workspace.CurrentCamera
+		local narrow = cam ~= nil and cam.ViewportSize.X < cam.ViewportSize.Y -- телефон стоймя: отъедет дальше — встанет за угловой столб
+		a.r = math.clamp((far + back) * 0.4, a.r, if narrow then math.max(a.r, 0.7) else 2)
+	end
 end
 
 local function trail(a: Actor, ring: Ring)
@@ -106,7 +146,7 @@ function Actor.new(i: number, f: any, ring: Ring): Actor
 		i = i, f = f, own = f, P = nil, family = "biped", x = s * 4.6, y = 0, z = 0, yaw = -s * math.pi / 2, speed = 0, r = 0.8, h = 3, front = 1,
 		path = nil, busy = 0, down = false, still = false, hidden = true, gone = false, twist = 0, spin = nil, turned = nil, side = s, sway = i * 2.1, skin = {}, held = false,
 		trail = nil, tip = nil, cut = 0, lift = 0, float = 0, over = 0,
-		twin = {}, frozen = nil, vanish = 0, sink = 0, wind = nil, kick = nil, bend = 0, roll = 0, hop = 0, stance = "calm", ease = 0, tilt = 0,
+		twin = {}, frozen = nil, vanish = 0, sink = 0, wind = nil, kick = nil, bend = 0, roll = 0, hop = 0, stance = "calm", ease = 0, tilt = 0, mass = 1, tug = nil, dx = 0, dz = 0, dy = 0, foot = 0, sleeve = {},
 	}
 	measure(a)
 	a.P = Puppet.new(f, ring.u, ring.folder)
@@ -147,6 +187,41 @@ function Actor.dress(a: Actor, ring: Ring, key: string, changes: any?)
 	front(a)
 end
 
+-- Модель догнала или спрятана: тело другое, а клип, секунда и место прежние. own — боец в новом виде
+function Actor.swap(a: Actor, own: any, after: (() -> ())?)
+	local f = table.clone(a.f)
+	for _, k in { "dream", "way", "face", "trick", "size" } do
+		f[k] = own[k]
+	end
+	f.scale = (f.scale or 1) * (own.scale or 1) / (a.own.scale or 1)
+	a.own, a.f = own, f
+	if a.gone then
+		return
+	end
+	task.spawn(function() -- модель может ехать до секунды, бой её не ждёт
+		local P = a.P
+		if Puppet.swap(P, f) and a.P == P and not a.gone then
+			twin(a)
+			measure(a)
+			front(a)
+			if after then
+				after()
+			end
+		end
+	end)
+end
+
+-- Модель спрятана (Puppet.hide уже сменил тело): вид и мерки запасного
+function Actor.bare(a: Actor)
+	a.own, a.f = table.clone(a.own), table.clone(a.f)
+	a.own.dream, a.f.dream = nil, nil
+	if not a.gone then
+		twin(a)
+		measure(a)
+		front(a)
+	end
+end
+
 -- Кукла пропала в концовке, а на итоге проигравший нужен: новая падает сверху в x
 function Actor.back(a: Actor, ring: Ring, x: number, high: number, dur: number)
 	if not a.gone then
@@ -156,13 +231,21 @@ function Actor.back(a: Actor, ring: Ring, x: number, high: number, dur: number)
 	a.P = Puppet.new(a.f, ring.u, ring.folder)
 	a.gone, a.hidden, a.down, a.still, a.vanish, a.busy = false, false, false, true, 0, 0
 	a.x, a.y, a.z, a.lift, a.float, a.sink, a.tilt, a.over, a.bend, a.roll, a.hop = x, high, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	a.tug, a.dx, a.dy, a.dz = nil, 0, 0, 0
 	a.spin, a.frozen, a.wind, a.kick, a.turned = nil, nil, nil, nil, nil
 	twin(a)
 	Actor.go(a, x, 0, dur, 0, 0, true)
 end
 
+local function unsleeve(a: Actor)
+	for _, b in a.sleeve do
+		Pool.give(b)
+	end
+	table.clear(a.sleeve)
+end
 function Actor.destroy(a: Actor)
 	untwin(a)
+	unsleeve(a)
 	if not a.gone then
 		a.gone = true
 		Puppet.destroy(a.P)
@@ -174,11 +257,12 @@ end
 
 -- клип так, чтобы удар пришёлся через `after` секунд; возвращает, сколько ждать до запуска
 function Actor.lead(a: Actor, clip: string, after: number): (number, number)
-	local hit = math.max(0.05, Anim.info(a.family, clip).hit or 0.2)
-	if hit > after then
+	local speed = Weight.wind(a.mass) -- тяжёлый отводится дольше и начинает раньше
+	local hit = math.max(0.05, Anim.info(a.P.family, clip).hit or 0.2)
+	if hit / speed > after then
 		return 0, math.min(4, hit / math.max(after, 0.06))
 	end
-	return after - hit, 1
+	return after - hit / speed, speed
 end
 function Actor.play(a: Actor, clip: string, o: any?)
 	if not a.gone then
@@ -222,6 +306,9 @@ function Actor.wind(a: Actor, lead: number, k: number)
 	a.wind = { t = 0, lead = math.max(0.05, lead), k = k }
 end
 -- Отдача: корпус отбрасывает назад, пружина возвращает
+function Actor.pull(a: Actor, x: number, y: number, z: number, dur: number) -- рывок: на половине срока он в x, z, потом назад
+	a.tug = { t = 0, dur = dur, x = x, y = y, z = z }
+end
 function Actor.recoil(a: Actor, k: number)
 	a.kick = { t = 0, k = k }
 end
@@ -272,6 +359,7 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 		if a.twin[1] then
 			untwin(a)
 		end
+		unsleeve(a)
 		return
 	end
 	a.vanish = math.max(0, a.vanish - dt)
@@ -301,7 +389,7 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 		-- кружит: идёт к своему месту, чем дальше, тем быстрее
 		local dx, dz = home[1] - a.x, home[2] - a.z
 		local far = math.sqrt(dx * dx + dz * dz)
-		local want = (if fx.walk then math.min(11, far * 9) else math.min(6.5, far * 3.4)) * (if fx.drag then fx.drag[a.i] or 1 else 1)
+		local want = (if fx.walk then math.min(11, far * 9) else math.min(6.5, far * 3.4) * Weight.pace(a.mass)) * (if fx.drag then fx.drag[a.i] or 1 else 1)
 		a.speed += (want - a.speed) * math.min(1, dt * (if fx.walk then 20 else 9))
 		if far > 0.02 then
 			local s = math.min(far, a.speed * dt)
@@ -311,6 +399,15 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 		a.y = math.max(0, a.y - 12 * dt)
 	end
 	a.busy = math.max(0, a.busy - dt)
+	local tug = a.tug
+	if tug then
+		tug.t += dt
+		local k = math.sin(math.min(1, tug.t / tug.dur) * math.pi)
+		a.dx, a.dy, a.dz = tug.x * k, tug.y * k, tug.z * k
+		if tug.t >= tug.dur then
+			a.tug = nil
+		end
+	end
 	if a.turned then
 		a.turned.till -= dt
 		if a.turned.till <= 0 then
@@ -344,7 +441,7 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 	local hot = a.stance == "hot"
 	local up = a.y + a.hop + a.sink * (if a.sink > 0 then 1 + math.sin(a.sway * 1.3) * 0.5 elseif a.y > 0.3 then 0 else 1) + a.lift * (1 + math.sin(a.sway * 1.7) * 0.18) + (if hot then math.abs(math.sin(a.sway * 5.6)) * 0.17 * a.ease else 0)
 	local u = ring.u
-	local at = CFrame.new(a.x * u, up * u, a.z * u) * CFrame.Angles(0, a.yaw + spun + twist, 0)
+	local at = CFrame.new((a.x + a.dx) * u, (up + a.dy) * u, (a.z + a.dz) * u) * CFrame.Angles(0, a.yaw + spun + twist, 0)
 		* CFrame.Angles((if hot then 0.11 else -0.05) * a.ease + a.tilt + a.bend + lean, 0, math.sin(a.sway * (if hot then 2.8 else 1.1)) * 0.045 * a.ease)
 	local roll = a.over + a.roll + (if a.lift > 0.05 then math.sin(a.sway * 1.1) * a.lift * 0.3 else 0)
 	if flip ~= 0 or roll ~= 0 then
@@ -359,6 +456,19 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 	-- шагает, пока сам идёт; в рывке бежит
 	Puppet.move(a.P, if a.busy > 0 and not p or a.y > 0.4 then 0 else math.min(2, a.speed / 2.4))
 	Puppet.step(a.P, at, dt)
+	sleeves(a, a.hidden or a.vanish > 0)
+	-- шаг тяжёлого слышно полом
+	local foot = if a.P.phase == 0 then a.foot else math.floor(a.P.phase * 2 + 0.5) % 2
+	if foot ~= a.foot then
+		a.foot = foot
+		local q = Weight.quake(a.mass)
+		if q > 0 and a.y < 0.1 and a.speed > 0.5 and not a.hidden and (ring :: any).near then
+			Fx.puff((ring.cf * CFrame.new(a.x * u, 0.1 * u, a.z * u)).Position, 2, Color3.fromHex("#efe6d6"), u, 0.7, 0.8)
+			if (ring :: any).kick then
+				(ring :: any).kick += Vector3.new(0, -q, 0)
+			end
+		end
+	end
 	if a.twin[1] then
 		local hand = Puppet.at(a.P, "hand2")
 		for _, x in a.twin do
@@ -382,7 +492,7 @@ function Actor.at(a: Actor, name: string): CFrame
 end
 -- точка на теле: k — доля роста
 function Actor.point(a: Actor, ring: Ring, k: number): Vector3
-	return (ring.cf:PointToWorldSpace(Vector3.new(a.x, a.y + a.lift + a.h * k, a.z) * ring.u))
+	return (ring.cf:PointToWorldSpace(Vector3.new(a.x + a.dx, a.y + a.lift + a.dy + a.h * k, a.z + a.dz) * ring.u))
 end
 
 return Actor

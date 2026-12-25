@@ -19,7 +19,7 @@ function Gain.fly(n: number, x: number?, y: number?)
 	local W, H = Ui.size()
 	local from = Vector2.new(x or W / 2, y or H * 0.45)
 	for i = 1, math.clamp(math.floor(4 + math.log(math.max(1, n)) * 1.6), 5, 18) do
-		local o = Ui.icon(over, from.X - 13, from.Y - 13, 26, "token", State.color())
+		local o = Ui.toy(over, from.X - 17, from.Y - 17, 34, "coin")
 		o.Name = "Flying"
 		local a = i * 2.4
 		table.insert(flights, { o = o, from = from, mid = from + Vector2.new(math.cos(a), math.sin(a)) * (46 + i * 5), t = -i * 0.035 })
@@ -37,12 +37,12 @@ local function flying(dt: number)
 			local goal = if State.screen == "page" then Vector2.new(select(1, Ui.size()) - 150, 26) else Gain.goal
 			local t = f.t
 			local p = if t < 0.35 then f.from:Lerp(f.mid, 1 - (1 - t / 0.35) ^ 3) else f.mid:Lerp(goal, ((t - 0.35) / 0.65) ^ 2)
-			f.o.Position = UDim2.fromOffset(p.X - 13, p.Y - 13)
+			f.o.Position = UDim2.fromOffset(p.X - 17, p.Y - 17)
 		end
 	end
 end
 
--- Награда: крупное число посреди экрана и токены в кошелёк. r — { tokens, word?, stars?, why? }.
+-- Награда: табличка с крупным числом посреди экрана и токены в кошелёк. r — { tokens, word?, stars?, why? }.
 function Gain.reward(r: any)
 	Gain.quiet = os.clock() + 2.4
 	local W, H = Ui.size()
@@ -50,24 +50,21 @@ function Gain.reward(r: any)
 	local n = r.tokens or 0
 	if n > 0 then
 		local text = "+" .. Ui.num(n)
-		local l = Ui.text(over, W / 2 - 200, y - 34, 400, 68, text, 56, State.color(), "black", { TextXAlignment = Enum.TextXAlignment.Center, Name = "Gain" })
-		Ui.make("UIStroke", l, { Color = C.plate, Thickness = 4 })
+		local w = Ui.measure(text, 48, "black") + 110
+		local f = Ui.board(over, (W - w) / 2, y - 44, w, 88, "yellow", { name = "GainBoard", tilt = -2 })
+		Ui.toy(f, 2, -2, 90, "coins")
+		Ui.text(f, 88, 0, w - 92, 84, text, 48, C.red, "black", { Name = "Gain" })
 		if r.why then
-			local w = Ui.text(l, 0, 62, 400, 28, tr(r.why), 20, C.text, "bold", Ui.MIDDLE)
-			Ui.make("UIStroke", w, { Color = C.plate, Thickness = 2 })
+			local why = tr(r.why)
+			local ww = Ui.measure(why, 20, "bold") + 34
+			Ui.text(Ui.board(f, (w - ww) / 2, 80, ww, 38, "white", { name = "WhyBoard", tilt = 3 }), 0, 0, ww, 34, why, 20, C.text, "bold", Ui.MIDDLE)
 		end
-		Ui.pop(l, 0.4)
+		Ui.pop(f, 0.4)
 		task.delay(0.55, Gain.fly, n, W / 2, y)
 		task.delay(1.5, function()
-			for _, d in { l, table.unpack(l:GetDescendants()) } :: { Instance } do
-				if d:IsA("TextLabel") then
-					Ui.tween(d, 0.2, { TextTransparency = 1 })
-				elseif d:IsA("UIStroke") then
-					Ui.tween(d, 0.2, { Transparency = 1 })
-				end
-			end
+			Ui.tween(f, 0.2, { Position = f.Position - UDim2.fromOffset(0, H) })
 			task.wait(0.22)
-			l:Destroy()
+			f:Destroy()
 		end)
 	end
 end

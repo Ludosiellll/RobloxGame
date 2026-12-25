@@ -5,6 +5,7 @@ local Actor = require("./Actor")
 local Caption = require("./Caption")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Fx = require("../Fx")
+local Look = require("./Look")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Pool = require("./Pool")
 local State = require("../State")
@@ -44,7 +45,7 @@ function Duel.new(m: Types.Match, side: number?): Duel
 	end
 	local d: Duel = {
 		id = m.id, m = m, F = F, place = m.place, cf = cf, u = u, folder = folder, mine = mine,
-		A = { Actor.new(1, F.who[1].f, ring), Actor.new(2, F.who[2].f, ring) }, hud = { bar(1), bar(2) },
+		A = { Actor.new(1, Look.of(m.a, F.who[1].f), ring), Actor.new(2, Look.of(m.b, F.who[2].f), ring) }, hud = { bar(1), bar(2) },
 		t = 0, rate = 1, stop = 0, slow = nil, cues = {}, busy = 0, phase = "birth", n = 0, beat = nil, beatAt = 0, from = 0, gone = 0, theta = 0, home = 2.6, cam = side or 1, near = true, skip = 0,
 		shot = nil, kick = Vector3.zero, shake = 0, pending = { {}, {} }, pick = m.seed % 97, tellShown = 0, birth = nil, order = nil, last = false, main = false,
 		words = { m.a.prompt:split(" "), m.b.prompt:split(" ") }, fx = { keep = {} }, close = nil, lastWhy = 0, floor = cf.Position.Y,
@@ -77,9 +78,9 @@ function Duel.sound(d: Duel, name: string, pitch: number?, loud: number?)
 	end
 end
 -- строка внизу кадра: только о бое, на который смотрим
-function Duel.caption(d: Duel, text: string, color: Color3)
+function Duel.caption(d: Duel, text: string, color: Color3, must: boolean?)
 	if d.near and (d.mine or d.main) then
-		Caption.push(text, color)
+		Caption.push(text, color, must)
 	end
 end
 -- заказать камере план: who — за кем, dur — сколько держать

@@ -28,8 +28,7 @@ local function draw()
 	local yw, nw = Ui.measure(yes, 22, "black") + 40, math.max(100, Ui.measure(no, 20, "bold") + 32)
 	local f = Ui.sticker(root, (W - w) / 2, 62, w, h, 0)
 	f.Name, f.Active = "Call", true
-	local face = Ui.frame(f, 8, 8, 60, 60, State.color(o.ai), 5)
-	Ui.icon(face, 10, 10, 40, "compute", State.deep(o.ai))
+	Ui.toy(f, 4, 6, 66, "friends")
 	local tw = w - 84 - yw - nw - 28
 	Ui.text(f, 80, 8, tw, 32, o.nick, 24, C.ink, "black", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd })
 	local text = if live then tr("освободился: дерёмся?") elseif o.link then tr("пришёл по твоей ссылке") else tr("зовёт на бой")
@@ -48,7 +47,7 @@ local function draw()
 		if not live then
 			State.go("decline", o.user)
 		end
-	end, { name = "refuse", size = 20 })
+	end, { name = "refuse", size = 20, paint = "yellow" })
 	bar = Ui.bar(f, 8, h - 8, w - 16, 4, C.ink)
 	plate = f
 	Ui.rise(f, -40)

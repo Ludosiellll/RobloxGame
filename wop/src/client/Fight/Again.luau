@@ -68,7 +68,7 @@ function Again.step(open: boolean)
 	row = r
 	Offer.busy = true
 	local text = if mine then tr("Ещё попытка") else `{tr("Ещё попытка")}  \u{E002}{price}`
-	local bw = Ui.measure(text, 20, "bold") + 36
+	local bw = Ui.measure(text, 20, "bold") + 56
 	Ui.button(r, w - 16 - bw, 0, bw, 56, text, "plain", function()
 		if mine then
 			play()
@@ -76,7 +76,10 @@ function Again.step(open: boolean)
 			State.go("shop", "retry")
 		end
 	end, { name = "retry", size = 20 })
-	Ui.text(r, 16, 0, w - bw - 44, 56, tr("начнёшь со счёта 1:1, на сегодня осталось: {n}", { n = left }), 20, C.dim, "bold", { Name = "About", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Right })
+	local about = tr("начнёшь со счёта 1:1, на сегодня осталось: {n}", { n = left })
+	local rows, wide = Ui.lines(about, 20, "bold", w - bw - 84)
+	local note = Ui.board(r, w - bw - 28 - wide - 32, if rows > 1 then 0 else 10, wide + 32, if rows > 1 then 58 else 38, "white", { name = "Sheet" })
+	Ui.text(note, 14, 0, wide + 6, if rows > 1 then 54 else 34, about, 20, C.text, "bold", { Name = "About", TextWrapped = true })
 end
 -- купил прямо с итога — сразу решающий раунд
 State.tell("reward", function(a: any)

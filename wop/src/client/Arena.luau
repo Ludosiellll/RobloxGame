@@ -11,9 +11,12 @@ local Dance = require("./Fight/Dance")
 local Duel = require("./Fight/Duel")
 local Ending = require("./Fight/Ending")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
+local Forge = require("./Fight/Forge")
 local Fx = require("./Fx")
 local Glitch = require("./Fight/Glitch")
+local Look = require("./Fight/Look")
 local Net = require("@game/ReplicatedStorage/Shared/Net")
+local UserInputService = game:GetService("UserInputService")
 local Play = require("./Fight/Play")
 local Pool = require("./Fight/Pool")
 local Puppet = require("./Puppet") :: any
@@ -363,6 +366,7 @@ function Arena.step(dt: number)
 		Dance.step(d, dt)
 		local s = Duel.step(d, dt)
 		Birth.step(d, s)
+		Forge.step(d, s)
 		for i, a in d.A do
 			if not a.gone then
 				Fx.sayAt(a, Duel.body(d, i, 1.12))
@@ -389,9 +393,52 @@ function Arena.step(dt: number)
 	end
 end
 
+-- Письма о лепке: ("dream", бой, кто, что, когда, есть ли модель)
+local function dream(id: number, who: number, what: string, at: number, ok: boolean?)
+	local d = duels[id]
+	if not d or not d.A[who] then
+		return
+	elseif what == "wait" then
+		Forge.wait(d, who, at)
+	elseif what == "out" then
+		Forge.out(d, who, at, ok == true)
+	elseif what == "swap" then
+		Forge.swap(d, who, at)
+	end
+end
+-- На модель пожаловались: кто в ней — сейчас же в запасном теле, и больше её не берём
+function Arena.hide(key: string)
+	Look.hide(key)
+	Puppet.hide(key)
+	local all: { Actor.Actor } = {}
+	for _, d in duels do
+		table.move(d.A, 1, #d.A, #all + 1, all)
+	end
+	if Arena.brawl then
+		table.move(Arena.brawl.A, 1, #Arena.brawl.A, #all + 1, all)
+	end
+	for _, a in all do
+		if a.f.dream == key or a.own.dream == key then
+			Actor.bare(a)
+		end
+	end
+end
+
 function Arena.start()
 	Scene.start()
-	Net.get("Match").OnClientEvent:Connect(function(what: string, a: any, b: any, c: any, e: any)
+	Net.get("Tell").OnClientEvent:Connect(function(what: string, key: any)
+		if what == "hide" and type(key) == "string" then
+			Arena.hide(key)
+		end
+	end)
+	-- пока бойца лепят, стук по экрану копит заряд. Кнопкам он не мешает: заряд только для вида
+	UserInputService.InputBegan:Connect(function(input: InputObject)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
+			Forge.tap(Arena.mine())
+		end
+	end)
+	Net.get("Match").OnClientEvent:Connect(function(what: string, a: any, b: any, c: any, e: any, g: any)
 		if what == "open" then
 			Arena.open(a, b, c)
 		elseif what == "beat" then
@@ -400,6 +447,8 @@ function Arena.start()
 			refuse(a, b, c, e)
 		elseif what == "go" then
 			Arena.go(a, b, c, e)
+		elseif what == "dream" then
+			dream(a, b, c, e, g)
 		elseif what == "over" then
 			Arena.over(a, b)
 		elseif what == "close" then

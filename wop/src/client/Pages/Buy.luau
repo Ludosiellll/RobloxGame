@@ -10,7 +10,7 @@ local Ui = require("../Ui")
 
 local tr, C = State.tr, Ui.C
 local TITLE: { [string]: string } = { compute = "Компьютер на это место", power = "Питание для базы", cool = "Охлаждение для базы", decor = "Украшение" }
-local BAD = Color3.fromHex("#b3301c")
+local PAINT = { "yellow", "blue", "green", "white", "orange" }
 
 local function floorFor(it: any): number
 	local f = State.me.base.floors
@@ -84,12 +84,12 @@ local function draw(P: any)
 		end
 		list = table.move(list, from, last :: number, 1, {} :: { any })
 	end
-	local head = if mine then 58 else 0
+	local head = if mine then 68 else 0
 	if mine then
 		local it = Hardware.byId[mine]
 		local back = math.floor(it.price * Economy.sell)
-		Ui.text(P.f, 0, 0, P.w - 270, 50, tr("Сейчас: {name}", { name = tr(it.name) }), 20, C.text, "bold")
-		Ui.button(P.f, P.w - 250, 0, 250, 52, tr("Продать за {n}", { n = Ui.num(back) }), "plain", function()
+		Ui.text(P.f, 4, 0, P.w - 270, 56, tr("Сейчас: {name}", { name = tr(it.name) }), 24, C.text, "bold")
+		Ui.button(P.f, P.w - 250, 0, 250, 60, tr("Продать за {n}", { n = Ui.num(back) }), "plain", function()
 			State.go("sell", slot)
 			P.close()
 		end, { name = "sell" })
@@ -108,21 +108,21 @@ local function draw(P: any)
 		local locked = it.tier > top
 		local price = Next.cost(slot, it)
 		local poor = price > me.tokens
-		local card = Ui.sticker(f, from + (i - 1) * (w + gap), if many then 0 else head, w, h)
+		local card = Ui.sticker(f, from + (i - 1) * (w + gap), if many then 0 else head, w, h, 0, if locked then "off" else PAINT[(i - 1) % #PAINT + 1])
 		card.Name = "item-" .. it.id
 		card.ClipsDescendants = true
 		local name = tr(it.name)
-		local lines = Ui.lines(name, 20, "black", w - 20)
+		local lines = Ui.lines(name, 22, "black", w - 28)
 		local bad = if locked then nil else trouble(it, mine)
 		local rows: { { text: string, color: Color3, lines: number } } = {}
 		local rh = 0
 		local function row(text: string, color: Color3)
-			local k = Ui.lines(text, 20, "bold", w - 24)
+			local k = Ui.lines(text, 20, "bold", w - 32)
 			table.insert(rows, { text = text, color = color, lines = k })
-			rh += k * 23 + 3
+			rh += k * 25 + 2
 		end
 		if bad then
-			row(bad, BAD)
+			row(bad, C.bad)
 		end
 		for k, text in gains(slot, it) do
 			if k == 1 or not new then
@@ -131,26 +131,22 @@ local function draw(P: any)
 		end
 		-- замена: тёмная часть полосы — то, что стоит сейчас, цветная — прибавка
 		local bar = mine ~= nil and kind == "compute"
-		local ph = h - 80 - lines * 24 - rh - (if bar then 16 else 0)
-		local hole = Ui.frame(card, 6, 6, w - 12, ph, C.bench, 4)
-		Portrait.item(hole, it.id, 0, 2, w - 12, ph - 4, { bright = true })
-		if locked then
-			Ui.icon(Ui.frame(hole, w - 52, 6, 34, 34, C.ink, 17), 7, 7, 20, "lock", C.text)
-		end
-		Ui.text(card, 10, ph + 8, w - 18, lines * 24 + 2, name, 20, C.ink, "black", { TextWrapped = true })
-		local y = ph + 10 + lines * 24
+		local ph = h - 84 - lines * 28 - rh - (if bar then 16 else 0)
+		Portrait.item(card, it.id, 6, 8, w - 12, ph - 4, { bright = true })
+		Ui.text(card, 14, ph + 8, w - 24, lines * 28 + 2, name, 22, C.ink, "black", { TextWrapped = true })
+		local y = ph + 9 + lines * 28
 		for _, r in rows do
-			Ui.text(card, 10, y, w - 18, r.lines * 23 + 2, r.text, 20, r.color, "bold", { TextWrapped = true, Name = "Gain" })
-			y += r.lines * 23 + 3
+			Ui.text(card, 14, y, w - 26, r.lines * 25 + 1, r.text, 20, r.color, "bold", { TextWrapped = true, Name = "Gain" })
+			y += r.lines * 25 + 2
 		end
 		if bar then
 			local old = Hardware.byId[mine :: string]
-			Ui.frame(card, 10, y + 2, w - 20, 10, C.label2, 3)
-			Ui.frame(card, 10, y + 2, (w - 20) * it.tier / 12, 10, State.color(), 3, { Name = "Strength" })
-			Ui.frame(card, 10, y + 2, (w - 20) * old.tier / 12, 10, C.soft, 3)
+			local _, back = Ui.bar(card, 14, y + 3, w - 28, 10, C.red)
+			Ui.frame(back, 0, 0, (w - 28) * it.tier / 12, 10, C.red, nil, { Name = "Strength" })
+			Ui.frame(back, 0, 0, (w - 28) * old.tier / 12, 10, C.ink)
 		end
 		local label = if locked then tr("Нужен этаж {n}", { n = floorFor(it) }) elseif price > 0 then Ui.num(price) elseif price == 0 then tr("Бесплатно") else "+" .. Ui.num(-price)
-		Ui.button(card, 6, h - 64, w - 12, 58, label, "main", function()
+		Ui.button(card, 10, h - 72, w - 20, 62, label, "plain", function()
 			if locked then
 				State.told("say", tr("Такое железо привезут, когда будет этаж {n}", { n = floorFor(it) }))
 			elseif poor then
@@ -158,7 +154,7 @@ local function draw(P: any)
 			else
 				Next.buy(slot, it.id)
 			end
-		end, { name = "buy-" .. it.id, off = locked or poor, icon = if locked then "lock" else "token", size = 20 })
+		end, { name = "buy-" .. it.id, off = locked or poor, icon = if locked then "lock" else "token", size = if locked then 20 else 26, tilt = 0 })
 		if not locked and not poor then
 			Ui.rise(card, 26, (i - 1) * 0.04)
 		end

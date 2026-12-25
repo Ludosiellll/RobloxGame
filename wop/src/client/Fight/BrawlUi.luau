@@ -7,6 +7,7 @@ local Orders = require("./Orders")
 local Shout = require("./Shout")
 local Stage = require("./BrawlStage")
 local State = require("../State")
+local Style = require("../Style")
 local Ui = require("../Ui")
 local Words = require("./Words")
 
@@ -18,7 +19,6 @@ local RULE: { [string]: string } = { hit = "бьёт Обойди", guard = "г�
 local WILL: { [string]: string } = { hit = "сейчас ударит", guard = "закроется", dodge = "обойдёт" }
 local DOWN: { [string]: { string } } = { hit = { "Кинь", "во врага" }, guard = { "Помоги", "самому слабому своему" }, dodge = { "Подложи", "врагу под ноги" } }
 local HIGH = 84
-local GOLD = Color3.fromHex("#ffd23c")
 local buttons: { [string]: TextButton } = {}
 local counts: { [string]: Frame } = {}
 local tags: { Tag } = {}
@@ -54,12 +54,13 @@ local function top(p: any)
 		end
 		for i = 1, n do
 			dots[i] = Ui.frame(f, w - 12 - (n - i + 1) * 18, 10, 13, 13, color, 7)
+			Ui.make("UIStroke", dots[i], { Color = C.ink, Thickness = 1.5 })
 		end
 		local text = name(p, team)
-		Ui.text(f, 12, 3, w - 30 - n * 18, 28, text, Ui.fit(text, w - 34 - n * 18, 20, "black", 13), color:Lerp(Color3.new(1, 1, 1), 0.35), "black")
+		Ui.text(f, 12, 3, w - 30 - n * 18, 28, text, Ui.fit(text, w - 34 - n * 18, 20, "black", 13), C.text, "black")
 		sides[team] = { set = (Ui.bar(f, 12, 33, w - 24, 14, color)), dots = dots }
 	end
-	local f = Ui.plate(root(), x + w + 6, 6, mid - 12, 56)
+	local f = Ui.board(root(), x + w + 6, 6, mid - 12, 56, "yellow")
 	f.Name = "Turn"
 	round = Ui.text(f, 0, 0, mid - 12, 56, "", 22, C.text, "black", Ui.MIDDLE)
 	if p.mine then
@@ -75,15 +76,16 @@ local function tag(p: any, i: number): Tag
 	local color = p.colors[m.team]
 	if i ~= p.mine then
 		local f = Ui.frame(root(), 0, 0, 58, 22, C.plate, 4, { Name = "Hp", AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
-		local l = Ui.text(f, -10, 0, 78, 14, m.nick, 12, C.text, "bold", Ui.MIDDLE)
+		local l = Ui.text(f, -10, 0, 78, 14, m.nick, 12, C.text, "body", Ui.MIDDLE)
 		l.Name = "Nick"
-		Ui.make("UIStroke", l, { Color = C.plate, Thickness = 1.5 })
+		Ui.make("UIStroke", l, { Color = C.light, Thickness = 1.5 })
 		return { box = f, set = (Ui.bar(f, 4, 15, 50, 5, color)), high = 22, name = l }
 	end
 	local w = math.clamp(Ui.measure(m.nick, 20, "black") + 24, 96, 200)
-	local f = Ui.frame(root(), 0, 0, w, 38, GOLD, 8, { Name = "Mine", AnchorPoint = Vector2.new(0.5, 1), ZIndex = 3 })
+	local f = Ui.board(root(), 0, 0, w, 40, "gold", { name = "Mine", shape = "board" })
+	f.AnchorPoint, f.ZIndex = Vector2.new(0.5, 1), 3
 	Ui.text(f, 6, 0, w - 12, 27, m.nick, Ui.fit(m.nick, w - 14, 20, "black", 13), C.ink, "black", Ui.MIDDLE)
-	return { box = f, set = (Ui.bar(f, 8, 28, w - 16, 6, color)), high = 38, name = nil }
+	return { box = f, set = (Ui.bar(f, 10, 28, w - 20, 6, color)), high = 40, name = nil }
 end
 
 function BrawlUi.sync(p: any)
@@ -99,7 +101,7 @@ function BrawlUi.sync(p: any)
 	for k, s in sides do
 		s.set(hp[k] / math.max(1, max[k]))
 		for i, dot in s.dots do
-			dot.BackgroundTransparency = if i <= left[k] then 0 else 0.8
+			dot.BackgroundTransparency = if i <= left[k] then 0 else 1
 		end
 	end
 	if round and p.count > 0 then
@@ -184,18 +186,18 @@ function BrawlUi.choose(p: any, b: any, keep: string?)
 		end
 		local button = Ui.button(root(), x + (k - 1) * (w + gap), H - HIGH - 14, w, HIGH, tr(if down then DOWN[o][1] else Orders.name[o]), if o == answer then "main" else "plain", function()
 			BrawlUi.press(o)
-		end, { icon = Orders.icon[o], size = 24, sub = sub, name = "order-" .. o })
+		end, { icon = Orders.icon[o], size = 28, sub = sub, name = "order-" .. o, paint = if answer then "white" else ({ hit = "orange", guard = "blue", dodge = "green" })[o] })
 		Ui.rise(button, 40, (k - 1) * 0.03)
 		buttons[o] = button
 	end
 	clock = Ui.frame(root(), x, H - 9, w * 3 + gap * 2, 5, C.text, 2, { Name = "Clock" })
 	if not down and b.tell[foe] then
 		local text = tr(WILL[b.tell[foe]])
-		local wide = 54 + Ui.measure(text, 19, "black")
-		local f = Ui.frame(root(), 0, 0, wide, 42, C.plate, 21, { Name = "Intent", BackgroundTransparency = 0.06, AnchorPoint = Vector2.new(0.5, 1) })
-		Ui.make("UIStroke", f, { Color = p.colors[p.men[foe].team], Thickness = 2 })
-		Ui.icon(f, 13, 10, 22, Orders.icon[b.tell[foe]])
-		Ui.text(f, 42, 0, wide - 48, 42, text, 19, C.text, "black")
+		local wide = 62 + Ui.measure(text, 21, "black")
+		local f = Ui.board(root(), 0, 0, wide, 46, "orange", { name = "Intent", tilt = -1.4 })
+		f.AnchorPoint = Vector2.new(0.5, 1)
+		Ui.toy(f, 4, 1, 42, Style.toy[Orders.icon[b.tell[foe]]])
+		Ui.text(f, 48, 0, wide - 54, 42, text, 21, C.text, "black")
 		Ui.pop(f, 0.6)
 		badge = { box = f, who = foe }
 	end
@@ -221,11 +223,10 @@ function BrawlUi.votes(p: any, votes: { [number]: string })
 	for o, b in buttons do
 		if n[o] > 0 and own.n > 1 then
 			local full = n[o] * 2 > own.n
-			local color = p.colors[own.team]
 			local text = if full then tr("Общий удар!") else `{n[o]}/{own.n // 2 + 1}`
 			local w = Ui.measure(text, 17, "bold") + 24
-			local f = Ui.frame(b, b.Size.X.Offset / 2, -5, w, 28, if full then color else C.plate, 14, { AnchorPoint = Vector2.new(0.5, 1), Name = "Votes" })
-			Ui.text(f, 0, 0, w, 28, text, 17, if full then C.ink else C.text, "bold", Ui.MIDDLE)
+			local f = Ui.board(b, (b.Size.X.Offset - w) / 2, -33, w, 33, if full then "gold" else "white", { name = "Votes" })
+			Ui.text(f, 0, 0, w, 28, text, 17, C.ink, "bold", Ui.MIDDLE)
 			Ui.pop(f, 1.2)
 			counts[o] = f
 		end
@@ -248,7 +249,7 @@ function BrawlUi.replay(who: string?, text: string?)
 	local W, H = Ui.size()
 	local head = `{tr("Лучший момент")}: {who}`
 	local w = math.min(W - 40, Ui.measure(head, 22, "black") + 36)
-	local f = Ui.frame(root(), (W - w) / 2, 72, w, 40, Color3.fromHex("#ffd23c"), 8, { Name = "Moment" })
+	local f = Ui.board(root(), (W - w) / 2, 72, w, 44, "gold", { name = "Moment", tilt = -0.8 })
 	Ui.text(f, 8, 0, w - 16, 40, head, Ui.fit(head, w - 20, 22, "black", 14), C.ink, "black", Ui.MIDDLE)
 	local wide = math.min(W - 40, Ui.measure(text, 26, "black") + 40)
 	local g = Ui.plate(root(), (W - wide) / 2, H - 66, wide, 50)

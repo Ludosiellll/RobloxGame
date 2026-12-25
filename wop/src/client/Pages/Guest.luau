@@ -8,7 +8,7 @@ local Ui = require("../Ui")
 local tr, C = State.tr, Ui.C
 
 local function draw(P: any)
-	Ui.text(P.f, 0, 0, P.w - 8, 56, tr("Твоя база появится сама, как только место освободится. Всё остальное уже работает."), 22, C.text, "bold", { TextWrapped = true, Name = "About" })
+	Ui.text(P.f, 4, 0, P.w - 8, 60, tr("Твоя база появится сама, как только место освободится. Всё остальное уже работает."), 22, C.text, "bold", { TextWrapped = true, Name = "About" })
 	local list: { { any } } = {
 		{ "friends", "friend", "С другом", "Позови или вызови", function()
 			P.open("friends")
@@ -28,12 +28,12 @@ local function draw(P: any)
 	local w = (P.w - gap * (#list - 1)) / #list
 	local h = math.min(P.h - 72, 230)
 	for i, x in list do
-		local b = Ui.button(P.f, (i - 1) * (w + gap), 72, w, h, "", "label", x[5], { name = "guest-" .. x[1] })
+		local b = Ui.button(P.f, (i - 1) * (w + gap), 72, w, h, "", "plain", x[5], { name = "guest-" .. x[1], paint = ({ "yellow", "blue", "green", "white" })[i] })
 		local cap = b:FindFirstChild("Cap") :: Frame
-		local hole = Ui.frame(cap, 8, 8, w - 16, h - 136, C.bench, 4)
-		Ui.icon(hole, (w - 16) / 2 - 32, (h - 136) / 2 - 32, 64, x[2], C.ink)
-		Ui.text(cap, 12, h - 122, w - 20, 52, tr(x[3]), 22, C.ink, "black", { TextWrapped = true })
-		Ui.text(cap, 12, h - 68, w - 20, 52, tr(x[4]), 20, C.soft, "bold", { TextWrapped = true })
+		local side = math.min(100, h - 128)
+		Ui.pic(cap, (w - side) / 2, 8, side, x[2])
+		Ui.text(cap, 14, h - 122, w - 26, 52, tr(x[3]), 24, C.ink, "black", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+		Ui.text(cap, 14, h - 70, w - 26, 54, tr(x[4]), 20, C.ink, "body", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
 	end
 	P.tick(function()
 		if not State.me.guest then

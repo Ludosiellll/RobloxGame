@@ -40,10 +40,10 @@ function Poster.put(part: BasePart, label: TextLabel, prompt: string, word: stri
 			size = Poster.fit(word, LONG * PIXELS * 0.9, HIGH * PIXELS * 0.9)
 		end
 		label.TextScaled, label.TextSize, label.Text = false, size, word
-		label.FontFace = (Ui.font :: any).black
+		label.FontFace = Ui.face(label.Text, "black").font
 	else
 		label.TextScaled, label.Text = true, prompt
-		label.FontFace = (Ui.font :: any).mono
+		label.FontFace = Ui.face(label.Text, "mono").font
 	end
 	if part.Size.X ~= wide then
 		part.Size = Vector3.new(wide, HIGH, part.Size.Z)

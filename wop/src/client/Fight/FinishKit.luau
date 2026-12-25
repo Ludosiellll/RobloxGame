@@ -9,7 +9,7 @@ local Things = require("./Things")
 local Puppet = require("../Puppet") :: any
 
 type D = Duel.Duel
-export type Last = { by: number, move: any, el: string, legend: boolean }
+export type Last = { by: number, move: any, el: string, legend: boolean, trick: string? }
 -- stay — остаётся лежать и стоять, пока победитель празднует
 export type Scene = { dur: number, text: string?, stay: boolean?, make: (x: Acts.Act, d: D, who: number, last: Last, dir: Vector3) -> (t: number, k: number, dt: number) -> () }
 export type Pile = { parts: { BasePart }, off: { CFrame }, size: { Vector3 }, mid: CFrame }

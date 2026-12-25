@@ -27,20 +27,20 @@ end
 
 ------------------------------------------------------------------------- цифры
 -- key — чья цифра (боец): у каждого стоит одна, новая сменяет старую. Цифры первого уходят влево, второго вправо.
-type Float = { gui: BillboardGui, label: TextLabel, stroke: UIStroke, spot: Attachment, left: number, life: number, p: Vector3, side: number, kind: string, key: any, dx: number, dy: number, low: number, wide: number }
+type Float = { gui: BillboardGui, label: TextLabel, stroke: UIStroke, spot: Attachment, left: number, life: number, p: Vector3, side: number, kind: string, key: any, dx: number, dy: number, low: number, wide: number, size: number }
 local floats: { Float } = {}
 local at = 0
 local LOOK: { [string]: { any } } = { -- кегль, шрифт, жизнь, подъём в точках, важность
-	num = { 26, "black", 0.8, 26, 1 }, big = { 50, "black", 1.2, 20, 3 }, note = { 20, "bold", 1.6, 16, 1 }, good = { 30, "black", 1.1, 26, 2 }, title = { 25, "black", 1.05, 8, 1 },
+	num = { 28, "loud", 0.8, 26, 1 }, big = { 50, "loud", 1.2, 20, 3 }, note = { 20, "loud", 1.6, 16, 1 }, good = { 28, "loud", 1.1, 26, 2 }, title = { 25, "loud", 1.05, 8, 1 },
 }
 local BOX = 460
 local function float(): Float
 	local spot = anchor()
 	local gui = Ui.make("BillboardGui", nil, { Name = "Float", Adornee = spot, Size = UDim2.fromOffset(BOX, 70), AlwaysOnTop = true, LightInfluence = 0, Enabled = false, MaxDistance = 130, ResetOnSpawn = false })
-	local label = Ui.text(gui, 0, 0, 0, 0, "", 26, C.text, "black", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
-	local stroke = Ui.make("UIStroke", label, { Color = C.plate, Thickness = 3 })
+	local label = Ui.text(gui, 0, 0, 0, 0, "", 26, C.text, "loud", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
+	local stroke = Ui.make("UIStroke", label, { Color = C.light, Thickness = 3 })
 	gui.Parent = Pool.folder
-	return { gui = gui, label = label, stroke = stroke, spot = spot, left = 0, life = 1, p = Vector3.zero, side = 0, kind = "num", key = nil, dx = 0, dy = 0, low = 0, wide = 0 }
+	return { gui = gui, label = label, stroke = stroke, spot = spot, left = 0, life = 1, p = Vector3.zero, side = 0, kind = "num", key = nil, dx = 0, dy = 0, low = 0, wide = 0, size = 26 }
 end
 type Line = { gui: BillboardGui, label: TextLabel, spot: Attachment, left: number, w: number, h: number, dy: number }
 local lines: { [any]: Line } = {}
@@ -75,9 +75,8 @@ function Words.float(p: Vector3, text: string, kind: string, color: Color3?, key
 	local l = if key then lines[key] else nil
 	f.low = if l and l.left > 0 then 56 * k else (lane % 4) * 44 * k -- говорит: цифра ниже реплики
 	f.spot.WorldPosition = p
-	f.label.Text = text
-	f.label.TextSize = look[1] * k
-	f.label.FontFace = (Ui.font :: any)[look[2]]
+	Ui.write(f.label, text, look[1] * k, look[2])
+	f.size = f.label.TextSize
 	f.label.TextColor3 = color or C.text
 	f.label.TextTransparency, f.stroke.Transparency = 0, 0
 	f.stroke.Thickness = if look[1] > 30 then 4 * k else 3 * k
@@ -102,7 +101,8 @@ function Words.say(who: any, p: Vector3?, text: string?, life: number?)
 	if not l then
 		local spot = anchor()
 		local gui = Ui.make("BillboardGui", nil, { Name = "Line", Adornee = spot, SizeOffset = Vector2.new(0, 0.62), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 160, ResetOnSpawn = false })
-		local back = Ui.make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.label, round = 6 })
+		local back = Ui.board(gui, 0, 0, 100, 60, "white", { shape = "board" })
+		back.Size = UDim2.fromScale(1, 1)
 		local label = Ui.text(back, 0, 0, 0, 0, "", 20, C.ink, "mono", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
 		gui.Parent = Pool.folder
 		l = { gui = gui, label = label, spot = spot, left = 0, w = 0, h = 0, dy = 0 }
@@ -111,10 +111,9 @@ function Words.say(who: any, p: Vector3?, text: string?, life: number?)
 	local x, k = l :: Line, Ui.unit()
 	local n = utf8.len(text) or 20
 	local wide = n > 26
-	x.w, x.h = (math.min(n, 26) * 11.6 + 26) * k, (if wide then 62 else 38) * k
+	x.w, x.h = (if wide then math.max(230, Ui.measure(text, 20, "mono") * 0.62) else Ui.measure(text, 20, "mono")) * k + 36 * k, (if wide then 72 else 46) * k
 	x.gui.Size = UDim2.fromOffset(x.w, x.h)
-	x.label.TextSize = 19 * k
-	x.label.Text = text
+	Ui.write(x.label, text, 20 * k, "mono")
 	x.left = life or 2.4
 	x.gui.Enabled = true
 	Words.sayAt(who, p)
@@ -146,8 +145,7 @@ local tags: { Tag } = {}
 local function tag(): Tag
 	local spot = anchor()
 	local gui = Ui.make("BillboardGui", nil, { Name = "Tag", Adornee = spot, AlwaysOnTop = false, LightInfluence = 0, MaxDistance = 160, Enabled = false, ResetOnSpawn = false })
-	local back = Ui.make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.plate, BackgroundTransparency = 0.1 })
-	Ui.make("UICorner", back, { CornerRadius = UDim.new(0.18, 0) })
+	local back = Ui.make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.label })
 	local label = Ui.text(back, 0, 0, 0, 0, "", 40, C.text, "mono", { Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.88, 0.8), TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center })
 	gui.Parent = Pool.folder
 	return { gui = gui, label = label, back = back, spot = spot, p = Vector3.zero, v = Vector3.zero, fall = false, left = 0, floor = 0, used = false }
@@ -298,7 +296,7 @@ function Words.step(dt: number, slow: number)
 			-- выскочила, чуть присела, поплыла вверх
 			local pop = if k < 0.1 then 0.6 + k * 6 elseif k < 0.2 then 1.2 - (k - 0.1) * 2 else 1
 			place(f)
-			f.label.TextSize = LOOK[f.kind][1] * Ui.unit() * pop
+			f.label.TextSize = f.size * pop
 			local fade = math.clamp((k - 0.72) / 0.28, 0, 1)
 			f.label.TextTransparency, f.stroke.Transparency = fade, fade
 			if f.left <= 0 then
