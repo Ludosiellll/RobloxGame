@@ -1,0 +1,112 @@
+[
+ {
+  "feature": "light",
+  "paint": "white body, blue light, silver handles",
+  "object": "fridge",
+  "kind": "furniture",
+  "name": "Chill Chuck",
+  "mood": "sneaky",
+  "id": "fridge",
+  "creature": false,
+  "asked": "fridge"
+ },
+ {
+  "feature": "yellow peel",
+  "paint": "yellow skin, brown spot, white core",
+  "object": "banana",
+  "kind": "food",
+  "name": "Banana Bounce",
+  "mood": "sneaky",
+  "id": "banana",
+  "creature": false,
+  "asked": "banana"
+ },
+ {
+  "feature": "glossy skin",
+  "paint": "blue body, white fins, black eye",
+  "object": "shark",
+  "kind": "animal",
+  "name": "Gulp Gary",
+  "mood": "sneaky",
+  "id": "shark",
+  "creature": true,
+  "asked": "shark"
+ },
+ {
+  "feature": "tail puff",
+  "paint": "blue fur, gold crown, white paws",
+  "object": "cat king",
+  "kind": "animal",
+  "name": "Purrius the King",
+  "mood": "sneaky",
+  "id": "cat",
+  "creature": true,
+  "asked": "cat king"
+ },
+ {
+  "feature": "white fluffy bits",
+  "paint": "soft white body, light gray edges, pale blue highlights",
+  "object": "cloud",
+  "kind": "nature",
+  "name": "Floaty Bill",
+  "mood": "scared",
+  "id": "cloud",
+  "creature": false,
+  "asked": "cloud"
+ },
+ {
+  "feature": "lava mouth",
+  "paint": "red rock, orange lava, black smoke",
+  "object": "volcano",
+  "kind": "nature",
+  "name": "Lava Lou",
+  "mood": "scared",
+  "id": "volcano",
+  "creature": false,
+  "asked": "volcano"
+ },
+ {
+  "feature": "knitted arms",
+  "paint": "beige body, cream cushions, red throw",
+  "object": "grandma sofa",
+  "kind": "furniture",
+  "name": "Granny Glum",
+  "mood": "crazy",
+  "id": "grandma",
+  "creature": false,
+  "asked": "grandma sofa"
+ },
+ {
+  "feature": "cheese burst",
+  "paint": "red sauce, white crust, yellow cheese",
+  "object": "pizza",
+  "kind": "food",
+  "name": "Chez Pie",
+  "mood": "scared",
+  "id": "pizza",
+  "creature": false,
+  "asked": "pizza"
+ },
+ {
+  "feature": "giant arm",
+  "paint": "silver body, red eyes, blue circuits",
+  "object": "robot",
+  "kind": "tool",
+  "name": "Bix Bot",
+  "mood": "sneaky",
+  "id": "robot",
+  "creature": true,
+  "asked": "robot"
+ },
+ {
+  "feature": "fire breath",
+  "paint": "red scales, black wings, gold eyes",
+  "object": "dragon",
+  "kind": "animal",
+  "name": "Flame Ron",
+  "mood": "sneaky",
+  "id": "dragon",
+  "creature": true,
+  "asked": "dragon"
+ }
+]

@@ -1,0 +1,90 @@
+[
+ {
+  "id": "bat",
+  "asked": "Batman",
+  "object": "bat detective",
+  "paint": "dark purple coat, orange scarf, grey bat ears hood",
+  "feature": "huge bat ears",
+  "mood": "sneaky",
+  "name": "bat detective",
+  "kind": "person",
+  "creature": true
+ },
+ {
+  "id": "spider",
+  "asked": "Spider-Man",
+  "object": "spider acrobat",
+  "paint": "green and black striped suit, white web pattern hood",
+  "feature": "round spider hood",
+  "mood": "silly",
+  "name": "spider acrobat",
+  "kind": "person",
+  "creature": true
+ },
+ {
+  "id": "hulk",
+  "asked": "Hulk",
+  "object": "angry giant ogre",
+  "paint": "teal skin, torn yellow shorts, messy black hair",
+  "feature": "huge jaw",
+  "mood": "grumpy",
+  "name": "angry giant ogre",
+  "kind": "person",
+  "creature": true
+ },
+ {
+  "id": "ninja",
+  "asked": "Naruto",
+  "object": "ramen ninja kid",
+  "paint": "turquoise scarf, white jacket, spiky red hair",
+  "feature": "spiky hair",
+  "mood": "brave",
+  "name": "ramen ninja kid",
+  "kind": "person",
+  "creature": true
+ },
+ {
+  "id": "goku",
+  "asked": "Goku",
+  "object": "comet fighter",
+  "paint": "spiky silver hair, purple training suit, yellow belt",
+  "feature": "giant spiky hair",
+  "mood": "proud",
+  "name": "comet fighter",
+  "kind": "person",
+  "creature": true
+ },
+ {
+  "id": "zombie",
+  "asked": "zombie",
+  "object": "zombie",
+  "paint": "gray green skin, torn blue shirt, pink brain",
+  "feature": "open brain",
+  "mood": "scared",
+  "name": "zombie",
+  "kind": "person",
+  "creature": true
+ },
+ {
+  "id": "medusa",
+  "asked": "medusa",
+  "object": "medusa",
+  "paint": "green scales skin, golden collar, purple snakes",
+  "feature": "snake hair",
+  "mood": "crazy",
+  "name": "medusa",
+  "kind": "person",
+  "creature": true
+ },
+ {
+  "id": "skeleton",
+  "asked": "skeleton",
+  "object": "skeleton king",
+  "paint": "bone white skull, dark robe, gold crown",
+  "feature": "big skull",
+  "mood": "shy",
+  "name": "skeleton king",
+  "kind": "person",
+  "creature": true
+ }
+]
