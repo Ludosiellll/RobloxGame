@@ -2,6 +2,7 @@
 -- Вид бойца из рецепта: модель, повадка, лицо, приём и рост переходят на собранного бойца. На бой не влияют (docs/DREAM.md).
 -- Старый рецепт без вида читаем сами: паспорт из тех же слов у всех выходит одинаковый.
 local Passport = require("@game/ReplicatedStorage/Shared/core/Passport") :: any
+local Recipe = require("@game/ReplicatedStorage/Shared/Recipe") :: any
 
 export type Kind = { way: string, face: string, trick: string, size: string, dream: string? }
 local Look = {}
@@ -30,6 +31,10 @@ function Look.of(r: any, f: any): any
 	local k, out = Look.kind(r), table.clone(f)
 	out.way, out.face, out.trick, out.size, out.dream = k.way, k.face, k.trick, k.size, Look.wish(r)
 	return out
+end
+-- боец из рецепта сразу со своим видом: карточка, база, рейд
+function Look.build(r: any): any
+	return Look.of(r, Recipe.build(r))
 end
 -- какая модель ему положена; на которую пожаловались, той нет
 function Look.wish(r: any): string?

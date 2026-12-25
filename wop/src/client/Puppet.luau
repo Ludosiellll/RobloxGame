@@ -12,7 +12,7 @@ local Ride = require("./Ride")
 type Pose = { [string]: { number } }
 type Act = { clip: string, t: number, speed: number, len: number, stay: boolean }
 export type Puppet = {
-	f: any, rig: any, family: string, model: Model, parts: { BasePart }, sizes: { Vector3 }, unit: number, unit0: number, still: string, k: number, F: { CFrame }, at0: CFrame,
+	f: any, rig: any, family: string, model: Model, full: number, parts: { BasePart }, sizes: { Vector3 }, unit: number, unit0: number, still: string, k: number, F: { CFrame }, at0: CFrame,
 	act: Act?, from: Pose?, fade: number, fadeT: number, pose: Pose, base: Pose, other: Pose, mix: Pose, phase: number, time: number, speed: number, want: number,
 	target: Vector3?, yaw: number, pitch: number, face: any, moodName: string, mouth: string, closed: boolean?, blink: number, last: Vector3?, leanX: number, leanZ: number,
 	sq: number, sqv: number, shown: number, shownK: number, shaking: number, glow: Highlight?, glowT: number, fly: boolean, free: boolean, gone: boolean, skip: number, seed: number,
@@ -34,53 +34,99 @@ local function dream(key: string?): Instance?
 	return folder and folder:FindFirstChild(key)
 end
 
--- Примерка: копии частей на миг ставим высоко над миром и светим в них лучами. Одна модель — один раз.
+-- Примерка: копии частей ставим высоко над миром и светим в них лучами. Одна модель — один раз.
+-- Сетка едет к игроку отдельно от модели. Пока лучи попали не во все части, посадка черновая — по коробкам:
+-- копии ждут сетку, chase повторяет лучи и пересаживает тех, кто уже стоит.
+type Try = { f: any, kind: string, parts: { [string]: any }, casts: { [string]: any }, clones: { [string]: BasePart }, hit: number, used: number, all: number, tries: number, due: number, who: { [any]: boolean } }
 local SKY = Vector3.new(0, 6000, 0)
+local AGAIN, TRIES = 0.4, 20 -- раз в столько секунд и не больше стольких раз
 local fitted: { string } = {}
+local rough: { [string]: boolean } = {} -- посадка в Doll.seats черновая
+local trying: { [string]: Try } = {}
+local clock, chasing = 0, false
+local chase: () -> ()
+
+-- светим в те части, что ещё не отвечали; лучей по пять с трёх сторон, чтобы не промахнуться мимо согнутой руки
+local function probe(x: Try)
+	for name, p in x.clones do
+		local q = x.parts[name]
+		if q.cast then
+			continue
+		end
+		local s: Vector3, cast = q.size, x.casts[name]
+		for _, d in { { 0, 0 }, { 0.25, 0.25 }, { -0.25, 0.25 }, { 0.25, -0.25 }, { -0.25, -0.25 } } do
+			local a, b = d[1], d[2]
+			if cast(Vector3.new(a * s.X, b * s.Y, -s.Z), Vector3.new(0, 0, 2 * s.Z)) or cast(Vector3.new(a * s.X, s.Y, b * s.Z), Vector3.new(0, -2 * s.Y, 0)) or cast(Vector3.new(s.X, a * s.Y, b * s.Z), Vector3.new(-2 * s.X, 0, 0)) then
+				q.cast = cast
+				x.hit += 1
+				break
+			end
+		end
+	end
+end
+local function measure(key: string, x: Try): boolean
+	local ok, seat = pcall(Doll.measure, x.parts, x.kind, x.f.way, x.f.face)
+	if not ok or not seat then
+		warn("кукла не собралась", key, seat)
+		return false
+	end
+	if not Doll.seats[key] then
+		table.insert(fitted, key)
+	end
+	Doll.seats[key], x.used = seat, x.hit
+	rough[key] = if x.hit < x.all then true else nil
+	if #fitted > 60 then
+		local old = table.remove(fitted, 1) :: string
+		Doll.seats[old], rough[old] = nil, nil
+	end
+	return true
+end
+local function drop(x: Try)
+	for _, p in x.clones do
+		p:Destroy()
+	end
+end
 local function fit(f: any)
 	local key: string = f.dream
-	if Doll.seats[key] then
+	if trying[key] or Doll.seats[key] and not rough[key] then
 		return
 	end
 	local model = dream(key)
 	if not model or not model:FindFirstChild("body") then
 		return
 	end
-	local parts: { [string]: any }, clones: { BasePart } = {}, {}
+	local kind = model:GetAttribute("kind")
+	local x: Try = { f = f, kind = if type(kind) == "string" then kind else "thing", parts = {}, casts = {}, clones = {}, hit = 0, used = 0, all = 0, tries = 1, due = clock + AGAIN, who = {} }
 	for _, from in model:GetChildren() do
 		if from:IsA("BasePart") then
 			local p = from:Clone()
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Transparency = true, false, false, true, 1
-			p.CFrame = CFrame.new(SKY + Vector3.new(#clones * 60, 0, 0))
+			p.CFrame = CFrame.new(SKY + Vector3.new(x.all * 60, 0, 0))
 			p.Parent = Workspace
-			table.insert(clones, p)
 			local home, only = p.Position, RaycastParams.new()
 			only.FilterType, only.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { p }
-			local function cast(at: Vector3, way: Vector3): (Vector3?, Vector3?)
+			x.all += 1
+			x.clones[from.Name] = p
+			x.parts[from.Name] = { at = from.Position, size = from.Size, cast = nil }
+			x.casts[from.Name] = function(at: Vector3, way: Vector3): (Vector3?, Vector3?)
 				local hit = Workspace:Raycast(home + at, way, only)
 				if hit then
 					return hit.Position - home, hit.Normal
 				end
 				return nil, nil
 			end
-			-- сетка ещё не приехала — считаем по коробке
-			local solid = cast(Vector3.new(0, 0, -from.Size.Z), Vector3.new(0, 0, 2 * from.Size.Z)) or cast(Vector3.new(0, from.Size.Y, 0), Vector3.new(0, -2 * from.Size.Y, 0)) or cast(Vector3.new(from.Size.X, 0, 0), Vector3.new(-2 * from.Size.X, 0, 0))
-			parts[from.Name] = { at = from.Position, size = from.Size, cast = if solid then cast else nil }
 		end
 	end
-	local kind = model:GetAttribute("kind")
-	local ok, seat = pcall(Doll.measure, parts, if type(kind) == "string" then kind else "thing", f.way, f.face)
-	for _, p in clones do
-		p:Destroy()
-	end
-	if not ok then
-		warn("кукла не собралась", key, seat)
+	probe(x)
+	local ok = (x.hit < x.all and Doll.seats[key] ~= nil) or measure(key, x) -- черновая уже есть — второй такой же не считаем
+	if not ok or x.hit == x.all then
+		drop(x)
 		return
 	end
-	Doll.seats[key] = seat
-	table.insert(fitted, key)
-	if #fitted > 60 then
-		Doll.seats[table.remove(fitted, 1) :: string] = nil
+	trying[key] = x
+	if not chasing then
+		chasing = true
+		task.spawn(chase)
 	end
 end
 Doll.find = fit
@@ -162,6 +208,14 @@ local function draw(f: any, near: any): any
 	return Rig.build(f, near)
 end
 
+-- тело стоит на черновой посадке: chase пересадит, когда приедут сетки
+local function await(P: Puppet)
+	local x = P.rig.doll and trying[P.f.dream]
+	if x then
+		x.who[P] = true
+	end
+end
+
 function Puppet.new(f: any, unit: number, parent: Instance): Puppet
 	local R = draw(f, neighbour(parent, unit))
 	local family = Anim.of(R, f.way)
@@ -170,12 +224,13 @@ function Puppet.new(f: any, unit: number, parent: Instance): Puppet
 	local parts, sizes = assemble(R, model)
 	local seed = math.random() * 9
 	local P: Puppet = {
-		f = f, rig = R, family = family, model = model, parts = parts, sizes = sizes, unit = unit * R.scale, unit0 = unit, still = Anim.stance(family, R.stance), k = 1, F = {}, at0 = CFrame.identity,
+		f = f, rig = R, full = #parts, family = family, model = model, parts = parts, sizes = sizes, unit = unit * R.scale, unit0 = unit, still = Anim.stance(family, R.stance), k = 1, F = {}, at0 = CFrame.identity,
 		act = nil, from = nil, fade = 0, fadeT = 0, pose = {}, base = {}, other = {}, mix = {}, phase = 0, time = seed, speed = 0, want = 0,
 		target = nil, yaw = 0, pitch = 0, face = table.clone(Anim.face(R.mood)), moodName = R.mood, mouth = "", closed = nil, blink = seed % 3 + 1, last = nil, leanX = 0, leanZ = 0,
 		sq = 0, sqv = 0, shown = 9, shownK = 1, shaking = 0, glow = nil, glowT = 0, fly = f.fly == true and not R.under and Anim.info(family, "fly").name == "fly", free = not parent:IsDescendantOf(Workspace), gone = false, skip = 0, seed = seed, dist = 0, go = {},
 	}
 	alive[P] = true
+	await(P)
 	Rig.pose(R, {}, P.F)
 	model.Parent = parent
 	if R.ghost then
@@ -225,7 +280,8 @@ function Puppet.swap(P: Puppet, f: any): boolean
 	local family = Anim.of(R, f.way)
 	P.f, P.rig, P.family, P.still, P.unit, P.F = f, R, family, Anim.stance(family, R.stance), P.unit0 * R.scale, {}
 	P.fly = f.fly == true and not R.under and Anim.info(family, "fly").name == "fly"
-	P.moodName, P.mouth, P.closed, P.shown = R.mood, "", nil, 9
+	P.moodName, P.mouth, P.closed, P.shown, P.full = R.mood, "", nil, 9, #P.parts
+	await(P)
 	P.from, P.base, P.other, P.mix = nil, {}, {}, {}
 	local act = P.act
 	if act then -- у нового тела тот же клип может быть длиннее или короче: держим долю
@@ -528,6 +584,97 @@ function Puppet.step(P: Puppet, at: CFrame, dt: number)
 			queueP[count], queueC[count] = parts[i], world
 		end
 	end
+end
+
+-- Пересадить на точную посадку: детали, поза, клип и настроение прежние, меняются места и размеры.
+local function reseat(P: Puppet)
+	local was = P.rig
+	local R = Rig.build(P.f, nil)
+	if not R.doll or R.family ~= was.family then
+		return
+	end
+	local old: { [string]: { number } } = {}
+	local function name(rig: any, q: any): string
+		return rig.nodes[q.node].name .. "/" .. q.part
+	end
+	for i, q in was.pieces do
+		local n = name(was, q)
+		old[n] = old[n] or {}
+		table.insert(old[n], i)
+	end
+	local kit, cut = ReplicatedStorage:FindFirstChild("Kit"), #P.parts < P.full -- cut: Lite убрал лишнее, назад не возвращаем
+	local pieces, parts, sizes = {}, {}, {}
+	for _, q in R.pieces do
+		local list = old[name(R, q)]
+		local i = list and table.remove(list, 1)
+		if i then
+			q.tag = was.pieces[i].tag
+			table.insert(parts, P.parts[i])
+		elseif cut then
+			continue
+		else
+			local p = part(kit, q)
+			p.Parent = P.model
+			table.insert(parts, p)
+			P.mouth, P.closed = "", nil
+		end
+		table.insert(pieces, q)
+		table.insert(sizes, q.size)
+	end
+	unqueue(P, false)
+	for _, list in old do
+		for _, i in list do
+			P.parts[i]:Destroy()
+		end
+	end
+	R.pieces, R.mood, R.stance = pieces, was.mood, was.stance
+	P.rig, P.parts, P.sizes, P.F, P.unit, P.shown = R, parts, sizes, {}, P.unit0 * R.scale, 9
+	P.full = if cut then #parts + 1 else #parts
+	Puppet.step(P, P.at0, 0)
+	unqueue(P, true) -- размер уже новый, место — в этом же кадре
+end
+
+-- Один на всех: за кадр не больше одной модели. Ждём, пока на экране есть хоть один такой боец.
+chase = function()
+	while next(trying) do
+		local key: string, x: Try = "", nil :: any
+		for k, v in trying do
+			if not x or v.due < x.due then
+				key, x = k, v
+			end
+		end
+		clock += task.wait(max(0, x.due - clock))
+		local here = false
+		for P in x.who do
+			if P.gone or not P.model.Parent or not P.rig.doll or P.f.dream ~= key then
+				x.who[P] = nil
+			else
+				here = true
+			end
+		end
+		local done = not here
+		if here then
+			x.tries += 1
+			x.due = clock + AGAIN
+			probe(x)
+			done = x.hit == x.all or x.tries >= TRIES
+			if done and x.hit > x.used and measure(key, x) then -- не все ответили и за двадцать раз — берём, сколько есть
+				for P in table.clone(alive) do
+					if not P.gone and P.rig.doll and P.f.dream == key then
+						local ok, err = pcall(reseat, P)
+						if not ok then
+							warn("кукла не пересела", key, err)
+						end
+					end
+				end
+			end
+		end
+		if done then
+			trying[key] = nil
+			drop(x)
+		end
+	end
+	chasing = false
 end
 
 -- Один раз за кадр после всех step.

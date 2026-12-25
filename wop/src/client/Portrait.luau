@@ -3,7 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware") :: any
-local Recipe = require("@game/ReplicatedStorage/Shared/Recipe") :: any
+local Look = require("./Fight/Look")
 local Ui = require("./Ui")
 
 local Portrait = {}
@@ -75,7 +75,7 @@ function Portrait.window(parent: Instance, recipe: any, x: number, y: number, w:
 		end
 		local world = Instance.new("WorldModel")
 		world.Parent = v
-		local p = P.new(Recipe.build(recipe), 1, world)
+		local p = P.new(Look.build(recipe), 1, world)
 		local at = CFrame.Angles(0, opt.turn or 0.45, 0)
 		P.step(p, at, 0)
 		P.flush()

@@ -1,5 +1,6 @@
 --!strict
 -- Передумать за волю: нажал свой замах — две другие кнопки живы до развязки, одно нажатие меняет приказ, один раз. На поддельном сервере и на настоящем.
+local Physics = require("../../roblox/tests/engine/Physics") :: any
 local LookKit = require("./LookKit") :: any
 local Ring = require("./Ring") :: any
 local Stage = require("./Stage") :: any
@@ -179,5 +180,61 @@ return function(t: any)
 		end)
 		t.truthy(swaps >= 2 and first >= 1, `сменил {swaps}, сразу за волю {first}`)
 		t.eq(Stage.errors(e), "")
+	end)
+	t.test("сетка модели приехала посреди боя: боец один раз пересел, детали те же, клип не дёрнулся", function()
+		local r = Ring.new()
+		local plain, late = Physics.cast, true
+		Physics.cast = function(world: any, from: any, way: any, wide: number, params: any): any
+			local only = params and params.FilterDescendantsInstances
+			if late and only and #only == 1 and only[1]:IsA("MeshPart") then
+				return nil
+			end
+			return plain(world, from, way, wide, params)
+		end
+		r.model("late", { kind = "person", parts = {
+			head = { at = { 0, 0.53, 0 }, size = { 0.75, 0.86, 0.74 } }, body = { at = { 0, -0.28, 0 }, size = { 0.52, 0.91, 0.53 } },
+			armL = { at = { -0.27, -0.05, 0 }, size = { 0.32, 0.47, 0.33 } }, foreL = { at = { -0.35, -0.32, 0 }, size = { 0.18, 0.27, 0.27 } },
+			armR = { at = { 0.27, -0.05, 0 }, size = { 0.32, 0.47, 0.33 } }, foreR = { at = { 0.35, -0.32, 0 }, size = { 0.18, 0.27, 0.27 } },
+			legL = { at = { -0.12, -0.8, 0 }, size = { 0.17, 0.33, 0.23 } }, legR = { at = { 0.12, -0.8, 0 }, size = { 0.17, 0.33, 0.23 } },
+		} })
+		r.fight({ a = "рыцарь", b = "робот", seed = 5, lookA = { dream = "late", way = "boxer", face = "hero", trick = "smash" } })
+		local function sky(): number
+			local n = 0
+			for _, p in r.c.world.workspace.proxy:GetDescendants() do
+				n += if p:IsA("MeshPart") and p.Position.Y > 5000 then 1 else 0
+			end
+			return n
+		end
+		local P: any = nil
+		r.run(6, function()
+			local d = r.client().Arena.focus()
+			P = d and d.A and d.A[1] and d.A[1].P
+			return P ~= nil and P.act ~= nil
+		end)
+		t.truthy(P and P.rig.doll, "кукла не вышла")
+		t.eq(sky(), 8)
+		local rig, parts, changes = P.rig, table.clone(P.parts), 0
+		late = false
+		local clip, time = P.act and P.act.clip, P.act and P.act.t
+		r.run(1.5, function()
+			if P.rig ~= rig then
+				changes += 1
+				rig = P.rig
+			end
+			local a = P.act
+			if a and a.clip == clip then
+				t.truthy(a.t >= time and a.t - time < 0.12, `клип прыгнул: {time} → {a.t}`)
+			end
+			clip, time = a and a.clip, a and a.t
+			return nil
+		end)
+		Physics.cast = plain
+		t.eq(changes, 1)
+		t.eq(#P.parts, #parts)
+		for i, p in parts do
+			t.truthy(P.parts[i] == p and p.Parent == P.model, P.rig.pieces[i].part)
+		end
+		t.eq(sky(), 0, "копии для лучей убраны")
+		t.eq(Stage.errors(r.e), "")
 	end)
 end

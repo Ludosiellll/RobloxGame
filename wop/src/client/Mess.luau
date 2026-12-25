@@ -1,6 +1,7 @@
 --!strict
 -- Жизнь комнаты: пыль и вспышки, жар, искры, мелкие дела и силуэт под тканью. Всё только на своей базе.
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware") :: any
+local Look = require("./Fight/Look")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe") :: any
 local Spots = require("./Spots")
@@ -173,7 +174,7 @@ local function make(word: string, cloth: boolean): any
 		return nil
 	end
 	local ok, p = pcall(function()
-		return Puppet.new(Recipe.build(Recipe.new(word)), 1.4, folder)
+		return Puppet.new(Look.build(Recipe.new(word)), 1.4, folder)
 	end)
 	if not ok then
 		return nil

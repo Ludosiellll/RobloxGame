@@ -150,6 +150,10 @@ local function tag(): Tag
 	gui.Parent = Pool.folder
 	return { gui = gui, label = label, back = back, spot = spot, p = Vector3.zero, v = Vector3.zero, fall = false, left = 0, floor = 0, used = false }
 end
+-- ширина таблички в долях её высоты: по настоящей ширине букв
+function Words.wide(text: string): number
+	return Ui.measure(text, 100, "mono") / 100 * 0.75 + 0.5
+end
 -- h — высота таблички в стадах. Кто взял слово, тот двигает его (Words.put) и отпускает (Words.free) или бросает (Words.drop).
 function Words.take(text: string, p: Vector3, h: number, color: Color3?): Tag?
 	for _, t in tags do
@@ -157,7 +161,7 @@ function Words.take(text: string, p: Vector3, h: number, color: Color3?): Tag?
 			t.used, t.fall, t.left, t.p = true, false, math.huge, p
 			t.label.Text = text
 			t.label.TextColor3 = color or C.text
-			t.gui.Size = UDim2.fromScale(((utf8.len(text) or 5) * 0.62 + 0.5) * h, h)
+			t.gui.Size = UDim2.fromScale(Words.wide(text) * h, h)
 			t.gui.AlwaysOnTop = false
 			t.spot.WorldPosition = p
 			t.gui.Enabled = true
@@ -193,7 +197,7 @@ function Words.heap(list: { string }, p: Vector3, v: Vector3, h: number, floor: 
 	local row1: { string } = {}
 	local rows, wide = { row1 }, { 0 }
 	for _, w in list do
-		local size = (utf8.len(w) or 5) * 0.62 + 0.7
+		local size = Words.wide(w) + 0.2
 		if wide[#rows] > 0 and wide[#rows] + size > ROW then
 			local more: { string } = {}
 			table.insert(rows, more)
@@ -207,7 +211,7 @@ function Words.heap(list: { string }, p: Vector3, v: Vector3, h: number, floor: 
 	for r, row in rows do
 		local x = -wide[r] / 2
 		for _, w in row do
-			local size = (utf8.len(w) or 5) * 0.62 + 0.7
+			local size = Words.wide(w) + 0.2
 			local t = Words.take(w, p, h, color)
 			if t then
 				t.gui.AlwaysOnTop = true

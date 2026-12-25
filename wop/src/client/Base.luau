@@ -6,6 +6,7 @@ local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local Crate = require("./Crate")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy") :: any
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware") :: any
+local Look = require("./Fight/Look")
 local Mess = require("./Mess")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Portrait = require("./Portrait")
@@ -69,11 +70,8 @@ local function fighter(prompt: string, unit: number, parent: Instance, face: any
 		return nil
 	end
 	local ok, p = pcall(function()
-		local f = Recipe.build(Recipe.new(prompt, { me = if face then true else nil, avatar = face }))
-		if colors then
-			f = table.clone(f) -- собранный боец общий, красим свою копию
-			f.colors = colors
-		end
+		local f = Look.build(Recipe.new(prompt, { me = if face then true else nil, avatar = face }))
+		f.colors = colors or f.colors
 		return Puppet.new(f, unit, parent)
 	end)
 	return if ok then p else nil

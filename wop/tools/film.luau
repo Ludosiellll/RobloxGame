@@ -3,7 +3,7 @@
 -- Быстро смотреть — node tools/film.mjs, красиво — models/film.py.
 --   lune run tools/film.luau выход.json a="огненный кот" b="ледяной рыцарь" [seed=5] [fps=15] [from=0] [to=60] [view=844x390] [glitch=ключ]
 --   [wayA=повадка trickA=приём sizeA=рост faceA=лицо, так же wayB…] [dreamA=образец dolls=файл.json — модель из слепленных] [waitA=секунд лепили] [okA=0 — не слепилась] [swapA=секунда]
---   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [cond=условие] [ring=место, 0 — площадка] [en] [stars=ключ:5] [fights=сколько сыграно, без него 1] [menu] [finish=сценка] [press=кнопка:секунда] [effect=ключ] [bare] [watch] [stay]
+--   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [cond=условие] [ring=место, 0 — площадка] [en] [stars=ключ:5] [fights=сколько сыграно, без него 1] [menu] [finish=сценка] [press=кнопка:секунда] [effect=ключ] [knock=секунда] [bare] [watch] [stay]
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
 local serde = require("@lune/serde") :: any
@@ -11,10 +11,12 @@ local serde = require("@lune/serde") :: any
 local Gui = require("../../roblox/tests/engine/Gui") :: any
 local Physics = require("../../roblox/tests/engine/Physics") :: any
 local Ring = require("../tests/Ring") :: any
+local Shapes = require("../tests/Shapes") :: any
 local Stage = require("../tests/Stage") :: any
 local Glitches = require("../src/shared/data/Glitches") :: any
 local Effects = require("../src/shared/data/Effects") :: any
 local prop = Physics.prop
+local Vector3 = (require("@lune/roblox") :: any).Vector3
 local ROOT = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tools/film%.?l?u?a?u?$", ""))
 
 local o: { [string]: string } = {}
@@ -84,7 +86,11 @@ local function part(c: any): any?
 	return { k = shape, s = { r3(s[1]), r3(s[2]), r3(s[3]) }, c = frame(cf), rgb = rgb, a = r3(seen), m = prop(c, "Material").Name, r = r3(prop(c, "Reflectance")), glb = c.proxy:GetAttribute("Glb"), mesh = mesh, n = c.name, o = if up then rims[up.proxy] else nil }
 end
 
-local FONTS = { Montserrat = "m", RobotoMono = "r" }
+local FONTS = { Montserrat = "m", RobotoMono = "r", AmaticSC = "h", PermanentMarker = "k", SourceSansPro = "s", Oswald = "o" }
+local SHEETS: { [string]: string } = {} -- номер картинки → лист из Style
+for name, id in fs.readFile(ROOT .. "src/client/Style.luau"):match("Style%.sheet = (%b{})"):gmatch('(%w+) = "([^"]+)"') do
+	SHEETS[id] = name
+end
 local function gui(d: any): any
 	if not d.desc.isa.GuiObject or not prop(d, "Visible") then
 		return nil
@@ -102,7 +108,7 @@ local function gui(d: any): any
 		if prop(d, "TextScaled") then -- движок подбирает размер сам, здесь грубо
 			local n = math.max(1, utf8.len(node.text) or 1)
 			local lines = if prop(d, "TextWrapped") then math.clamp(math.ceil(math.sqrt(n * 0.6 * r.h / math.max(1, r.w))), 1, 4) else 1
-			node.size = math.min(r.h / lines, r.w * lines / n / 0.62)
+			node.size = math.min(r.h / lines, r.w * lines / n / 0.36) -- буквы интерфейса узкие
 		end
 		node.color, node.ink = color(prop(d, if empty then "PlaceholderColor3" else "TextColor3")), 1 - prop(d, "TextTransparency")
 		node.across, node.down, node.wrap = prop(d, "TextXAlignment").Name, prop(d, "TextYAlignment").Name, prop(d, "TextWrapped")
@@ -110,7 +116,11 @@ local function gui(d: any): any
 		node.font, node.weight = FONTS[(tostring(face.Family):match("(%w+)%.json") or "") :: string] or "m", face.Weight.Value
 	elseif isa.ImageLabel then
 		local at, size = prop(d, "ImageRectOffset"), prop(d, "ImageRectSize")
-		node.img = { art = d.name:sub(1, 4) == "art-", x = at.X, y = at.Y, s = size.X, rgb = color(prop(d, "ImageColor3")), a = 1 - prop(d, "ImageTransparency") }
+		node.img = { art = d.name:sub(1, 4) == "art-", x = at.X, y = at.Y, s = size.X, t = size.Y, sheet = SHEETS[prop(d, "Image")], rgb = color(prop(d, "ImageColor3")), a = 1 - prop(d, "ImageTransparency") }
+		if prop(d, "ScaleType").Name == "Slice" then
+			local m = prop(d, "SliceCenter")
+			node.img.slice = { m.Min.Y, size.X - m.Max.X, size.Y - m.Max.Y, m.Min.X, prop(d, "SliceScale") * r.scale }
+		end
 	end
 	for _, c in d.children do
 		local n = c.desc.name
@@ -244,6 +254,36 @@ elseif o.brawl then -- brawl=0 — площадка, иначе номер ри�
 else
 	local dolls = if o.dolls then serde.decode("json", fs.readFile(o.dolls)) else {}
 	local look, wait: { any }, late = {}, {}, {}
+	-- лучи примерки куклы (Puppet.fit) идут по настоящей сетке: DOLLS — папка образцов, как у tools/figure.luau
+	local casts: { [string]: any } = {}
+	if process.env.DOLLS then
+		for _, s in { "A", "B" } do
+			local name = o["dream" .. s]
+			for key, q in if name then serde.decode("json", fs.readFile(`{process.env.DOLLS}/{name}.json`)).parts else {} do
+				local list, tri = {}, table.create(#q.f)
+				for i = 1, #q.p, 3 do
+					table.insert(list, Vector3.new(q.p[i], q.p[i + 1], q.p[i + 2]))
+				end
+				for i, x in q.f do
+					tri[i] = x + 1
+				end
+				local _, cast = Shapes.solid(list, tri)
+				casts[`doll_{name}/{key}`] = cast
+			end
+		end
+		local plain = Physics.cast
+		Physics.cast = function(world: any, from: any, way: any, wide: number, params: any)
+			local only = params and params.FilterDescendantsInstances
+			local p = only and #only == 1 and only[1] :: any
+			local cast = p and p:IsA("MeshPart") and casts[p:GetAttribute("Glb") or ""]
+			if not cast then
+				return plain(world, from, way, wide, params)
+			end
+			local at, normal = cast(Vector3.new(from.X - p.Position.X, from.Y - p.Position.Y, from.Z - p.Position.Z), Vector3.new(way.X, way.Y, way.Z))
+			local V = world.globals.Vector3.new -- у движка свои векторы, у сетки — из Lune
+			return if at then { Position = p.Position + V(at.X, at.Y, at.Z), Normal = V(normal.X, normal.Y, normal.Z) } else nil
+		end
+	end
 	for i, s in { "A", "B" } do
 		look[i] = { way = o["way" .. s], trick = o["trick" .. s], size = o["size" .. s], face = o["face" .. s] }
 		local name = o["dream" .. s]
@@ -304,6 +344,7 @@ local start, next = r.e.t, from
 local frames, log = {}, {}
 local seen, played = "", false
 local taps = {}
+local knocks: number? = nil
 for name, at in (o.press or ""):gmatch("(%a+):([%d.]+)") do
 	table.insert(taps, { o = name, t = tonumber(at) :: number })
 end
@@ -397,6 +438,13 @@ r.run(to, function(): boolean?
 		end)
 		c.Mark.show = function() end
 	end
+	if o.knock and d and t > num("knock", 5) then -- knock=секунда: хозяин стучит по коробке
+		knocks = (knocks or 0) + step
+		if knocks > 0.28 then
+			knocks = 0
+			r.client().Forge.tap(d)
+		end
+	end
 	if o.legend and t > 4.9 and d and not played then -- поставить одну сцену легендарного приёма
 		played = true
 		r.client().Play.legend(d, num("who", 1), { el = o.legend, order = "hit", long = true }, 2.5)
@@ -406,6 +454,11 @@ end)
 print(table.concat(log, "\n"))
 if #r.e.errors > 0 then
 	print(Stage.errors(r.e))
+end
+for _, l in r.e.log do
+	if l.kind == "warn" then
+		print("ПРЕДУПРЕЖДЕНИЕ", l.text)
+	end
 end
 fs.writeFile(process.args[1], serde.encode("json", { view = { tonumber(vw), tonumber(vh) }, fps = 1 / step, fights = fights, still = still, frames = frames }))
 print(`кадров {#frames}`)

@@ -179,54 +179,78 @@ return function(t)
 		end
 	end)
 
+	-- поддельный движок для Puppet: лучи отвечают через shine, task — через tick
+	local made, waiting, shine = {}, {}, function(_: any, _: any, _: any): any
+		return nil
+	end
+	local function instance(class: string): any
+		local data: any, kids, self = { ClassName = class, Name = "" }, {}, nil :: any
+		local api: any = {
+			IsA = function(_, c) return c == class or c == "BasePart" and (class == "Part" or class == "MeshPart") end,
+			IsDescendantOf = function() return false end,
+			FindFirstChild = function(_, name) return kids[name] end,
+			WaitForChild = function(_, name) return kids[name] end,
+			GetChildren = function()
+				local out = {}
+				for _, x in kids do
+					table.insert(out, x)
+				end
+				return out
+			end,
+			GetAttribute = function(_, k) return if k == "kind" then "person" else nil end,
+			Destroy = function() data.Dead, data.Parent = true, nil end,
+			Clone = function()
+				local x = instance(class)
+				x.Name, x.Size, x.Position, x.TextureID = data.Name, data.Size, data.Position, data.TextureID
+				x.Origin = data.Name
+				table.insert(made, x)
+				return x
+			end,
+		}
+		self = setmetatable({}, { __index = function(_, k)
+			return if api[k] then api[k] else data[k]
+		end, __newindex = function(_, k, v)
+			data[k] = v
+		end })
+		data.kids = kids
+		return self
+	end
+	local world, storage, dreams, model = instance("Workspace"), instance("ReplicatedStorage"), instance("Folder"), instance("Model")
+	world.Raycast = function(_, from, way, only) return shine(from, way, only.FilterDescendantsInstances[1]) end
+	world.BulkMoveTo = function() end
+	storage.kids.Dreams = dreams
+	dreams.kids.live = model
+	for name, p in SETS.person do
+		local x = instance("MeshPart")
+		x.Name, x.Size, x.Position, x.TextureID = name, p.size, p.at, "texture"
+		model.kids[name] = x
+	end
+	Rigs.extra.Instance = { new = instance }
+	Rigs.extra.task = {
+		spawn = function(f) table.insert(waiting, coroutine.create(f)) end,
+		wait = function(s) return coroutine.yield(s) end,
+	}
+	Rigs.extra.RaycastParams = { new = function() return {} end }
+	Rigs.extra.game = { GetService = function(_, name)
+		return if name == "Workspace" then world elseif name == "ReplicatedStorage" then storage else instance(name)
+	end }
+	local Puppet = Rigs.load("src/client/Puppet")
+	local CF = Rigs.roblox.CFrame
+	local function tick(): number -- один проход отложенного; назад — сколько просили ждать
+		local list, asked = waiting, 0
+		waiting = {}
+		for _, co in list do
+			local ok, s = coroutine.resume(co, 0.4)
+			assert(ok, s)
+			if coroutine.status(co) ~= "dead" then
+				asked = s
+				table.insert(waiting, co)
+			end
+		end
+		return asked
+	end
+
 	t.test("на экране: тело из Dreams, моргание, подмена на ходу, запасное тело без модели", function()
-		local function instance(class: string): any
-			local data: any, kids, self = { ClassName = class, Name = "" }, {}, nil :: any
-			local api: any = {
-				IsA = function(_, c) return c == class or c == "BasePart" and (class == "Part" or class == "MeshPart") end,
-				IsDescendantOf = function() return false end,
-				FindFirstChild = function(_, name) return kids[name] end,
-				WaitForChild = function(_, name) return kids[name] end,
-				GetChildren = function()
-					local out = {}
-					for _, x in kids do
-						table.insert(out, x)
-					end
-					return out
-				end,
-				GetAttribute = function(_, k) return if k == "kind" then "person" else nil end,
-				Destroy = function() data.Dead, data.Parent = true, nil end,
-				Clone = function()
-					local x = instance(class)
-					x.Name, x.Size, x.Position, x.TextureID = data.Name, data.Size, data.Position, data.TextureID
-					return x
-				end,
-			}
-			self = setmetatable({}, { __index = function(_, k)
-				return if api[k] then api[k] else data[k]
-			end, __newindex = function(_, k, v)
-				data[k] = v
-			end })
-			data.kids = kids
-			return self
-		end
-		local world, storage, dreams, model = instance("Workspace"), instance("ReplicatedStorage"), instance("Folder"), instance("Model")
-		world.Raycast = function() return nil end
-		world.BulkMoveTo = function() end
-		storage.kids.Dreams = dreams
-		dreams.kids.live = model
-		for name, p in SETS.person do
-			local x = instance("MeshPart")
-			x.Name, x.Size, x.Position, x.TextureID = name, p.size, p.at, "texture"
-			model.kids[name] = x
-		end
-		Rigs.extra.Instance = { new = instance }
-		Rigs.extra.RaycastParams = { new = function() return {} end }
-		Rigs.extra.game = { GetService = function(_, name)
-			return if name == "Workspace" then world elseif name == "ReplicatedStorage" then storage else instance(name)
-		end }
-		local Puppet = Rigs.load("src/client/Puppet")
-		local CF = Rigs.roblox.CFrame
 		local f: any = { id = "рыцар", plan = "biped", kit = {}, colors = { "#d9573f", "#fff1da", "#2b2b33" }, name = "проба", scale = 1, way = "brute", face = "rage", dream = "late" }
 		local P = Puppet.new(f, 1.8, instance("Folder"))
 		t.eq(P.rig.doll, nil, "модели нет — тело запасное")
@@ -272,5 +296,123 @@ return function(t)
 		t.eq(Puppet.new(new, 1.8, instance("Folder")).rig.doll, nil, "модель убрали — тело запасное")
 		Puppet.destroy(P)
 		t.eq(Puppet.swap(P, f), false)
+	end)
+
+	t.test("сетка опоздала: посадка черновая, потом тело один раз пересаживается на поверхность, детали те же", function()
+		local Lite = Rigs.load("src/client/Fight/Lite")
+		dreams.kids.other = nil
+		dreams.kids.slow = model
+		local ready, rays = false, 0
+		local K = 0.35 -- настоящая форма заметно меньше своей коробки
+		shine = function(from, way, p)
+			rays += 1
+			if not ready then
+				return nil
+			end
+			local r = p.Size * K
+			local o, d = (from - p.Position) / r, way / r
+			local a, b, c = d:Dot(d), o:Dot(d), o:Dot(o) - 1
+			local q = b * b - a * c
+			local s = if q < 0 then -1 else (-b - math.sqrt(q)) / a
+			return if s >= 0 and s <= 1 then { Position = from + way * s, Normal = ((o + d * s) / r).Unit } else nil
+		end
+		local function off(): number -- 1 — глаз ровно на поверхности головы
+			local S = Doll.seats.slow
+			return ((S.face.eyes[1].at - S.parts.head.at) / (S.parts.head.size * K)).Magnitude
+		end
+		while #waiting > 0 do -- прошлая проверка тоже ждала сеток
+			tick()
+		end
+		table.clear(made)
+		local f: any = { id = "рыцар", plan = "biped", kit = {}, colors = { "#d9573f", "#fff1da", "#2b2b33" }, name = "проба", scale = 1, way = "brute", face = "rage", dream = "slow" }
+		local folder = instance("Folder")
+		local P, small, still = Puppet.new(f, 1.8, folder), Puppet.new(f, 1.8, folder), Puppet.new(f, 1, folder)
+		Lite.cut(small, 14)
+		Puppet.play(P, "slam")
+		for _ = 1, 10 do
+			Puppet.step(P, CF.new(0, 0, 3), 1 / 60)
+		end
+		Puppet.step(small, CF.new(0, 0, 3), 1 / 60)
+		Puppet.step(still, CF.new(), 0)
+		local before = off()
+		t.truthy(before > 1.3, `черновая уже на месте: {before}`)
+		local function eye(X: any): any
+			for i, q in X.rig.pieces do
+				if q.tag == "open" then
+					return X.parts[i].CFrame.Position - X.at0.Position
+				end
+			end
+			return nil
+		end
+		local parts, few, time, seat, was, wasStill = P.parts, #small.parts, P.act.t, Doll.seats.slow, eye(P), eye(still)
+		for _ = 1, 4 do
+			tick()
+		end
+		t.eq(Doll.seats.slow, seat, "без сеток посадка не меняется")
+		t.eq(P.parts, parts)
+		ready = true
+		tick()
+		t.truthy(math.abs(off() - 1) < 0.2, `глаз от поверхности: {off()}`)
+		t.truthy((eye(P) - was).Magnitude > 0.05 and (eye(still) - wasStill).Magnitude > 0.03, "лицо на экране сдвинулось, и у стоячего тоже")
+		t.eq(#P.parts, #parts)
+		for i, p in parts do
+			t.truthy(P.parts[i] == p and not p.Dead, "деталь сменилась")
+			t.eq(p.Name, P.rig.pieces[i].part)
+		end
+		t.eq(#small.parts, few, "у облегчённого убранное не вернулось")
+		t.truthy(P.act.clip == "slam" and P.act.t == time, "клип идёт дальше")
+		local after = Doll.seats.slow
+		tick()
+		tick()
+		t.eq(#waiting, 0, "больше не примеряем")
+		t.eq(Doll.seats.slow, after)
+		local clones = 0
+		for _, p in made do
+			clones += if p.Parent == world then 1 else 0
+		end
+		t.eq(clones, 0, "копии для лучей убраны")
+
+		-- две модели ждут разом: за кадр светим только в одну
+		ready, dreams.kids.one, dreams.kids.two = false, model, model
+		local pair = {}
+		for i, key in { "one", "two" } do
+			local g = table.clone(f)
+			g.dream = key
+			pair[i] = Puppet.new(g, 1.8, folder)
+		end
+		rays = 0
+		tick()
+		tick()
+		for _ = 1, 6 do
+			rays = 0
+			tick()
+			t.eq(rays, 8 * 15)
+		end
+		for _, X in pair do
+			Puppet.destroy(X)
+		end
+		while #waiting > 0 do
+			tick()
+		end
+		rays = 0
+
+		-- сеток нет совсем: двадцать раз и хватит; новый боец с той же моделью — новая попытка
+		ready, dreams.kids.never = false, model
+		f = table.clone(f)
+		f.dream = "never"
+		local N = Puppet.new(f, 1.8, folder)
+		local times = 0
+		while #waiting > 0 and times < 50 do
+			rays = 0
+			tick()
+			times += if rays > 0 then 1 else 0
+		end
+		t.eq(times, 19, "вместе с первым — двадцать")
+		Puppet.new(f, 1.8, folder)
+		t.eq(#waiting, 1)
+		Puppet.hide("never")
+		tick()
+		tick()
+		t.truthy(#waiting == 0 and N.rig.doll == nil, "спрятали — примерка кончилась")
 	end)
 end

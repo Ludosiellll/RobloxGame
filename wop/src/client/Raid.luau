@@ -6,6 +6,7 @@ local Brawl = require("./Brawl")
 local Camera = require("./Camera")
 local Crowd = require("./Crowd")
 local Fx = require("./Fx")
+local Look = require("./Fight/Look")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Pool = require("./Fight/Pool")
 local Prompt = require("./Prompt")
@@ -65,7 +66,7 @@ local function spawnBoss(key: string)
 	if not b then
 		return
 	end
-	local f = table.clone(Recipe.build(Recipe.new(b.prompt[1], { ai = b.ai })) :: any)
+	local f = Look.build(Recipe.new(b.prompt[1], { ai = b.ai }))
 	f.scale = 2.3 * (f.scale or 1) ^ 0.4
 	local a = Actor.new(1, f, ring)
 	a.x, a.z, a.hidden = 0, -1, false
@@ -83,7 +84,7 @@ local function spawnMan(i: number, r: any)
 	local slot = (i - 1) % 8
 	local a = (if slot % 2 == 0 then 1 else -1) * (math.ceil(slot / 2) * 0.36)
 	local home = { math.sin(a) * 5.6, math.cos(a) * 4.4 - 0.6 }
-	local act = Actor.new(if home[1] < 0 then 1 else 2, Recipe.build(r), ring)
+	local act = Actor.new(if home[1] < 0 then 1 else 2, Look.build(r), ring)
 	act.x, act.z, act.hidden = home[1], home[2], false
 	Actor.play(act, "born", { fade = 0 })
 	table.insert(men, { user = r.user, a = act, home = home, r = r, struck = false, down = false })

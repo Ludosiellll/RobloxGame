@@ -1,5 +1,6 @@
 --!strict
--- Лепка на ринге: пока сервер ждёт модель, из слов игрока стоит силуэт, на суставы прилетают заготовки, хозяин стучит по экрану и копит заряд.
+-- Лепка на ринге: пока сервер ждёт модель, боец сидит в картонной коробке. Туда кидают слова промпта, коробка прыгает, из неё лезут кулаки, ноги и глаза,
+-- хозяин стучит по экрану и копит заряд. Модель пришла — коробку разрывает, детали бойца собираются в воздухе.
 -- Письма канала Match: ("dream", бой, кто, "wait" | "out" | "swap", at, ok) — docs/SERVER.md, «Лепка бойцов».
 -- Заряд только красит первый удар (Play, RUN.hit): серверу его не шлём, на итог он не влияет.
 local Actor = require("./Actor")
@@ -14,38 +15,27 @@ local Power = require("./Power")
 local Puppet = require("../Puppet") :: any
 local Shout = require("./Shout")
 local State = require("../State")
-local Things = require("./Things")
 local Weight = require("./Weight")
 local Words = require("./Words")
 
 type D = Duel.Duel
-export type Slot = { x: number, y: number, z: number, w: number, h: number, d: number, shape: string } -- x — от врага к зрительскому краю, y — вверх, в долях роста 3,4
-type Clay = { b: Pool.Bit, ghost: Pool.Bit, slot: Slot, at: number, from: Vector3, landed: boolean }
+type Flying = { t: Words.Tag, from: Vector3, at: number, fly: number, arc: number }
 type Piece = { p: BasePart, to: CFrame, from: CFrame, at: number, landed: boolean }
 type Forge = {
-	who: number, t: number, edge: number, span: number, out: number?, clay: { Clay }, tags: { { t: Words.Tag, k: number, from: Vector3, at: number } }, words: { string }, act: any, taps: number, jolt: number, beat: number,
+	who: number, t: number, edge: number, span: number, out: number?, tags: { Flying }, thrown: number, words: { string }, act: any, taps: number, jolt: number, mouth: Vector3, front: Vector3, heart: Vector3, sign: Words.Tag?,
 	pieces: { Piece }, shown: boolean, posed: boolean, named: Words.Tag?, entry: string?, said: number, color: Color3,
 }
 local Forge = {}
 local V, cf, turn = Vector3.new, CFrame.new, CFrame.Angles
 local tr = State.tr
-local GOLD, CLAY = Color3.fromHex("#ffd23c"), Color3.fromHex("#e9d8bd")
+local GOLD, CARD, TAPE, DARK, INK, WHITE = Color3.fromHex("#ffd23c"), Color3.fromHex("#c98f52"), Color3.fromHex("#ecd3a4"), Color3.fromHex("#4a2f1a"), Color3.fromHex("#23262b"), Color3.new(1, 1, 1)
 Forge.FULL = 18 -- столько ударов по экрану до полного заряда
 -- показ выхода: когда долетают части, вспышка, поза с именем, конец
 Forge.FIT, Forge.FLASH, Forge.POSE, Forge.END = 0.9, 1.05, 1.95, 2.9
 
-local function S(x: number, y: number, z: number, w: number, h: number, d: number, shape: string?): Slot
-	return { x = x, y = y, z = z, w = w, h = h, d = d, shape = shape or "ball" }
-end
-local BODY: { [string]: { Slot } } = {
-	person = { S(0, 1.95, 0, 1.25, 1.3, 0.8), S(0.3, 0.65, 0, 0.42, 1.3, 0.42), S(-0.3, 0.65, 0, 0.42, 1.3, 0.42), S(0.82, 2.2, 0, 0.4, 0.85, 0.4), S(-0.82, 2.2, 0, 0.4, 0.85, 0.4), S(1.1, 1.5, 0.1, 0.4, 0.8, 0.42), S(-1.1, 1.5, 0.1, 0.4, 0.8, 0.42), S(0, 3, 0, 0.9, 0.9, 0.85) },
-	beast = { S(0, 1.45, 0, 2.3, 1.05, 1), S(0.75, 0.55, 0.35, 0.4, 1.1, 0.4), S(0.75, 0.55, -0.35, 0.4, 1.1, 0.4), S(-0.75, 0.55, 0.35, 0.4, 1.1, 0.4), S(-0.75, 0.55, -0.35, 0.4, 1.1, 0.4), S(1.4, 1.9, 0, 1, 0.3, 0.3), S(-1.35, 2.2, 0, 1, 0.95, 0.95) },
-	winged = { S(0, 1.8, 0, 1.2, 1.4, 1), S(0.3, 0.5, 0, 0.35, 1, 0.35), S(-0.3, 0.5, 0, 0.35, 1, 0.35), S(1.5, 2.5, 0, 1.9, 0.85, 0.2), S(-1.5, 2.5, 0, 1.9, 0.85, 0.2), S(0.5, 1, -0.6, 0.4, 0.4, 1.2), S(0, 3, 0, 0.9, 0.85, 0.9) },
-	car = { S(0, 1, 0, 3, 0.9, 1.5, "box"), S(0.95, 0.45, 0.75, 0.9, 0.9, 0.3), S(-0.95, 0.45, 0.75, 0.9, 0.9, 0.3), S(0.95, 0.45, -0.75, 0.9, 0.9, 0.3), S(-0.95, 0.45, -0.75, 0.9, 0.9, 0.3), S(0.1, 1.75, 0, 1.7, 0.8, 1.3, "box") },
-	thing = { S(0, 0.45, 0, 1.5, 0.9, 1.1), S(0, 1.15, 0, 1.7, 0.9, 1.2), S(0, 1.9, 0, 1.6, 0.9, 1.1), S(0, 2.6, 0, 1.2, 0.9, 0.9) },
-}
+-- коробка по виду бойца: ширина, высота, глубина
+local BOX: { [string]: Vector3 } = { person = V(2.2, 2.5, 1.8), beast = V(3, 2, 2), winged = V(2.8, 2.4, 2), car = V(3.1, 1.9, 2.1), thing = V(2.3, 2.3, 1.9) }
 local PLAN: { [string]: string } = { biped = "person", beast = "beast", dragon = "winged", bird = "winged", machine = "car" }
-Forge.bodies = BODY
 function Forge.kind(plan: string?): string
 	return PLAN[plan or ""] or "thing"
 end
@@ -62,37 +52,27 @@ function Forge.of(d: D, who: number): Forge?
 	return list(d)[who]
 end
 
--- место на силуэте в мире: лицом к зрителю, чтобы слова читались
+-- пол под коробкой, лицом к зрителю
 local function base(d: D, who: number): CFrame
 	local a = d.A[who]
 	return d.cf * cf(a.x * d.u, 0, a.z * d.u) * turn(0, (if d.cam > 0 then 0 else math.pi) - a.side * 0.35 * d.cam, 0)
 end
-local function place(d: D, w: Forge, s: Slot): CFrame
-	local k = math.clamp(d.A[w.who].h / 3.4, 0.7, 1.6) * d.u
-	return base(d, w.who) * cf(s.x * k, s.y * k, s.z * k)
+-- слова обычного рождения летят в коробку
+function Forge.slot(d: D, who: number, _: number): Vector3
+	return (Forge.of(d, who) :: Forge).mouth
 end
-local function size(d: D, w: Forge, s: Slot): Vector3
-	return V(s.w, s.h, s.d) * math.clamp(d.A[w.who].h / 3.4, 0.7, 1.6) * d.u
-end
-local function mid(d: D, who: number): Vector3
-	return (base(d, who) * cf(0, d.A[who].h * 0.5 * d.u, 0)).Position
-end
--- слово с экрана ИИ встаёт на силуэт: сюда летят слова обычного рождения
-function Forge.slot(d: D, who: number, k: number): Vector3
-	local w = Forge.of(d, who) :: Forge
-	return (place(d, w, w.clay[(k - 1) % #w.clay + 1].slot) * cf(0, 0, 0.7 * d.u)).Position
-end
-local function word(d: D, w: Forge, text: string, k: number, from: Vector3)
-	if not d.near or #w.tags >= (if Pool.small then 5 else 7) then
+local function throw(d: D, w: Forge, text: string, from: Vector3, fly: number, arc: number)
+	if not d.near or #w.tags >= 3 then
 		return
 	end
-	local t = Words.take(text, from, 0.4 * d.u, w.color)
+	local t = Words.take(text, from, math.min(0.8, 4 / Words.wide(text)) * d.u, w.color)
 	if t then
-		table.insert(w.tags, { t = t, k = k, from = from, at = w.t })
+		w.thrown += 1
+		table.insert(w.tags, { t = t, from = from, at = w.t, fly = fly, arc = arc })
 	end
 end
-function Forge.word(d: D, who: number, k: number, text: string, from: Vector3)
-	word(d, Forge.of(d, who) :: Forge, text, k, from)
+function Forge.word(d: D, who: number, _: number, text: string, from: Vector3)
+	throw(d, Forge.of(d, who) :: Forge, text, from, 0, 0)
 end
 
 local function free(w: Forge)
@@ -108,7 +88,185 @@ local function free(w: Forge)
 	table.clear(w.pieces)
 	if w.named then
 		Words.free(w.named)
-		w.named = nil
+	end
+	if w.sign then
+		Words.free(w.sign)
+	end
+	w.named, w.sign = nil, nil
+end
+
+-- Пока ждём, в коробке кто-то живёт: сценки идут по кругу и к концу всё чаще.
+local GAGS = { "fist", "eyes", "hop", "feet", "roll", "steam" }
+local LAST: { [string]: number } = { fist = 1.3, eyes = 2, hop = 1.1, feet = 2, roll = 1.2, steam = 1.3 }
+local BURST = 0.26 -- на этой секунде выхода коробку рвёт
+
+local function box(d: D, w: Forge, x: Acts.Act): (t: number, k: number, dt: number) -> ()
+	local a = d.A[w.who]
+	local full = BOX[Forge.kind(a.f.plan)] * math.clamp(a.h / 3.4, 0.8, 1.3)
+	local tiny, skin = V(0.1, 0.1, 0.1), CARD:Lerp(w.color, 0.6)
+	local function card(color: Color3, mat: Enum.Material?): Pool.Bit
+		return x.bit("box", tiny, color, mat)
+	end
+	local body, hole, tape, band = card(CARD), card(DARK), card(TAPE), card(w.color)
+	local flaps = { card(CARD:Lerp(DARK, 0.12)), card(CARD:Lerp(DARK, 0.12)) }
+	local seams = { card(GOLD, Enum.Material.Neon), card(GOLD, Enum.Material.Neon) }
+	local limb, fist = x.bit("cyl", tiny, skin), x.bit("ball", tiny, skin)
+	local eyes = { x.bit("ball", tiny, WHITE), x.bit("ball", tiny, WHITE) }
+	local dots = { x.bit("ball", tiny, INK), x.bit("ball", tiny, INK) }
+	local feet = { x.bit("ball", tiny, w.color:Lerp(INK, 0.35)), x.bit("ball", tiny, w.color:Lerp(INK, 0.35)) }
+	local disc = x.bit("cyl", tiny, GOLD, Enum.Material.Neon, 0.35)
+	local sparks, all = {}, { limb, fist, eyes[1], eyes[2], dots[1], dots[2], feet[1], feet[2], hole, tape, band, seams[1], seams[2] }
+	for i = 1, 6 do
+		sparks[i] = x.bit("ball", tiny, GOLD, Enum.Material.Neon)
+	end
+	local gag: string, began: number, next: number, turnNo: number, beat: number = "", 0, 3.4 + w.who * 0.9, w.who * 2, 0
+	local fell, torn, rip = false, false, CFrame.identity
+	local u = d.u
+	local function thud(p: Vector3, k: number)
+		w.jolt = math.max(w.jolt, k)
+		Fx.puff(p, 3, TAPE, u, 0.8, 0.9)
+		Duel.sound(d, "block", 0.8 + k * 0.3, 0.35 + k * 0.4)
+	end
+	return function(t: number, _: number, dt: number)
+		w.jolt *= math.exp(-dt * 9)
+		local charge = math.min(1, w.taps / Forge.FULL)
+		local out = if w.out then State.now() - w.out else -1
+		local ground = base(d, w.who)
+		if out >= BURST then -- разорвало: стенки летят в стороны
+			if not torn then
+				torn = true
+				for _, b in all do
+					Kit.away(b)
+				end
+				Fx.star(w.heart, WHITE, 2.6 * u, 11)
+				Fx.puff(w.heart, 6, TAPE, u, 1.2, 1.5)
+				Duel.punch(d, V(0, 0.4, 0), 0.4)
+				Duel.sound(d, "boom", 1.5, 0.7)
+			end
+			local q = out - BURST
+			for i, b in { flaps[1], flaps[2], body, disc } do
+				local way = math.pi * (0.25 + i * 0.5)
+				local go = V(math.cos(way) * 7, 6.5 + i % 2 * 2, math.sin(way) * 4 - 2) * q - V(0, 11 * q * q, 0)
+				Kit.put(b, rip * cf(go * u) * turn(q * 7 + i, q * 5, q * 6 * (i % 2 * 2 - 1)), V(full.X * 0.8, full.Y * 0.7, 0.08) * u * math.clamp((0.8 - q) * 4, 0, 1))
+			end
+			for _, b in sparks do
+				Kit.away(b)
+			end
+			return
+		end
+		local swell = if out > 0 then out / BURST else 0
+
+		-- падает сверху, потом живёт
+		local drop = math.clamp((t - 0.35) / 0.32, 0, 1)
+		if drop >= 1 and not fell then
+			fell = true
+			thud(ground.Position, 1)
+			Duel.punch(d, V(0, -0.4, 0), 0.2)
+		end
+		local hurry = math.clamp(w.t / w.span, 0, 1)
+		if gag == "" and t > next and swell == 0 then
+			turnNo += 1
+			gag, began, beat = GAGS[turnNo % #GAGS + 1], t, 0
+		end
+		local g = if gag == "" then 0 else (t - began) / LAST[gag]
+		if g >= 1 then
+			gag, next, g = "", t + 1.5 - hurry, 0
+		end
+		local bell = math.sin(g * math.pi)
+		local up, side, tilt, open, shake = 0, 0, 0, 0.35 + 0.12 * math.sin(t * 5), 0.012 + 0.03 * hurry + w.jolt * 0.07 + swell * 0.12
+		if #w.tags > 0 then
+			open = 1.9
+		end
+		local step: number = 0 -- раз в удар сценки: стук, пыль
+		if gag == "hop" then
+			up = math.abs(math.sin(g * math.pi * 2)) * 0.9
+			step = math.floor(g * 2)
+		elseif gag == "roll" then
+			tilt = math.sin(math.min(1, g * 1.25) * math.pi) * 0.42
+			step = if g > 0.8 then 1 else 0
+		elseif gag == "feet" then
+			up, side, tilt = 0.42 * Kit.smooth(bell * 3), math.sin(g * math.pi * 2) * 0.8, math.sin(g * 40) * 0.05
+		elseif gag == "steam" then
+			shake += 0.07 * bell
+			open = 0.5 + 0.6 * math.abs(math.sin(t * 22))
+			step = math.floor(g * 6)
+		elseif gag == "eyes" then
+			open = math.max(open, 1.7 * math.min(1, bell * 2))
+		elseif gag == "fist" then
+			step = math.floor(g * 3 + 0.5)
+			tilt = -0.07 * math.abs(math.sin(g * math.pi * 3))
+		end
+		-- к врагу: ось X коробки может смотреть и от него
+		local foe = d.cf:VectorToWorldSpace(V(-a.side, 0, 0))
+		local to = if ground.RightVector:Dot(foe) > 0 then 1 else -1
+		local fat = 1 + 0.16 * w.jolt + 0.2 * swell
+		local s = V(full.X * fat, full.Y * (1 - 0.2 * w.jolt + 0.2 * swell), full.Z * fat) * u * (if t < 0.35 then 0 else 1)
+		local floor = ground * cf(side * u, (up + (1 - drop * drop) * 9) * u, 0)
+		local edge = to * s.X / 2 -- кренится через ближний к врагу угол
+		local at = floor * cf(edge, 0, 0) * turn(0, 0, -to * tilt) * cf(-edge, 0, 0) * turn(math.sin(t * 47) * shake, math.sin(t * 3) * 0.03, math.sin(t * 53) * shake)
+		w.mouth, w.heart, w.front = (at * cf(0, s.Y + 0.5 * u, 0)).Position, (at * cf(0, s.Y / 2, 0)).Position, (at * cf(0, s.Y * 0.52, s.Z / 2 + 0.3 * u)).Position
+		rip = at * cf(0, s.Y / 2, 0)
+		if step > beat then
+			beat = step
+			if gag == "steam" then
+				Fx.puff(w.mouth, 2, WHITE, u, 0.7, 1.4)
+				Duel.sound(d, "pop", 0.7, 0.3)
+			else
+				thud(if gag == "fist" then w.heart + foe * (s.X / 2 + 1.2 * u) else floor.Position, 0.55)
+			end
+		end
+
+		Kit.put(body, rip, s)
+		Kit.put(hole, at * cf(0, s.Y, 0), V(s.X * 0.93, 0.05 * u, s.Z * 0.93))
+		Kit.put(tape, at * cf(0, s.Y / 2, 0), V(0.34 * u, s.Y * 0.995, s.Z + 0.05 * u))
+		Kit.put(band, at * cf(0, 0.17 * u, 0), V(s.X + 0.06 * u, 0.3 * u, s.Z + 0.06 * u))
+		for i, b in flaps do
+			local e = i * 2 - 3
+			Kit.put(b, at * cf(e * s.X / 2, s.Y + 0.04 * u, 0) * turn(0, 0, -e * open) * cf(-e * s.X / 4, 0, 0), V(s.X / 2, 0.07 * u, s.Z))
+		end
+		for i, b in seams do -- трещины светятся тем выше, чем полнее заряд
+			local e = i * 2 - 3
+			Kit.put(b, at * cf(e * s.X * 0.31, s.Y * charge / 2, s.Z / 2 + 0.02 * u) * turn(0, 0, e * 0.09), V(0.09 * u, s.Y * charge * 0.96, 0.05 * u))
+		end
+
+		local reach = if gag == "fist" then math.abs(math.sin(g * math.pi * 3)) else 0
+		if reach > 0.05 then
+			local from, far = w.heart + V(0, 0.2 * u, 0), w.heart + V(0, 0.35 * u, 0) + foe * (s.X / 2 + 1.5 * reach * u)
+			Kit.rope(limb, from, far, 0.4 * u)
+			Kit.put(fist, cf(far), V(0.95, 0.9, 0.95) * u)
+		else
+			Kit.away(limb)
+			Kit.away(fist)
+		end
+		local peek = if gag == "eyes" then math.min(1, bell * 2.2) else 0
+		for i, b in eyes do
+			local e = i * 2 - 3
+			local ball = at * cf(e * 0.42 * u, s.Y + (peek * 1.1 - 0.5) * u, s.Z * 0.22)
+			local blink = if math.abs(g - 0.55) < 0.03 then 0.15 else 1
+			Kit.put(b, ball, V(0.82, 0.95 * blink, 0.7) * u * (if peek > 0 then 1 else 0))
+			Kit.put(dots[i], ball * cf(math.sin(g * math.pi * 4) * 0.2 * u, 0, 0.27 * u), V(0.36, 0.42 * blink, 0.3) * u * (if peek > 0 then 1 else 0))
+		end
+		for i, b in feet do
+			local e = i * 2 - 3
+			local walk = if gag == "feet" then math.max(0, math.sin(g * 40) * e) * 0.3 else 0
+			Kit.put(b, floor * cf(e * s.X * 0.22, (0.22 - up + walk) * u, s.Z * 0.25), if gag == "feet" and up > 0.1 then V(0.6, 0.45, 0.95) * u else Vector3.zero)
+		end
+
+		if w.sign == nil and fell and out < 0 and d.near then
+			local text = tr(if d.mine == w.who then "Не стучать!" else "Хрупкое")
+			w.sign = Words.take(text, w.front, math.min(0.62, full.X * 0.86 / Words.wide(text)) * u, INK)
+		end
+		if w.sign then
+			Words.put(w.sign, w.front)
+		end
+		-- заряд: круг под коробкой растёт, искры бегут быстрее
+		local foot = ground.Position + V(0, 0.05 * u, 0)
+		local r = (1.6 + 2.8 * charge) * u * (1 + 0.05 * math.sin(t * (6 + charge * 20)) + w.jolt * 0.12)
+		Kit.put(disc, cf(foot) * turn(0, 0, Kit.HALF), if w.taps > 0 then V(0.05 * u, r, r) else Vector3.zero)
+		for i, b in sparks do
+			local q = t * (2 + charge * 7) + i / 6 * math.pi * 2
+			Kit.put(b, cf(foot + V(math.cos(q) * r * 0.6, (0.4 + (i % 3) * 0.9 * charge) * u, math.sin(q) * r * 0.6)), if w.taps >= i * 2 then Vector3.one * (0.16 + 0.2 * charge) * u else Vector3.zero)
+		end
 	end
 end
 
@@ -122,77 +280,15 @@ function Forge.wait(d: D, who: number, at: number)
 	local m = if who == 1 then d.m.a else d.m.b
 	local span = math.max(1, at - State.now())
 	local w: Forge = {
-		who = who, t = 0, edge = at, span = span, out = nil, clay = {}, tags = {}, words = d.words[who], act = nil, taps = 0, jolt = 0, beat = 0, pieces = {}, shown = false, posed = false, named = nil, entry = nil, said = 0, color = State.color(m.ai),
+		who = who, t = 0, edge = at, span = span, out = nil, tags = {}, thrown = 0, words = d.words[who], act = nil, taps = 0, jolt = 0, mouth = Vector3.zero, front = Vector3.zero, heart = Vector3.zero, sign = nil, pieces = {}, shown = false, posed = false, named = nil, entry = nil, said = 0, color = State.color(m.ai),
 	}
 	list(d)[who] = w
 	a.x, a.z, a.hidden, a.still = a.side * 2.3, 0, true, true
 	d.busy = math.max(d.busy, d.t + span)
+	local at0 = base(d, who) * cf(0, 2.8 * d.u, 0)
+	w.mouth, w.heart, w.front = at0.Position, at0.Position, at0.Position
 	w.act = Acts.add(d, math.huge, function(x)
-		local slots = BODY[Forge.kind(a.f.plan)]
-		local gap = math.clamp((span - 4) / #slots, 0.5, 1.3)
-		for i, s in slots do -- туловище первым, голова последней
-			local b = x.bit(s.shape, V(0.1, 0.1, 0.1), CLAY:Lerp(w.color, if i % 2 == 0 then 0.35 else 0.18))
-			local ghost = x.bit(s.shape, V(0.1, 0.1, 0.1), w.color, Enum.Material.Neon, 0.72)
-			w.clay[i] = { b = b, ghost = ghost, slot = s, at = 2.3 + (i - 1) * gap, from = (base(d, who) * cf(((i % 2) * 2 - 1) * 7 * d.u, (3 + i % 3 * 2) * d.u, -4 * d.u)).Position, landed = false }
-		end
-		local disc, tool = x.bit("cyl", V(0.1, 0.1, 0.1), GOLD, Enum.Material.Neon, 0.35), x.thing("wrench", 1.1)
-		local sparks = {}
-		for i = 1, 6 do
-			sparks[i] = x.bit("ball", V(0.1, 0.1, 0.1), GOLD, Enum.Material.Neon)
-		end
-		return function(t: number, _: number, dt: number)
-			w.jolt *= math.exp(-dt * 9)
-			local suck = if w.out then math.clamp((State.now() - w.out) / 0.3, 0, 1) else 0
-			local c = mid(d, who)
-			local charge = math.min(1, w.taps / Forge.FULL)
-			for i, k in w.clay do
-				local q = math.clamp((t - k.at) / 0.4, 0, 1)
-				local to = place(d, w, k.slot)
-				-- прозрачный силуэт виден сразу: понятно, кого лепят
-				local g = Kit.pop((t - 0.9 - i * 0.08) / 0.2) * (1 - suck)
-				Kit.put(k.ghost, to, if k.landed then Vector3.zero else size(d, w, k.slot) * g * (0.96 + 0.03 * math.sin(t * 4 + i)))
-				if q <= 0 and suck == 0 then
-					Pool.move(k.b, Pool.AWAY)
-					continue
-				end
-				if q >= 1 and not k.landed then
-					k.landed = true
-					w.jolt = math.max(w.jolt, 0.7)
-					Fx.star(to.Position, w.color, 1.2 * d.u, 7)
-					Fx.puff(to.Position, 3, Color3.new(1, 1, 1), d.u, 0.7, 0.8)
-					Duel.sound(d, "block", 0.8 + i * 0.07, 0.7)
-				end
-				local e = q * q
-				local wob = 1 + w.jolt * 0.3 * math.sin(t * 40 + i * 2) + 0.04 * math.sin(t * 5 + i)
-				local p = k.from:Lerp(to.Position, e) + V(0, math.sin(e * math.pi) * 1.5 * d.u, 0)
-				p = p:Lerp(c, suck * suck)
-				Kit.put(k.b, cf(p) * to.Rotation * turn((1 - e) * 6, (1 - e) * 4, 0), size(d, w, k.slot) * wob * (1 - suck * 0.75) * (if suck >= 1 then 0 else 1))
-			end
-			-- ключ подтягивает по кругу, пока ждём
-			local spot = w.clay[math.floor(t / 1.1) % #w.clay + 1]
-			local hit = (t % 1.1) / 1.1
-			if spot.landed and suck == 0 then
-				local at = place(d, w, spot.slot) * cf(0.55 * d.u, 0.45 * d.u, 0.9 * d.u)
-				Things.put(tool, at * turn(0, 0, 0.9 - 1.5 * math.clamp((hit - 0.35) / 0.15, 0, 1) * (1 - math.clamp((hit - 0.6) / 0.4, 0, 1))), 1)
-				if hit > 0.5 and w.beat ~= math.floor(t / 1.1) then
-					w.beat = math.floor(t / 1.1)
-					w.jolt = math.max(w.jolt, 0.3)
-					Fx.star(place(d, w, spot.slot).Position, Color3.new(1, 1, 1), 0.7 * d.u, 5)
-					Duel.sound(d, "tick", 0.8 + spot.slot.y * 0.15, 0.5)
-				end
-			else
-				Things.put(tool, Pool.AWAY, 1)
-			end
-			-- заряд: круг под ногами растёт, искры бегут быстрее
-			local foot = base(d, who).Position + V(0, 0.05 * d.u, 0)
-			local r = (1.2 + 3 * charge) * d.u * (1 + 0.05 * math.sin(t * (6 + charge * 20)) + w.jolt * 0.12) * (1 - suck)
-			Kit.put(disc, cf(foot) * turn(0, 0, Kit.HALF), if w.taps > 0 then V(0.05 * d.u, r, r) else Vector3.zero)
-			for i, b in sparks do
-				local q = t * (2 + charge * 7) + i / 6 * math.pi * 2
-				local on = w.taps >= i * 2
-				Kit.put(b, cf(foot + V(math.cos(q) * r * 0.55, (0.4 + (i % 3) * 0.9 * charge) * d.u, math.sin(q) * r * 0.55)), if on then Vector3.one * (0.16 + 0.2 * charge) * d.u * (1 - suck) else Vector3.zero)
-			end
-		end
+		return box(d, w, x)
 	end)
 end
 
@@ -269,8 +365,7 @@ function Forge.tap(d: D?): boolean
 	w.taps += 1
 	w.jolt = 1
 	local k = w.taps / Forge.FULL
-	local c = w.clay[w.taps % #w.clay + 1]
-	local p = place(d, w, c.slot).Position
+	local p = w.front + V(math.sin(w.taps * 2.4) * 0.8, math.cos(w.taps * 1.7) * 0.7, 0) * d.u
 	Fx.star(p, GOLD, (0.8 + k) * d.u, 7)
 	Fx.puff(p, 2, GOLD, d.u, 0.6, 0.9)
 	Duel.punch(d, V(0, -0.3, 0), 0.08 + 0.12 * k)
@@ -284,7 +379,7 @@ function Forge.tap(d: D?): boolean
 	return true
 end
 
--- Детали готового тела летят на свои суставы. Летят копии, сам боец до вспышки спрятан.
+-- Детали готового тела вылетают из коробки и садятся на суставы. Летят копии, сам боец до вспышки спрятан.
 local function gather(d: D, w: Forge)
 	local a = d.A[w.who]
 	local P = a.P
@@ -307,9 +402,7 @@ local function gather(d: D, w: Forge)
 		copy.Size = x.q.size * u
 		copy.Parent = d.folder
 		local pose = P.F[x.q.node] * x.q.cf
-		local a2 = i * 2.4
-		local from = mid(d, w.who) + V(math.cos(a2) * 6, 2 + math.sin(a2) * 3.5, 0) * d.u + d.cf:VectorToWorldSpace(V(0, 0, d.cam * (1 + i % 3) * d.u))
-		table.insert(w.pieces, { p = copy, to = at * (cf(pose.Position * u) * pose.Rotation), from = cf(from) * turn(a2, a2 * 2, 0), at = 0.18 + (i - 1) / total * (Forge.FIT - 0.4), landed = false })
+		table.insert(w.pieces, { p = copy, to = at * (cf(pose.Position * u) * pose.Rotation), from = cf(w.heart) * turn(i * 2.4, i * 4.8, 0), at = BURST + (i - 1) / total * (Forge.FIT - BURST - 0.28), landed = false })
 	end
 end
 
@@ -350,23 +443,19 @@ local function show(d: D, w: Forge, t: number)
 			Duel.sound(d, "charge", 1.2, 0.9)
 			Duel.look(d, "glitch", w.who, Forge.END) -- сначала он один крупно, потом оба
 			for _, x in w.tags do
-				x.from, x.at = x.t.p, -1
-			end
-		end
-		for _, x in w.tags do -- слова уходят внутрь
-			Words.put(x.t, x.from:Lerp(mid(d, w.who), Kit.smooth(t / 0.3)))
-		end
-		if t > 0.3 and #w.tags > 0 then
-			for _, x in w.tags do
 				Words.free(x.t)
 			end
 			table.clear(w.tags)
+			if w.sign then
+				Words.free(w.sign)
+				w.sign = nil
+			end
 		end
 		for i, x in w.pieces do
 			local q = math.clamp((t - x.at) / 0.26, 0, 1)
 			local e = q * q * (3 - 2 * q)
 			local over = if q >= 1 then math.exp(-(t - x.at - 0.26) * 16) * math.sin((t - x.at) * 60) * 0.07 * d.u else 0
-			Pool.shift(x.p, if t < x.at then Pool.AWAY else x.from:Lerp(x.to, e) + V(0, over, 0))
+			Pool.shift(x.p, if t < x.at then Pool.AWAY else x.from:Lerp(x.to, e) + V(0, over + math.sin(e * math.pi) * (1.4 + i % 3 * 0.7) * d.u, 0))
 			if q >= 1 and not x.landed then
 				x.landed = true
 				Fx.star(x.to.Position, Color3.new(1, 1, 1), 0.9 * d.u, 6)
@@ -405,7 +494,7 @@ local function show(d: D, w: Forge, t: number)
 		w.posed = true
 		Actor.play(a, "taunt", { fade = 0.12 })
 		local text = title(d, w.who)
-		w.named = Words.take(text, plate(d, w.who, 0), math.min(0.9, (if narrow() then 4.4 else 10) / ((utf8.len(text) or 15) * 0.62 + 0.5)) * d.u, Power.color(d, w.who):Lerp(Color3.new(), 0.35))
+		w.named = Words.take(text, plate(d, w.who, 0), math.min(0.9, (if narrow() then 4.4 else 10) / Words.wide(text)) * d.u, Power.color(d, w.who):Lerp(Color3.new(), 0.35))
 		if w.named then
 			w.named.gui.AlwaysOnTop = true
 		end
@@ -439,25 +528,35 @@ function Forge.step(d: D, dt: number)
 			Forge.finish(d, who)
 			continue
 		end
-		-- слов мало: силуэт добираем теми же словами
-		if w.t > 2.4 and #w.words > 0 then
-			local k = #w.tags + 1
-			if w.t > 2.4 + k * 0.12 then
-				word(d, w, w.words[(k - 1) % #w.words + 1], k, mid(d, who) + V(0, 4 * d.u, 0))
+		-- фанаты закидывают слова обратно по одному
+		if w.t > 3 and #w.words > 0 and #w.tags == 0 and math.floor(w.t / 2.1) ~= math.floor((w.t - dt) / 2.1) then
+			local e = if w.thrown % 2 == 0 then 1 else -1
+			local text = w.words[w.thrown % #w.words + 1]
+			if (utf8.len(text) or 9) < 3 then -- «на», «в»: кидаем следующее
+				text = w.words[(w.thrown + 1) % #w.words + 1]
 			end
+			throw(d, w, text, (base(d, who) * cf(e * 5 * d.u, 2.6 * d.u, -6 * d.u)).Position, 0.75, 2.6)
 		end
-		for i, x in w.tags do
-			local q = Kit.smooth((w.t - x.at) / 0.35)
-			local to = Forge.slot(d, who, x.k) + V(math.sin(w.t * 1.7 + i) * 0.08, math.sin(w.t * 2.3 + i * 2) * 0.1, 0) * d.u
-			Words.put(x.t, x.from:Lerp(to, q))
+		for i = #w.tags, 1, -1 do
+			local x = w.tags[i]
+			local q = if x.fly > 0 then math.clamp((w.t - x.at) / x.fly, 0, 1) else 1
+			local sink = math.clamp((w.t - x.at - x.fly) / 0.28, 0, 1) -- провалилось внутрь
+			Words.put(x.t, x.from:Lerp(w.mouth, q):Lerp(w.heart, sink * sink) + V(0, math.sin(q * math.pi) * x.arc * d.u, 0))
+			if sink >= 1 then
+				Words.free(x.t)
+				table.remove(w.tags, i)
+				w.jolt = math.max(w.jolt, 0.6)
+				Fx.puff(w.mouth, 2, w.color, d.u, 0.6, 0.8)
+				Duel.sound(d, "pop", 0.9 + w.thrown % 5 * 0.08, 0.5)
+			end
 		end
 		-- подсказка: сразу и ещё раз, если не стучит
 		if d.mine == who and (w.said == 0 and w.t > 2.6 or w.said == 1 and w.t > 9 and w.taps == 0) then
 			w.said += 1
-			Duel.caption(d, tr("Лепим бойца. Стучи по экрану, копи заряд"), GOLD, true)
+			Duel.caption(d, tr("Боец в коробке. Стучи по экрану, копи заряд"), GOLD, true)
 		elseif d.mine ~= who and w.said == 0 and w.t > 3 and not (d.mine and Forge.of(d, d.mine)) then
 			w.said = 1
-			Duel.caption(d, tr("Соперника ещё лепят"), w.color)
+			Duel.caption(d, tr("Соперник ещё в коробке"), w.color)
 		end
 		-- второй уже готов: дразнится, чтобы сцена не стояла
 		local foe = d.A[3 - who]

@@ -23,7 +23,7 @@ local function clean(t: any, r: any)
 end
 
 return function(t: any)
-	t.test("пока лепят — силуэт из слов, стук копит заряд и серверу не пишет; вышел за три секунды, заряд остался на первый удар", function()
+	t.test("пока лепят — коробка, слова летят внутрь, стук копит заряд и серверу не пишет; вышел за три секунды, заряд остался на первый удар", function()
 		local r = born({})
 		r.model("dA", DOLL)
 		r = born({ wait2 = { { 9, true, nil } } })
@@ -41,7 +41,7 @@ return function(t: any)
 			local w = T.Forge.of(d, 1)
 			local a = d.A[1]
 			if r.e.t > 4 and r.e.t < 8 then
-				seen = seen or (w ~= nil and #w.tags >= 3 and #w.clay == 8)
+				seen = seen or (w ~= nil and w.thrown >= 3 and w.sign ~= nil)
 				hid = hid and a.hidden
 				sent = sent or #r.sent
 				if r.e.t - beat >= 0.2 then
@@ -58,7 +58,7 @@ return function(t: any)
 			return nil
 		end)
 		clean(t, r)
-		t.truthy(seen, "силуэта нет")
+		t.truthy(seen, "коробки со словами нет")
 		t.truthy(hid, "боец виден раньше времени")
 		t.truthy(back > 0 and back - out <= 3, `выход занял {back - out}`)
 		t.eq(d.A[1].f.dream, "dA")
@@ -126,22 +126,25 @@ return function(t: any)
 		wear(nil)
 		r.run(1)
 		t.eq(count(), bare, "после жалобы остались детали прежней куклы")
-		-- лепка целиком: заготовки, слова и летящие копии уходят
-		wear("dA")
-		r.run(2)
-		local before, used = count()
-		for _ = 1, 3 do
-			local now = r.e:serverTime()
-			T.Forge.wait(d, 1, now + 8)
-			r.run(3)
-			T.Forge.out(d, 1, r.e:serverTime() + 0.2, true)
-			r.run(5)
-			t.truthy(T.Forge.of(d, 1) == nil, "лепка не кончилась")
-		end
-		local after, now = count()
-		t.eq(after, before, "после лепки в бою остались детали")
-		t.truthy(now <= used + 6, `в деле было {used}, стало {now}`)
 		clean(t, r)
+	end)
+	t.test("лепка убирает за собой заготовки, слова и летящие копии", function()
+		local left: { [boolean]: number } = {}
+		for _, forge in { false, true } do -- тот же бой с лепкой и без неё
+			local r = born({ stay = true, stop = nil, lookA = LOOK, wait2 = if forge then { { 3, true, nil } } else nil })
+			r.model("dA", DOLL)
+			r.run(7.5)
+			local d = r.client().Arena.mine()
+			t.truthy(r.client().Forge.of(d, 1) == nil, "лепка не кончилась")
+			local n = 0
+			for _, p in d.folder:GetDescendants() do
+				n += if p:IsA("BasePart") then 1 else 0
+			end
+			left[forge] = n
+			t.eq(#r.client().Words.seen() > 14, false, "слова висят")
+			clean(t, r)
+		end
+		t.eq(left[true], left[false])
 	end)
 	t.test("опоздал: письма о прошедшей лепке ставят бойца сразу", function()
 		local r = born({})
