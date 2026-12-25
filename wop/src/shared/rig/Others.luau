@@ -49,6 +49,12 @@ local function mounts(B: Build.Builder, node: string, top: number, wide: number,
 	Build.mount(B, "shoulderL", node, CFrame.new(-wide * 0.95, low + (top - low) * 0.7, 0) * CFrame.Angles(0, math.pi, 0), k)
 end
 
+-- Пузыри попита парами по кругу: { x, y от середины, стоймя, краска }. Вдавливает их клип урона: узлы pop1…pop8.
+local POPS: { { any } } = {
+	{ -0.45, 0.6, false, "b" }, { 0.15, 0.6, false, "#8ee35f" }, { 0.6, 0.45, true, "c" }, { 0.6, -0.15, true, "#ff9a3d" },
+	{ 0.45, -0.6, false, "b" }, { -0.15, -0.6, false, "#8ee35f" }, { -0.6, -0.45, true, "c" }, { -0.6, 0.15, true, "#ff9a3d" },
+}
+
 -- Предмет: тело стоит на ногах-проводах, лицо по пометкам face и facew.
 function Others.thing(B: Build.Builder)
 	local look, f = B.look, B.f
@@ -63,6 +69,10 @@ function Others.thing(B: Build.Builder)
 	Build.put(B, "torso", body, look.slot or "a")
 	for _, x in look.onbody or {} do
 		Build.put(B, "torso", x[1], x[2], { at = CFrame.new(x[3] or 0, x[4] or 0, x[5] or 0) * CFrame.Angles(rad(x[6] or 0), 0, 0), k = x[7] })
+	end
+	for i, x in if look.pops then POPS else {} do
+		Build.node(B, "pop" .. i, "torso", V(x[1], look.pops + x[2], 0.12))
+		Build.put(B, "pop" .. i, "po_pair", x[4], { at = if x[3] then CFrame.Angles(0, 0, rad(90)) else nil })
 	end
 	local m = e
 	if e.facew then -- пометки предмета: только место глаз и ширина между ними

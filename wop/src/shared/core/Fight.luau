@@ -5,10 +5,13 @@ local Bot = require("./Bot")
 local Clash = require("./Clash")
 local Effect = require("./Effect")
 local Cues = require("../data/Cues") :: { [string]: any }
+local Habit = require("./Habit")
 local N = require("../data/Numbers")
+local Paces = require("../data/Paces") :: any
 local Recipe = require("../Recipe")
 local Rng = require("./Rng")
 local State = require("./State")
+local Tip = require("./Tip")
 local Twist = require("./Twist")
 local Types = require("../Types")
 
@@ -32,9 +35,12 @@ function Fight.new(m: Types.Match): F
 			star = x.fav or f.star, mood = f.mood, el = f.element, adv = 0, last = {}, habit = { 0.35, 0.25, 0.1, 0.3 }, power = x.power or 1,
 			shield = 0, grow = 1, quick = 1, help = 0, half = if x.ai == "gem" then N.ai.gemHalf else 0, green = 0, wall = false, plus = true,
 			stars = false, clone = 0, cap = N.why.cap, legends = 0, lost = 0, dealt = 0, at = {}, skip = x.bot or x.ghost, lie = (x :: any).lie, lied = false, fake = false,
+			habitKey = (x :: any).habit or Habit.of(x.nick, x.ai), often = Habit.often(x.nick), fell = false, tally = { idle = 0, tricked = 0, tired = 0, bored = 0, lost = { hit = 0, guard = 0, dodge = 0 } },
 		}
 	end
+	local pace: any = Paces.by[(m :: any).pace or ""] or {}
 	local F: F = {
+		turn = pace.turn or 2, last = pace.last or N.last, late = pace.late or N.lateFrom, stake = pace.stake, turned = false,
 		m = m, r = r, who = { mk(1, m.a), mk(2, m.b) }, why = {}, n = 0, clash = 0, kind = "clash", t = 0, tell = { "hit", "hit" }, ask = {}, draws = {},
 		glitchDone = not open(m, "glitch"), twistDone = not (open(m, "patch") or open(m, "jail")), blind = false, mind = {}, ev = {},
 	}
@@ -71,17 +77,37 @@ local function tell(F: F, me: Who): Order
 	return "hit"
 end
 
--- Обман бота решён до окна приказа, и почти всегда его видно: перед ложным замахом боец делает своё (data/Cues). Изредка примета врёт сама.
+-- Обман бота решён до окна приказа, и сначала его видно: перед ложным замахом боец делает своё (data/Cues). Изредка примета врёт сама.
+-- Выше на лестнице примета слабеет, а врёт боец чаще всего по привычке (core/Habit).
 local function cue(F: F, me: Who): string?
-	me.fake = false
+	me.fake, me.plan = false, nil
 	local k = me.lie or 0
 	if k <= 0 or not me.skip then
 		return nil
 	end
 	local r = State.aside(F, 900 + me.i)
-	local lies, seen = r(), r()
-	me.fake = me.will > 0 and lies < k * (if me.lied then 0.5 else 1.2)
-	return if seen < (if me.fake then N.bot.cue else N.bot.slip) then (if Cues[me.mood] then me.mood else "calm") else nil
+	local lies, seen = r() / me.often, r()
+	local fake = N.counter[N.counter[F.tell[me.i]]] :: Order
+	local sly = Habit.sly(me)
+	-- с одиннадцатой ступени примета слабеет, с четырнадцатой появляется привычка и крепнет до восемнадцатой
+	local clear = N.bot.cue + (N.lie.cue - N.bot.cue) * math.clamp((k - N.lie.dusk) / (N.lie.dark - N.lie.dusk), 0, 1)
+	if sly then
+		clear = N.lie.cue + (N.lie.dim - N.lie.cue) * sly
+	end
+	if sly and r() < Habit.grown(me) then
+		local own = Habit.plan(F, me)
+		local odds = (N.lie.odds :: any)[me.habitKey]
+		if own then
+			me.plan = if lies < odds[1] + (odds[2] - odds[1]) * sly then own else nil
+		elseif me.will > 0 and lies < odds[3] + (odds[4] - odds[3]) * sly then
+			me.plan = fake
+		end
+	elseif me.will > 0 and lies < k * (if me.lied then 0.5 else 1.2) then
+		me.plan = fake
+	end
+	me.fake = me.plan ~= nil
+	-- примета значит одно: «сделает то, что бьёт ответ на этот замах»
+	return if seen < (if me.plan == fake then clear else N.bot.slip) then (if Cues[me.mood] then me.mood else "calm") else nil
 end
 
 -- первый бой, первые стычки: сервер ждёт только верную кнопку
@@ -91,12 +117,12 @@ end
 
 local function clash(F: F): Types.Beat
 	F.clash += 1
-	if F.clash == 2 then -- запомнить на случай сбоя «Время назад»
+	if F.clash == F.turn then -- запомнить на случай сбоя «Время назад»
 		F.save = {}
 		for i, me in F.who do
 			F.save[i] = { hp = me.hp, meter = me.meter, will = me.will, last = table.clone(me.last) }
 		end
-	elseif F.clash == 5 then
+	elseif F.clash == F.turn + 3 then
 		Twist.calm(F)
 	end
 	local tells: { Types.Tell }, long, mute = {}, 0, false
@@ -105,7 +131,7 @@ local function clash(F: F): Types.Beat
 		local hide = false
 		for _, g in State.glitches(F, me) do
 			hide = hide or g.hide == true
-			mute = mute or g.key == "loading" and F.clash == 3
+			mute = mute or g.key == "loading" and State.phase(F) == 3
 		end
 		tells[i] = { order = if hide then nil else F.tell[i], will = me.will, star = me.star, cue = if hide then nil else cue(F, me), lied = me.lied }
 	end
@@ -118,7 +144,7 @@ local function clash(F: F): Types.Beat
 	end
 	local T = N.time
 	local close = if mute then T.open elseif led(F) then T.open + T.led elseif F.m.teach then T.open + T.slow else T.close
-	return { n = F.n, kind = "clash", dur = close + (T.clash - T.close) + long, open = T.open, close = close, tells = tells, bonus = if F.clash >= N.lateFrom then N.late else 1 }
+	return { n = F.n, kind = "clash", dur = close + (T.clash - T.close) + long, open = T.open, close = close, tells = tells, bonus = (if F.clash >= F.late then N.late else 1) * (if F.clash == F.stake then 2 else 1), stake = if F.clash == F.stake then true else nil }
 end
 
 -- Следующий такт. Второе значение — события сближения (обычные удары), время от начала такта.
@@ -130,24 +156,29 @@ function Fight.beat(F: F): (Types.Beat, { Types.Event })
 	if F.win then
 		F.kind = "over"
 		b = { n = F.n, kind = "over", dur = T.over, open = 0, close = 0, tells = {}, bonus = 1 }
-	elseif F.clash == 2 and not F.glitchDone then
+	elseif F.clash == F.turn and not F.glitchDone then
 		F.glitchDone = true
 		F.draws = (F.m :: any).force or Twist.draw(F, F.m.kind == "tour") -- force: сбой для проверок и обучения
 		F.call = State.ORDERS[math.floor(F.r() * 3) + 1]
 		if #F.draws > 0 then
 			F.kind = "glitch"
+			F.turned = true
 			b = { n = F.n, kind = "glitch", dur = T.glitch, open = 0, close = T.glitch, tells = {}, bonus = 1, glitch = F.draws }
 		else
 			F.kind = "clash"
 			b = clash(F)
 		end
-	elseif F.clash == 3 and not F.twistDone then
+	elseif F.clash == F.turn + 1 and not F.twistDone then
 		F.twistDone = true
 		F.kind = "patch"
+		F.turned = true
 		b = { n = F.n, kind = "patch", dur = T.patch, open = 0, close = T.patch - 1.2, tells = {}, bonus = 1 }
 	else
 		F.kind = "clash"
 		b = clash(F)
+	end
+	if F.n == 1 then
+		b.pace, b.say = (F.m :: any).pace, Habit.say(F)
 	end
 	F.t += b.dur
 	F.beat = b
@@ -158,7 +189,7 @@ local function finish(F: F, t: number)
 	local a, b = F.who[1], F.who[2]
 	local by = "ko"
 	if a.hp > 0 and b.hp > 0 then
-		if F.clash < N.last or F.kind ~= "clash" then
+		if F.clash < F.last or F.kind ~= "clash" then
 			return
 		end
 		by = "time"
@@ -167,7 +198,7 @@ local function finish(F: F, t: number)
 	if by == "ko" then
 		State.push(F, t, "ko", 3 - F.win :: number, {})
 	end
-	State.push(F, t + 0.3, "win", F.win :: number, { by = by, why = Fight.reason(F) })
+	State.push(F, t + 0.3, "win", F.win :: number, { by = by, why = Fight.reason(F), tip = Tip.of(F, 3 - F.win :: number, by) })
 end
 
 -- Применить решения такта и вернуть развязку; время событий — от её начала.
@@ -225,9 +256,16 @@ function Fight.answer(F: F, who: number): Order?
 end
 
 -- То же, но с приметой: враг выдал обман — отвечать надо не на замах, а на то, что он сделает. Это всегда та же кнопка, что он показывает.
-function Fight.read(F: F, who: number): Order?
-	local seen = F.kind == "clash" and F.ask[3 - who] or nil
-	return if seen and seen.cue and seen.order and open(F.m, seen.order) then seen.order else Fight.answer(F, who)
+-- Привычку врага он тоже знает: это идеальный чтец. naive — смотрит на одну примету
+function Fight.read(F: F, who: number, naive: boolean?): Order?
+	local foe = F.who[3 - who]
+	local seen = F.kind == "clash" and F.ask[foe.i] or nil
+	if not seen or not seen.order then
+		return Fight.answer(F, who)
+	end
+	local plan = if not naive and Habit.sly(foe) then Habit.plan(F, foe) else nil
+	local want = if plan then N.counter[plan] :: Order elseif seen.cue then seen.order else nil
+	return if want and open(F.m, want) then want else Fight.answer(F, who)
 end
 
 -- Единственная кнопка, которую сейчас примет сервер: первые стычки первого боя. nil — годится любая открытая.

@@ -40,7 +40,7 @@ function Fx.star(p: Vector3, color: Color3, size: number, n: number?)
 			table.insert(s.rays, { b = b, a = from + i / count * math.pi * 2 + rnd:NextNumber() * 0.3, long = 0.55 + rnd:NextNumber() * 0.7, wide = 0.1 + rnd:NextNumber() * 0.1 })
 		end
 	end
-	s.core = Pool.take("ball", Vector3.one * size * 0.5, WHITE, NEON)
+	s.core = Pool.take("ball", Vector3.one * size * 0.26, WHITE, NEON) -- маленькая: бойцов за ней видно
 	table.insert(stars, s)
 end
 local function stepStars(dt: number)
@@ -65,7 +65,7 @@ local function stepStars(dt: number)
 			Pool.move(r.b, CFrame.new(s.p) * s.turn * CFrame.Angles(0, 0, r.a) * CFrame.new(far + long / 2, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0))
 		end
 		if s.core then
-			Pool.size(s.core, Vector3.one * s.size * 0.55 * (1 - k * 0.85))
+			Pool.size(s.core, Vector3.one * s.size * 0.28 * (1 - k * 0.85))
 			Pool.move(s.core, CFrame.new(s.p))
 		end
 	end
@@ -244,7 +244,7 @@ function Fx.hit(f: any, p: Vector3, dir: Vector3, power: number, el: string?, u:
 	end
 	Fx.star(p, Fx.color(el), u * (0.55 + power * 0.75))
 	if el and el ~= "normal" then
-		Fx.element(el, p, dir, power * 0.7, u)
+		Fx.element(el, p, dir, power * 0.7, u, 0.3)
 	end
 end
 
@@ -270,7 +270,8 @@ local EL: { [string]: { Stuff.Chip } } = {
 	wind = { chip("box", PLAIN, V(0.05, 0.05, 1), { grav = 0, drag = 2.6, speed = 12, up = 2, life = 0.4, along = true }) },
 	normal = { chip("ball", PLAIN, V(0.3, 0.3, 0.3), { grav = -1, drag = 4, speed = 5, up = 2, life = 0.5 }) },
 }
-function Fx.element(el: string, p: Vector3, dir: Vector3, power: number, u: number)
+-- glow — доля света: на самом теле слабый, иначе боец белеет
+function Fx.element(el: string, p: Vector3, dir: Vector3, power: number, u: number, glow: number?)
 	local color = Fx.color(el)
 	for k, c in EL[el] or EL.normal do
 		Burst.throw(c, p, dir, math.ceil((if k == 1 then 9 else 7) * power), color, u, 0.8 + power * 0.3)
@@ -281,7 +282,7 @@ function Fx.element(el: string, p: Vector3, dir: Vector3, power: number, u: numb
 			Fx.bolt(p, p + V(math.cos(a), rnd:NextNumber() - 0.3, math.sin(a)) * u * 1.7, color, 0.07 * u, 0.2)
 		end
 	end
-	Fx.light(p, color, 1.2 + power, 7 * u, 0.3)
+	Fx.light(p, color, (1.2 + power) * (glow or 1), 7 * u, 0.3)
 end
 function Fx.throw(c: Stuff.Chip, p: Vector3, dir: Vector3, n: number, color: Color3, u: number, force: number?)
 	Burst.throw(c, p, dir, n, color, u, force)

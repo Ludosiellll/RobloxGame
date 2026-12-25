@@ -167,7 +167,7 @@ return function(t: any)
 		t.truthy(built("невидимый кот").ghost and built("прозрачный рыцарь").ghost)
 	end)
 
-	t.test("вещи для броска: тридцать две, одна сетка, не тяжелее 400", function()
+	t.test("вещи для броска: тридцать шесть, одна сетка, не тяжелее 400", function()
 		local seen, n = {}, 0
 		for key, x in Rigs.load("src/shared/data/Shots").extra do
 			local name = x[1].n
@@ -177,9 +177,9 @@ return function(t: any)
 				seen[name] = true
 			end
 		end
-		t.eq(n, 32)
+		t.eq(n, 36)
 		local by = Rigs.load("src/shared/data/Shots").by
-		for name, thing in { ["перья"] = "feather", ["бамбук"] = "bamboo", ["украсть ключи"] = "keys", ["погремушка"] = "rattle", ["зелье"] = "potion", ["пульт"] = "remote", ["вишенка"] = "cherry", ["клубок"] = "yarn", ["иголки"] = "needle", ["таблетки"] = "pill", ["грязь"] = "mud", ["наггетс в лоб"] = "nugget" } do
+		for name, thing in { ["перья"] = "feather", ["бамбук"] = "bamboo", ["украсть ключи"] = "keys", ["погремушка"] = "rattle", ["зелье"] = "potion", ["пульт"] = "remote", ["вишенка"] = "cherry", ["клубок"] = "yarn", ["иголки"] = "needle", ["таблетки"] = "pill", ["грязь"] = "mud", ["наггетс в лоб"] = "nugget", ["гайка на верёвке"] = "hexnut" } do
 			t.eq(by[name], thing, name)
 			t.truthy(seen["toss_" .. thing], thing)
 		end

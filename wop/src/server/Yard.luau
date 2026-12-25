@@ -32,14 +32,33 @@ local function cycle(now: number): Cycle.Now
 end
 function Yard.view(now: number): any
 	local c = cycle(now)
-	return { phase = c.phase, till = c.till, n = c.n, boss = Boss.view, tour = Tour.view, party = Party.view, dealer = if c.phase == "night" then c.dealer else nil, rain = rain, cup = Cycle.cup(now).at }
+	return { phase = c.phase, till = c.till, n = c.n, boss = Boss.view, tour = Tour.view, party = Party.view, call = Party.open(), dealer = if c.phase == "night" then c.dealer else nil, rain = rain, cup = Cycle.cup(now).at }
 end
 local dirty = true
 local function touch()
 	dirty = true
 end
 Boss.touch, Tour.touch, Party.touch = touch, touch, touch
-local partied = -1 -- круг, в котором общий раунд уже был
+local partied = "" -- круг и половина, где общий раунд по расписанию уже был
+local called = "" -- каким клиенты видели Yard.call
+
+-- Общий раунд: сам в свой час, если его не опередил созванный; кнопка — пока свободны и Двор, и время до босса или турнира.
+local function rounds(c: Cycle.Now, now: number)
+	local day = c.t < Cycle.TOUR
+	local stop = now - c.t + (if day then Cycle.TOUR else Cycle.LENGTH)
+	Party.stop = if Boss.view or Tour.view then nil else stop
+	local half = `{c.n} {day}`
+	if Party.stop and not Party.view and partied ~= half and c.t >= (if day then Cycle.PARTY else Cycle.PARTY2) and stop - now >= Party.NEED then
+		partied = half
+		task.spawn(Party.run, if day then c.theme else c.theme2, stop, nil, false)
+	end
+	local x = Party.open()
+	local key = if x then `{x.at} {x.till} {x.n}` else ""
+	if key ~= called then
+		called = key
+		touch()
+	end
+end
 
 function Yard.step(now: number)
 	local c = cycle(now)
@@ -49,12 +68,9 @@ function Yard.step(now: number)
 		rain = nil
 		touch()
 	end
-	if c.phase == "calm" and c.t >= Cycle.PARTY and c.t < Cycle.PARTY + 30 and partied ~= c.n then -- сервер открылся позже — ждём следующего круга
-		partied = c.n
-		task.spawn(Party.run, c)
-	end
 	local sign = `{c.n} {c.phase}`
 	if sign == was then
+		rounds(c, now)
 		return
 	end
 	was = sign
@@ -116,13 +132,18 @@ local function use(c: Actions.Ctx, key: any, raw: any)
 end
 
 function Yard.start()
-	Actions.on("join", function(c, what)
+	Actions.on("join", function(c, what, on)
 		if what == "boss" then
 			Boss.enter(c.player)
 		elseif what == "tour" then
 			Tour.enter(c.player)
 		elseif what == "party" then
-			Party.enter(c.player)
+			Party.enter(c.player, on)
+		end
+	end)
+	Actions.on("call", function(c, what, alone, theme)
+		if what == "party" then
+			Party.call(c.player, alone, theme)
 		end
 	end)
 	Actions.on("vote", function(c, i)
@@ -135,8 +156,9 @@ function Yard.start()
 	table.insert(Moves.leaves, function(c)
 		Boss.leave(c.player)
 		Tour.leave(c.player)
-		Party.leave(c.player)
+		Party.out(c.player)
 	end)
+	Moves.busy = Party.waits
 end
 function Yard.join(player: Player)
 	Net.get("World"):FireClient(player, "yard", Yard.view(workspace:GetServerTimeNow()))

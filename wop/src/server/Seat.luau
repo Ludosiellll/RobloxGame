@@ -7,12 +7,14 @@ local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Say = require("@game/ReplicatedStorage/Shared/Say")
 local Store = require("./Store")
 
+-- plot 0 — гость: все базы заняты, он дерётся и играет раунды без своей, а первая свободная станет его.
 -- busy: чем занят; пока занят, новое дело не начать
 export type Seat = { player: Player, plot: number, lang: string, ready: boolean, busy: string?, cups: IntValue, gen: IntValue, sent: any }
 
 local Seat = {}
 local seats: { [Player]: Seat } = {}
 local taken: { [number]: Seat } = {}
+local guests: { Seat } = {} -- по очереди
 local dirty: { [Player]: boolean } = {}
 local views: { (Player, Store.Profile, any) -> () } = {}
 local heard: { (Player, string, number) -> () } = {}
@@ -58,8 +60,18 @@ function Seat.list(): { Seat }
 			table.insert(out, s)
 		end
 	end
+	for _, s in guests do
+		if s.ready then
+			table.insert(out, s)
+		end
+	end
 	return out
 end
+-- Кольцо у своей базы. nil — базы нет, бою годится любое свободное.
+function Seat.ring(s: Seat): number?
+	return if s.plot > 0 then s.plot else nil
+end
+Seat.home = function(_: Seat) end -- гость получил базу; ставит Main
 function Seat.nick(player: Player): string
 	return if player.DisplayName ~= "" then player.DisplayName else player.Name
 end
@@ -74,28 +86,44 @@ function Seat.shout(text: string, args: any?)
 	Net.get("Tell"):FireAllClients("toast", text, args)
 end
 
-function Seat.sit(player: Player): Seat?
-	for i = 1, Places.PLOTS do
-		if not taken[i] then
-			local folder = Instance.new("Folder")
-			folder.Name = "leaderstats"
-			local cups, gen = Instance.new("IntValue"), Instance.new("IntValue")
-			cups.Name, gen.Name = "Cups", "Gen"
-			cups.Parent, gen.Parent = folder, folder
-			folder.Parent = player
-			local s: Seat = { player = player, plot = i, lang = if Say.russian(player.LocaleId) then "ru" else "en", ready = false, busy = nil, cups = cups, gen = gen, sent = nil }
-			seats[player], taken[i] = s, s
-			return s
-		end
+function Seat.sit(player: Player): Seat
+	local plot = 0
+	for i = Places.PLOTS, 1, -1 do
+		plot = if taken[i] then plot else i
 	end
-	return nil
+	local folder = Instance.new("Folder")
+	folder.Name = "leaderstats"
+	local cups, gen = Instance.new("IntValue"), Instance.new("IntValue")
+	cups.Name, gen.Name = "Cups", "Gen"
+	cups.Parent, gen.Parent = folder, folder
+	folder.Parent = player
+	local s: Seat = { player = player, plot = plot, lang = if Say.russian(player.LocaleId) then "ru" else "en", ready = false, busy = nil, cups = cups, gen = gen, sent = nil }
+	seats[player] = s
+	if plot > 0 then
+		taken[plot] = s
+	else
+		table.insert(guests, s)
+	end
+	return s
 end
 
 function Seat.leave(player: Player)
 	local s = seats[player]
 	if s then
-		seats[player], taken[s.plot], dirty[player] = nil, nil, nil
+		seats[player], dirty[player] = nil, nil
+		local i = table.find(guests, s)
+		if i then
+			table.remove(guests, i)
+			return
+		end
+		taken[s.plot] = nil
 		Net.get("World"):FireAllClients("plot", s.plot, nil)
+		local next_ = table.remove(guests, 1)
+		if next_ then
+			next_.plot, taken[s.plot] = s.plot, next_
+			dirty[next_.player] = true
+			Seat.home(next_)
+		end
 	end
 end
 
@@ -149,7 +177,7 @@ local function send(s: Seat, p: Store.Profile)
 	end
 	s.cups.Value, s.gen.Value = p.cups, p.gen
 	local me: any = {
-		ready = true, plot = s.plot, lang = s.lang, busy = s.busy, ai = p.ai, tokens = p.tokens, shadow = p.shadow, fame = p.fame,
+		ready = true, plot = if s.plot > 0 then s.plot else nil, guest = if s.plot == 0 then true else nil, lang = s.lang, busy = s.busy, ai = p.ai, tokens = p.tokens, shadow = p.shadow, fame = p.fame,
 		gen = p.gen, train = p.train, lessons = p.lessons, up = p.up, perks = p.perks, night = p.night,
 		album = p.album, prisoner = caught, grudge = grudge,
 		rung = p.rung, story = p.story, wins = p.wins, fights = p.fights, cups = p.cups, week = p.week, points = p.points,
@@ -159,15 +187,18 @@ local function send(s: Seat, p: Store.Profile)
 		fn(player, p, me)
 	end
 	Net.get("Me"):FireClient(player, me)
+	if s.plot == 0 then
+		return
+	end
 	local guards, faces = {}, {}
 	for i, prompt in p.guards do
-		guards[i], faces[i] = Public.portrait(Avatar.keep(prompt, function(s)
+		guards[i], faces[tostring(i)] = Public.portrait(Avatar.keep(prompt, function(s)
 			return Seat.clean(player, s)
 		end), me.avatar)
 	end
 	local plot = {
 		user = player.UserId, nick = Seat.nick(player), ai = p.ai, gen = p.gen, floors = p.floors, slots = table.clone(p.slots), looks = table.clone(p.looks), rooms = table.clone(p.rooms),
-		guard = guards[1], face = faces[1], prisoner = if caught then caught.p else nil, fame = me.fame, busy = s.busy,
+		guard = guards[1], face = faces["1"], guards = guards, faces = faces, marks = if me.marks then me.marks.have else nil, prisoner = if caught then caught.p else nil, fame = me.fame, busy = s.busy,
 	}
 	if not same(plot, s.sent) then
 		s.sent = plot

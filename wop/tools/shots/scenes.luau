@@ -40,7 +40,7 @@ return function(scene: string, x: any)
 	local t = { truthy = function(v: any, why: any?) if not v then print("нет: " .. tostring(why)) end end, eq = function() end, test = function() end }
 	local k = Kit(t)
 	local patch: any = { ["src/shared/data/Ids.luau"] = function()
-		return "return { double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 17, tokens1 = 18, tokens2 = 19, tokens3 = 20, train10 = 21, train60 = 22, train480 = 23, night2 = 24, bossback = 25, bossword = 26, rain = 27, gift = 28 } :: any"
+		return "return { double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 17, tokens1 = 18, tokens2 = 19, tokens3 = 20, train10 = 21, train60 = 22, train480 = 23, night2 = 24, bossback = 25, bossword = 26, rain = 27, gift = 28, theme = 29, birthbolt = 31, birthdrone = 32, birthcake = 33, birthglitch = 34, winstatue = 35, windisco = 36, winufo = 37 } :: any"
 	end }
 	patch["src/shared/data/Props.luau"] = function()
 		return fs.readFile(U .. "/props.luau")
@@ -208,6 +208,16 @@ return function(scene: string, x: any)
 			page(c, name)
 		end
 		page(c, "buy", "2-compute-2")
+		client(c, function(need) -- эффекты в лавке: на полке только они
+			local S = need("State")
+			for key in S.me.goods do
+				if key:sub(1, 5) ~= "birth" and key:sub(1, 3) ~= "win" and key ~= "theme" then
+					S.me.goods[key] = nil
+				end
+			end
+		end)
+		page(c, "shop", nil, nil, "effects")
+		page(c, "shop", "birthcake", nil, "effect")
 		page(c, "buy", "1-compute-1", nil, "buy2")
 		page(c, "buy", "2-decor-1", nil, "decor")
 		client(c, function(need)
@@ -386,6 +396,120 @@ return function(scene: string, x: any)
 		end)
 		e:run(1.5)
 		x.shoot(c, "call")
+	elseif scene == "rally" then -- созвать раунд, своя тема, гость без базы
+		save(1)
+		local c = join("Den", 1)
+		home(c)
+		local function call(at: number, n: number, page: any, arg: any, name: string)
+			client(c, function(need)
+				local S = need("State")
+				S.yard = { phase = "calm", till = S.now() + 180, call = { at = S.now() + at, till = S.now() + 170, n = n } }
+				need("Hud").draw(true)
+				if page then
+					need("Hud").open(page, arg)
+				end
+			end)
+			e:run(1)
+			x.shoot(c, name)
+		end
+		call(0, 4, nil, nil, "rally_home")
+		call(75, 4, nil, nil, "rally_pause")
+		call(0, 4, "round", nil, "rally_page")
+		call(0, 1, "round", nil, "rally_alone")
+		call(75, 4, "round", nil, "rally_wait")
+		client(c, function(need)
+			need("State").me.credits = { theme = 1 }
+		end)
+		call(0, 4, "round", "themes", "rally_themes")
+		client(c, function(need)
+			need("Round").key = Themes.list[3].key
+		end)
+		call(0, 4, "round", nil, "rally_chosen")
+		client(c, function(need) -- раунд уже был: на странице его бойцы
+			local S = need("State")
+			S.me.credits = {}
+			need("Round").past = { text = Themes.list[3].text, fighters = {
+				{ p = if en then "shark with a fork" else "акула с вилкой", ai = "gem" }, { p = if en then "angry soup in a hat" else "злой борщ в шляпе", ai = "claw" }, { p = if en then "ninja cheese" else "сыр ниндзя", ai = "grok" },
+			} }
+		end)
+		call(0, 4, "round", nil, "rally_past")
+	elseif scene == "guest" then -- настоящий девятый игрок: восемь баз заняты
+		for i = 2, 9 do
+			save(i)
+			join(`P{i}`, i)
+		end
+		save(1)
+		local c = join("Den", 1)
+		wait(c, "story", 30)
+		eye(c, V.new(5, 9, -30), V.new(0, 4, 0))
+		e:run(6)
+		x.shoot(c, "guest_home")
+		page(c, "guest", nil, nil, "guest_page")
+	elseif scene == "toast" then -- тосты на базе, в меню, на странице с кошельком
+		save(1)
+		local c = join("Den", 1)
+		home(c)
+		e:run(8)
+		local function toast(text: string, icon: string?, name: string)
+			client(c, function(need)
+				need("Toast").reset()
+				need("Toast").say(need("State").tr(text, { n = 1240, name = need("State").tr("Неделя мелочи") }), icon)
+			end)
+			e:run(0.6)
+			x.shoot(c, name)
+		end
+		toast("Новые слова недели: {name}", "star", "toast_base")
+		for _, name in { "menu", "buy", "shop" } do
+			client(c, function(need)
+				need("Hud").open(name, if name == "buy" then "2-compute-2" else nil)
+			end)
+			toast(if name == "buy" then "Не хватает токенов: {n}" else "Новые слова недели: {name}", if name == "buy" then nil else "star", "toast_" .. name)
+		end
+	elseif scene == "strip" or scene == "teach" then -- бой новичка: ничего лишнего до своих рубежей; полоса общего раунда во время боя
+		for i, n in if scene == "strip" then { 2 } else { 0, 8, 9, 11, 13 } do
+			save(i, { fights = math.max(n, 1), wins = 1, gen = 2, rung = 0 })
+			local c = join(`P{i}`, i)
+			home(c)
+			client(c, function(need)
+				need("State").me.fights = n
+			end)
+			local function strip(name: string, more: any)
+				if scene == "strip" then
+					client(c, function(need)
+						local S = need("State")
+						local v = { n = 9, key = Themes.list[3].key, text = Themes.list[3].text, state = "sign", till = S.now() + 18, names = {}, users = {}, ready = {}, later = {}, pairs = {}, fighters = {}, top = {}, voted = 0, max = 8 } :: any
+						for key, y in more do
+							v[key] = y
+						end
+						S.yard = { phase = "calm", till = S.now() + 180, party = v }
+						need("Round").see(v)
+						need("Strip").step()
+					end)
+					e:run(0.5)
+					x.shoot(c, name)
+				end
+			end
+			c:click(x.Stage.button(c, "story"))
+			e:run(20, function(): boolean
+				return x.Stage.button(c, "prompt") ~= nil
+			end)
+			e:run(0.6)
+			strip("strip_write", {})
+			c:type(x.Stage.button(c, "prompt"), if en then "angry soup" else "злой борщ")
+			c:click(x.Stage.button(c, "send"))
+			e:run(30, function(): boolean
+				return x.Stage.button(c, "order-hit") ~= nil
+			end)
+			e:run(0.4)
+			if scene == "teach" then
+				x.shoot(c, `teach_{n}`)
+			end
+			strip("strip_ask", {})
+			strip("strip_wait", { later = { { user = i, nick = "Den" } } })
+			strip("strip_more", { state = "write", later = { { user = i, nick = "Den" } }, more = true })
+			e:leave(c)
+			e:run(1)
+		end
 	elseif scene == "talk" then
 		save(1, { credits = { bossword = 1, bossback = 2, rain = 1 } })
 		local c = join("Den", 1)
@@ -435,6 +559,53 @@ return function(scene: string, x: any)
 			e:run(0.3)
 			x.shoot(c, v[1])
 		end
+	elseif scene == "marks" then -- вехи, слова недели, облики и то, что вехи меняют на базе
+		local Weeks = require("../../src/shared/data/Weeks") :: any
+		local week = Weeks.at((e:serverTime() // 86400 + 3) // 7)
+		local done = {}
+		for i = 1, 3 do
+			done[week.words[i].key] = true
+		end
+		save(1, { floors = 5, gen = 38, tokens = 23000, more = { weekly = { n = (e:serverTime() // 86400 + 3) // 7, done = done } } })
+		save(2, { floors = 5, gen = 70, ai = "gem", guards = { "огненный дракон с мечом", "злой кот" } })
+		save(3, { floors = 2, gen = 70, ai = "claw", guards = { "робот", "утка", "рыцарь", "банан" } })
+		local c = join("Den", 1)
+		home(c)
+		join("Kira", 2)
+		join("Max", 3)
+		e:run(4)
+		for _, name in { "menu", "marks", "words", "looks", "friends", "train" } do
+			page(c, name, nil, nil, "marks_" .. name)
+		end
+		client(c, function(need)
+			need("State").me.marks = { n = 9, have = {} }
+		end)
+		page(c, "marks", nil, nil, "marks_first")
+		client(c, function(need)
+			need("Hud").back()
+			need("State").screen = "none"
+			need("Ui").show("Base", false)
+		end)
+		for i, name in { "own", "gem", "claw" } do
+			client(c, function()
+				local at = x.need(c, "Places").plot(i)
+				eye(c, (at * CF.new(10, 16, -58)).Position, (at * CF.new(0, 24, 0)).Position)
+			end)
+			e:run(1)
+			x.shoot(c, "marks_base_" .. name)
+			client(c, function()
+				local at = x.need(c, "Places").plot(i)
+				eye(c, (at * CF.new(2, 13, -27)).Position, (at * CF.new(4, 9, -9)).Position)
+			end)
+			e:run(1)
+			x.shoot(c, "marks_near_" .. name)
+		end
+		client(c, function() -- как в бою: от базы ко Двору
+			local at = x.need(c, "Places").ring(2)
+			eye(c, (at * CF.new(0, 8, 22)).Position, (at * CF.new(0, 3, 0)).Position)
+		end)
+		e:run(1)
+		x.shoot(c, "marks_ring")
 	elseif scene == "room" then -- верстак вблизи: ядро ИИ, доска, предмет с плашкой
 		save(1)
 		local c = join("Den", 1)

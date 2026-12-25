@@ -6,7 +6,7 @@ local Shots = require("../data/Shots")
 local Text = require("./Text")
 local Traits = require("../data/Traits")
 
-export type Found = { noun: any?, trait: any?, item: any?, nv: number, tv: number, iv: number, more: { string }? } -- v: насколько слово похоже; more — что ещё значит это имя
+export type Found = { noun: any?, trait: any?, item: any?, nv: number, tv: number, iv: number, more: { string }?, fixed: string?, unsure: boolean? } -- v: насколько слово похоже; more — что ещё значит это имя; fixed — исправленное слово, unsure — догадка слабая, стоит переспросить
 type Entry = { w: string, n: number, latin: boolean, slot: string, e: any, more: { string }?, code: { number }? }
 local Words = {}
 
@@ -250,21 +250,98 @@ local function close(a: { number }, b: { number }): boolean
 	return d + (an - i + 1) + (bn - j + 1) <= 1
 end
 
+-- Как слово звучит: «диназавр», «рыцырь», «агонь» пишут на слух. Одинаково звучат — одно слово.
+local SOUND: { [string]: string } = { ["о"] = "а", ["е"] = "и", ["э"] = "и", ["ы"] = "и", ["й"] = "и", ["ъ"] = "", ["ь"] = "", ["д"] = "т", ["б"] = "п", ["в"] = "ф", ["г"] = "к", ["з"] = "с", ["щ"] = "ш", ["ю"] = "у", ["я"] = "а", c = "k", q = "k", z = "s", y = "i" }
+local function sound(w: string): string
+	if latin(w) then
+		w = w:gsub("ph", "f"):gsub("ck", "k"):gsub("x", "ks"):gsub("ee", "i"):gsub("ea", "i"):gsub("oo", "u")
+	end
+	local out, was = {}, ""
+	for _, c in utf8.codes(w) do
+		local x = SOUND[utf8.char(c)] or utf8.char(c)
+		if x ~= was and x ~= "" then
+			table.insert(out, x)
+			was = x
+		end
+	end
+	return table.concat(out)
+end
+type Heard = { x: Entry, code: { number } }
+local heard: { [string]: Heard }, around: { [string]: { Heard } } = {}, {}
+for w, list in dict do
+	if len(w) >= 4 then
+		local s = sound(w)
+		local h: Heard = { x = list[1], code = letters(s) }
+		if #h.code >= 4 then
+			heard[s] = heard[s] or h
+			local key = first(s) .. #h.code
+			around[key] = around[key] or {}
+			table.insert(around[key], h)
+		end
+	end
+end
+
+-- перепутана одна гласная: самая частая ошибка («shrak» — это shrek, а не shark)
+local VOWEL: { [number]: boolean } = {}
+for _, c in utf8.codes("aeiouyаеиоуыэюяё") do
+	VOWEL[c] = true
+end
+local function vowel(a: { number }, b: { number }): boolean
+	if #a ~= #b then
+		return false
+	end
+	for k, c in a do
+		if c ~= b[k] and not (VOWEL[c] and VOWEL[b[k]]) then
+			return false
+		end
+	end
+	return true
+end
+
 function Words.typo(w: string): Found?
-	local best: Entry?, top = nil, 0
-	for _, s in forms(w) do
+	local best: Entry?, top, tail, unsure = nil, 0, "", false
+	local rival: Entry?, second = nil, 0 -- другое слово, похожее почти так же: «shrak» — shark или shrek
+	local all = forms(w)
+	for _, s in all do
 		local a = letters(s)
 		if #a >= 5 or #a == 4 and s == w then
 			for n = #a - 1, #a + 1 do
 				for _, x in near[first(s) .. n] or {} do
 					-- короткое слово прощаем только за перестановку и двойную букву
 					local v = x.n + (if s == w then 0.5 else 0) + (if x.slot == "noun" then 0.2 else 0)
-					if v > top and (#a > 4 or x.n == 4 and x.latin) then
+					if v + 1.6 > top and (#a > 4 or x.n == 4 and x.latin) then
 						local b = x.code or letters(x.w)
 						x.code = b
 						if close(a, b) and (#a > 4 or Words.shuffle(a, b)) then
-							best, top = x, v
+							local soft = vowel(a, b)
+							v += if soft then 0.6 else 0
+							if best and x.e ~= best.e and math.min(v, top) > second then
+								rival, second = if v > top then best else x, math.min(v, top)
+							end
+							if v > top then
+								best, top, tail, unsure = x, v, w:sub(#s + 1), x.n <= 5 and not soft
+							end
 						end
+					end
+				end
+			end
+		end
+	end
+	unsure = unsure or rival ~= nil and best ~= nil and rival.e ~= best.e and top - second < 1
+	for _, s in if best then {} else all do -- на слух
+		local h = if len(s) >= 6 then heard[sound(s)] else nil
+		if h and latin(s) == h.x.latin and h.x.n > top then
+			best, top, tail, unsure = h.x, h.x.n, w:sub(#s + 1), h.x.n <= 5
+		end
+	end
+	for _, s in if best then {} else all do -- на слух и с одной ошибкой: только длинные слова
+		local key = sound(s)
+		local a = letters(key)
+		if #a >= 8 then
+			for n = #a - 1, #a + 1 do
+				for _, h in around[first(key) .. n] or {} do
+					if h.x.n > top and #h.code >= 7 and latin(s) == h.x.latin and close(a, h.code) then
+						best, top, tail, unsure = h.x, h.x.n, w:sub(#s + 1), true
 					end
 				end
 			end
@@ -274,7 +351,12 @@ function Words.typo(w: string): Found?
 		return nil
 	end
 	local f = empty()
-	put(f, best, 60 + best.n)
+	for _, x in dict[best.w] do
+		if x.slot == best.slot then
+			put(f, x, 60 + x.n)
+		end
+	end
+	f.fixed, f.unsure = best.w .. tail, unsure
 	return f
 end
 

@@ -2,11 +2,13 @@
 -- Матч целиком, один ведущий на все виды боя: условие → раунды → итог → «Реванш» или «Дальше».
 -- Stage.state: cond, write, born, fight, after (между раундами), done (итог матча). Раунд ведёт Bout, просьбы игроков принимает Moves.
 -- Сверх Types.Stage: rung (ступень лестницы: реплики в data/Story), best (побед до конца), rule (правило турнира), win (кто выиграл матч), у сторон kept (победитель, может заменить слово), again, auto.
+local Climb = require("@game/ReplicatedStorage/Shared/core/Climb")
 local Conds = require("@game/ReplicatedStorage/Shared/data/Conds")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
 local First = require("@game/ReplicatedStorage/Shared/core/First")
 local Net = require("@game/ReplicatedStorage/Shared/Net")
+local Pace = require("@game/ReplicatedStorage/Shared/core/Pace")
 
 local Base = require("./Base")
 local Bout = require("./Bout")
@@ -144,7 +146,7 @@ function Match.ring(want: number?, sides: { Who }): number
 	local list = { want or -1 }
 	for _, s in sides do
 		local seat = if s.player then Seat.of(s.player) else nil
-		if seat then
+		if seat and seat.plot > 0 then
 			table.insert(list, seat.plot)
 		end
 	end
@@ -182,11 +184,16 @@ function Match.begin(o: Options): Live?
 		s.user = if w.player then w.player.UserId else w.user
 		sides[i] = s
 	end
-	for i, s in sides do -- первые бои: бот слабее, после поражения ещё слабее
+	for i, s in sides do -- первые бои: бот слабее, после поражения ещё слабее; бот и запись не умнее ступени игрока, пока нет пяти боёв
 		local foe = sides[3 - i]
-		local p = if s.bot and foe.player then Store.get(foe.player) else nil
+		local p = if not s.player and foe.player then Store.get(foe.player) else nil
 		if p and o.kind ~= "tutorial" then
-			s.power, s.skill = First.foe(s.power or 1, s.skill or 0.4, p.fights, p.more.fell == true)
+			if s.bot then
+				s.power, s.skill = First.foe(s.power or 1, s.skill or 0.4, p.fights, p.more.fell == true)
+			end
+			if p.fights < Pace.FROM then
+				s.skill = math.min(s.skill or 0.4, Climb.at(p.models, p.rung).skill)
+			end
 		end
 	end
 	if not sides[1].player and sides[2].player then

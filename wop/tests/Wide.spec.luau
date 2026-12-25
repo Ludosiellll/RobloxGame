@@ -29,6 +29,7 @@ return function(t: any)
 			end
 			look("база")
 			for _, x in L.PAGES do
+				L.suit(S, x[1])
 				open(x[1], x[2])
 			end
 			-- края: сезон в начале и в конце, пустой альбом, уроки, бесконечная лестница, полные списки

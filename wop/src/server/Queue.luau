@@ -3,6 +3,7 @@
 -- Ссылка-приглашение: LaunchData = "duel=<UserId пригласившего>". Больше ничего в ней не принимаем: ссылку можно подделать.
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Ladder = require("@game/ReplicatedStorage/Shared/data/Story")
+local Pace = require("@game/ReplicatedStorage/Shared/core/Pace")
 
 local Actions = require("./Actions")
 local Bout = require("./Bout")
@@ -50,9 +51,10 @@ end
 function Queue.skill(level: number): number
 	return 0.05 + level * 0.45
 end
--- Бот для тренировки: соперник с лестницы, честно помечен. level 0…1
-function Queue.bot(lang: string, level: number): Match.Who
-	local r = Ladder.rungs[math.random(math.clamp(math.floor(level * 40), 1, 42), math.clamp(math.floor(level * 40) + 6, 6, 48))]
+-- Бот для тренировки: соперник с лестницы, честно помечен. level 0…1; most — дальше этой ступени не берём
+function Queue.bot(lang: string, level: number, most: number?): Match.Who
+	local high = math.min(math.clamp(math.floor(level * 40) + 6, 6, 48), math.max(1, most or 48))
+	local r = Ladder.rungs[math.random(math.min(math.clamp(math.floor(level * 40), 1, 42), high), high)]
 	local prompts = {}
 	for i, p in r.prompts do
 		prompts[i] = p[if lang == "ru" then 1 else 2]
@@ -62,7 +64,12 @@ end
 -- с опытом боты умнеют, но не до предела
 local function level(player: Player): number
 	local p = Store.get(player)
-	return if p then math.clamp(p.fights / 80, 0, 1) else 0
+	return if p then math.clamp(p.fights / 30, 0, 1) else 0
+end
+-- в первые бои соперник — из тех, до кого игрок уже дошёл по лестнице (ум ограничивает Match.begin)
+local function most(player: Player): number?
+	local p = Store.get(player)
+	return if p and p.fights < Pace.FROM then p.rung + 1 else nil
 end
 -- самый неопытный решает, какие кнопки открыты обоим
 function Queue.teach(players: { Player }): { [string]: boolean }?
@@ -91,7 +98,7 @@ function Queue.duel(a: Player, b: Player?, foe: Match.Who?, kind: string, over: 
 	return Match.begin({
 		kind = kind, place = if kind == "duel" then 0 else nil, jail = Night.shared(both), teach = Queue.teach(both),
 		over = over, best = if first then 1 else 2,
-		sides = { Queue.me(a), if b then Queue.me(b) else foe or Queue.bot(seat.lang, level(a)) },
+		sides = { Queue.me(a), if b then Queue.me(b) else foe or Queue.bot(seat.lang, level(a), most(a)) },
 	})
 end
 

@@ -15,14 +15,16 @@ export type Who = {
 	stars: boolean, boost: { n: number, k: number }?, clone: number, cap: number, legends: number, lost: number, dealt: number,
 	at: { [string]: number }, -- состояние джейлбрейка → до какой стычки держится: cage sleep oneword play fridge
 	burn: { el: string, n: number }?, used: boolean?, -- горит или отравлен; вещь уже ударила
-	lie: number?, lied: boolean, fake: boolean, -- доля обманных замахов бота; обманул в прошлой стычке; обманет в этой
+	lie: number?, lied: boolean, fake: boolean, plan: Order?, habitKey: string, often: number, fell: boolean, -- plan: что сделает вместо замаха; habitKey: привычка (core/Habit); fell: проиграл прошлую стычку; lie, lied, fake: доля обманных замахов бота; обманул в прошлой стычке; обманет в этой
+	tally: { idle: number, tricked: number, tired: number, bored: number, lost: { [string]: number } }, -- для совета проигравшему
 	skip: boolean, -- бот или запись: решает Fight.bot
 }
 export type F = {
 	m: Types.Match, r: () -> number, who: { Who }, why: { Reason }, n: number, clash: number, kind: string, t: number,
 	tell: { Order }, ask: { Types.Tell }, draws: { { key: string, who: number } }, glitchDone: boolean, twistDone: boolean, call: Order?, blind: boolean,
 	win: number?, save: any, mind: any, -- mind: что сильный бот запомнил о привычках врага; на бой не влияет
-	 ev: { Types.Event }, beat: Types.Beat?,
+	turn: number, last: number, late: number, stake: number?, turned: boolean, -- вид раунда (data/Paces); turned: перед стычкой был сбой или дописка
+	ev: { Types.Event }, beat: Types.Beat?,
 }
 
 local State = {}
@@ -36,10 +38,16 @@ function State.push(F: F, t: number, k: string, who: number, v: any?)
 	table.insert(F.ev, { t = t, k = k, who = who, v = v or {} })
 end
 
+-- Стычка по счёту обычного раунда, где сбой живёт в третьей и четвёртой: таблицы сбоев написаны для неё
+function State.phase(F: F): number
+	return F.clash - F.turn + 2
+end
+
 -- сбой, который сейчас действует на бойца: свой или общий
 function State.glitches(F: F, me: Who): { Glitches.Glitch }
 	local out = {}
-	if F.clash == 3 or F.clash == 4 then
+	local at = State.phase(F)
+	if at == 3 or at == 4 then
 		for _, d in F.draws do
 			if d.who == 0 or d.who == me.i and me.glitch == d.key then
 				table.insert(out, Glitches.by[d.key])

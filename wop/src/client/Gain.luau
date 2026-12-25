@@ -1,5 +1,5 @@
 --!strict
--- Тосты, награды с летящими токенами и число в кошельке, которое доезжает до настоящего.
+-- Награды с летящими токенами и число в кошельке, которое доезжает до настоящего.
 local State = require("./State")
 local Ui = require("./Ui")
 
@@ -12,41 +12,7 @@ Gain.wallets = {} :: { [string]: TextLabel } -- счётчики базы и с�
 Gain.quiet = 0 -- до этого времени на экране крупная награда: напарник молчит
 Gain.goal = Vector2.new(36, 317) -- куда летят токены на базе
 
----------------------------------------------------------------------- тосты и награды
-local toasts: { Frame } = {}
-function Gain.toast(text: string, icon: string?)
-	local W = Ui.size()
-	-- длинный тост переносится: кегль не мельчает, а кнопка «закрыть» остаётся видна
-	local pad = if icon then 45 else 16
-	local lines, wide = Ui.lines(text, 20, "bold", math.min(W - 60, 600) - pad - 18)
-	local w, h = wide + pad + 18, 20 + lines * 24
-	for i, t in toasts do
-		if i <= #toasts - 1 then
-			t:Destroy()
-		end
-	end
-	toasts = { toasts[#toasts] }
-	local f = Ui.frame(over, (W - w) / 2, if State.screen == "page" then 6 else 62, w, h, C.plate, 6, { BackgroundTransparency = 0.05, Name = "Toast" })
-	if icon then
-		Ui.icon(f, 13, h / 2 - 12, 24, icon, State.color())
-	end
-	Ui.text(f, pad, 0, wide + 2, h, text, 20, C.text, "bold", { TextWrapped = true })
-	local old = toasts[1]
-	if old and old.Parent then
-		Ui.tween(old, 0.2, { Position = old.Position + UDim2.fromOffset(0, h + 2) })
-	end
-	table.insert(toasts, f)
-	f.Position -= UDim2.fromOffset(0, 70)
-	Ui.tween(f, 0.3, { Position = f.Position + UDim2.fromOffset(0, 70) }, Enum.EasingStyle.Back)
-	task.delay(3.4, function()
-		if f.Parent then
-			Ui.tween(f, 0.25, { Position = f.Position - UDim2.fromOffset(0, 110) })
-			task.wait(0.26)
-			f:Destroy()
-		end
-	end)
-end
-
+---------------------------------------------------------------------- награды
 -- Токены вылетают из точки (в единицах экрана) и летят в кошелёк.
 local flights: { { o: ImageLabel, from: Vector2, mid: Vector2, t: number } } = {}
 function Gain.fly(n: number, x: number?, y: number?)

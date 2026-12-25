@@ -9,6 +9,7 @@ local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
 local Net = require("@game/ReplicatedStorage/Shared/Net")
+local Pace = require("@game/ReplicatedStorage/Shared/core/Pace")
 local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
@@ -38,7 +39,7 @@ export type Options = {
 }
 export type Live = {
 	id: number, place: number, kind: string, cond: string?, state: string, till: number, round: number, best: number, score: { number }, sides: { Side },
-	began: number, o: Options, jail: { { key: string, chance: number } }, guesses: { [Player]: number }, F: any, beat: Types.Beat?, at: number, log: { { any } }, keep: number?, human: boolean, win: number?,
+	began: number, o: Options, jail: { { key: string, chance: number } }, guesses: { [Player]: number }, F: any, beat: Types.Beat?, at: number, log: { { any } }, keep: number?, human: boolean, win: number?, pace: string?, -- pace: вид прошлого раунда
 }
 
 local Bout = {}
@@ -207,10 +208,10 @@ local function recipe(d: Live, s: Side): Types.Recipe
 		local used: { string } = if p and type(p.more.bodies) == "table" then p.more.bodies :: any else {}
 		r.fresh = body ~= nil and not table.find(used, body)
 	else
-		-- обманные замахи с приметой: не раньше шестого боя игрока
+		-- обманные замахи с приметой и привычкой — только у соперников лестницы и не раньше шестого боя: на равных бот врёт без примет, как живой
 		local foe = d.sides[if s == d.sides[1] then 2 else 1].player
 		local p = if foe then Store.get(foe) else nil
-		local lie = if d.o.teach or p and p.fights < 5 then nil else Bot.lies(s.skill or 0.4)
+		local lie = if d.o.teach or not d.o.rung or p and p.fights < 5 then nil else Bot.lies(s.skill or 0.4)
 		r = Recipe.new(text, { avatar = s.avatar, lie = lie, ai = s.ai, nick = s.nick, user = s.user or 0, bot = s.bot == true, ghost = s.ghost == true, power = s.power or 1, accuracy = s.accuracy or 0.5, heat = s.heat or 0, seed = math.random(1, 2 ^ 30) })
 		if s.ghost then -- в записи осталось слово «я»: показывать его нельзя
 			r = Public.recipe(r)
@@ -242,6 +243,13 @@ function Bout.fight(d: Live): (number, any)
 		id = d.id, place = d.place, kind = d.kind, cond = d.cond, seed = math.random(1, 2 ^ 30), round = d.round, best = d.best, score = table.clone(d.score), a = a, b = b,
 		jail = if jailed then {} else d.jail, teach = d.o.teach, used = { table.clone(d.sides[1].used), table.clone(d.sides[2].used) },
 	} :: any
+	local early = d.o.teach ~= nil
+	for _, s in d.sides do
+		local p = if s.player then Store.get(s.player) else nil
+		early = early or p ~= nil and p.fights < Pace.FROM
+	end
+	d.pace = if early then nil else Pace.pick(m.seed, d.pace)
+	m.pace = d.pace
 	if d.o.seed then
 		m.seed = d.o.seed(m)
 	end

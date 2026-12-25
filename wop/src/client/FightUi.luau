@@ -6,11 +6,13 @@ local Arena = require("./Arena")
 local Bars = require("./Fight/Bars")
 local Camera = require("./Camera")
 local Caption = require("./Fight/Caption")
+local Doubt = require("./Fight/Doubt")
 local Dictionary = require("@game/ReplicatedStorage/Shared/core/Words")
 local Fx = require("./Fx")
 local Names = require("./Fight/Names")
 local Numbers = require("@game/ReplicatedStorage/Shared/data/Numbers")
 local Orders = require("./Fight/Orders")
+local Paces = require("@game/ReplicatedStorage/Shared/data/Paces")
 local Panels = require("./Fight/Panels")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Prompt = require("./Prompt")
@@ -197,11 +199,23 @@ local function event(d: Arena.Duel, k: string, who: number, v: any)
 		if d.fx.read == v.n then
 			Caption.push(tr("Выдал себя — жми то же"), State.color(), true)
 		end
+		if v.say then -- пузырь уступил место замаху: намёк дочитывают строкой над кнопками
+			Caption.push(if State.lang == "en" then `“{v.say.en}”` else `«{v.say.ru}»`, nil, true)
+		end
 		Bars.news(r, d.mine ~= nil)
 		Words.hush()
 		Shout.clear()
+	elseif k == "clash" and d.mine then
+		local pace: any = Paces.by[v.pace or ""] -- чем этот раунд не похож на обычный
+		local double: any = Paces.by.double
+		if pace then
+			Caption.push(if State.lang == "en" then `{pace.en}. {pace.sayEn}` else `{pace.ru}. {pace.say}`, Color3.fromHex("#ffd23c"), true)
+		elseif v.stake then
+			Caption.push(if State.lang == "en" then double.en else double.ru, Color3.fromHex("#ffd23c"), true)
+		end
 	elseif k == "cue" and d.mine then
 		beat = d.beat -- по нему значок держится у головы
+		Words.hush() -- на месте пузыря теперь примета
 		Orders.cue(r, d, who)
 	elseif k == "no" then
 		Orders.no(v.order, v.must)
@@ -331,6 +345,7 @@ function FightUi.step(dt: number)
 		Caption.clear()
 		Shout.clear()
 	end
+	Doubt.step(dt)
 	timer -= dt
 	if timer <= 0 then
 		timer = 0.25

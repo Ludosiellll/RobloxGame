@@ -7,6 +7,25 @@ local Fight = require("../src/shared/core/Fight") :: any
 local Recipe = require("../src/shared/Recipe") :: any
 local Stage = require("./Stage") :: any
 local Data = require("../../roblox/tests/engine/Data") :: any
+local Instances = require("../../roblox/tests/engine/Instances") :: any
+
+-- crowd: зрители настоящими сетками. В поддельном движке набор пустой, а загрузка знает только ссылки
+do -- до первого клиента: потом классы уже собраны
+	local Mesh = Instances.class("MeshPart")
+	Mesh.ApplyMesh = function() end -- сетку узнаём по имени детали
+	local Provider = Instances.class("ContentProvider")
+	local load = Provider.PreloadAsync
+	Provider.PreloadAsync = function(d: any, list: any, fn: any)
+		if type(list[1]) == "string" or list[1].ClassName ~= "MeshPart" then
+			return load(d, list, fn)
+		end
+		local ids = {}
+		for i in list do
+			ids[i] = `rbxassetid://{i}`
+		end
+		return load(d, ids, fn)
+	end
+end
 
 local Ring = {}
 local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Ring%.?l?u?a?u?$", ""))
@@ -37,6 +56,8 @@ all.Pool = require("./Fight/Pool")
 all.Tell, all.Actor = require("./Fight/Tell"), require("./Fight/Actor")
 all.Items, all.Things, all.Finish, all.Shout, all.Play = require("./Fight/Items"), require("./Fight/Things"), require("./Fight/Finish"), require("./Fight/Shout"), all.Play
 all.Nouns, all.Lexicon, all.Rules = require("@game/ReplicatedStorage/Shared/data/Nouns"), require("@game/ReplicatedStorage/Shared/core/Lexicon"), require("@game/ReplicatedStorage/Shared/core/Rules")
+all.Duel = require("./Fight/Duel")
+all.Panels, all.Doubt = require("./Fight/Panels"), require("./Fight/Doubt")
 all.Prompt, all.Ui = require("./Prompt"), require("./Ui")
 all.Words, all.Caption, all.Bodies, all.Lesson, all.Learned, all.Acts = require("./Fight/Words"), require("./Fight/Caption"), require("./Fight/Bodies"), require("./Fight/Lesson"), require("./Fight/Learned"), require("./Fight/Acts")
 all.ready = true
@@ -131,7 +152,23 @@ function Ring.new(o: any?): any
 	function r.client(): any
 		return c.world.globals._G.T
 	end
+	if opt.crowd then
+		r.seat = function()
+			local g = c.world.globals
+			local kit = g.game:GetService("ReplicatedStorage"):FindFirstChild("Kit")
+			for _, kind in { "sign", "corn", "cap", "scarf", "finger", "beard" } do
+				for _, tail in { "", "_own", "_up", "_up_own" } do
+					local p = g.Instance.new("MeshPart")
+					p.Name = `fan_{kind}{tail}`
+					p.Parent = kit
+				end
+			end
+		end
+	end
 	ready(r)
+	if r.seat then
+		r.seat()
+	end
 
 	function r.button(name: string): any
 		return Stage.button(c, name)
@@ -151,9 +188,9 @@ function Ring.new(o: any?): any
 	-- бой целиком. plan(n, kind, who) → Input или nil (тогда решает бот); glitch — ключ сбоя вместо выпавшего
 	function r.fight(x: any): any
 		r.id += 1
-		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1, stars = x.stars, scene = x.scene, bot = if x.live then false else nil })
+		local a = Recipe.new(x.a, { ai = x.aiA or "gpd", nick = "Саша", user = if x.watch then 3 else 1, seed = x.seed or 5, accuracy = 0.5, heat = 0, patches = 2, power = 1, stars = x.stars, scene = x.scene, birth = x.birth, cheer = x.cheer, bot = if x.live then false else nil })
 		local b = Recipe.new(x.b, { ai = x.aiB or "deep", nick = "Мира", user = 2, lie = x.lie, seed = (x.seed or 5) + 1, accuracy = 0.5, heat = 0, patches = 2, power = 1 })
-		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, teach = x.teach, used = { {}, {} }, force = x.force }
+		local m = { id = r.id, place = x.place or 1, kind = "duel", seed = x.seed or 5, round = 1, best = 1, score = { 0, 0 }, a = a, b = b, jail = x.jail or {}, teach = x.teach, pace = x.pace, used = { {}, {} }, force = x.force }
 		local s: any = { id = m.id, place = m.place, kind = "duel", state = x.state or "born", till = e:serverTime() + 3, round = 1, score = { 0, 0 }, guess = { 0, 0 }, max = 1, best = 1, sides = {} }
 		for i, q in { a, b } do
 			s.sides[i] = { nick = q.nick, ai = q.ai, user = q.user, ready = true, last = q.prompt, bot = false, ghost = false }

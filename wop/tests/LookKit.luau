@@ -20,7 +20,7 @@ return function(t: any): any
 	}
 	local function patch(): any
 		return { ["src/shared/data/Ids.luau"] = function()
-			return "return { double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 17, tokens1 = 18, tokens2 = 19, tokens3 = 20, train10 = 21, train60 = 22, train480 = 23, night2 = 24, bossback = 25, bossword = 26, rain = 27, gift = 28 } :: any"
+			return "return { double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 17, tokens1 = 18, tokens2 = 19, tokens3 = 20, train10 = 21, train60 = 22, train480 = 23, night2 = 24, bossback = 25, bossword = 26, rain = 27, gift = 28, theme = 29, birthbolt = 31, birthdrone = 32, birthcake = 33, birthglitch = 34, winstatue = 35, windisco = 36, winufo = 37 } :: any"
 		end }
 	end
 	local function game_(): any
@@ -129,9 +129,13 @@ return function(t: any): any
 
 	local PAGES: { { any } } = {
 		{ "menu" }, { "buy", "1-compute-1" }, { "buy", "2-compute-2" }, { "buy", "1-cool-1" }, { "buy", "1-decor-1" }, { "floor" }, { "train" }, { "train", "skills" }, { "night" }, { "album" }, { "ladder" }, { "daily" }, { "week" },
-		{ "shop" }, { "shop", "double" }, { "cage" }, { "gift" }, { "codes" }, { "settings" }, { "looks" }, { "friends" }, { "season" }, { "dealer" },
+		{ "shop" }, { "shop", "double" }, { "cage" }, { "gift" }, { "codes" }, { "settings" }, { "looks" }, { "friends" }, { "season" }, { "dealer" }, { "round" }, { "round", "themes" }, { "marks" }, { "words" }, { "guest" },
 	}
 	L.PAGES = PAGES
+	-- «Пока без базы» открыта только гостю: у кого база есть, у того она сама закрывается (проверяет Rally.spec).
+	function L.suit(S: any, page: string)
+		S.me.guest = if page == "guest" then true else nil
+	end
 	L.patch, L.game, L.join, L.press, L.need, L.readable, L.numbers, L.inside, L.alone = patch, game_, join, press, need, readable, numbers, inside, alone
 	return L
 end

@@ -49,7 +49,7 @@ local function bench(H: number): number
 	Gain.wallets.base = Ui.text(f, 48, 0, w - 50, 58, Ui.num(math.max(0, Gain.shown)), 30, C.text, "black", { Name = "tokens" })
 	Gain.goal = Vector2.new(36, H - 41)
 	local y = H - 132
-	if b.cap > 0 and b.bank >= b.cap * 0.12 and b.bank >= 20 then
+	if not me.guest and b.cap > 0 and b.bank >= b.cap * 0.12 and b.bank >= 20 then
 		Ui.button(home, 12, y, 150, 54, tr("Забрать"), "plain", press("collect"), { icon = "bag", name = "collect" })
 		y -= 60
 	end
@@ -61,7 +61,7 @@ local function bench(H: number): number
 		y -= 60
 	end
 	local bad = if b.watts > b.power then "power" elseif b.heat > b.cool then "cool" else nil
-	if bad then
+	if bad and not me.guest then
 		local text = if bad == "power" then tr("Мало света") else tr("Жарко")
 		local x = Ui.button(home, 12, y, 60 + Ui.measure(text, 20, "bold"), 54, text, "plain", function()
 			local id = room(bad)
@@ -78,7 +78,7 @@ local function generation(): number
 	local x = Ui.top()
 	local w = 244
 	local ready = me.lessons ~= nil
-	local b = Ui.make("TextButton", home, { Name = "train", Position = UDim2.fromOffset(x, 7), Size = UDim2.fromOffset(w, 48), Text = "", AutoButtonColor = false, BackgroundColor3 = if ready then State.color() else C.plate, BackgroundTransparency = if ready then 0 else Ui.CLEAR, round = 6 })
+	local b = Ui.make("TextButton", home, { Name = "train", Position = UDim2.fromOffset(x, 7), Size = UDim2.fromOffset(w, 49), Text = "", AutoButtonColor = false, BackgroundColor3 = if ready then State.color() else C.plate, BackgroundTransparency = if ready then 0 else Ui.CLEAR, round = 6 })
 	b.Activated:Connect(function()
 		State.play("tap")
 		Home.open("train")
@@ -128,6 +128,32 @@ local function signup(x: number, right: number, o: { name: string, icon: string,
 		State.play("chime")
 	end
 end
+-- Во Дворе тихо: можно созвать общий раунд. Перерыв — сказано, сколько ждать.
+local function rally(x: number, right: number)
+	local can, _, at = Round.may()
+	if State.me.gen < Round.GEN or not can and not at then
+		return
+	end
+	local text = if can then tr("Созвать раунд") else tr("Раунд через")
+	local tw = Ui.measure(text, 20, "bold")
+	local w = tw + 60 + (if at then 58 else 0)
+	if right - x < w + 16 then
+		return -- тесно: вход есть на странице «С другом»
+	end
+	local b = Ui.make("TextButton", home, { Name = "rally", Position = UDim2.fromOffset(x + 8, 7), Size = UDim2.fromOffset(w, 48), Text = "", AutoButtonColor = false, BackgroundColor3 = C.plate, BackgroundTransparency = Ui.CLEAR, round = 6 })
+	Ui.icon(b, 10, 11, 26, "pen", if can then State.color() else C.dim)
+	Ui.text(b, 44, 0, tw + 4, 48, text, 20, if can then C.text else C.dim, "bold")
+	if at then
+		local clock = Ui.text(b, w - 68, 0, 58, 48, "", 20, C.dim, "bold", Ui.RIGHT)
+		table.insert(ticks, function()
+			clock.Text = Ui.clock(at - State.now())
+		end)
+	end
+	b.Activated:Connect(function()
+		State.play("tap")
+		Round.plan()
+	end)
+end
 local function yard(x: number, right: number)
 	local y = State.yard
 	local v = y and YARD[y.phase]
@@ -145,6 +171,7 @@ local function yard(x: number, right: number)
 		return
 	end
 	if not y or not v or State.me.gen < (if y.phase == "night" then 5 else 4) then
+		rally(x, right)
 		return
 	elseif y.phase == "tour" then
 		if tour and tour.state == "sign" then
@@ -279,7 +306,7 @@ local function sign(): string
 	local g = Guide.note()
 	return table.concat({
 		State.screen, me.gen, if me.lessons then 1 else 0, if me.train then me.train.till else 0, b.bank // math.max(1, b.cap // 40), b.compute, b.watts, b.power, b.heat, b.cool, me.rung, me.busy or "", me.fights, me.step,
-		if me.grudge then me.grudge.p else "", if State.yard then State.yard.phase else "", if State.yard and State.yard.tour then State.yard.tour.state else "", Round.call() or "", if g then g.title .. (g.sub or "") .. tostring(g.k) else "", me.daily.gift,
+		if me.grudge then me.grudge.p else "", if State.yard then State.yard.phase else "", if State.yard and State.yard.tour then State.yard.tour.state else "", Round.call() or "", tostring((Round.may())), tostring((Round.slot() or {}).at), tostring(me.guest), if g then g.title .. (g.sub or "") .. tostring(g.k) else "", me.daily.gift,
 	}, "|")
 end
 function Home.draw(force: boolean?)

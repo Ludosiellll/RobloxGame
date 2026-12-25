@@ -126,5 +126,7 @@ local en: { [string]: string } = {
 	["Друг рядом: токенов на {n} % больше"] = "A friend is here: {n}% more tokens",
 	["Этого слова нет в словаре, другим его показать нельзя. Возьми другое."] = "That word isn't in the dictionary, so others can't see it. Try another one.",
 	["{nick} выиграл турнир Двора!"] = "{nick} won the Yard tournament!",
+	["Все базы заняты. Дерись и играй раунды, а базу дадим, как только освободится."] = "All bases are taken. Fight and join rounds, and you'll get a base as soon as one frees up.",
+	["Место освободилось: теперь у тебя есть база!"] = "A spot opened up: now you have a base!",
 }
 return en

@@ -8,6 +8,7 @@ local Net = require("@game/ReplicatedStorage/Shared/Net")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe") :: any
 local State = require("./State")
+local Toast = require("./Toast")
 local Ui = require("./Ui")
 
 local tr, C = State.tr, Ui.C
@@ -18,6 +19,7 @@ local LEVEL: { [string]: number } = { bored = 1, morning = 2, part = 3, heat = 4
 local want: { kind: string, word: string?, till: number }? = nil
 local rest, idle = 0, 0
 local last: string? = nil
+local said: { kind: string, word: string? }? = nil -- о чём реплика на экране
 local bubble: { frame: Frame, tail: Frame, label: TextLabel, at: CFrame, w: number, h: number, t: number, n: number, life: number }? = nil
 Talk.kind = nil :: string? -- о чём говорит сейчас
 Talk.nod = 0 -- насколько ядро подпрыгнуло: его двигает Base
@@ -68,17 +70,25 @@ local function say(kind: string, word: string?, at: CFrame)
 	local tail = Ui.frame(f, W / 2 - 6, H - 6, 12, 12, C.label, 1, { Rotation = 45, Name = "Tail" })
 	Ui.frame(f, 0, 0, 5, H, State.color(), 3)
 	local l = Ui.text(f, 16, 0, w + 6, H, text, 20, C.ink, "mono", { TextWrapped = true, Name = "Line", MaxVisibleGraphemes = 0 })
+	said = { kind = kind, word = word }
 	bubble = { frame = f, tail = tail, label = l, at = at, w = W, h = H, t = 0, n = utf8.len(text) or #text, life = 2.6 + #text * 0.028 }
 	follow()
 	Talk.kind = kind
 	State.play("card", 1.3, 0.35)
 end
 
+function Talk.rest(seconds: number)
+	rest = seconds
+end
 function Talk.step(dt: number)
 	rest -= dt
 	idle += dt
-	local free = State.screen == "base" and os.clock() > Gain.quiet and State.me ~= nil and State.me.busy ~= "boss" and State.me.busy ~= "tour"
+	local free = State.screen == "base" and os.clock() > Gain.quiet and State.me ~= nil and State.me.busy ~= "boss" and State.me.busy ~= "tour" and not Toast.on()
 	local b = bubble
+	if b and said and Toast.on() then -- ответ игроку важнее: реплику договорит после тоста
+		Talk.about(said.kind, said.word)
+		rest = 0
+	end
 	if b then
 		b.t += dt
 		if not free or b.t > b.life then
@@ -89,6 +99,7 @@ function Talk.step(dt: number)
 			Talk.nod = if b.t * 42 < b.n then math.abs(math.sin(b.t * 13)) * 0.12 else 0
 		end
 	end
+	Toast.held = bubble ~= nil
 	local w = want
 	if w and w.till < State.now() then
 		want = nil
@@ -101,6 +112,7 @@ function Talk.step(dt: number)
 			if (workspace.CurrentCamera.CFrame.Position - at.Position).Magnitude < NEAR then
 				want, rest = nil, REST
 				say(w.kind, w.word, at)
+				Toast.held = true
 			end
 		end
 	end

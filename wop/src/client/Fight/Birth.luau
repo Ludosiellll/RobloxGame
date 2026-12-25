@@ -1,8 +1,10 @@
 --!strict
 -- Оживление: у каждого за спиной экран его ИИ с промптом. Слова по одному слетают с экрана и становятся телом, вещью, материалом.
 local Actor = require("./Actor")
+local Acts = require("./Acts")
 local Burst = require("./Burst")
 local Duel = require("./Duel")
+local Entry = require("./Entry")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Fx = require("../Fx")
@@ -18,7 +20,7 @@ local Words = require("./Words")
 
 type D = Duel.Duel
 type Item = { word: Story.Word, at: number, tag: Words.Tag?, from: Vector3, done: boolean, gold: Learned.Word?, fly: number }
-type Half = { items: { Item }, thing: Things.Thing, board: Part, label: TextLabel, on: CFrame, up: number, born: boolean, full: any, prompt: string }
+type Half = { items: { Item }, thing: Things.Thing, board: Part, label: TextLabel, on: CFrame, up: number, born: boolean, full: any, prompt: string, way: string?, bornAt: number, act: any }
 local Birth = {}
 local V = Vector3.new
 local tr = State.tr
@@ -59,10 +61,16 @@ function Birth.start(d: D, after: number)
 		local label = Ui.text(gui, 0, 0, 0, 0, "", 40, color, "mono", { Position = UDim2.fromScale(0.05, 0.08), Size = UDim2.fromScale(0.9, 0.84), TextScaled = true, TextWrapped = true, RichText = true })
 		gui.Parent = board
 		board.Parent = d.folder
-		local half: Half = { items = {}, thing = thing, board = board, label = label, on = on, up = 0, born = false, full = a.own, prompt = r.prompt }
+		local half: Half = { items = {}, thing = thing, board = board, label = label, on = on, up = 0, born = false, full = a.own, prompt = r.prompt, way = (r :: any).birth, bornAt = 2.35, act = nil }
 		local list = Story.of(r)
 		local gap = math.min(0.3, 1.75 / #list)
 		local top, gold = Learned.top(r, list)
+		for k, w in list do
+			if w.what == "body" and w.f then -- в этот миг появится боец: к нему готовится купленное рождение
+				half.bornAt = 0.45 + (k - 1) * gap + (if k == top then 0.5 else FLY)
+				break
+			end
+		end
 		for k, w in list do
 			-- изученное слово летит крупнее и дольше остальных
 			table.insert(half.items, { word = w, at = 0.45 + (k - 1) * gap, tag = nil, from = Vector3.zero, done = false, gold = if k == top then gold else nil, fly = if k == top then 0.5 else FLY })
@@ -147,6 +155,12 @@ function Birth.step(d: D, dt: number)
 			Things.put(h.thing, at)
 			h.board.CFrame = at * CFrame.new(0, 0, 0.15 * d.u)
 		end
+		if h.way and t >= h.bornAt - (Entry.lead[h.way] or 0) then
+			if d.near then
+				h.act = Entry.start(d, i, h.way, if h.full.scale then h.full.scale else 1)
+			end
+			h.way = nil
+		end
 		local gone = 0
 		for k, x in h.items do
 			if t < x.at then
@@ -229,6 +243,7 @@ function Birth.stop(d: D)
 	for i, h: Half in b.halves do
 		local a = d.A[i]
 		a.hidden, a.still = false, false
+		Acts.stop(h.act)
 		if a.own ~= h.full then
 			a.own = h.full
 			Actor.dress(a, d, "", nil)

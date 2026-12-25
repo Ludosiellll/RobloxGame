@@ -147,13 +147,13 @@ return function(t: any)
 		t.eq(Stage.button(c, "prompt"), nil)
 	end)
 
-	t.test("все шестнадцать страниц открываются, кнопки на экране и под палец", function()
+	t.test("все восемнадцать страниц открываются, кнопки на экране и под палец", function()
 		local Gui = require("../../roblox/tests/engine/Gui") :: any
 		for _, size in { { 844, 390 }, { 667, 375 }, { 1280, 720 } } do
 			local e = Stage.new({ published = true })
 			local c = adult(e, 8, size)
 			local Hud = c.world:require(c.world:service("Players").proxy.LocalPlayer.PlayerScripts.Client.Hud, nil)
-			for _, page in { "menu", "buy", "floor", "train", "night", "album", "ladder", "daily", "week", "shop", "cage", "dealer", "gift", "codes", "settings", "looks" } do
+			for _, page in { "menu", "buy", "floor", "train", "night", "album", "ladder", "daily", "week", "shop", "cage", "dealer", "gift", "codes", "settings", "looks", "marks", "words" } do
 				Hud.open(page, if page == "buy" then "1-power-1" else nil)
 				e:run(1.2)
 				local seen = 0

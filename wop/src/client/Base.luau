@@ -1,5 +1,5 @@
 --!strict
--- Базы в мире: железо на местах, коробка с дроном, жар и искры, мелкие дела, охранник, пленный, ночной силуэт.
+-- Базы в мире: железо на местах, коробка с дроном, жар и искры, мелкие дела, охрана, пленный, ночной силуэт, вехи data/Marks: тело ИИ на балконе и ядро над крышей.
 local Body = require("./Body")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
@@ -14,7 +14,7 @@ local State = require("./State")
 local Talk = require("./Talk")
 
 type Thing = { id: string, body: Body.Body, at: CFrame, born: number, glow: { BasePart }, spin: { { part: BasePart, at: CFrame, back: CFrame, axis: Vector3 } }, tier: number, off: boolean, still: boolean }
-type Plot = { things: { [string]: Thing }, folder: Folder, guard: any, guardKey: string, prisoner: any, prisonerKey: string, at: CFrame, core: Body.Body?, coreKey: string }
+type Plot = { things: { [string]: Thing }, folder: Folder, guards: { any }, guardKey: string, robot: any, robotKey: string, holo: Body.Body?, holoKey: string, prisoner: any, prisonerKey: string, at: CFrame, core: Body.Body?, coreKey: string }
 
 local Base = {}
 local plots: { [number]: Plot } = {}
@@ -55,12 +55,12 @@ local function fresh(i: number): Plot
 	local f = Instance.new("Folder")
 	f.Name = `Base{i}`
 	f.Parent = root
-	return { things = {}, folder = f, guard = nil, guardKey = "", prisoner = nil, prisonerKey = "", at = Places.plot(i), core = nil, coreKey = "" }
+	return { things = {}, folder = f, guards = {}, guardKey = "", robot = nil, robotKey = "", holo = nil, holoKey = "", prisoner = nil, prisonerKey = "", at = Places.plot(i), core = nil, coreKey = "" }
 end
 
 ------------------------------------------------------------------ живые: охранник, пленный
 local Puppet: any = nil
-local function fighter(prompt: string, unit: number, parent: Instance, face: any?): any
+local function fighter(prompt: string, unit: number, parent: Instance, face: any?, colors: { string }?): any
 	if not Puppet then
 		local m = script.Parent:FindFirstChild("Puppet")
 		Puppet = if m then (require :: any)(m) else false
@@ -69,7 +69,12 @@ local function fighter(prompt: string, unit: number, parent: Instance, face: any
 		return nil
 	end
 	local ok, p = pcall(function()
-		return Puppet.new(Recipe.build(Recipe.new(prompt, { me = if face then true else nil, avatar = face })), unit, parent)
+		local f = Recipe.build(Recipe.new(prompt, { me = if face then true else nil, avatar = face }))
+		if colors then
+			f = table.clone(f) -- собранный боец общий, красим свою копию
+			f.colors = colors
+		end
+		return Puppet.new(f, unit, parent)
 	end)
 	return if ok then p else nil
 end
@@ -79,18 +84,8 @@ local function drop(p: any)
 	end
 end
 
--- Ядро своей ИИ на полке. Облик — перекраска без текстуры.
-local function brain(p: Plot, ai: string?, skin: string)
-	local key = if ai then ai .. skin else ""
-	if key == p.coreKey then
-		return
-	end
-	p.coreKey = key
-	Body.drop(p.core)
-	p.core = nil
-	if not ai then
-		return
-	end
+-- Ядро ИИ в её облике. Облик — перекраска без текстуры.
+local function core(ai: string, skin: string): Model
 	local m = Portrait.thing(Factions[ai].core)
 	for _, look in Goods.looks do
 		local colors = look.colors
@@ -106,10 +101,53 @@ local function brain(p: Plot, ai: string?, skin: string)
 			end
 		end
 	end
-	local b = Body.of(m)
-	Body.put(b, p.at * Places.core(3))
-	Body.show(b, p.folder)
-	p.core = b
+	return m
+end
+-- Своя ИИ на полке.
+local function brain(p: Plot, ai: string?, skin: string)
+	local key = if ai then ai .. skin else ""
+	if key == p.coreKey then
+		return
+	end
+	p.coreKey = key
+	Body.drop(p.core)
+	p.core = nil
+	if ai then
+		local b = Body.of(core(ai, skin))
+		Body.put(b, p.at * Places.core(3))
+		Body.show(b, p.folder)
+		p.core = b
+	end
+end
+-- Вехи: тело ИИ гуляет по балкону, ядро кружится над крышей.
+local HOLO = 7 -- во столько раз больше ядра на полке
+local function marks(p: Plot, v: any)
+	local have, ai, skin = v.marks or {}, v.ai, v.looks.skin or "own"
+	local robot, holo = if have.body and ai then ai .. skin else "", if have.holo and ai then `{ai}{skin} {v.floors}` else ""
+	if robot ~= p.robotKey then
+		drop(p.robot)
+		p.robotKey, p.robot = robot, nil
+		if robot ~= "" then
+			local colors = { Factions[ai].color, "#f4f1ea", Factions[ai].dark }
+			for _, look in Goods.looks do
+				colors = if look.kind == "skin" and look.key == skin and look.colors then look.colors else colors
+			end
+			p.robot = fighter("робот", 1.5, p.folder, nil, colors)
+			if p.robot then
+				Puppet.mood(p.robot, "happy")
+			end
+		end
+	end
+	if holo ~= p.holoKey then
+		Body.drop(p.holo)
+		p.holoKey, p.holo = holo, nil
+		if holo ~= "" then
+			local b = Body.of(core(ai, skin))
+			Body.put(b, p.at * CFrame.new(0, v.floors * Places.FLOOR.Y + 13, 0), HOLO)
+			Body.show(b, p.folder)
+			p.holo = b
+		end
+	end
 end
 
 function Base.sync()
@@ -118,8 +156,12 @@ function Base.sync()
 		local p = plots[i]
 		if not v then
 			if p then
-				drop(p.guard)
+				for _, g in p.guards do
+					drop(g)
+				end
 				drop(p.prisoner)
+				drop(p.robot)
+				Body.drop(p.holo)
 				p.folder:Destroy()
 				plots[i] = nil
 			end
@@ -150,12 +192,21 @@ function Base.sync()
 		end
 		-- пока игрок выбирает ИИ, на полке стоят все пять
 		brain(p, if mine and State.screen == "pick" then nil else v.ai, v.looks.skin or "own")
-		local g, c = v.guard or "", v.prisoner or ""
-		local a: any = (v :: any).face -- охранник — сам игрок
-		local key = if a then `{g} {a.skin or ""} {a.shirt or ""} {a.pants or ""} {a.style or ""}` else g
+		marks(p, v)
+		local c = v.prisoner or ""
+		local key, faces = "", (v :: any).faces or {}
+		for n, g in v.guards or {} do
+			local a = faces[tostring(n)] -- охранник — сам игрок
+			key ..= if a then `|{g} {a.skin or ""} {a.shirt or ""} {a.pants or ""} {a.style or ""}` else "|" .. g
+		end
 		if key ~= p.guardKey then
-			drop(p.guard)
-			p.guardKey, p.guard = key, if g ~= "" then fighter(g, 1.5, p.folder, a) else nil
+			for _, g in p.guards do
+				drop(g)
+			end
+			p.guardKey, p.guards = key, {}
+			for n, g in v.guards or {} do
+				table.insert(p.guards, fighter(g, 1.5, p.folder, faces[tostring(n)]))
+			end
 		end
 		if c ~= p.prisonerKey then
 			drop(p.prisoner)
@@ -174,6 +225,18 @@ local function bounce(t: number): number -- 0 → 1 с отскоком
 	return 1 - math.exp(-6 * t) * math.cos(t * 11)
 end
 local slow = 0
+-- Ходит туда и обратно: at — левый край, лицом ко Двору; long — сколько стадов вправо.
+local BALCONY = CFrame.new(-9, 0, -9.3) * CFrame.Angles(0, math.pi, 0)
+local PATROL: { { at: CFrame, long: number, floor: number? } } = {
+	{ at = Places.spot("guard"), long = 7 }, { at = Places.spot("guard") * CFrame.new(0, 0, 1.8), long = 7 },
+	{ at = BALCONY, long = 14, floor = 3 }, { at = BALCONY, long = 14, floor = 4 },
+}
+local function stroll(P: any, at: CFrame, long: number, shift: number, dt: number)
+	local w = (clock * 0.84 / long + shift) % 2
+	local walk = if w < 1 then w else 2 - w
+	Puppet.move(P, 0.6)
+	Puppet.step(P, at * CFrame.new(-walk * long, 0, 0) * CFrame.Angles(0, if w < 1 then -math.pi / 2 else math.pi / 2, 0), dt)
+end
 function Base.step(dt: number)
 	clock += dt
 	slow += dt
@@ -216,13 +279,20 @@ function Base.step(dt: number)
 				end
 			end
 		end
-		if p.guard and far < 120 then
-			local w = clock * 0.12 % 2
-			local walk = if w < 1 then w else 2 - w
-			local turn = if w < 1 then math.pi / 2 else -math.pi / 2
-			local at = p.at * Places.spot("guard") * CFrame.new(-walk * 7, 0, 0) * CFrame.Angles(0, -turn, 0)
-			Puppet.move(p.guard, 0.6)
-			Puppet.step(p.guard, at, dt)
+		if far < 120 then
+			for n, g in p.guards do -- первый у входа, второй навстречу ему ближе ко Двору, третий и четвёртый на балконах
+				local lane = PATROL[math.min(n, #PATROL)]
+				local floors = (State.plots[i] or { floors = 1 }).floors
+				stroll(g, p.at * (if lane.floor then Places.floor(math.min(lane.floor, floors)) * lane.at else lane.at), lane.long, n * 0.8, dt)
+			end
+			if p.robot then
+				local v = State.plots[i]
+				stroll(p.robot, p.at * (if v and v.floors > 1 then Places.floor(2) * BALCONY else PATROL[2].at), 14, 0.4, dt)
+			end
+		end
+		if p.holo and slow == 0 or p.holo and far < 100 then
+			local v = State.plots[i]
+			Body.put(p.holo, p.at * CFrame.new(0, (if v then v.floors else 1) * Places.FLOOR.Y + 13 + math.sin(clock * 0.8), 0) * CFrame.Angles(0, clock * 0.5, 0), HOLO)
 		end
 		if p.prisoner and far < 120 then
 			Puppet.step(p.prisoner, p.at * Places.spot("cage") * CFrame.new(0, 0.3, 0), dt)

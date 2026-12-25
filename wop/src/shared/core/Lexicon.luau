@@ -5,6 +5,7 @@ local Rng = require("./Rng")
 local Rules = require("./Rules")
 local Shot = require("./Shot")
 local Text = require("./Text")
+local Titles = require("../data/Titles")
 local Traits = require("../data/Traits")
 local Words = require("./Words")
 
@@ -15,22 +16,25 @@ Lexicon.byId = Words.byId
 export type Parsed = {
 	main: any, second: any, secondWord: string?, secondLead: boolean, items: { any }, traits: { { t: any, prep: boolean } }, el: string?,
 	en: boolean, known: number, typo: boolean, unknown: { string }, only: boolean, dual: any?, count: number?, heads: number?, eyes: number?, -- only: тело не названо, взято по признаку
+	ammo: { w: string, thing: string?, noun: any?, el: string?, beam: any? }?, doubt: Doubt?, -- чем кидается
 	mount: string?, pair: string?, me: boolean?, -- на ком едет; вещь, которых две; промпт про самого игрока
 }
-type Token = { on: boolean?, prey: boolean?, pair: number?, more: { string }?, w: string, noun: any?, mod: any?, prep: boolean, lead: boolean, extra: boolean, nv: number, mv: number }
+type Token = { hurl: string?, ammo: string?, on: boolean?, prey: boolean?, pair: number?, more: { string }?, w: string, noun: any?, mod: any?, prep: boolean, lead: boolean, extra: boolean, nv: number, mv: number }
 
 local PREP = Text.set("с со в во на из от под with in on of from wearing holding riding has have having using who that which whose carrying inside made un una con de который которая которое которые у about by at")
 local HELD = Text.set("с со with holding wearing carrying has have having using")
 local GIVES = Text.set("shoot throw spit rain summon clone cook steal sixseven") -- «стреляет бананами»; у остальных глаголов второе слово — жертва, облика не меняет
+local HURLS = Text.set("throw shoot spit") -- «кидает X», «стреляет X»: летит X, сам боец от него не меняется
 local ON, RIDES = Text.set("на on riding atop"), Text.set("ride drive")
 local ME = Text.set("я me myself i im меня мной мне сам сама")
 local LOOKS = Text.set("mat color size")
 local STAY = Text.set("планет огон вода дом гор вулкан сердц лун солнц звезд пол собор замок дерев ёлк школ цвет") -- на них не ездят, там стоят
 local NOT = Text.set("без without no не not")
-local FILL = Text.set("я меня мной мне сам сама im everyone everybody anyone anything everything всех всем всё всеми любого любую одного одной одним удара удар раза раз по против через при над перед s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort битва битвы бой battle one 1 headed living alive ever literal один одна одно world мире мира most enemy enemies opponent rival foe him враг врага врагов врагу соперник соперника противника стань сделай become")
+local FILL = Text.set("слишком худший худшая худшее которому которая который которое погоди патрул патруль маквин я меня мной мне сам сама im everyone everybody anyone anything everything всех всем всё всеми любого любую одного одной одним удара удар раза раз по против через при над перед s t my your his her its our their me i you it he she we they him them this these those some is are am was be been being can cant will would could should do does dont did very really so too just also but or as than like then when if not all every each other another only because the an a la el le los и а но да же ли бы вот это этот эта эти тот как так что чтобы мой моя мое мои моего мою твой твоя его ее их наш наша свой своя свою свои своим своими самый самая самое самые очень такой такая весь все всех есть был была будет может просто ну он она оно они где когда потому mr mrs ms dr called named name want wants make makes making made get gets put create draw please pls lets let go goes going type literally kinda named entire whole own up down out off over into onto through around behind between against vs versus thing things stuff kind sort битва битвы бой battle one 1 headed living alive ever literal один одна одно world мире мира most enemy enemies opponent rival foe him враг врага врагов врагу соперник соперника противника стань сделай become")
 
 -- Слова промпта вместе с тем, что они значат
-local function tokens(text: string): ({ Token }, { string }, boolean, boolean, boolean)
+type Doubt = { word: string, fixed: string, what: any, noun: boolean }
+local function tokens(text: string): ({ Token }, { string }, boolean, boolean, boolean, Doubt?)
 	local raw, ws = Text.tokens(text), {}
 	local en = #raw > 0
 	for _, w in raw do
@@ -45,9 +49,18 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 	end
 	local out: { Token }, unknown, typo = {}, {}, false
 	local prep, held, skip, was, object, on, rides, me, prey = false, false, false, false, false, false, false, false, false
+	local hurl: string? = nil
 	local i, bodies = 1, 0
+	local doubt: any = nil
 	while i <= #ws do
 		local w = ws[i]
+		local ammo = if hurl and not prep then Shot.word(w) else nil
+		if ammo then -- «ядрами», «камни»: этого среди тел и вещей нет, а кидать можно
+			table.insert(out, { w = w, prep = false, lead = true, extra = false, nv = 0, mv = 0, hurl = hurl, ammo = ammo })
+			hurl, object = nil, false
+			i += 1
+			continue
+		end
 		local f: Words.Found?, size = Words.phrase(ws, i)
 		if not f then
 			if NOT[w] then
@@ -81,7 +94,19 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 						continue
 					end
 					f = Words.typo(w)
+					if f and f.fixed then -- «чилавек паук»: исправленное слово может начинать пару
+						local typed = ws[i]
+						ws[i] = f.fixed :: string
+						if Words.phrase(ws, i) then
+							typo = true
+							continue
+						end
+						ws[i] = typed
+					end
 					typo = typo or f ~= nil
+					if f and f.unsure and (f.nv > 0 or f.iv > 0) and not doubt then
+						doubt = { word = w, fixed = f.fixed :: string, what = if f.nv >= f.iv then f.noun else f.item, noun = f.nv >= f.iv }
+					end
 				end
 			end
 		end
@@ -112,6 +137,12 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 		local tk: Token = { more = if f.nv > 0 and not noun then nil else f.more, w = w, noun = noun, mod = mod, prep = prep, lead = object and bodies > 0 and not prep, extra = false, nv = nv, mv = mv }
 		tk.on = prep and on or rides and tk.lead
 		tk.prey = tk.lead and prey
+		if hurl and not prep and (noun or mod and (not mod.verb or mod.id == "lasereyes") and not (mod.slot == "color" and mod.id ~= "rainbow" or mod.slot == "size" or mod.slot == "char" or mod.slot == "count")) then
+			tk.hurl = hurl
+			if noun or (mod :: any).slot == "item" then
+				hurl = nil
+			end
+		end
 		table.insert(out, tk)
 		if noun and not mod then
 			bodies += 1
@@ -121,11 +152,12 @@ local function tokens(text: string): ({ Token }, { string }, boolean, boolean, b
 		prep = prep and (held or on) and mod ~= nil and mod.slot ~= "item" and (not noun or mod.slot == "mat" or mod.slot == "color") and not mod.verb and not mod.heads
 		if mod and not noun and mod.verb then
 			object, rides, prey = true, RIDES[mod.id] == true, GIVES[mod.id] == nil
+			hurl = if HURLS[mod.id] and bodies > 0 then mod.id else nil
 		elseif noun and object and bodies > 0 then
 			object, rides = false, false
 		end
 	end
-	return out, unknown, en, typo, me
+	return out, unknown, en, typo, me, doubt
 end
 
 -- Тело, когда названы только признаки: «огненный», «из космоса», «золотой»
@@ -142,8 +174,8 @@ local function stand(out: Parsed): any
 end
 
 function Lexicon.parse(text: string): Parsed
-	local list, unknown, en, typo, me = tokens(text)
-	local out: Parsed = { main = nil, second = nil, secondWord = nil, secondLead = false, items = {}, traits = {}, el = nil, en = en, known = 0, typo = typo, unknown = unknown, only = false }
+	local list, unknown, en, typo, me, doubt = tokens(text)
+	local out: Parsed = { doubt = doubt, main = nil, second = nil, secondWord = nil, secondLead = false, items = {}, traits = {}, el = nil, en = en, known = 0, typo = typo, unknown = unknown, only = false }
 	-- слово с двумя смыслами («меч», «огонь») — тело, только если другого тела нет
 	local solid, both = false, nil :: Token?
 	for _, k in list do
@@ -181,7 +213,19 @@ function Lexicon.parse(text: string): Parsed
 				end
 			end
 		end
-		if (body or k.noun and k.on) and k.on and not STAY[(k.noun :: any).id] then
+		if k.hurl then -- брошенное: последнее слово точнее («алмазные мечи» — мечи)
+			local mod = k.mod
+			local ray = mod and (mod.id == "lasereyes" or mod.kit and mod.kit[1] == "blaster")
+			if ray then
+				out.ammo = { w = k.w, beam = Traits.by.lasereyes.move }
+			else
+				local thing = k.ammo or Shot.of(k.noun, if mod and mod.slot == "item" then mod else nil) or (if mod and mod.mat then Shot.word(mod.mat) else nil)
+				local el = if thing == "fireball" then "fire" elseif thing or not mod then nil elseif mod.id == "rainbow" then "light" else mod.element
+				if thing or el or k.noun then
+					out.ammo = { w = k.w, thing = thing, noun = k.noun, el = el }
+				end
+			end
+		elseif (body or k.noun and k.on) and k.on and not STAY[(k.noun :: any).id] then
 			out.mount = out.mount or (k.noun :: any).id
 		elseif body then
 			table.insert(nouns, k)
@@ -247,6 +291,10 @@ function Lexicon.parse(text: string): Parsed
 	return out
 end
 
+local JET: { [string]: { string } } = {
+	fire = { "струя огня", "fire jet" }, water = { "струя воды", "water jet" }, ice = { "ледяная струя", "ice jet" }, electric = { "разряд", "lightning bolt" }, poison = { "струя яда", "poison jet" },
+	light = { "луч света", "light beam" }, dark = { "луч тьмы", "dark beam" }, nature = { "зелёный луч", "nature beam" }, metal = { "железный залп", "metal blast" }, wind = { "порыв ветра", "wind blast" },
+}
 local EL_KIT: { [string]: string } = { fire = "flames", ice = "icicles", electric = "sparks", water = "bubbles", nature = "sprouts", metal = "plates", dark = "shadow", light = "halo", poison = "ooze", wind = "swirl" }
 local SKINS, HAIR = { "#f0c9a0", "#e0a878", "#b57a4c", "#8a5636" }, { "#3a2418", "#6b3f1f", "#d9a441", "#2b2b33", "#a8402a" }
 local function light(c: string): boolean
@@ -284,7 +332,7 @@ function Lexicon.fromWords(text: string, hint: string?): any
 	local known = p.main or if hint then Words.byId[hint] else nil
 	local m, s = known or stranger(Rng.new(h)), p.second
 	local f: any = {
-		name = Text.trim(text), id = m.id, plan = m.plan, fly = m.fly == true, scale = m.scale or 1, wide = 1, neck = m.neck, nowings = m.nowings, body = m.body, eyes = p.eyes or m.eyes or 2, heads = p.heads or m.heads,
+		doubt = p.doubt, name = Text.trim(text), id = m.id, plan = m.plan, fly = m.fly == true, scale = m.scale or 1, wide = 1, neck = m.neck, nowings = m.nowings, body = m.body, eyes = p.eyes or m.eyes or 2, heads = p.heads or m.heads,
 		element = m.element, colors = table.clone(m.colors), stats = table.clone(m.stats), attacks = m.attacks, stuff = m.stuff,
 		guess = p.main == nil, typo = p.typo, unknown = p.unknown[1], count = p.count, tags = {}, moves = {}, plus = { hit = 0, guard = 0, dodge = 0 }, cost = 0,
 	}
@@ -360,10 +408,17 @@ function Lexicon.fromWords(text: string, hint: string?): any
 		if t.slot == "mat" then
 			boost("mat", t.order)
 		elseif t.slot == "move" then
-			if p.secondLead and Rules.FAR[t.move.kind] and p.secondWord then -- «стреляет бананами»
+			local a = if HURLS[t.id] then p.ammo else nil
+			if a and a.beam then
+				boost("move", t.order, a.beam)
+			elseif a and a.el and not a.thing then -- «стреляет огнём»: струя, а не вещь
+				boost("move", t.order, { name = JET[a.el][1], en = JET[a.el][2], kind = "beam", element = a.el })
+			elseif a then
+				local own = a.w:find("ами$") or a.w:find("ями$") or a.w:find("ом$") or a.w:find("ем$") or a.w:find("ой$") or a.w:find("ей$") or a.w:find("ью$") or latin(a.w)
+				local living = a.noun and not a.thing -- «кидает котов»: модели нет, летит сам зверёк
+				boost("move", t.order, { name = if own then `залп {a.w}` else `кидает {a.w}`, en = `{a.w} volley`, kind = if living then "swarm" else "throw", element = a.el or a.noun and a.noun.element, thing = a.thing })
+			elseif p.secondLead and Rules.FAR[t.move.kind] and p.secondWord then -- «готовит пиццу», «призывает котов»
 				boost("move", t.order, { name = "залп " .. p.secondWord, en = p.secondWord .. " volley", kind = "throw", element = p.second.element, thing = Shot.of(p.second) })
-			elseif t.id == "throw" and p.items[1] then -- «бросает ножи»
-				boost("move", t.order, { name = t.move.name, en = t.move.en, kind = "throw", element = t.move.element, thing = Shot.of(nil, p.items[1]) })
 			else
 				boost("move", t.order, t.move)
 			end
@@ -428,6 +483,26 @@ function Lexicon.fromWords(text: string, hint: string?): any
 	end
 	f.kit = kit
 	return f
+end
+
+-- Слово с опечаткой, в котором уверенности мало: спросить до боя. nil — всё ясно.
+-- word — как написал игрок, fixed — что поставить вместо него, id — что это в словаре.
+export type Ask = { word: string, fixed: string, id: string, ru: string, en: string }
+function Lexicon.doubt(text: string): Ask?
+	local d = Lexicon.parse(text).doubt
+	if not d then
+		return nil
+	end
+	local fixed, own, same = d.fixed, false, nil
+	for _, s in d.what.stems do
+		own = own or fixed:sub(1, #s) == s
+		same = same or if latin(s) == latin(fixed) then s else nil
+	end
+	if not own then -- другое имя того же тела может быть чужим: называем своё
+		local id = d.what.id
+		fixed = if d.noun and not latin(fixed) then Titles[id] or id:gsub("%-", " ") else ((same or d.what.stems[1]):gsub("%-", " "))
+	end
+	return { word = d.word, fixed = fixed, id = d.what.id, ru = `Это {fixed}?`, en = `Is it {if fixed:find("^[aeiou]") then "an" else "a"} {fixed}?` }
 end
 
 -- Дописка: что случится от этих слов. Одна и та же функция у поля ввода и у боя.

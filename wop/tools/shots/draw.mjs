@@ -8,7 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const [dir, only = ''] = process.argv.slice(2)
 const { THREE, FONTS, U, GLB } = process.env
 const kit = join(dirname(fileURLToPath(import.meta.url)), '../../models/kit')
-const roots = { three: THREE, jsm: join(THREE, '../examples/jsm'), fonts: FONTS, ui: U, glb: GLB, kit }
+const roots = { three: THREE, jsm: join(THREE, '../examples/jsm'), fonts: FONTS, ui: U, glb: GLB, kit, store: join(kit, '../../store/img') }
 const server = createServer((q, a) => {
   const [, root, ...rest] = decodeURIComponent(q.url.split('?')[0]).split('/')
   const file = root === 'page' ? join(dirname(fileURLToPath(import.meta.url)), 'page.html') : join(roots[root] ?? '/nope', rest.join('/'))

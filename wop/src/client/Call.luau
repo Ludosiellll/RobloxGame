@@ -61,6 +61,10 @@ function Call.show(o: any)
 	State.play("chime")
 	Call.step()
 end
+-- Карточка вызова на экране.
+function Call.on(): boolean
+	return plate ~= nil
+end
 function Call.step()
 	local o = now
 	if o and o.till <= State.now() then

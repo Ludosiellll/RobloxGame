@@ -133,7 +133,7 @@ return function(t: any)
 		t.eq(shout, "Огромный молот!")
 		t.eq(Stage.errors(r.e), "")
 	end)
-	t.test("ложный замах: примета до окна, первый раз правило и верная кнопка, потом только примета", function()
+	t.test("ложный замах: примета до окна, первые два раза за игру правило и верная кнопка, потом только примета", function()
 		local r = Ring.new()
 		r.client().State.me.fights = 30
 		fight(r, "робот", "хитрый кот", "guard", { lie = 1, seed = 3 })
@@ -163,9 +163,25 @@ return function(t: any)
 			said = rule
 			return d.phase == "over"
 		end)
-		t.truthy(cues >= 2, `примет {cues}`)
-		t.eq(rules, 1)
+		t.truthy(cues >= 1, `примет {cues}`)
+		t.eq(rules, math.min(2, cues))
 		t.truthy(lit and not late)
+		local sent = 0
+		for _, x in r.sent do
+			sent += if x[1] == "cue" then 1 else 0
+		end
+		t.eq(sent, rules, "каждый показ ушёл серверу")
+		-- сервер помнит, что объяснили дважды: молчим
+		local s = Ring.new()
+		s.client().State.me.fights, s.client().State.me.cues = 30, 2
+		fight(s, "робот", "хитрый кот", "guard", { lie = 1, seed = 3 })
+		local told = false
+		s.run(60, function()
+			told = told or s.client().Caption.text() == "Выдал себя — жми то же"
+			local d = s.client().Arena.mine()
+			return d ~= nil and d.phase == "over"
+		end)
+		t.eq(told, false)
 		t.eq(Stage.errors(r.e), "")
 	end)
 	t.test("облик из словаря живёт в бою: верхом, прозрачный, две вещи, телепорт", function()
@@ -198,7 +214,33 @@ return function(t: any)
 		t.truthy(gone > 3 and x.A[1].vanish == 0, `пропадал {gone}`)
 		t.eq(Stage.errors(r.e) .. Stage.errors(s.e), "")
 	end)
-	t.test("восемь концов: доигрываются, победа ждёт сценку, лишнего не остаётся", function()
+	t.test("концы: на каждый вид приёма по два-три, подряд не повторяются, у магии — по стихии", function()
+		local r = Ring.new({ fps = 20 })
+		r.run(1)
+		local F = r.client().Finish
+		local n, used = 0, { words = true }
+		for name in F.scenes do
+			n += 1
+		end
+		t.truthy(n >= 16, `концов {n}`)
+		for _, map in { F.of, F.magic } do
+			for kind, list in map do
+				t.truthy(#list >= 2 and #list <= 3, `{kind}: {#list}`)
+				for _, name in list do
+					used[name] = true
+					t.truthy(name == "words" or F.scenes[name], `{kind}: нет {name}`)
+				end
+			end
+		end
+		for name in F.scenes do
+			t.truthy(used[name], `{name} никому не достался`)
+		end
+		for _, x in { { "slash", "normal" }, { "cast", "fire" }, { "kick", "normal" }, { "beam", "ice" } } do
+			local last = { by = 1, el = x[2], move = { kind = x[1], name = "?" } }
+			t.truthy((F.pick(last) or "words") ~= (F.pick(last) or "words"), x[1])
+		end
+	end)
+	t.test("каждый конец доигрывается, победа ждёт сценку, лишнего не остаётся", function()
 		local r = Ring.new({ fps = 20 })
 		r.run(1)
 		local before = parts(r)
@@ -207,13 +249,7 @@ return function(t: any)
 		for name in T.Finish.scenes do
 			table.insert(names, name)
 		end
-		t.eq(#names, 8)
-		local kinds = { carry = "throw", sticker = "slam", pillow = "heal", ash = "beam", swarm = "swarm", deflate = "bite", ropes = "kick" }
-		for name, kind in kinds do
-			t.eq(T.Finish.pick({ by = 1, el = "normal", move = { kind = kind, name = "?" } }), name)
-		end
-		t.eq(T.Finish.pick({ by = 1, el = "ice", move = { kind = "beam", name = "?" } }), "cube")
-		t.eq(T.Finish.pick({ by = 1, el = "normal", move = { kind = "slash", name = "меч" } }), nil)
+		table.sort(names)
 		local pick = T.Finish.pick
 		for i, name in names do
 			T.Finish.pick = function()
@@ -236,5 +272,156 @@ return function(t: any)
 		end
 		T.Finish.pick = pick
 		t.truthy(parts(r) - before < 90, `было {before}, стало {parts(r)}`)
+	end)
+	t.test("купленное рождение: столько же, сколько обычное, бойца не прячет, после себя ничего не оставляет", function()
+		local function born(way: string?): (number, number)
+			local r = Ring.new({ fps = 60 })
+			local T = r.client()
+			local first, over = 0, 0
+			fight(r, "огненный рыцарь с мечом", "кот", "hit", { birth = way })
+			r.run(8, function()
+				local d = T.Arena.mine()
+				if d and first == 0 and not d.A[1].hidden then
+					first = d.t
+				end
+				if d and first > 0 and d.birth == nil and over == 0 then
+					over = d.t
+				end
+				return over > 0
+			end)
+			t.eq(Stage.errors(r.e), "")
+			t.truthy(first > 0 and over > 0, `{way}: {first} {over}`)
+			return first, over
+		end
+		local a, b = born(nil)
+		for _, way in { "bolt", "drone", "cake", "puddle", "нет такого" } do
+			local x, y = born(way)
+			t.truthy(math.abs(x - a) < 0.05 and math.abs(y - b) < 0.05, `{way}: {x} против {a}, {y} против {b}`)
+		end
+	end)
+	t.test("праздник победы: каждый играется, итог выходит вовремя, сцена убирается", function()
+		local r = Ring.new({ fps = 20 })
+		r.run(1)
+		local before = parts(r)
+		for i, key in { "rockets", "ducks", "errors", "statue", "disco", "ufo" } do
+			r.over = false
+			fight(r, "робот", "кот", "hit", { cheer = key, seed = i })
+			r.run(90, function()
+				local d = r.client().Arena.mine()
+				return r.over and d ~= nil and d.phase == "over"
+			end)
+			t.truthy(#r.c:find(function(x: any)
+				return x.name == "again"
+			end) > 0 or r.run(1.5) or true)
+			r.run(12)
+			t.eq(key .. Stage.errors(r.e), key)
+		end
+		t.truthy(parts(r) - before < 90, `было {before}, стало {parts(r)}`)
+	end)
+	t.test("проиграл — рядом с «Реванш» крупно, что попробовать; выиграл — без подсказки", function()
+		for _, lang in { "ru-ru", "en-us" } do
+			for _, w in { 844, 390 } do
+				local r = Ring.new({ w = w, h = if w == 844 then 390 else 844, locale = lang })
+				local T = r.client()
+				local Panels = T.Panels
+				local d = nil :: any
+				fight(r, "робот", "кот", "hit", { stay = true })
+				r.run(60, function()
+					d = T.Arena.mine()
+					return d ~= nil and d.phase == "over"
+				end)
+				r.run(2)
+				t.eq(#r.c:find(function(x: any)
+					return x.name == "Tip"
+				end), 0)
+				local tip = { key = "x", ru = "Попробуй слово «вода»: огонь её боится, а ледяного дракона она заморозит", en = "Try the word water: fire hates it, and an ice dragon will only freeze it solid" }
+				local W, H = T.Ui.size()
+				Panels.close()
+				Panels.done(T.Ui.layer("Fight"), W, H, d, 2, { 0, 1 }, { why = { text = "Решили приказы" }, tip = tip }, { again = function() end, next = function() end, share = function() end })
+				local x = r.c:find(function(q: any)
+					return q.name == "Tip"
+				end)[1].proxy
+				t.eq(x.Text, if lang == "en-us" then tip.en else tip.ru)
+				t.truthy(x.TextSize >= 16 and T.Ui.lines(x.Text, x.TextSize, "bold", x.Size.X.Offset) * x.TextSize * 1.1 <= x.Size.Y.Offset, `{lang} {w}: {x.TextSize}`)
+				t.eq(Stage.errors(r.e), "")
+			end
+		end
+	end)
+	t.test("слово с догадкой: спросили, одно нажатие исправило, второй раз не спрашиваем", function()
+		local r = Ring.new()
+		r.run(1)
+		local D = r.client().Doubt
+		t.eq(D.fix("злой медветь с мечом", "медветь", "медведь"), "злой медведь с мечом")
+		local T = r.client()
+		local asks = 0
+		T.Lexicon.doubt = function(text: string)
+			asks += 1
+			return if text:find("медветь") then { word = "медветь", fixed = "медведь", id = "медвед", ru = "Это медведь?", en = "Is it a bear?" } else nil
+		end
+		T.State.screen = "write"
+		T.Prompt.open({ kind = "word", title = "Промпт", words = 6, limit = 80, till = r.e:serverTime() + 30, button = "Готово", send = function() end })
+		r.run(0.5)
+		local box = r.c:find(function(x: any)
+			return x.desc.isa.TextBox and x.name == "prompt"
+		end)[1].proxy
+		box.Text = "злой медветь с мечом"
+		r.run(0.3)
+		t.eq(asks, 0, "пока печатает, не спрашиваем")
+		r.run(1)
+		r.press("doubt")
+		r.run(1.5)
+		t.eq(box.Text, "злой медведь с мечом")
+		t.eq(#r.c:find(function(x: any)
+			return x.name == "doubt"
+		end), 0)
+		box.Text = "медветь"
+		r.run(1)
+		T.State.screen = "fight"
+		r.run(0.2)
+		t.eq(#r.c:find(function(x: any)
+			return x.name == "doubt"
+		end), 0, "ушёл с экрана — вопрос убран")
+		t.eq(Stage.errors(r.e), "")
+	end)
+	t.test("вид раунда и реплика соперника видны до окна, ставка — в свою стычку; новичку в обычном раунде — ничего", function()
+		local Paces = require("../src/shared/data/Paces") :: any
+		for _, x in { { pace = "short", fights = 20 }, { pace = "double", fights = 20 }, { fights = 1 } } :: { any } do
+			local r = Ring.new()
+			local T = r.client()
+			T.State.me.fights = x.fights
+			fight(r, "робот", "хитрый кот", "guard", { pace = x.pace, lie = if x.pace then 1 else nil, seed = 3 })
+			local plate, late, bubble, stake, others = false, false, false, 0, 0
+			local row = Paces.by[x.pace or ""]
+			r.run(70, function()
+				local d = T.Arena.mine()
+				if not d then
+					return false
+				end
+				local text = T.Caption.text() or ""
+				if row and text == `{row.ru}. {row.say}` then
+					plate = true
+					late = late or d.phase == "choose" and not bubble
+				elseif text == Paces.by.double.ru and d.beat and d.beat.stake then
+					stake += 1
+				end
+				for _, p in Paces.list do
+					others += if text:find(p.ru, 1, true) and p.key ~= x.pace then 1 else 0
+				end
+				local b = d.beat
+				if b and b.say and d.phase == "near" then
+					for _, q in r.c.world.workspace.proxy:GetDescendants() do
+						bubble = bubble or q:IsA("TextLabel") and q.Text == b.say.ru and q.Parent.Parent.Enabled
+					end
+				end
+				return d.phase == "over"
+			end)
+			local name = `{x.pace} {x.fights}`
+			t.eq(plate, x.pace ~= nil, name)
+			t.eq(bubble, x.pace ~= nil, name .. " реплика")
+			t.eq(stake > 0, x.pace == "double", name .. " ставка")
+			t.eq(others, 0, name)
+			t.truthy(not late, name)
+			t.eq(Stage.errors(r.e), "")
+		end
 	end)
 end

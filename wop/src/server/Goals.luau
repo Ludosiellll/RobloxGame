@@ -7,11 +7,13 @@ local Actions = require("./Actions")
 local Base = require("./Base")
 local Daily = require("./Daily")
 local Log = require("./Log")
+local Marks = require("./Marks")
 local Season = require("@game/ReplicatedStorage/Shared/core/Season")
 local Seasons = require("./Seasons")
 local Seat = require("./Seat")
 local Shop = require("./Shop")
 local Store = require("./Store")
+local Weekly = require("./Weekly")
 local Words = require("./Words")
 
 export type Over = { kind: string, win: boolean, prompt: string, ai: string?, human: boolean?, ghost: boolean?, foe: number?, rung: number? }
@@ -73,7 +75,7 @@ local function remember(player: Player, p: Store.Profile, r: Over)
 	end
 end
 
--- Поставить бойца из альбома на охрану или снять. Мест одно, с «Большим альбомом» три.
+-- Поставить бойца из альбома на охрану или снять. Мест одно, с «Большим альбомом» три, веха добавляет ещё одно.
 local function guard(c: Actions.Ctx, index: any)
 	local page = if type(index) == "number" then c.p.album[index] else nil
 	if not page then
@@ -84,7 +86,8 @@ local function guard(c: Actions.Ctx, index: any)
 		table.remove(c.p.guards, at)
 	else
 		table.insert(c.p.guards, page.p)
-		while #c.p.guards > (if Shop.has(c.player, "album") or not Shop.knows(c.player, "album") then 3 else 1) do
+		local most = (if Shop.has(c.player, "album") or not Shop.knows(c.player, "album") then 3 else 1) + (if Marks.has(c.player, "guard") then 1 else 0)
+		while #c.p.guards > most do
 			table.remove(c.p.guards, 1)
 		end
 	end
@@ -130,6 +133,9 @@ function Goals.fought(player: Player, r: Over): number
 	remember(player, p, r)
 	for _, key in Words.add(p, Words.keys(r.prompt), (if r.win then 2 else 1) * (if Base.perk(p, "scholar") then 2 else 1)) do
 		Seat.tell(player, "reward", { kind = "star", word = key, stars = Economy.stars(p.words[key]) })
+	end
+	if r.win then
+		Weekly.won(player, p, r.prompt)
 	end
 	if counted then
 		Daily.point(player, if r.win then 3 else 1)

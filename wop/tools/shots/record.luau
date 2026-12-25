@@ -78,6 +78,8 @@ local function walkGui(d: any): any
 		local face = prop(d, "FontFace")
 		node.font, node.weight = FONTS[(tostring(face.Family):match("(%w+)%.json") or "") :: string] or "m", face.Weight.Value
 		node.focus = isa.TextBox and d.proxy:IsFocused()
+	elseif isa.ImageLabel and d.name:sub(1, 6) == "cover-" then -- миниатюра Roblox: показываем ту же картинку из store/img
+		node.cover = d.name:sub(7)
 	elseif isa.ImageLabel then
 		local at, size = prop(d, "ImageRectOffset"), prop(d, "ImageRectSize")
 		node.img = { art = d.name:sub(1, 4) == "art-", x = at.X, y = at.Y, s = size.X, rgb = color(prop(d, "ImageColor3")), a = 1 - prop(d, "ImageTransparency") }

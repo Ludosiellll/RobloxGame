@@ -347,9 +347,9 @@ gear("sneakers", "кроссовк кроссы кед sneakers sneaker nikes jo
 local function move(id: string, words: string, order: string, kind: string, name: string, en: string, el: string?, tags: string?)
 	row("move", id, words, tags or "", { order = order, verb = true, move = { name = name, en = en, kind = kind, element = el } })
 end
-move("shoot", "стреля пуля палит shoot shoots shooting shot fires firing blasts blasting snipes", "dodge", "shot", "залп", "volley", nil, "gun")
-move("spit", "плю плюет плюющ spit spits spitting vomits puking puke barf throwing-up", "dodge", "shot", "плевок", "spit", "poison")
-move("throw", "кида броса швыря метает throw throws throwing tosses yeets yeet yeeting launching launches", "dodge", "throw", "бросок", "throw")
+move("shoot", "стреля стреляется пуляет пуляется пуля палит shoot shoots shooting shot fires firing blasts blasting snipes", "dodge", "shot", "залп", "volley", nil, "gun")
+move("spit", "плю плюет плюется плюющ spit spits spitting vomits puking puke barf throwing-up", "dodge", "shot", "плевок", "spit", "poison")
+move("throw", "кида кидается кидаются бросается бросаются швыряется броса швыря метает throw throws throwing tosses yeets yeet yeeting launching launches", "dodge", "throw", "бросок", "throw")
 move("explode", "взрыва explode explodes detonates", "hit", "slam", "взрыв", "explosion", "fire", "explosive")
 move("sing", "говорящ болтлив пою поет поющ sing sings singing speak speaks talking talk talks screams scream shouts yells рэпует", "guard", "beam", "песня", "song", nil, "music loud")
 move("dance", "танцу танцев танцует танец пляш dance dances dancing breakdance breakdancing griddy dab dabbing floss flossing", "dodge", "kick", "танец", "dance move", nil, "music")

@@ -3,6 +3,7 @@
 local Gain = require("./Gain")
 local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local State = require("./State")
+local Toast = require("./Toast")
 local Ui = require("./Ui")
 
 local tr, C = State.tr, Ui.C
@@ -13,7 +14,7 @@ local calm = 0 -- сколько секунд игрок спокойно сто
 Offer.shown = false
 
 function Offer.close()
-	Offer.shown = false
+	Offer.shown, Toast.shut = false, false
 	Ui.show("Offer", false)
 end
 local function show()
@@ -22,7 +23,7 @@ local function show()
 	if State.me.owns.starter then
 		return
 	end
-	Offer.shown = true
+	Offer.shown, Toast.shut = true, true
 	local root = Ui.layer("Offer", 15)
 	Ui.show("Offer", true)
 	Ui.clear(root)
@@ -58,7 +59,7 @@ function Offer.step(dt: number)
 		Offer.close()
 		waiting, seen, calm = price, false, 0
 	elseif waiting then
-		calm = if free and os.clock() > Gain.quiet then calm + dt else 0
+		calm = if free and os.clock() > Gain.quiet and not Toast.on() then calm + dt else 0
 		if calm > 0.6 then
 			show()
 		end

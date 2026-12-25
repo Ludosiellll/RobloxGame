@@ -170,7 +170,7 @@ function Store.sanitize(raw: any): Profile
 		g.foe = raw.grudge.foe
 		out.grudge = g
 	end
-	out.wakes, out.guards, out.codes, out.receipts = strings(raw.wakes, 10, 80), strings(raw.guards, 3, 800), strings(raw.codes, 200, 40), strings(raw.receipts, RECEIPTS, 80)
+	out.wakes, out.guards, out.codes, out.receipts = strings(raw.wakes, 10, 80), strings(raw.guards, 4, 800), strings(raw.codes, 200, 40), strings(raw.receipts, RECEIPTS, 80)
 	out.words, out.jails, out.credits, out.goals, out.free = counts(raw.words, 600), counts(raw.jails, 60), counts(raw.credits, 40), counts(raw.goals, 60), counts(raw.free, 20)
 	for _, look in Goods.looks do
 		if type(raw.looks) == "table" and raw.looks[look.kind] == look.key then

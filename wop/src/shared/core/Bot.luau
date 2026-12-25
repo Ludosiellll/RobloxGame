@@ -2,6 +2,7 @@
 -- Решения бота и записи: читает замах, помнит повторы врага, бережёт волю. skill 0 — новичок, 1 — сильный. Случайности боя не трогает.
 local Clash = require("./Clash")
 local Glitches = require("../data/Glitches")
+local Habit = require("./Habit")
 local Jails = require("../data/Jails")
 local Lexicon = require("./Lexicon")
 local Mind = require("./Mind")
@@ -41,6 +42,10 @@ local function guess(F: State.F, foe: State.Who, skill: number): { [string]: num
 	if told and seen then -- примету обычный игрок замечает, но верит ей не всегда
 		q[N.counter[N.counter[told]]] += h[1] * N.bot.notice * wise
 	end
+	local own = if told and Habit.sly(foe) and F.m.round > 1 then Habit.plan(F, foe) else nil
+	if own then -- за раунд обычный игрок замечает привычку врага
+		q[own] += h[1] * N.bot.learn * wise
+	end
 	q[N.counter[F.tell[3 - foe.i]]] += h[2]
 	if foe.last[1] then
 		q[foe.last[1]] += h[3]
@@ -49,7 +54,7 @@ local function guess(F: State.F, foe: State.Who, skill: number): { [string]: num
 		q[o] /= sum
 	end
 	for _, g in State.glitches(F, foe) do -- сбой оставил врагу один приказ, и это видно
-		local only = g.only and g.only[F.clash]
+		local only = g.only and g.only[State.phase(F)]
 		if only then
 			q = { hit = 0, guard = 0, dodge = 0 }
 			q[only] = 1
@@ -113,9 +118,15 @@ function Bot.trick(skill: number): number
 	return N.bot.trick * math.clamp((skill - 0.12) / 0.2, 0, 1) * math.clamp((0.75 - skill) / 0.4, 0, 1)
 end
 
--- Доля обманных замахов у бота с таким умом: первые пять ступеней лестницы честные, на шестой обман редкий, к четырнадцатой — чаще, чем через раз
+-- Доля обманных замахов у бота с таким умом: первые пять ступеней лестницы честные, на шестой обман редкий, к тринадцатой — чаще, чем через раз
 function Bot.lies(skill: number): number?
-	return if skill < 0.095 then nil else 0.2 + 0.4 * math.clamp((skill - 0.0975) / 0.15, 0, 1)
+	if skill < 0.095 then
+		return nil
+	elseif skill < N.lie.skill then
+		return 0.2 + 0.4 * math.clamp((skill - 0.0975) / 0.15, 0, 1) * 0.999
+	end
+	-- с четырнадцатой ступени: от N.lie.from до 1 — насколько он хитёр (core/Habit)
+	return N.lie.from + (1 - N.lie.from) * math.min(1, (skill - N.lie.skill) / 0.274)
 end
 
 function Bot.order(F: State.F, who: number, skill: number): Order?
@@ -124,7 +135,7 @@ function Bot.order(F: State.F, who: number, skill: number): Order?
 	local me = F.who[who]
 	if me.lie and me.lie > 0 then -- обман решён заранее и виден по примете (Fight.cue); честный замах умный бот тоже держит не всегда
 		if me.fake then
-			return N.counter[N.counter[F.tell[who]]] :: Order
+			return me.plan
 		elseif skill > 0.6 and r() < (skill - 0.6) / 0.4 then
 			return pick(r(), Mind.odds(F, who))
 		elseif r() > skill * N.bot.stray then
@@ -152,7 +163,7 @@ local KIND: { [string]: string } = { rocket = "strike", faster = "speed", friend
 local function gain(F: State.F, who: number, card: string): number
 	local me, foe = F.who[who], F.who[3 - who]
 	local P = N.patch
-	local left = math.min(N.last - F.clash, math.min(me.hp, foe.hp) / 14) -- примерно стычек до конца
+	local left = math.min(F.last - F.clash, math.min(me.hp, foe.hp) / 14) -- примерно стычек до конца
 	local kind = KIND[card] or card
 	local v = if kind == "shield" then P.shield
 		elseif kind == "heal" then math.min(P.heal, me.max - me.hp)

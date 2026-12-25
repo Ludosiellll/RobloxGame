@@ -1,5 +1,5 @@
 --!strict
--- Страницы из Pages поверх базы: рамка страницы, переходы, перерисовка. Сам экран базы — Home, тосты и награды — Gain.
+-- Страницы из Pages поверх базы: рамка страницы, переходы, перерисовка. Сам экран базы — Home, тосты — Toast, награды — Gain.
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -10,6 +10,7 @@ local Home = require("./Home")
 local Nouns = require("@game/ReplicatedStorage/Shared/data/Nouns") :: any
 local State = require("./State")
 local Text = require("@game/ReplicatedStorage/Shared/core/Text")
+local Toast = require("./Toast")
 local Ui = require("./Ui")
 
 local tr, C = State.tr, Ui.C
@@ -25,7 +26,7 @@ export type Page = {
 }
 local MONEY = { buy = true, floor = true, gift = true, rooms = true } :: { [string]: boolean } -- где нужен кошелёк: на остальных страницах лишнее число
 local pages: { [string]: { title: string, draw: (Page) -> (), keep: boolean? } } = {}
-for _, name in { "Menu", "Buy", "Floor", "Rooms", "Train", "Night", "Album", "Ladder", "Daily", "Week", "Shop", "Cage", "Dealer", "Gift", "Codes", "Settings", "Looks", "Friends", "Season", "Endless", "Tour", "Round" } do
+for _, name in { "Menu", "Buy", "Floor", "Rooms", "Train", "Night", "Album", "Ladder", "Daily", "Week", "Shop", "Cage", "Dealer", "Gift", "Codes", "Settings", "Looks", "Friends", "Season", "Endless", "Tour", "Round", "Guest", "Marks", "Words" } do
 	local m = script.Parent.Pages:FindFirstChild(name)
 	if m then
 		pages[name:lower()] = (require :: any)(m)
@@ -39,7 +40,7 @@ local turns: { () -> () } = {} -- страница
 Hud.page = nil :: string?
 Hud.arg = nil :: any
 
-Hud.toast, Hud.reward, Hud.fly = Gain.toast, Gain.reward, Gain.fly
+Hud.toast, Hud.reward, Hud.fly = Toast.say, Gain.reward, Gain.fly
 
 --------------------------------------------------------------------------- страницы
 local function drawPage()
@@ -59,15 +60,21 @@ local function drawPage()
 	local title = Ui.text(paper, x, 0, W - x - 90, bar, tr(p.title), 28, C.text, "black", { Name = "Title" })
 	Ui.button(paper, W - 72, 3, 64, 52, "", "plain", Hud.back, { icon = "close", name = "back", size = 20 })
 	Gain.wallets.page = nil :: any
+	local free = W - 84 -- докуда свободна строка названия: дальше кошелёк и крестик
 	local function purse(icon: string, n: number): TextLabel
 		local money = Ui.text(paper, W - 262, 0, 178, bar, Ui.num(math.max(0, n)), 24, C.text, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = if icon == "token" then "tokens" else icon })
 		local coin = Ui.icon(paper, 0, bar / 2 - 13, 26, icon, State.color())
 		local function place()
-			coin.Position = UDim2.fromOffset(W - 90 - Ui.measure(money.Text, 24, "black") - 30, bar / 2 - 13)
+			local at = W - 90 - Ui.measure(money.Text, 24, "black") - 30
+			coin.Position = UDim2.fromOffset(at, bar / 2 - 13)
+			free = at - 12
 		end
 		place()
 		table.insert(turns, place)
 		return money
+	end
+	Toast.room = function()
+		return x + Ui.measure(title.Text, title.TextSize, "black") + 18, free, bar, title
 	end
 	if MONEY[name] then
 		Gain.wallets.page = purse("token", Gain.shown)

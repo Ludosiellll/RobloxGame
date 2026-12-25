@@ -1,6 +1,7 @@
 --!strict
 -- Последний удар и победа: замедление, смешной конец по приёму (Finish) или россыпь слов, победитель празднует.
 local Actor = require("./Actor")
+local Cheers = require("./Cheers")
 local Duel = require("./Duel")
 local Finish = require("./Finish")
 local Fx = require("../Fx")
@@ -99,6 +100,10 @@ function Ending.win(d: D, who: number, v: any)
 		Actor.play(foe, "lose", { fade = 0.15, hold = true })
 	end
 	Duel.look(d, "win", who, 6)
+	if d.near and Cheers.start(d, who, ((if who == 1 then d.m.a else d.m.b) :: any).cheer) then -- свой праздник вместо хлопушек
+		Duel.sound(d, "cheer", nil, 0.9)
+		return
+	end
 	-- хлопушки цвета своей ИИ
 	local color = State.color((if who == 1 then d.m.a else d.m.b).ai)
 	local paper = Fx.chip("box", Enum.Material.SmoothPlastic, V(0.26, 0.05, 0.16), { speed = 6, up = 15, grav = 7, drag = 1.6, flutter = true, life = 2.6, spin = 7 })

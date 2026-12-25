@@ -286,7 +286,7 @@ function Sim.words(n: number, list: { string }?): { Row }
 	return out
 end
 
--- Лестница: матч до двух побед против соперника ступени. who: число — ум игрока, "answer" — всегда отвечает на замах, "tell" — всегда по своему замаху
+-- Лестница: матч до двух побед против соперника ступени. who: число — ум игрока, "answer" — всегда отвечает на замах, "tell" — всегда по своему замаху, "read" — идеальный чтец: примета и привычка, "cue" — одна примета, "luck" — наугад
 function Sim.rung(n: number, rung: number, who: any): number
 	local s = Climb.at(0, rung - 1)
 	local w = 0
@@ -295,7 +295,7 @@ function Sim.rung(n: number, rung: number, who: any): number
 		local best = if rung <= 3 then 1 else 2
 		while score[1] < best and score[2] < best do
 			round += 1
-			local foe = Recipe.new(s.foe.prompts[(round - 1) % #s.foe.prompts + 1][1], { ai = s.foe.ai, power = s.power, lie = Bot.lies(s.skill) })
+			local foe = Recipe.new(s.foe.prompts[(round - 1) % #s.foe.prompts + 1][1], { ai = s.foe.ai, nick = s.foe.nick, power = s.power, lie = Bot.lies(s.skill) })
 			local F = fight(body(), foe, {
 				more = { kind = "story", round = round, score = table.clone(score), teach = if rung <= 1 then { hit = true, guard = true, glitch = true, patch = true } else nil },
 				foe = function(F, i)
@@ -306,7 +306,7 @@ function Sim.rung(n: number, rung: number, who: any): number
 					if F.kind ~= "clash" then
 						return nil
 					end
-					return { order = if who == "read" then Fight.read(F, i) elseif who == "tell" then F.tell[i] else F.ask[3 - i].order and N.counter[F.ask[3 - i].order] or F.tell[i] }
+					return { order = if who == "read" then Fight.read(F, i) elseif who == "cue" then Fight.read(F, i, true) elseif who == "luck" then one({ "hit", "guard", "dodge" }) elseif who == "tell" then F.tell[i] else F.ask[3 - i].order and N.counter[F.ask[3 - i].order] or F.tell[i] }
 				end,
 			})
 			score[F.win] += 1

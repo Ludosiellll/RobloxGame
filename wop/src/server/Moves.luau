@@ -24,6 +24,9 @@ type Side = Bout.Side
 local Moves = {}
 Moves.words = {} :: { (c: Actions.Ctx, text: any) -> boolean } -- кому отдать word и leave, если игрок не в бою
 Moves.leaves = {} :: { (c: Actions.Ctx) -> () }
+Moves.busy = function(_: Player): boolean -- ждут ли его в общем раунде: тогда «Ещё» значит «Дальше»
+	return false
+end
 
 local function mine(player: Player): (Live?, Side?, number)
 	local d = Bout.inside[player]
@@ -191,6 +194,17 @@ local function guess(player: Player, who: any, id: any)
 end
 
 function Moves.start()
+	-- подсказка «выдал себя — жми то же»: первые два раза за всю игру
+	local function cues(p: Store.Profile): number
+		return math.clamp(math.floor(tonumber(p.more.cues) or 0), 0, 2)
+	end
+	Seat.view(function(_, p, me)
+		me.cues = cues(p)
+	end)
+	Actions.on("cue", function(c)
+		c.p.more.cues = math.min(2, cues(c.p) + 1)
+		Seat.me(c.player)
+	end)
 	Actions.on("word", function(c, text)
 		if not Moves.word(c.player, text) then
 			for _, fn in Moves.words do
@@ -222,7 +236,9 @@ function Moves.start()
 	end)
 	Actions.on("again", function(c)
 		local d, s, i = mine(c.player)
-		if d and s and d.state == "done" and not s.again then
+		if d and d.state == "done" and Moves.busy(c.player) then
+			Match.leave(c.player, true)
+		elseif d and s and d.state == "done" and not s.again then
 			s.again = true
 			local foe = d.sides[3 - i]
 			if foe.player and not foe.gone and not foe.again then

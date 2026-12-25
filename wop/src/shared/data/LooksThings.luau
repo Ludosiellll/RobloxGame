@@ -25,6 +25,8 @@ local looks: { [string]: any } = {
 	["вирус"] = { body = "so_ball", eyec = "r" },
 	["картошк"] = { body = "so_spud", has = { "spots" } },
 	["пельмен"] = { body = "so_dump" },
+	["попит"] = { rest = "joy", body = "po_board", pops = 0.8, has = { "spots" } },
+	["какашк"] = { rest = "goofy", body = "so_swirl" },
 	["наггетс"] = { body = "so_nugget" },
 	["пузыр"] = { body = "so_ball", stuff = { a = "bubble" } },
 	-- рыбы

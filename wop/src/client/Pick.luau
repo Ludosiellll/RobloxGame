@@ -136,14 +136,14 @@ function Pick.busy(): boolean
 	return #cores > 0
 end
 function Pick.step(dt: number)
-	if #cores == 0 or not State.mine then
+	if #cores == 0 then
 		return
 	end
 	clock += dt
 	if gone then
 		gone = (gone :: number) + dt
 	end
-	local plot = Places.plot(State.mine :: number)
+	local plot = Places.plot(State.mine or 1) -- гостю без базы полку показываем у первой
 	local cam = workspace.CurrentCamera
 	local mid = plot * Places.core(3)
 	local W, H = Ui.size()

@@ -5,6 +5,7 @@
 local Avatar = require("./Avatar")
 local Lexicon = require("./Lexicon")
 local Rng = require("./Rng")
+local Shot = require("./Shot")
 local Text = require("./Text")
 local Traits = require("../data/Traits") :: any
 local Types = require("../Types")
@@ -35,31 +36,6 @@ do
 	end
 end
 
--- сколько букв надо поправить, чтобы из одного слова вышло другое
-local function apart(a: string, b: string): number
-	local y = {}
-	for _, c in utf8.codes(b) do
-		table.insert(y, c)
-	end
-	local row: { [number]: number } = {}
-	row[0] = 0
-	for j = 1, #y do
-		row[j] = j
-	end
-	local i = 0
-	for _, c in utf8.codes(a) do
-		i += 1
-		local corner = row[0]
-		row[0] = i
-		for j, d in y do
-			local old = row[j]
-			row[j] = math.min(old + 1, row[j - 1] + 1, corner + (if c == d then 0 else 1))
-			corner = old
-		end
-	end
-	return row[#y]
-end
-
 local function exact(w: string): boolean
 	return Words.look(w, true) ~= nil
 end
@@ -77,20 +53,14 @@ local function head(w: string): string?
 	end
 	return best
 end
--- опечатка: ближайшее слово словаря с тем же смыслом
+-- опечатка: исправленное слово из словаря с обычным хвостом
 local function nearest(w: string): string?
 	local f = Words.typo(w)
-	local e = f and (f.noun or f.trait or f.item)
-	local best: string?, top = nil, 99
-	for _, s in if e then e.stems :: { string } else {} do
-		if Text.latin(s) == Text.latin(w) and not s:find("-", 1, true) and not s:find("%d") and exact(s) then
-			local d = apart(w, s)
-			if d < top then
-				best, top = s, d
-			end
-		end
+	local s = f and f.fixed
+	if not s or s:find("%d") or not exact(s) and not head(s) then
+		return nil
 	end
-	return if top <= 1 then best else nil
+	return if exact(s) then s else head(s)
 end
 -- слово, которое бойца не меняет
 local PRONOUN = Text.set("я ты мы вы меня тебя нас вас мне тебе нам вам мной тобой нами вами им ей ему us thee")
@@ -122,7 +92,7 @@ local function one(w: string, en: boolean, deep: boolean): string?
 		return ""
 	elseif Text.len(w) == 1 then
 		return nil
-	elseif exact(w) and not w:find("%d") then
+	elseif exact(w) and not w:find("%d") or Shot.word(w) then
 		return w
 	end
 	local s = if Text.latin(w) then nil else head(w)

@@ -2,7 +2,7 @@
 -- Киноплёнка боя без Roblox: играет настоящий бой на поддельном движке и пишет кадры (детали, камера, экран) в один json.
 -- Быстро смотреть — node tools/film.mjs, красиво — models/film.py.
 --   lune run tools/film.luau выход.json a="огненный кот" b="ледяной рыцарь" [seed=5] [fps=15] [from=0] [to=60] [view=844x390] [glitch=ключ]
---   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно] [menu] [finish=сценка] [press=кнопка:секунда] [effect=ключ] [bare] [watch] [stay]
+--   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно, без него 1] [menu] [finish=сценка] [press=кнопка:секунда] [effect=ключ] [bare] [watch] [stay]
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
 local serde = require("@lune/serde") :: any
@@ -43,6 +43,7 @@ local function xyz(v: any): { number }
 	return { r3(v.X), r3(v.Y), r3(v.Z) }
 end
 
+local rims: { [any]: { number } } = {} -- модель → цвет контура (Highlight без заливки)
 local function part(c: any): any?
 	local seen = (1 - prop(c, "Transparency")) * (1 - prop(c, "LocalTransparencyModifier"))
 	local cf = c.proxy.CFrame
@@ -79,7 +80,7 @@ local function part(c: any): any?
 			rgb[i] = r3(rgb[i] + (x - rgb[i]) * k)
 		end
 	end
-	return { k = shape, s = { r3(s[1]), r3(s[2]), r3(s[3]) }, c = frame(cf), rgb = rgb, a = r3(seen), m = prop(c, "Material").Name, r = r3(prop(c, "Reflectance")), glb = c.proxy:GetAttribute("Glb"), mesh = mesh, n = c.name }
+	return { k = shape, s = { r3(s[1]), r3(s[2]), r3(s[3]) }, c = frame(cf), rgb = rgb, a = r3(seen), m = prop(c, "Material").Name, r = r3(prop(c, "Reflectance")), glb = c.proxy:GetAttribute("Glb"), mesh = mesh, n = c.name, o = if up then rims[up.proxy] else nil }
 end
 
 local FONTS = { Montserrat = "m", RobotoMono = "r" }
@@ -142,6 +143,12 @@ local function look(c: any, t: number, still: { any }?): any
 	local world = c.world
 	local parts, boards, faces, strips = {}, {}, {}, {}
 	local lamps = {}
+	table.clear(rims)
+	for _, h in world.workspace.proxy:GetDescendants() do
+		if h:IsA("Highlight") and h.Enabled and h.OutlineTransparency < 0.9 and h.Adornee then
+			rims[h.Adornee] = color(h.OutlineColor)
+		end
+	end
 	local function walk(d: any)
 		for _, x in d.children do
 			local name = x.desc.name
@@ -207,12 +214,17 @@ end
 
 ----------------------------------------------------------------------------- съёмка
 local vw, vh = (o.view or "844x390"):match("^(%d+)x(%d+)$")
-local r = Ring.new({ w = tonumber(vw), h = tonumber(vh), locale = if o.en then "en-us" else "ru-ru", puppet = o.puppet or process.env.PUPPET, fps = 60, world = o.world ~= nil, touch = o.pc == nil })
+local r = Ring.new({ w = tonumber(vw), h = tonumber(vh), locale = if o.en then "en-us" else "ru-ru", puppet = o.puppet or process.env.PUPPET, fps = 60, world = o.world ~= nil, touch = o.pc == nil, crowd = true })
+r.run(2) -- зрители загрузились и сели
 local orders: { { string } } = {}
 for pair in (o.orders or ""):gmatch("[^,]+") do
 	table.insert(orders, pair:split(":"))
 end
-r.client().State.me.fights = tonumber(o.fights or "")
+local fights = num("fights", 1) -- сколько боёв игрок уже сыграл; по умолчанию новичок во втором бою
+r.client().State.me.fights = fights
+-- чему уже научили: как Bout.teach на сервере, иначе снимок покажет новичку чужие окна
+local TEACH = { [0] = { hit = true, guard = true, glitch = true, led = true }, { hit = true, guard = true, glitch = true, patch = true } }
+local teach = if fights >= 10 then nil else TEACH[fights] or { hit = true, guard = true, dodge = true, glitch = true, patch = true, jail = true }
 local clash = 0
 local last = 0
 local still = {}
@@ -221,7 +233,7 @@ if o.raid then
 	r.raid({ key = o.raid, words = (o.words or "огненный кот,робот,жаба с мечом,ледяной дракон,борщ,рыцарь,акула,пират"):split(","), lose = o.lose ~= nil })
 else r.fight({
 	lie = if o.lie then 1 else nil, stars = if o.stars then { [o.stars:match("^[^:]+")] = tonumber(o.stars:match("%d$")) } else nil, scene = if o.stars and o.stars:match("5$") then o.stars:match("^[^:]+") else nil,
-	a = o.a or "огненный рыцарь с мечом", b = o.b or "ледяной дракон", seed = num("seed", 5), force = if o.glitch then { { key = o.glitch, who = if Glitches.by[o.glitch].side == "all" then 0 else num("who", 1) } } else nil, watch = o.watch ~= nil, place = num("place", 1), stay = o.stay ~= nil,
+	a = o.a or "огненный рыцарь с мечом", b = o.b or "ледяной дракон", seed = num("seed", 5), force = if o.glitch then { { key = o.glitch, who = if Glitches.by[o.glitch].side == "all" then 0 else num("who", 1) } } else nil, watch = o.watch ~= nil, pace = o.pace, birth = o.birth, cheer = o.cheer, place = num("place", 1), stay = o.stay ~= nil,
 	aiA = o.aiA, aiB = o.aiB,
 	plan = function(n: number, kind: string, who: number): any
 		if kind == "clash" then
@@ -239,7 +251,7 @@ else r.fight({
 		end
 		return nil
 	end,
-	live = o.press ~= nil, teach = if o.press then { hit = true, guard = true, glitch = true, led = true } else nil,
+	live = o.press ~= nil, teach = if o.press then { hit = true, guard = true, glitch = true, led = true } else teach,
 	jail = if o.jail then { { key = o.jail, chance = 0.6 } } else nil,
 }) end
 if o.film then
@@ -296,6 +308,17 @@ r.run(to, function(): boolean?
 			break
 		end
 	end
+	if o.write and t > 1 and not played then -- write=текст: лист промпта с набранным
+		played = true
+		local T = r.client()
+		T.State.screen = "write"
+		T.Prompt.open({ kind = "word", title = "Промпт", words = 6, limit = 80, till = r.e:serverTime() + 30, button = "Оживить", send = function() end })
+		for _, x in r.c:find(function(q: any)
+			return q.name == "prompt" and q.desc.isa.TextBox
+		end) do
+			x.proxy.Text = o.write
+		end
+	end
 	if o.effect and t > num("when", 4.9) and d and not played then -- поставить след стихии или вещи на второго
 		played = true
 		local el = Effects.el[o.effect]
@@ -313,5 +336,5 @@ print(table.concat(log, "\n"))
 if #r.e.errors > 0 then
 	print(Stage.errors(r.e))
 end
-fs.writeFile(process.args[1], serde.encode("json", { view = { tonumber(vw), tonumber(vh) }, fps = 1 / step, still = still, frames = frames }))
+fs.writeFile(process.args[1], serde.encode("json", { view = { tonumber(vw), tonumber(vh) }, fps = 1 / step, fights = fights, still = still, frames = frames }))
 print(`кадров {#frames}`)

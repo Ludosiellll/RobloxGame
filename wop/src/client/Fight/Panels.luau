@@ -3,6 +3,7 @@
 local Duel = require("./Duel")
 local Glitches = require("@game/ReplicatedStorage/Shared/data/Glitches")
 local Jails = require("@game/ReplicatedStorage/Shared/data/Jails")
+local Lesson = require("./Lesson")
 local State = require("../State")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 local Ui = require("../Ui")
@@ -52,7 +53,7 @@ function Panels.glitch(root: Frame, W: number, H: number, key: string, whose: st
 				Panels.close()
 			end
 		end
-		Ui.button(f, w - 350, 12, 166, 80, tr("Исправь!"), "main", press(true), { size = 22, name = "fix", sub = tr("+10 шкалы") })
+		Ui.button(f, w - 350, 12, 166, 80, tr("Исправь!"), "main", press(true), { size = 22, name = "fix", sub = if Lesson.at(State.me.fights).meter then tr("+10 шкалы") else nil })
 		Ui.button(f, w - 176, 12, 166, 80, tr("Пусть!"), "plain", press(false), { size = 22, name = "keep", sub = tr("так даже лучше") })
 	end
 end
@@ -98,11 +99,18 @@ function Panels.round(root: Frame, W: number, H: number, d: D, win: number, v: a
 	local title = if d.mine then (if won then tr("Раунд твой") else tr("Раунд у соперника")) else tr("Победа: {p}", { p = (if win == 1 then d.m.a else d.m.b).prompt })
 	local why = reason(v.why, v.by)
 	local size = Ui.fit(title, W - 60, 30, "black", 16)
-	local w = math.max(Ui.measure(title, size, "black"), Ui.measure(why, 20)) + 44
-	local f = open(root, "round", w, 82, W, H)
+	local tip = if d.mine and not won then v.tip else nil -- проигравшему раунд: что попробовать в следующем
+	local try = if not tip then "" elseif State.lang == "en" then tip.en else tip.ru
+	local w = math.max(Ui.measure(title, size, "black"), Ui.measure(why, 20), math.min(620, Ui.measure(try, 22, "bold"))) + 44
+	local most = math.min(w, W - 16) - 28
+	local tall = if tip then math.max(1, (Ui.lines(try, 22, "bold", most))) * 25 + 8 else 0
+	local f = open(root, "round", w, 82 + tall, W, H)
 	w = f.Size.X.Offset
 	Ui.text(f, 0, 7, w, 36, title, size, if won or not d.mine then C.text else C.bad, "black", Ui.MIDDLE)
 	Ui.text(f, 10, 44, w - 20, 28, why, Ui.fit(why, w - 24, 20, "body", 14), C.dim, "body", Ui.MIDDLE)
+	if tip then
+		Ui.text(f, 14, 76, w - 28, tall, try, 22, Color3.fromHex("#ffd23c"), "bold", { Name = "Tip", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+	end
 end
 
 -- карточка «промпт против промпта»: её и снимают
@@ -127,6 +135,23 @@ function Panels.done(root: Frame, W: number, H: number, d: D, win: number, score
 		Ui.text(s, 10, 40, cw - 20, 19, r.nick, 16, C.soft, "body", Ui.MIDDLE)
 	end
 	Ui.text(f, w / 2 - 42, 46, 84, 62, `{score[me]}:{score[3 - me]}`, 30, C.text, "black", Ui.MIDDLE)
+	local tip = if d.mine and not won and v then v.tip else nil
+	if tip then -- проиграл: что попробовать, крупно рядом с «Реванш»; остальное ужимается до значков
+		local side = 58
+		local again = math.min(190, w * 0.3)
+		local tw = w - 32 - again - (side + 8) * 2 - 14
+		local text = if State.lang == "en" then tip.en else tip.ru
+		local size = 24
+		while size > 16 and Ui.lines(text, size, "bold", tw - 4) * size * 1.12 > 62 do
+			size -= 1
+		end
+		Ui.text(f, 16, 117, tw, 64, text, size, Color3.fromHex("#ffd23c"), "bold", { TextWrapped = true, Name = "Tip" })
+		local x = 16 + tw + 14
+		Ui.button(f, x, 118, again, 60, tr("Реванш"), "main", press.again, { size = 24, name = "again" })
+		Ui.button(f, x + again + 8, 118, side, 60, "", "plain", press.next, { icon = "next", name = "next" })
+		Ui.button(f, x + again + side + 16, 118, side, 60, "", "plain", press.share, { icon = "share", name = "share" })
+		return
+	end
 	local bw = (w - 32 - 16) / 3
 	if d.mine then
 		Ui.button(f, 16, 118, bw, 60, tr("Реванш"), if won then "plain" else "main", press.again, { size = 22, name = "again" })

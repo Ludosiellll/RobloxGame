@@ -44,7 +44,7 @@ end
 function Mind.grid(F: State.F, who: number): { { number } }
 	local me, foe = F.who[who], F.who[3 - who]
 	local A, B = plans(F, me), plans(F, foe)
-	local left = math.max(0, math.min(N.last - F.clash, math.min(me.hp, foe.hp) / 18)) -- примерно стычек до конца
+	local left = math.max(0, math.min(F.last - F.clash, math.min(me.hp, foe.hp) / 18)) -- примерно стычек до конца
 	local meter = if left > 1 then 0.09 else 0.05
 	local will = math.min(1, left * 0.6)
 	local out = {}

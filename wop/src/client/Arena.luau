@@ -186,6 +186,10 @@ function Arena.beat(id: number, at: number)
 		Play.jabs(d, near, wait)
 		Duel.cue(d, after, function()
 			d.phase = "near"
+			local say = (b :: any).say
+			if say then -- реплика врага намекает на его привычку
+				Fx.say(d.A[say.who], Duel.body(d, say.who, 1.28), if State.lang == "en" then say.en else say.ru, 2.8)
+			end
 			Duel.on(d, "clash", 0, b)
 		end)
 		if b.close > b.open then

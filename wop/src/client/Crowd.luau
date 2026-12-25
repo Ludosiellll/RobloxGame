@@ -1,16 +1,19 @@
 --!strict
--- Зрители: фигурки из пяти деталей за рингом и на трибунах площадки. Подпрыгивают на ударах, скандируют, держат плакаты с промптами.
--- Детали созданы один раз, двигаются по трети за кадр. На больших экранах площадки — оба промпта и счёт.
+-- Зрители: шесть слепленных фигур (models/crowd.py) за рингом и на трибунах площадки. Подпрыгивают на ударах, вскидывают руки, держат плакаты с промптами.
+-- Зритель — две сетки: одежда и всё остальное. Созданы один раз, двигаются по трети за кадр. На больших экранах площадки — оба промпта и счёт.
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Arena = require("./Arena")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
+local Kit = require("@game/ReplicatedStorage/Shared/data/Kit") :: any
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Pool = require("./Fight/Pool")
 local State = require("./State")
 local Ui = require("./Ui")
 
-type Fan = { parts: { BasePart }, at: { Vector3 }, home: CFrame, jump: number, vy: number, phase: number, side: number, k: number, away: boolean }
+type Fan = { kind: string, colors: { Color3 }, parts: { MeshPart }, at: { Vector3 }, up: boolean, from: number, till: number, home: CFrame, jump: number, vy: number, phase: number, side: number, k: number, away: boolean }
 type Board = { part: Part, label: TextLabel, fan: number }
 local Crowd = {}
 local fans: { Fan } = {}
@@ -22,35 +25,66 @@ local where = "" -- за каким рингом сидят
 local mood, chant = 0, 0
 local seen: Arena.Duel? = nil
 
-local function part(size: Vector3, color: Color3, kind: Enum.MeshType): BasePart
-	local p = Instance.new("Part")
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-	p.Material, p.Color, p.Size = Enum.Material.SmoothPlastic, color, size
-	local m = Instance.new("SpecialMesh")
-	m.MeshType = kind
-	m.Parent = p
-	p.CFrame = Pool.AWAY
-	p.Parent = Pool.folder
-	return p
+-- Фигуры: сетка одежды fan_имя, остальное — fan_имя_own, то же с поднятыми руками — fan_имя_up. Первая держит плакат.
+local KINDS = { "sign", "corn", "cap", "scarf", "finger", "beard" }
+local stock: { [string]: MeshPart } = {} -- образцы сеток из набора
+local ready: { [string]: boolean } = {} -- сетки фигуры дошли до экрана
+local function names(kind: string, up: boolean): { string }
+	local n = `fan_{kind}{if up then "_up" else ""}`
+	return { n, n .. "_own" }
 end
--- туловище, голова, два глаза; место каждой детали от ступней
--- четыре телосложения и пять уборов: круглый, коробка, жердь, крепыш; кепка, ухо, ирокез, рог, наушники
-type Build = { body: Enum.MeshType, head: Enum.MeshType, size: { Vector3 }, at: { Vector3 } }
-local BALL, BRICK, WEDGE = Enum.MeshType.Sphere, Enum.MeshType.Brick, Enum.MeshType.Wedge
-local BUILDS: { Build } = {
-	{ body = BALL, head = BALL, size = { V(1.5, 2, 1.2), V(1.2, 1.15, 1.1) }, at = { V(0, 0.95, 0), V(0, 2.2, 0.05) } },
-	{ body = BRICK, head = BRICK, size = { V(1.25, 1.5, 0.85), V(1.15, 0.95, 0.95) }, at = { V(0, 0.8, 0), V(0, 2.05, 0) } },
-	{ body = BALL, head = BALL, size = { V(0.95, 2.7, 0.85), V(0.9, 1.05, 0.9) }, at = { V(0, 1.3, 0), V(0, 2.95, 0.05) } },
-	{ body = BALL, head = BRICK, size = { V(1.95, 1.8, 1.35), V(0.95, 0.85, 0.85) }, at = { V(0, 0.9, 0), V(0, 1.95, 0.05) } },
-}
-local HATS: { { kind: Enum.MeshType, size: Vector3, at: Vector3 } } = { -- at от макушки
-	{ kind = BRICK, size = V(1.05, 0.26, 1.35), at = V(0, -0.08, 0.16) }, { kind = WEDGE, size = V(0.3, 0.65, 0.5), at = V(0.34, 0.1, 0) },
-	{ kind = BRICK, size = V(0.18, 0.5, 1), at = V(0, 0.12, -0.05) }, { kind = WEDGE, size = V(0.28, 0.75, 0.45), at = V(0, 0.24, 0.1) },
-	{ kind = BRICK, size = V(1.4, 0.45, 0.36), at = V(0, -0.5, 0) },
-}
+
+-- переодеть в спокойный вид или в радость: детали те же, меняется сетка
+local function wear(f: Fan, up: boolean)
+	f.up = up
+	for n, name in names(f.kind, up) do
+		local e, from = Kit[name], stock[name]
+		local p = f.parts[n]
+		if p then
+			p:ApplyMesh(from)
+		else
+			p = from:Clone()
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+			p.Material, p.Color, p.CFrame = Enum.Material.SmoothPlastic, f.colors[n], Pool.AWAY
+			p.Parent = Pool.folder
+			f.parts[n] = p
+		end
+		p.Name, p.Size, f.at[n] = name, e.size * f.k, e.at * f.k
+	end
+end
+
+-- Сетки приходят по сети. Пока фигура не загрузилась целиком, её зрителей нет.
+local function load(kind: string)
+	local list: { Instance } = {}
+	for _, up in { false, true } do
+		for _, name in names(kind, up) do
+			while not stock[name] do
+				local kit = ReplicatedStorage:FindFirstChild("Kit")
+				local from = kit and kit:FindFirstChild(name)
+				if from and from:IsA("MeshPart") then
+					stock[name] = from
+				else
+					task.wait(0.5)
+				end
+			end
+			table.insert(list, stock[name])
+		end
+	end
+	local ok = false
+	for try = 1, 5 do
+		ok = true
+		ContentProvider:PreloadAsync(list, function(_: string, status: Enum.AssetFetchStatus)
+			ok = ok and status == Enum.AssetFetchStatus.Success
+		end)
+		if ok then
+			break
+		end
+		task.wait(try * 4)
+	end
+	ready[kind] = ok
+end
 
 local function make()
-	local colors = { "#f0c9a0", "#c98f5f", "#8a5636", "#59b83c", "#7d5bb0", "#4d86d1", "#ffcf33", "#ff8fc0" }
 	local shirts = {}
 	for _, a in Factions do
 		if type(a) == "table" and a.color then
@@ -60,20 +94,16 @@ local function make()
 	table.sort(shirts)
 	local dusk = Color3.fromHex("#2c2a3a") -- зрители в тени: ярче всех те, кто дерётся
 	for i = 1, N do
-		local k = 0.85 + rnd:NextNumber() * 0.4
-		local skin = Color3.fromHex(colors[rnd:NextInteger(1, #colors)])
-		local b = BUILDS[(i * 3 + i // 5) % #BUILDS + 1]
-		local top = b.at[2] + V(0, b.size[2].Y / 2, 0)
-		local eye = b.at[2] + V(0, 0.1, b.size[2].Z / 2 - (if b.head == BALL then 0.06 else 0))
-		local hat = HATS[(i * 2 + i // 4) % #HATS + 1]
-		local shirt = Color3.fromHex(shirts[i % #shirts + 1])
-		local f: Fan = { parts = {}, at = { b.at[1], b.at[2], eye + V(0.2, 0, 0), eye - V(0.2, 0, 0), top + hat.at }, home = Pool.AWAY, jump = 0, vy = 0, phase = rnd:NextNumber() * 6, side = i % 2 + 1, k = k, away = true }
-		f.parts = {
-			part(b.size[1] * k, shirt:Lerp(dusk, 0.35), b.body), part(b.size[2] * k, skin:Lerp(dusk, 0.2), b.head),
-			part(V(0.17, 0.26, 0.12) * k, Color3.fromHex("#15181a"), BALL), part(V(0.17, 0.26, 0.12) * k, Color3.fromHex("#15181a"), BALL),
-			part(hat.size * k, Color3.fromHex(shirts[(i * 3 + 1) % #shirts + 1]):Lerp(dusk, 0.25), hat.kind),
+		local holds = i == 1 or i == 11
+		fans[i] = {
+			kind = if holds then KINDS[1] else KINDS[(i * 5 + i // 6) % #KINDS + 1],
+			colors = { Color3.fromHex(shirts[i % #shirts + 1]):Lerp(dusk, 0.3), Color3.new(1, 1, 1):Lerp(dusk, 0.15 + rnd:NextNumber() * 0.2) },
+			parts = {}, at = {}, up = false, from = 0, till = 0,
+			home = Pool.AWAY, jump = 0, vy = 0, phase = rnd:NextNumber() * 6, side = i % 2 + 1, k = if holds then 1.15 else 0.85 + rnd:NextNumber() * 0.35, away = true,
 		}
-		fans[i] = f
+	end
+	for _, kind in KINDS do
+		task.spawn(load, kind)
 	end
 	for i = 1, 2 do
 		local p = Instance.new("Part")
@@ -93,8 +123,7 @@ end
 local function sit(place: number, ring: CFrame, cam: number)
 	for i, f in fans do
 		if place == 0 then
-			f.home = Places.seat((i * 7) % Places.SEATS)
-			f.k = f.k
+			f.home = Places.seat((i * 7) % Places.SEATS) * CFrame.Angles(0, math.pi, 0) -- у места вперёд -Z, у фигуры лицо +Z
 		else
 			local face = ring * CFrame.Angles(0, if cam > 0 then 0 else math.pi, 0)
 			if i <= 11 then
@@ -157,9 +186,14 @@ end
 -- все, кто болеет за side (0 — все), подпрыгивают
 function Crowd.cheer(power: number, side: number?)
 	mood = math.max(mood, power)
+	local now = State.now()
 	for _, f in fans do
 		if (side or 0) == 0 or f.side == side then
 			f.vy = math.max(f.vy, (3 + rnd:NextNumber() * 5) * power)
+			if power > 0.5 then -- руки вверх: не все разом и ненадолго
+				f.from = now + rnd:NextNumber() * 0.3
+				f.till = f.from + (0.8 + rnd:NextNumber()) * power
+			end
 		end
 	end
 end
@@ -227,6 +261,12 @@ function Crowd.step(dt: number)
 		if f.away then
 			continue
 		end
+		if ready[f.kind] then
+			local up = now >= f.from and now < f.till or chant > 0
+			if #f.parts == 0 or up ~= f.up then
+				wear(f, up)
+			end
+		end
 		local up = 0
 		if f.home.Position.Y > -100 then
 			f.vy -= 26 * s
@@ -243,13 +283,13 @@ function Crowd.step(dt: number)
 		local lean = math.sin(now * 2.1 + f.phase) * 0.07
 		local at = f.home * CFrame.new(0, up, 0) * CFrame.Angles(0, math.sin(now * 0.7 + f.phase) * 0.15, lean)
 		for n, p in f.parts do
-			Pool.shift(p, if f.away then Pool.AWAY else at * CFrame.new(f.at[n] * f.k))
+			Pool.shift(p, if f.away then Pool.AWAY else at * CFrame.new(f.at[n]))
 		end
 	end
 	for i, b in boards do
 		local f = fans[b.fan]
 		if f and (i - 1) % 3 == turn then
-			Pool.shift(b.part, if f.away then Pool.AWAY else f.home * CFrame.new(0, 4.1 + f.jump + math.sin(now * 3 + i) * 0.12, 0.3) * CFrame.Angles(0, 0, math.sin(now * 2.4 + i) * 0.1))
+			Pool.shift(b.part, if f.away or #f.parts == 0 then Pool.AWAY else f.home * CFrame.new(0, 4 + f.jump + math.sin(now * 3 + i) * 0.12, 0.3) * CFrame.Angles(0, 0, math.sin(now * 2.4 + i) * 0.1))
 		end
 	end
 end

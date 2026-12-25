@@ -2,6 +2,7 @@
 -- Постановка боя на поддельном движке: каждый сбой и джейлбрейк доигрывается без ошибок, а сцена после боя пуста.
 local Glitches = require("../src/shared/data/Glitches") :: any
 local Jails = require("../src/shared/data/Jails") :: any
+local process = require("@lune/process") :: any
 local Ring = require("./Ring") :: any
 local Stage = require("./Stage") :: any
 
@@ -110,6 +111,72 @@ return function(t: any)
 					end)
 					t.truthy(worst < -9, `{view[1]} база {place} игрок {user}: {worst}`)
 				end
+			end
+		end
+	end)
+	t.test("полный ринг: деталей в меру, зрители и плакаты не встают между камерой и бойцом", function()
+		for _, x in { { w = 844, h = 390, touch = true }, { w = 390, h = 844, touch = true }, { w = 1600, h = 900, touch = false } } do
+			for place = 1, if x.touch then 4 else 1 do
+				local r = Ring.new({ w = x.w, h = x.h, touch = x.touch, fps = 20, crowd = true })
+				r.run(2)
+				local T = r.client()
+				r.fight({ a = "ниндзя с телепортом", b = "ледяной дракон", place = place, seed = place, stay = true })
+				local most, fans, hidden, frames, n = 0, 0, 0, 0, 0
+				r.run(70, function()
+					local d = T.Arena.mine()
+					n += 1
+					if not d or n % 4 ~= 0 then
+						return false
+					end
+					frames += 1
+					local crowd, all = {}, 0
+					for _, p in r.c.world.workspace.proxy:GetDescendants() do
+						if p:IsA("BasePart") and p.Position.Y > -100 then
+							all += 1
+							if p.Name:sub(1, 4) == "fan_" or p:FindFirstChildOfClass("SurfaceGui") and p.Size.X > 3.7 and p.Size.X < 3.9 and p.Size.Y < 1.6 then
+								table.insert(crowd, p)
+							end
+						end
+					end
+					most, fans = math.max(most, all), math.max(fans, #crowd)
+					if d.shot and (d.shot.kind == "finish" or d.shot.kind == "win") then
+						return d.phase == "over"
+					end
+					local eye = r.c.world.workspace.proxy.CurrentCamera.CFrame.Position
+					for i, a in d.A do
+						if not a.gone and a.vanish == 0 then
+							local at = T.Duel.body(d, i, 0.6)
+							for _, p in crowd do
+								local from = p.CFrame:PointToObjectSpace(eye)
+								local ray = p.CFrame:PointToObjectSpace(at) - from
+								local near, far = 0, 1
+								for _, axis in { "X", "Y", "Z" } do
+									local o, v, half = from[axis], ray[axis], p.Size[axis] / 2
+									if math.abs(v) < 1e-6 then
+										if math.abs(o) > half then
+											near = 2
+										end
+									else
+										local k, m = (-half - o) / v, (half - o) / v
+										near, far = math.max(near, math.min(k, m)), math.min(far, math.max(k, m))
+									end
+								end
+								if near < far then
+									hidden += 1
+								end
+							end
+						end
+					end
+					return d.phase == "over"
+				end)
+				local name = `{x.w}×{x.h} ринг {place}: деталей {most}, зрителей {fans}, закрыто {hidden} из {frames}`
+				if process.env.SHOW then
+					print(name)
+				end
+				t.eq(Stage.errors(r.e), "", name)
+				t.truthy(fans > 20, name)
+				t.eq(hidden, 0, name)
+				t.truthy(most < (if x.touch then 250 else 300), name)
 			end
 		end
 	end)

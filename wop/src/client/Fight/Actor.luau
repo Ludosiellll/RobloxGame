@@ -8,11 +8,12 @@ local Rig = require("@game/ReplicatedStorage/Shared/Rig") :: any
 
 export type Path = { t: number, dur: number, x0: number, z0: number, y0: number, x: number, z: number, y: number, up: number, turns: number, line: boolean }
 export type Actor = {
-	i: number, f: any, own: any, P: any, family: string, x: number, y: number, z: number, yaw: number, speed: number, r: number, h: number,
+	i: number, f: any, own: any, P: any, family: string, x: number, y: number, z: number, yaw: number, speed: number, r: number, h: number, front: number, -- front: сколько тела впереди, к врагу
 	path: Path?, busy: number, down: boolean, still: boolean, hidden: boolean, gone: boolean, twist: number, spin: { t: number, dur: number, turns: number }?,
 	turned: { z: number, till: number, back: boolean }?, side: number, sway: number, skin: { [string]: any }, held: boolean,
 	trail: Trail?, tip: Part?, cut: number, lift: number, float: number, over: number,
 	twin: { { b: Pool.Bit, at: CFrame } }, -- вещь во второй руке («с двумя пистолетами»)
+	frozen: { act: any, left: number, speed: number }?, -- замер в позе удара
 	vanish: number, -- столько секунд его не видно: телепорт
 	stance: string, ease: number, tilt: number, -- hot пританцовывает и наступает, calm стоит ровно
 }
@@ -59,6 +60,21 @@ local function twin(a: Actor)
 	end
 end
 
+-- Насколько тело выступает к врагу: морда дракона длиннее его плеч. Вещи в руках не считаем.
+local function front(a: Actor)
+	local R, far = a.P.rig, a.r
+	local k = R.scale or 1
+	local hand = R.mounts.hand
+	for _, q in R.pieces do
+		if not hand or q.node ~= hand.node then
+			local c = a.P.F[q.node] * q.cf
+			local s = q.size
+			far = math.max(far, (c.Position.Z + (math.abs(c.RightVector.Z) * s.X + math.abs(c.UpVector.Z) * s.Y + math.abs(c.LookVector.Z) * s.Z) * 0.42) * k)
+		end
+	end
+	a.front = math.min(far, 2.4)
+end
+
 local function trail(a: Actor, ring: Ring)
 	local p = Instance.new("Part")
 	p.Name = "Tip"
@@ -82,14 +98,15 @@ end
 function Actor.new(i: number, f: any, ring: Ring): Actor
 	local s = if i == 1 then -1 else 1
 	local a: Actor = {
-		i = i, f = f, own = f, P = nil, family = "biped", x = s * 4.6, y = 0, z = 0, yaw = -s * math.pi / 2, speed = 0, r = 0.8, h = 3,
+		i = i, f = f, own = f, P = nil, family = "biped", x = s * 4.6, y = 0, z = 0, yaw = -s * math.pi / 2, speed = 0, r = 0.8, h = 3, front = 1,
 		path = nil, busy = 0, down = false, still = false, hidden = true, gone = false, twist = 0, spin = nil, turned = nil, side = s, sway = i * 2.1, skin = {}, held = false,
 		trail = nil, tip = nil, cut = 0, lift = 0, float = 0, over = 0,
-		twin = {}, vanish = 0, stance = "calm", ease = 0, tilt = 0,
+		twin = {}, frozen = nil, vanish = 0, stance = "calm", ease = 0, tilt = 0,
 	}
 	measure(a)
 	a.P = Puppet.new(f, ring.u, ring.folder)
 	twin(a)
+	front(a)
 	a.stance = if HOT[a.P.moodName] then "hot" else "calm"
 	trail(a, ring)
 	return a
@@ -122,6 +139,7 @@ function Actor.dress(a: Actor, ring: Ring, key: string, changes: any?)
 	a.P = Puppet.new(f, ring.u, ring.folder)
 	twin(a)
 	measure(a)
+	front(a)
 end
 
 function Actor.destroy(a: Actor)
@@ -150,6 +168,27 @@ function Actor.play(a: Actor, clip: string, o: any?)
 	end
 end
 
+-- Замереть в том кадре клипа, который идёт сейчас. Новый клип позу снимает.
+function Actor.freeze(a: Actor, sec: number)
+	local act = if a.gone then nil else a.P.act
+	if not act then
+		return
+	end
+	local was = a.frozen
+	a.frozen = { act = act, left = sec, speed = if was and was.act == act then was.speed else act.speed }
+	act.speed = 0.03
+end
+local function thaw(a: Actor, dt: number)
+	local z = a.frozen
+	if z then
+		z.left -= dt
+		if z.left <= 0 or a.P.act ~= z.act then
+			z.act.speed = z.speed
+			a.frozen = nil
+		end
+	end
+end
+
 -- клип для вида приёма
 function Actor.clip(kind: string): string
 	return Anim.strike(kind)
@@ -173,6 +212,7 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 		return
 	end
 	a.vanish = math.max(0, a.vanish - dt)
+	thaw(a, dt)
 	local flip = 0
 	local p = a.path
 	if p then
@@ -220,7 +260,7 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 	if a.turned then
 		want = if a.turned.back then want + math.pi else atan2(foe.x - a.x, a.turned.z)
 	end
-	a.yaw = yaw(a.yaw, want, 1 - math.exp(-dt * 14))
+	a.yaw = if a.vanish > 0 then want else yaw(a.yaw, want, 1 - math.exp(-dt * 14)) -- из телепорта выходит уже лицом к врагу
 	local spun = 0
 	if a.spin then
 		a.spin.t += dt

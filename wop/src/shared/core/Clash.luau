@@ -15,7 +15,7 @@ local Clash = {}
 -- во сколько раз сильнее всё, что делает боец: телосложение, причины, рост, фракция сюда не входит
 local function might(F: F, me: Who): number
 	local k = (100 / me.f.build) * (1 + me.adv) * me.f.even * me.grow * me.power * (if me.f.guess then N.guess else 1)
-	return k * (if F.clash >= N.lateFrom then N.late else 1)
+	return k * (if F.clash >= F.late then N.late else 1)
 end
 
 local function held(F: F, me: Who, key: string): boolean
@@ -40,7 +40,7 @@ function Clash.jabs(F: F)
 		local roll = 1 - N.spread + F.r() * N.spread * 2
 		local d = N.jab * roll * might(F, me) * taken(F, foe) * Effect.jab(F, me)
 		for _, g in State.glitches(F, me) do
-			d *= (g.chip or 1) * (if g.quiet == F.clash then 0 else 1)
+			d *= (g.chip or 1) * (if g.quiet == State.phase(F) then 0 else 1)
 		end
 		for _, g in State.glitches(F, foe) do
 			d *= g.chipIn or 1
@@ -54,7 +54,7 @@ function Clash.jabs(F: F)
 			State.hurt(F, foe, d, t, { jab = true, el = me.el }, true)
 		end
 		if me.clone > 0 then
-			State.hurt(F, foe, me.clone * (if F.clash >= N.lateFrom then N.late else 1), t + 0.1, { jab = true, clone = true, el = foe.el }, true)
+			State.hurt(F, foe, me.clone * (if F.clash >= F.late then N.late else 1), t + 0.1, { jab = true, clone = true, el = foe.el }, true)
 		end
 	end
 end
@@ -73,8 +73,8 @@ function Clash.plan(F: F, me: Who, want: Order?): (Order, number, boolean)
 	end
 	local gl = State.glitches(F, me)
 	for _, g in gl do
-		if g.only and g.only[F.clash] then
-			return g.only[F.clash] :: Order, 1, false
+		if g.only and g.only[State.phase(F)] then
+			return g.only[State.phase(F)] :: Order, 1, false
 		elseif g.ban == order then
 			order, want = if tell == g.ban then "guard" else tell, nil
 		end
@@ -110,7 +110,7 @@ function Clash.power(F: F, me: Who, order: Order): (number, number)
 			k *= (g.mul :: any)[order] or 1
 		end
 		if g.at then
-			k *= g.at[F.clash] or 1
+			k *= g.at[State.phase(F)] or 1
 		end
 		k *= g.all or 1
 		if g.add then
@@ -122,6 +122,9 @@ function Clash.power(F: F, me: Who, order: Order): (number, number)
 		if g.call and F.call == order then
 			k *= g.call
 		end
+	end
+	if F.clash == F.stake then -- двойная ставка
+		k *= 2
 	end
 	if star then
 		k *= N.star
@@ -198,7 +201,7 @@ function Clash.go(F: F, inputs: { Types.Input })
 	local order: { Order }, k, legend = {} :: any, { 0, 0 }, { false, false }
 	local mute = false
 	for _, d in F.draws do
-		mute = mute or d.key == "loading" and F.clash == 3
+		mute = mute or d.key == "loading" and State.phase(F) == 3
 	end
 	if mute then -- стычка без приказов
 		State.push(F, 0, "draw", 0, { mute = true, why = "mute" })
@@ -294,11 +297,21 @@ function Clash.go(F: F, inputs: { Types.Input })
 			State.meter(F, me, if legend[i] then 0 else N.drawMeter, t + 0.7)
 		end
 	end
+	F.turned = false
 	for i, me in F.who do
 		-- привычки для бота: идёт за замахом, отвечает на чужой, давит одну кнопку, играет наугад
 		local want = { F.tell[i], N.counter[F.tell[3 - i]], me.last[1] or "" }
 		for h = 1, 4 do
 			me.habit[h] *= if h == 4 then 0.33 elseif want[h] == order[i] then 0.7 else 0.15
+		end
+		local n, key = me.tally, why(F, i, order, k, win)
+		n.idle += if inputs[i].order then 0 else 1
+		n.tricked += if key == "tricked" then 1 else 0
+		n.tired += if win == 3 - i and k[i] <= N.tired and order[i] ~= F.tell[i] then 1 else 0
+		n.bored += if key == "bored" then 1 else 0
+		me.fell = win == 3 - i
+		if me.fell and N.beats[order[win]] == order[i] and order[win] == F.tell[win] then -- замах был честный, его можно было прочитать
+			n.lost[order[win]] += 1
 		end
 		me.last = { order[i], me.last[1] }
 		me.lied = order[i] ~= F.tell[i]

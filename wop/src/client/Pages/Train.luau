@@ -88,6 +88,9 @@ local function skills(P: any)
 	Ui.button(P.f, 0, P.h - 66, 240, 62, tr("Обучение"), "plain", function()
 		P.open("train")
 	end, { icon = "back", name = "to-train" })
+	Ui.button(P.f, P.w - 240, P.h - 66, 240, 62, tr("Большие вехи"), "plain", function()
+		P.open("marks")
+	end, { icon = "crown", name = "marks" })
 end
 
 local function wait(P: any)

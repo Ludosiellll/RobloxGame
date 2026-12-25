@@ -163,10 +163,10 @@ return function(t: any)
 			tell({ state = state, users = { 7 }, names = { "Kira_plays" }, fighters = fighters(false), top = { 1, 2, 3 } })
 			t.eq(Stage.button(c, "round"), nil)
 		end
-		local before = count(c, "Toast")
-		S.told("toast", "Общий раунд: тема одна на всех! Жми и заходи.")
+		L.need(c, "Toast").reset()
+		L.need(c, "Letters").take("toast", "Общий раунд: тема одна на всех! Жми и заходи.")
 		e:run(0.3)
-		t.eq(count(c, "Toast"), before)
+		t.eq(count(c, "Toast"), 0)
 	end)
 
 	for _, lang in { "ru-ru", "en-us" } do

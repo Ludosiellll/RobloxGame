@@ -68,7 +68,7 @@ function Endless.play(player: Player)
 	end
 	e.run = Climb.rest(run) -- бросил бой — как проиграл; победа вернёт
 	local d = Match.begin({
-		kind = "story", place = seat.plot, rung = n, endless = true, best = 1, conds = s.conds, teach = Bout.teach(p.fights), jail = Night.shared({ player }),
+		kind = "story", place = Seat.ring(seat), rung = n, endless = true, best = 1, conds = s.conds, teach = Bout.teach(p.fights), jail = Night.shared({ player }),
 		sides = { Queue.me(player), { nick = s.foe.nick, ai = s.foe.ai, bot = true, prompts = prompts, power = s.power, skill = s.skill } },
 		over = function(_: any, _: number, won: boolean): any
 			if e.n ~= at then

@@ -10,6 +10,7 @@ local Jails = require("@game/ReplicatedStorage/Shared/data/Jails")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
 local Puppet = require("../Puppet") :: any
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
+local Rim = require("./Rim")
 local Shout = require("./Shout")
 local State = require("../State")
 local Strikes = require("./Strikes")
@@ -138,6 +139,8 @@ local function giant(d: D, who: number, item: Items.Item, done: () -> ())
 	end)
 end
 
+-- бот дописывает ключами карточек: игрок видит слово на своём языке
+local CARD: { [string]: string } = { shield = "щит", heal = "лечение", rocket = "ракета", grow = "больше", faster = "быстрее", friends = "подмога" }
 local function patch(d: D, who: number, v: any)
 	local a, foe = d.A[who], 3 - who
 	if d.fx.wordTill and d.t < d.fx.wordTill then -- два слова сразу не прочесть: второе летит следом
@@ -153,7 +156,7 @@ local function patch(d: D, who: number, v: any)
 	d.fx["blow" .. foe] = d.t + 0.3 + (if item then GROW + HANG + SWING else 0.3)
 	Duel.sound(d, "word", 0.9)
 	Duel.slowly(d, 0.75, 0.5)
-	Extras.fling(d, v.text, at(d, who, -2.6, 4.6, 0.4).Position, function()
+	Extras.fling(d, if CARD[v.text] then State.tr(CARD[v.text]) else v.text, at(d, who, -2.6, 4.6, 0.4).Position, function()
 		return Duel.body(d, who, 1) + V(0, d.u, 0)
 	end, 0.3, 1.25, ai(d, who), function()
 		if a.gone then
@@ -186,9 +189,9 @@ local function patch(d: D, who: number, v: any)
 			local P = d.A[foe]
 			local p = Duel.body(d, foe, 0.6)
 			Fx.star(p, WHITE, 3 * d.u, 12)
-			Fx.element(v.el or a.f.element or "normal", p, V(0, 0.6, 0), 1.6, d.u)
+			Fx.element(v.el or a.f.element or "normal", p, V(0, 0.6, 0), 1.6, d.u, 0.4)
 			Puppet.squash(P.P, 1.2)
-			Puppet.flash(P.P)
+			Rim.show(d, foe, WHITE, 0.12)
 			Puppet.shake(P.P, 1)
 			Duel.freeze(d, 0.08)
 			Duel.punch(d, V(-a.side, -0.4, 0), 1.1)

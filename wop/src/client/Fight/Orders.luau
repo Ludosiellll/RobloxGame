@@ -23,7 +23,8 @@ local LIST = { "hit", "guard", "dodge" }
 type Badge = { box: Frame, who: number, ticks: { Frame }, shown: number }
 local badges: { Badge } = {}
 local winks: { Badge } = {} -- «подмигнул»: значок приметы до окна, на его место встаёт замах
-local taught = false -- правило приметы сказано
+local HINTS = 2 -- столько раз за всю игру объясняем примету
+local taught = 0 -- сколько раз сказали в этом сеансе: ответ сервера (me.cues) мог ещё не дойти
 local buttons: { [string]: TextButton } = {}
 local chosen: string? = nil
 local shaky: { b: TextButton, at: UDim2, t: number }? = nil -- качается нажатая не та кнопка
@@ -203,7 +204,7 @@ function Orders.show(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 		draw(root, d, b, W, H)
 	end
 end
--- враг выдал себя: два глаза, один закрыт. Первый раз ещё и загорится верная кнопка — та же, что он показывает
+-- враг выдал себя: два глаза, один закрыт. Первые два раза за игру ещё и загорится верная кнопка — та же, что он показывает
 function Orders.cue(root: Frame, d: D, who: number)
 	local f = Ui.frame(root, 0, 0, 64, 44, C.plate, 22, { Name = "Cue", BackgroundTransparency = 0.06, AnchorPoint = Vector2.new(0.5, 1) })
 	local eye = Ui.frame(f, 14, 13, 18, 18, C.text, 9)
@@ -211,9 +212,10 @@ function Orders.cue(root: Frame, d: D, who: number)
 	Ui.frame(f, 38, 21, 16, 5, C.text, 2)
 	Ui.pop(f, 0.5)
 	table.insert(winks, { box = f, who = who, ticks = {} :: { Frame }, shown = -1 })
-	if not taught and d.beat then
-		taught = true
+	if d.beat and math.max(taught, State.me.cues or 0) < HINTS then
+		taught = math.max(taught, State.me.cues or 0) + 1
 		d.fx.read = d.beat.n
+		State.go("cue") -- запомнит сервер: docs/SERVER.md
 	end
 end
 function Orders.clear()

@@ -52,6 +52,44 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 медвед brown: masha-and-the-bear маша-и-медвед мишк-гамми
 лис robot pirate: foxy-the-pirate
 кролик robot scary: bonnie springtrap glitchtrap бонни спрингтрап
+человек: кен ken джейк чимпанзе-человек финн finn
+девушк: альтушк альтушка анимешниц анимешница инстасамк краш
+человек sleepy: скуф skuf
+человек cool: зумер zoomer
+рэпер pink: инстасамк
+солдат: леон-бравл
+кактус: спайк spike-brawl brawl-stars-spike бравл-старс-спайк спайк-бравл
+боксёр: эль-примо el-primo боузер-мен
+черепах horns: боузер боузера
+ковбо: кольт colt
+девушк gun: шелли shelly
+лис fast: тейлз тейлс
+ёж red: наклз наклс
+лис robot pirate: фокси
+собак funny: доге доги-мем дог чимс doge cheems
+дракон fire: чаризард
+динозавр ghost: варден
+бабушк scary: гренни
+монстр: банбан сик дор дорс фигура-из-дорс зло среднее-зло кринж
+обезьян: чимпанзини
+свин: quandale-dingle quandale
+мусор scary: бобрито
+кактус slow: лирили-ларила lirili-larila лирили
+человек wood: тун-тун-сахур тун-тун тун-тунг-сахур
+коров space: la-vaca-saturno-saturnita vaca-saturno saturnita
+зверь cute: adopt-me-pet adopt-me adopt
+цвет: grow-a-garden garden gardens огород
+сундук: blox-fruits
+дом: brookhaven брукхейвен
+человек cool: gyatt fanum-tax
+корол: trump donald-trump трамп путин putin biden байден зеленск zelensky obama обама лукашенк
+ламп: люкскей
+дедушк: бумер бумеры boomer
+медвед: ведмедь ведмед
+сталкер: stalker stalkers
+резинов-пират: luffy luffie monkey-d-luffy straw-hat луффи луфи
+даритель: mrbeast mr-beast мрбист мистер-бист мистербист
+попит: симпл-димпл симплдимпл pop-it popit pop-its simple-dimple simpledimple
 кур robot scary: chica чика
 панд: pandas kungfu-panda кунг-фу-панд кунгфу-панд
 енот: racoon racoons red-panda redpanda possum opossum badger raccon raccoons trash-panda барсук опоссум росомах красная-панд rocket-raccoon
@@ -218,7 +256,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 королев ice: elsa-frozen snow-queen ice-queen снежн-королев снегурочк снегурк
 королев doll: doll dolls annabelle chucky evil-doll m3gan megan bratz lol-doll voodoo-doll кукл аннабель матрешк чаки
 пират: pirates jack-sparrow captain-jack blackbeard captain-hook davy-jones buccaneer captain-pirate pirat pyrate сильвер джек-воробей капитан-джек капитан-крюк черн-бород
-пират red happy: luffy monkey-d-luffy one-piece luffie shanks straw-hat луффи ван-пис
+пират red happy: one-piece shanks ван-пис
 ковбо: rider riders jockey всадник наездник cowboys cowgirl outlaw bandit-cowboy arthur-morgan john-wayne woody western gunslinger-man lone-ranger red-dead ковбойск вуди
 викинг: vikings barbarian barbarians berserker berserk ragnar leif norse norseman viking-warrior варвар берсерк нордман норд
 космонавт: astronauts cosmonaut spacemen space-man neil-armstrong buzz buzz-lightyear lightyear moonman nasa astranaut astronot гагарин юрий-гагарин базз
@@ -232,7 +270,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 учител: teachers teachr techer principal principals headmaster tutor math-teacher coach baldi baldis-basics baldy-teacher professor-x gym-teacher substitute substitute-teacher sensei librarian училк учитель-математик физрук завуч директриса историчк физик-учител математичк трудовик балди библиотекар классрук классн-руководител тренер сенсей воспитател
 школьник: students pupils schoolgirl school-boy school-girl schoolkid classmate bully-kid nerd-kid kid-genius ученица одноклассник одноклассниц отличник отличниц двоечник первоклассник семиклассник школот школяр школьниц студентк ботан ботаник задрот
 программист: programmers coders hackers devs dev game-dev software-engineer engineer engineers exploiter exploiters cheater scripter scammer it-guy mark-zuckerberg zuck elon elon-musk bill-gates anonymous сисадмин читер инженер разработчик прогер хацкер кодеры илон маск илон-маск мошенник
-блогер: streamers youtubers influencer influencers tiktoker tiktokers tik-toker mrbeast mr-beast pewdiepie ninja-streamer kai-cenat ishowspeed speed-streamer ksi logan-paul jake-paul markiplier jacksepticeye vlogger celebrity podcaster twitch-streamer dream-smp dreamsmp technoblade preston unspeakable flamingo-youtuber ютубер тиктокер летсплейщик влогер инстаграмщик блоггер папич влад-бумаг влад-а4 а4 мистер-бист знаменит звезда-ютуб
+блогер: streamers youtubers influencer influencers tiktoker tiktokers tik-toker pewdiepie ninja-streamer kai-cenat ishowspeed speed-streamer ksi logan-paul jake-paul markiplier jacksepticeye vlogger celebrity podcaster twitch-streamer dream-smp dreamsmp technoblade preston unspeakable flamingo-youtuber ютубер тиктокер летсплейщик влогер инстаграмщик блоггер папич влад-бумаг влад-а4 а4 мистер-бист знаменит звезда-ютуб
 рэпер: rappers rap drake kanye travis-scott travis eminem kendrick snoop snoop-dogg 6ix9ine ice-spice playboi-carti carti rocker punk emo-kid metalhead singer singers pop-star popstar musician-man dj djs michael-jackson mj taylor-swift taylor billie-eilish beyonce elvis freddie-mercury drummer guitarist k-pop kpop bts band marshmello-dj deadmau5 conductor beatboxer рэперш певец певиц певец-рок диджей гитарист барабанщик рокеры моргенштерн баст музыкант панк металлист солист оркестр
 бабушк: grandmas grannies grandmother nana nanna old-lady old-woman gran grandmom abuela babushka gramma granma карг старух старушк бабка бабуся баба бабай-бабк бабулечк уборщиц вахтерш консьержк
 дедушк: grandpas granpa grandad granddad gramps old-man oldman old-guy abuelo elder-man pensioner uncle-iroh up-guy carl дедуля дедок старичок пенсионер деда ветеран
@@ -401,7 +439,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 книг: books textbook textbooks math-book mathbook dictionary encyclopedia spell-book bible comic comics comic-book notebook diary newspaper magazine paper papers sheet-of-paper worksheet test test-paper report-card letter newspaper-man envelope книжк книги учебники комикс комиксы журнал газет газета письмо двойка двойк экзамен контрольн егэ бумага бумаг бумажк лист-бумаг домашка-по-мат энциклопед
 карандаш: pencils pens crayon crayons markers highlighter paintbrush paint-brush chalk eraser erasers ruler rulers scissors stapler glue glue-stick gluestick tape duct-tape ducktape protractor paint pencil-case sharpener ручки фломастер мелок мел ластик стирательн линейк циркул клей клеек скотч степлер кисточк кисть краск точилк пенал маркеры карандаши изолент ножниц
 сундук: chests treasure-chest treasure coffin casket locker safe vault backpack-monster bag bags lunchbox lunch-box purse-bag trunk-box сундуки клад сокровищ гроб сейф портфель сумка сумк авоськ пакет пакетик мешок
-мусор: garbage-man garbageman trash-bag trashbag garbage-bag dumpster-fire litter junk poop poo turd poopy pooh-poop fart farts diaper dung dookie doodoo sewage buckets trash-man oscar-the-grouch помойн какашк какашка какаха кака пук отход ведро ведерк хлам
+мусор: garbage-man garbageman trash-bag trashbag garbage-bag dumpster-fire litter junk fart farts diaper dung sewage buckets trash-man oscar-the-grouch помойн пук отход ведро ведерк хлам
 носок: socks stinky-sock sock-puppet sockpuppet stocking stockings puppet puppets muppet elmo gonzo glove mitten mittens носки носочек варежк перчатка марионетк вонючий-носок чулок
 тапок: shoes slippers boots flip-flop flip-flops flipflop flipflops croc-shoe high-heel high-heels heels sandal sandals yeezy yeezys sneakerhead slides rainboots тапки тапочк ботинки туфл валенок валенк сапоги сланцы шлепанц шлепк калош сандал лапоть лапти
 штан: trousers shorts underpants undies boxers-shorts hoodie-man shirt shirts t-shirt tshirt jacket coat sweater dress skirt pajamas pyjamas onesie suit-of-clothes jean hoodies cape-cloth socks-and-pants штаны трусы трусишк футболк рубашк куртк пальто шуб кофт свитер плать юбк шорт пижам джинсы колготк одежд толстовк худи лосин треник треники
@@ -409,8 +447,8 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 подушк: pillows blankets cushion mattress plushies-pile pillow-pet body-pillow mattresses подушки одеяло плед матрасик ковер ковр carpet rug carpets rugs flying-carpet magic-carpet ковер-самолет ковр-самолет towel towels полотенц curtain curtains шторы занавеск
 зверь soft toy: plushie plush stuffed-animal stuffed-animals stuffy stuffie squishmallow squishmallows plushies cuddly-toy плюшев-игрушк мягк-игрушк плюшк-игрушк чебурашк чебурек-чебурашк смешарик смешарики лунтик нюша лосяш бараш-смеш копатыч совунья кар-карыч пин-смеш ждун
 гитар: guitars electric-guitar bass-guitar violins ukulele banjo cello harp bass балалайк укулеле бас-гитар виолончел арфа контрабас домр баян аккордеон гармошк accordion
-барабан: drums drum-set drumset pianos grand-piano keytar synth trumpet trumpets saxophone flute flutes trombone tuba clarinet harmonica xylophone recorder kazoo whistle bell bells gong orchestra-drum пианино фортепиано синтезатор труба трубы саксофон флейта флейт дудк свисток тромбон барабаны ксилофон звонок колокол колокольч бубен
-кубик: cubes dices legos lego-brick lego-bricks lego-block toys block blocks minecraft-block dirt-block grass-block jenga domino dominoes tetris tetromino rubik rubiks rubiks-cube rubix rubix-cube d20 yo-yo yoyo fidget fidget-spinner fidgetspinner spinner chess chess-piece pawn checkers monopoly uno uno-card uno-reverse uno-reverse-card card cards playing-card playing-cards deck-of-cards jack-in-the-box slinky pop-it popit nerf-toy puzzle puzzles marbles spinning-top hot-wheel game-piece кубики лего-куб конструктор домино тетрис кубик-рубик рубик спиннер йо-йо поп-ит симпл-димпл симплдимпл шахмат пешк ферзь ладья карта-уно уно карты карточк игральн-карт пазл юла неваляшк волчок-игрушк игрушка игрушки машинка-игрушк
+барабан: drums drum-set drumset труба трубу трубой трубы pianos grand-piano keytar synth trumpet trumpets saxophone flute flutes trombone tuba clarinet harmonica xylophone recorder kazoo whistle bell bells gong orchestra-drum пианино фортепиано синтезатор труба трубы саксофон флейта флейт дудк свисток тромбон барабаны ксилофон звонок колокол колокольч бубен
+кубик: cubes dices legos lego-brick lego-bricks lego-block toys block blocks minecraft-block dirt-block grass-block jenga domino dominoes tetris tetromino rubik rubiks rubiks-cube rubix rubix-cube d20 yo-yo yoyo fidget fidget-spinner fidgetspinner spinner chess chess-piece pawn checkers monopoly uno uno-card uno-reverse uno-reverse-card card cards playing-card playing-cards deck-of-cards jack-in-the-box slinky nerf-toy puzzle puzzles marbles spinning-top hot-wheel game-piece кубики лего-куб конструктор домино тетрис кубик-рубик рубик спиннер йо-йо поп-ит симплдимпл шахмат пешк ферзь ладья карта-уно уно карты карточк игральн-карт пазл юла неваляшк волчок-игрушк игрушка игрушки машинка-игрушк
 звезд: stars superstar starfish star-fish gold-star north-star neutron-star starman mario-star asterisk звездочк морск-звезд сверхновая звезды
 сердц: hearts lovers valentine valentines heartbeat human-heart сердечко валентинк
 кроват: nap bedtime

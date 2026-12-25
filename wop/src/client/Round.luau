@@ -7,6 +7,7 @@ local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 
 local Round = {}
 Round.GEN = 2 -- на первом поколении ещё обучение: раунд не показываем
+Round.BOOKED = "Ты записан в раунд. Доиграй бой, и позовём." -- тоже строка сервера
 Round.NEWS = "Общий раунд: тема одна на всех! Жми и заходи." -- строка сервера (server/Party)
 Round.now = nil :: any -- последнее письмо yard.party
 Round.over = false -- сервер раунд убрал, а итог ещё на экране
@@ -19,10 +20,21 @@ end
 local draft = ""
 local out = false -- сдал, сервер ещё не ответил
 local opened = "" -- состояние, для которого страница уже открывалась
+local called = false -- записывался из боя: на набор его тоже приведём
 
 function Round.joined(): boolean
 	local v = Round.now
 	return v ~= nil and table.find(v.users or {}, State.user) ~= nil
+end
+-- Записан из своего боя и ещё не пришёл.
+function Round.booked(): boolean
+	local v = Round.now
+	for _, x in if v and not Round.over then v.later or {} else {} do
+		if x.user == State.user then
+			return true
+		end
+	end
+	return false
 end
 function Round.ready(): boolean
 	local v = Round.now
@@ -40,8 +52,13 @@ function Round.see(v: any)
 	end
 	if not was or Round.over or was.n ~= v.n or v.state == "sign" and was.state ~= "sign" then
 		Round.over, Round.mine, Round.sent, draft, out, opened = false, nil, "", "", false, ""
+		called = false
 	end
 	Round.now = v
+	if v.state == "done" and #v.fighters > 1 then
+		Round.past = v
+	end
+	called = called or Round.booked()
 end
 -- Что написать на плашке базы. nil — плашки нет.
 function Round.call(): string?
@@ -56,6 +73,40 @@ function Round.call(): string?
 		return "Кто смешнее?"
 	end
 	return nil
+end
+-- Письмо сервера yard.call: { at, till, n } — с какого и до какого времени можно созвать, сколько живых.
+function Round.slot(): any
+	local y: any = State.yard
+	return if y then y.call else nil
+end
+-- Можно ли созвать раунд. Нельзя — почему и, если известно, с какого времени можно.
+function Round.may(): (boolean, string?, number?)
+	local y: any = State.yard
+	local c = Round.slot()
+	if not c or State.now() > c.till then
+		return false, if y and y.phase ~= "calm" and y.phase ~= "tour" then "Раунд созовёшь после босса" else "Раунд созовёшь после турнира", nil
+	elseif State.now() < c.at then
+		return false, "Следующий раунд можно созвать через", c.at
+	end
+	return true, nil, nil
+end
+-- Страница созыва: прошлый итог больше не нужен.
+function Round.plan()
+	if Round.over then
+		Round.now, Round.over = nil, false
+	end
+	Round.open("round")
+end
+Round.past = nil :: any -- прошлый раунд: его бойцов показывает страница созыва
+Round.key = nil :: string? -- своя тема, выбранная из списка
+function Round.start()
+	local slot = Round.slot()
+	local alone = slot ~= nil and slot.n < 2
+	if State.me.busy == "queue" then
+		State.go("queue", false)
+	end
+	State.go("call", "party", alone, if ((State.me.credits or {}).theme or 0) > 0 then Round.key else nil)
+	Round.key = nil
 end
 function Round.join()
 	if State.me.busy == "queue" then
@@ -79,7 +130,7 @@ function Round.sign(): string
 	for _, p in v.pairs or {} do
 		wins += if p.win then 1 else 0
 	end
-	return table.concat({ v.state, #(v.names or {}), #(v.ready or {}), #(v.pairs or {}), wins, Round.mine or 0, tostring(Round.joined()), tostring(out), tostring(Round.over) }, "|")
+	return table.concat({ v.state, #(v.names or {}), #(v.later or {}), tostring(v.more), #(v.ready or {}), #(v.pairs or {}), wins, Round.mine or 0, tostring(Round.joined()), tostring(out), tostring(Round.over) }, "|")
 end
 
 -- Участнику страница открывается сама, один раз на каждое состояние; свой бой её прячет.
@@ -87,7 +138,7 @@ function Round.check()
 	local v = Round.now
 	if State.own() then
 		opened = ""
-	elseif v and not Round.over and Round.joined() and v.state ~= "sign" and v.state ~= opened and (State.screen == "base" or State.screen == "page") then
+	elseif v and not Round.over and Round.joined() and (v.state ~= "sign" or called) and v.state ~= opened and (State.screen == "base" or State.screen == "page") then
 		opened = v.state
 		if Round.page() ~= "round" then
 			Round.open("round")
@@ -104,7 +155,10 @@ function Round.step()
 	local v = Round.now
 	local want = v ~= nil and v.state == "write" and Round.joined() and not Round.ready() and not out and Round.page() == "round" and State.now() < v.till
 	local here = Prompt.is("theme", till)
-	if want and not Prompt.is("theme", v.till) then
+	if want and here and v.till > till then -- ждём тех, кто дописывает бой
+		till = v.till
+		Prompt.extend(till)
+	elseif want and not Prompt.is("theme", v.till) then
 		till = v.till
 		Prompt.open({ kind = "theme", title = State.tr(v.text), words = Config.words, limit = 90, till = till, text = draft, send = send, keep = function(text: string)
 			draft = text

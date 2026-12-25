@@ -1,5 +1,6 @@
 --!strict
 -- Общий раунд: набор (тема, кто записался), тема над полем промпта, ожидание боёв, трое лучших с одним голосом, итог. Данные — Round.
+local Plan = require("../Plan")
 local Portrait = require("../Portrait")
 local Round = require("../Round")
 local State = require("../State")
@@ -44,15 +45,22 @@ local function sign(P: any, v: any)
 	clock(P, x, 0, rw, v.till)
 	-- кто записался: в два столбца, себя видно цветом
 	local cw = (rw - 8) / 2
-	local names = v.names or {}
-	local rows = math.floor((P.h - 72 - 60) / 32)
+	local names = table.clone(v.names or {})
+	local came = #names
+	for _, l in v.later or {} do -- записались из боя, ещё не пришли: тише остальных
+		table.insert(names, l.nick)
+	end
+	local rows = math.floor((P.h - 72 - 60 - (if v.by then 30 else 0)) / 32)
 	for i = 1, math.min(#names, rows * 2) do
 		local mine = v.users[i] == State.user
-		local f = Ui.frame(P.f, x + (i - 1) % 2 * (cw + 8), 52 + (i - 1) // 2 * 32, cw, 28, if mine then State.color() else C.plate2, 5)
+		local f = Ui.frame(P.f, x + (i - 1) % 2 * (cw + 8), 52 + (i - 1) // 2 * 32, cw, 28, if mine then State.color() else C.plate2, 5, { BackgroundTransparency = if i > came then 0.6 else 0 })
 		Ui.text(f, 10, 0, cw - 16, 28, names[i], 20, if mine then C.ink else C.text, "bold", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd })
 	end
 	if #names == 0 then
 		Ui.text(P.f, x, 52, rw, 76, tr("Тема одна на всех. Самого смешного выбираем голосами."), 20, C.text, "bold", { TextWrapped = true })
+	end
+	if v.by then
+		Ui.text(P.f, x, P.h - 104, rw, 26, tr(if v.own then "Созвал и выбрал тему: {n}" else "Созвал: {n}", { n = v.by }), 20, C.dim, "bold", { Name = "Nick", TextTruncate = Enum.TextTruncate.AtEnd })
 	end
 	if Round.joined() then
 		Ui.button(P.f, x, P.h - 72, rw, 72, tr("Передумал"), "plain", function()
@@ -88,7 +96,7 @@ local function write(P: any, v: any)
 		Ui.text(s, 14, 0, w - 24, 48, Round.sent, size, C.ink, "mono", { TextTruncate = Enum.TextTruncate.AtEnd, Name = "Nick" })
 	end
 	clock(P, P.w - 130, y, 130, v.till)
-	Ui.text(P.f, 0, P.h - 34, P.w - 230, 30, tr("Ждём остальных"), 20, C.text, "bold")
+	Ui.text(P.f, 0, P.h - 34, P.w - 220, 30, tr(if v.more then "Кто-то доигрывает бой, подождём" else "Ждём остальных"), 20, C.text, "bold")
 	dots(P, v, P.w - #v.users * 26, P.h - 28)
 end
 
@@ -190,7 +198,7 @@ end
 local function draw(P: any)
 	local v = Round.now
 	if not v then
-		P.tick(P.close)
+		Plan(P)
 		return
 	end
 	if v.state == "vote" or v.state == "done" then

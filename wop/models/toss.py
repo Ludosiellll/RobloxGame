@@ -1,6 +1,7 @@
 """Вещи, которыми бросают: одна сетка на вещь, свои цвета в вершинах, не больше 400 треугольников. Середина вещи в нуле, перёд -Y.
 Просмотр и выгрузка: $P toss.py [-x] [имена…]; ключи для игры — ../src/shared/data/Shots.luau."""
 from forge import *
+from gear import bundle,present
 K={}
 def t(f):
     K['toss_'+f.__name__]=f; return f
@@ -174,6 +175,22 @@ def nugget(g): # куриный наггетс, надкушен: на укус�
     vs=[v.co.copy() for v in b.verts]; F=[[v.index for v in f.verts] for f in b.faces]; b.free(); w=lambda f:all(i in bite for i in f)
     g.mesh('#dc9836',vs,[f for f in F if not w(f)],ang=34); g.mesh('#fff0cf',vs,[f for f in F if w(f)],ang=50)
     for x,y,z,c in((-.15,-.1,.18,'#b8701f'),(.1,.12,.19,'#f0bd62'),(-.05,.27,.15,'#b8701f'),(-.2,.13,.16,'#f0bd62')): g.O(c,(.05,.045,.03),(x,y,z),n=4,m=3)
+@t
+def hexnut(g): # железная гайка с обрывком бинта
+    n=12; o=[(lambda a:(.42/math.cos((a+pi/6)%(pi/3)-pi/6)*cos(a),.42/math.cos((a+pi/6)%(pi/3)-pi/6)*sin(a)))(2*pi*i/n) for i in range(n)]; q=[(.24*cos(2*pi*i/n),.24*sin(2*pi*i/n)) for i in range(n)]; e=lambda P,z,k=1:[(x*k,y*k,z) for x,y in P]
+    vs=e(o,-.13)+e(o,.13)+e(o,.17,.9)+e(q,.13)+e(q,-.13)+e(o,-.17,.9); r=[(0,1),(1,2),(2,3),(3,4),(4,5),(5,0)]
+    g.mesh('#8d979e',vs,[[a*n+i,a*n+(i+1)%n,b*n+(i+1)%n,b*n+i] for a,b in r for i in range(n)],ang=30); g.T('#5f686f',.245,.016,(0,0,0),n=12,m=3)
+    g.U('#efe6d0',[(.2,.12,0),(.33,.2,.2),(.46,.3,.02),(.33,.2,-.19),(.2,.12,0)],.07,n=4,k=1,flat=.3); g.U('#efe6d0',[(.4,.25,.08),(.5,.42,.12),(.54,.62,0),(.68,.76,.06)],[.08,.12,.12,.1],n=4,k=1,flat=.3,up=(0,0,1)); g.U('#d8553f',[(.52,.47,.115),(.53,.56,.05)],.125,n=4,sm=False,flat=.36,up=(0,0,1))
+@t
+def swirl(g): # завиток с глазками
+    for R,r,z in((.23,.16,-.26),(.15,.13,-.03),(.07,.1,.16)): g.T('#8a5730',R,r,(0,0,z),n=9,m=5)
+    g.U('#8a5730',[(0,0,.2),(.02,0,.33),(.12,-.02,.42)],[.1,.06,.012],n=4,k=1)
+    for x in(-1,1): g.O('#ffffff',(.065,.04,.08),(x*.09,-.255,0),n=6,m=3); g.O('#1b1512',(.03,.02,.04),(x*.085,-.293,0),n=5,m=2)
+    g.U('#4a2413',[(-.13,-.37,-.23),(0,-.4,-.29),(.13,-.37,-.23)],.024,n=3,k=1)
+@t
+def cash(g): bundle(g)
+@t
+def gift(g): present(g)
 def solo(g):
     """всё одного слота — имя без хвоста _own"""
     assert len(g.objs)==1,g.name; g.objs[0].name=g.name; g.out[0]['n']=g.name; return g
@@ -183,5 +200,5 @@ if __name__=='__main__':
         n=n if n in K else 'toss_'+n; g=G(n); K[n](g); solo(g.done()); gs.append(g); print(n,g.tris,'МНОГО' if g.tris>400 else '')
         if '-x' in sys.argv: g.export()
     for g in gs: # плоские вещи на листе повёрнуты к зрителю
-        if g.name[5:] in('shuriken','boomerang','notebook','pan','donut','cake','feather','bamboo','keys','remote','needle','nugget','rattle','pill'): g.objs[0].matrix_basis=Matrix.Rotation(math.radians(42),4,'X')
-    if '-n' not in sys.argv: sheet(gs,f'{SHEETS}/{"toss" if len(gs)>15 else "toss2"}.png',cols=5,w=1300,h=1050,yaw=-32)
+        if g.name[5:] in('shuriken','boomerang','notebook','pan','donut','cake','feather','bamboo','keys','remote','needle','nugget','rattle','pill','hexnut','cash'): g.objs[0].matrix_basis=Matrix.Rotation(math.radians(42),4,'X')
+    if '-n' not in sys.argv: sheet(gs,f'{SHEETS}/{"toss" if len(gs)>15 else "toss2" if len(gs)>5 else "toss3"}.png',cols=5,w=1300,h=1050,yaw=-32)

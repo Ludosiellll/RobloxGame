@@ -142,5 +142,22 @@ local en: { [string]: string } = {
 	["{n} голос"] = "{n} vote", ["{n} голоса"] = "{n} votes", ["{n} голосов"] = "{n} votes", ["Никто не зашёл. Следующий раунд через круг."] = "Nobody joined. The next round is one cycle away.",
 	["Лучший боец раунда: +{n} токенов"] = "Best fighter of the round: +{n} tokens", ["Самый смешной боец: +{n} токенов"] = "Funniest fighter: +{n} tokens",
 	["Потом"] = "Later", ["Вживую"] = "Live", ["освободился: дерёмся?"] = "is free now: fight?", ["пришёл по твоей ссылке"] = "came by your link", ["зовёт на бой"] = "wants to fight",
+	["Большие вехи"] = "Milestones", ["Большая веха: {name}"] = "Milestone reached: {name}", ["Ещё обучений: {n}"] = "Trainings to go: {n}", ["Уже на базе"] = "On your base",
+	["Слова недели"] = "Weekly words", ["Новые слова недели: {name}"] = "New words of the week: {name}", ["Слово недели «{w}»: звёзд {n} из 5"] = "Word of the week \"{w}\": star {n} of 5",
+	["Все слова недели собраны: +{n} теневых монет"] = "All words of the week done: +{n} shadow coins", ["Все слова собраны. Новые через {t}"] = "All words done. New ones in {t}",
+	["Победи с таким словом, и оно сразу получит звезду. Осталось {t}"] = "Win with one of these words and it gets a star right away. {t} left",
+	["Рождение"] = "Birth", ["Облик «Напарники» теперь у тебя и у {n}"] = "You and {n} both have the Partners look now", ["Облик «Напарники» теперь у тебя и у друга"] = "You and your friend both have the Partners look now",
+	["Друг сыграл первый бой: облик «Напарники» у вас обоих"] = "Your friend played their first fight: you both get the Partners look", ["Друзей приведено: {n}. Новый титул в обликах"] = "Friends brought: {n}. New title in Looks", ["Друзей приведено: {n}. Плюс {s} теневых монет"] = "Friends brought: {n}. Plus {s} shadow coins",
+	["После первого боя друга облик «Напарники» будет у вас обоих. Засчитано друзей: {n} из {m}"] = "After your friend's first fight you both get the Partners look. Friends counted: {n} of {m}",
+	-- созвать раунд, запись из боя, гость без базы
+	["Созвать раунд"] = "Start a round", ["Раунд через"] = "Round in", ["Раунд созовёшь после босса"] = "You can start a round after the boss", ["Раунд созовёшь после турнира"] = "You can start a round after the tournament",
+	["Следующий раунд можно созвать через"] = "You can start the next round in", ["Созвал: {n}"] = "Started by {n}", ["Созвал и выбрал тему: {n}"] = "Theme picked by {n}", ["Кто-то доигрывает бой, подождём"] = "Someone is finishing a fight, hold on",
+	["Тема"] = "Theme", ["Тема выпадет случайно"] = "A random theme", ["В прошлый раз: {t}"] = "Last time: {t}", ["Выбрать тему"] = "Pick a theme", ["Другая тема"] = "Another theme", ["Своя тема"] = "Your own theme", ["Выбери тему"] = "Pick a theme",
+	["Сыграть с записями"] = "Play with replays", ["Сейчас здесь только ты. Соперники: записи и боты."] = "You're the only one here. Rivals: replays and bots.",
+	["Позовём всех, кто здесь. 25 секунд на промпт, потом голоса."] = "Everyone here gets invited. 25 seconds to write, then a vote.",
+	["После боя"] = "After this fight", ["Записан, после боя"] = "Booked for after this", ["Тебя ждут"] = "They're waiting",
+	["Свободных баз пока нет"] = "No free base yet", ["нажми: что можно сейчас"] = "tap: what you can do now", ["Пока без базы"] = "No base yet",
+	["Твоя база появится сама, как только место освободится. Всё остальное уже работает."] = "Your base shows up as soon as a spot opens. Everything else already works.",
+	["Тема на всех и голоса"] = "One theme, everyone votes", ["Позови или вызови"] = "Invite or challenge", ["Учи ИИ, как на базе"] = "Train your AI as usual", ["Железо впрок"] = "Hardware ahead", ["Встанет сразу на базу"] = "Goes on your base later",
 }
 return en

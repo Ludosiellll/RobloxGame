@@ -33,6 +33,7 @@ function draw(n,px,py){let s='left:'+(n.x-px)+'px;top:'+(n.y-py)+'px;width:'+n.w
  let inner='';if(n.text!==undefined){const em=EM[n.font]
   s+='display:flex;justify-content:'+across[n.across]+';align-items:'+down[n.down]+';color:'+css(n.color,n.ink)+';text-align:'+n.across.toLowerCase()+';white-space:'+(n.wrap?'pre-wrap':'pre')+';font-family:'+n.font+';font-weight:'+n.weight+';font-size:'+n.size/em+'px;line-height:'+n.size+'px;'
   inner='<span style="'+(n.cut&&!n.wrap?'overflow:hidden;text-overflow:ellipsis;max-width:100%':'')+'">'+esc(n.text)+(n.focus?'<i style="border-left:2px solid;margin-left:2px"></i>':'')+'</span>'}
+ if(n.cover)s+='background:url(/store/'+n.cover+'.png) center/cover;'
  if(n.img)s+='background-image:url('+tint(n.img)+');background-size:100% 100%;opacity:'+n.img.a+';'
  if(n.view){const id='v'+views.length;views.push({id,...n.view,w:n.w,h:n.h});inner+='<canvas id='+id+' style="position:absolute;left:0;top:0;width:100%;height:100%"></canvas>'}
  return '<div data-n="'+esc(n.name)+'" style="'+s+'">'+inner+arr(n.children).map(c=>draw(c,n.x,n.y)).join('')+'</div>'}

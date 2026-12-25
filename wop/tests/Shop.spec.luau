@@ -52,14 +52,44 @@ return function(t: any)
 	t.test("у каждого товара свой номер Roblox", function()
 		local ids, seen = require("../src/shared/data/Ids") :: any, {}
 		local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Shop%.spec%.?l?u?a?u?$", ""))
+		local later = { bank2 = true, theme = true, birthbolt = true, birthdrone = true, birthcake = true, birthglitch = true, winstatue = true, windisco = true, winufo = true }
 		for _, x in serde.decode("json", fs.readFile(root .. "store/goods.json")) do
-			if x.key == "bank2" and not ids.bank2 then -- награду за рекламу заводит владелец; без номера она скрыта
+			if later[x.key] and not ids[x.key] then -- ещё не заведён владельцем; без номера он скрыт
 				continue
 			end
 			t.truthy(ids[x.key], x.key)
 			t.eq(seen[ids[x.key]], nil, x.key)
 			seen[ids[x.key]] = true
 		end
+	end)
+
+	t.test("рождение и победа: без номера не продаются, купленный облик уходит в рецепт; тема раунда ждёт в запасе", function()
+		local e = k.server({ patch = { ["src/shared/data/Ids.luau"] = function()
+			return "return { birthcake = 41, winufo = 42, theme = 43, birthbolt = 0 }"
+		end }, prices = { [41] = { PriceInRobux = 69, IsForSale = true }, [42] = { PriceInRobux = 69, IsForSale = true }, [43] = { PriceInRobux = 79, IsForSale = true } } })
+		local c = k.enter(e, { id = 5 })
+		e:run(1)
+		t.eq({ c.me.goods.birthcake.price, c.me.goods.birthbolt, c.me.goods.birthdrone, c.me.goods.theme.price }, { 69, nil, nil, 79 })
+		local function recipe(): any
+			return k.on(e, function(need: any)
+				return need("Base").recipe(k.player(e, 5), "злой кот")
+			end)
+		end
+		t.eq({ recipe().birth, recipe().cheer }, {})
+		k.act(c, "look", "birth", "bolt") -- не куплен
+		t.eq(recipe().birth, nil)
+		k.on(e, function(need: any)
+			need("Store").get(k.player(e, 5)).looks.birth = "cake"
+			need("Store").get(k.player(e, 5)).looks.cheer = "ufo"
+		end)
+		t.eq({ recipe().birth, recipe().cheer }, { "cake", "ufo" })
+		k.on(e, function(need: any)
+			local p = need("Store").get(k.player(e, 5))
+			t.eq(need("Shop").take(k.player(e, 5), "theme"), false)
+			p.credits.theme = 1
+			t.eq({ need("Shop").take(k.player(e, 5), "theme"), need("Shop").take(k.player(e, 5), "theme") }, { true, false })
+		end)
+		k.clean(e)
 	end)
 
 	t.test("нет номера — нет товара", function()

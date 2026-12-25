@@ -40,9 +40,17 @@ const work = async () => {
   }
 }
 await work()
+// над листом и видео — какой это бой игрока по счёту: от этого зависит, что видно на экране
+const cols = +(mode.split('=')[1] ?? 5), sheet = mode.startsWith('sheet')
+const wide = sheet ? Math.round(2000 / cols) * cols + 4 * (cols - 1) : d.view[0]
+const title = d.label ?? (d.fights == null ? '' : `${d.fights + 1}-й бой игрока`)
+if (title) {
+  const p = await browser.newPage({ viewport: { width: wide, height: sheet ? 44 : 32 } })
+  await p.setContent(`<body style="margin:0;background:#14171b;color:#f4f1ea;font:700 ${sheet ? 26 : 18}px/${sheet ? 44 : 32}px sans-serif;padding:0 14px;white-space:nowrap">${title}</body>`)
+  await p.screenshot({ path: out + '/title.png' })
+}
 await browser.close(); server.close()
 const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a])
-if (mode === 'video') ff('-framerate', String(d.fps / +every), '-i', join(out, '%04d.jpg'), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2', out + '.mp4')
-const cols = +(mode.split('=')[1] ?? 5)
-if (mode.startsWith('sheet')) ff('-i', join(out, '%04d.jpg'), '-frames:v', '1', '-vf', `scale=${Math.round(2000 / cols)}:-1,tile=${cols}x${Math.ceil(list.length / cols)}:padding=4`, out + '.jpg')
+if (mode === 'video') ff('-framerate', String(d.fps / +every), '-i', join(out, '%04d.jpg'), ...(title ? ['-i', out + '/title.png'] : []), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', ...(title ? ['-filter_complex', `[1][0]vstack,crop=trunc(iw/2)*2:trunc(ih/2)*2`] : ['-vf', 'crop=trunc(iw/2)*2:trunc(ih/2)*2']), out + '.mp4')
+if (sheet) ff('-i', join(out, '%04d.jpg'), ...(title ? ['-i', out + '/title.png'] : []), '-frames:v', '1', '-filter_complex', `[0]scale=${Math.round(2000 / cols)}:-1,tile=${cols}x${Math.ceil(list.length / cols)}:padding=4${title ? '[s];[1][s]vstack' : ''}`, out + '.jpg')
 console.log(list.length, 'кадров', list.map((f) => f.t.toFixed(1)).join(' '))

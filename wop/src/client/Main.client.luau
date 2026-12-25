@@ -11,12 +11,10 @@ local Boost = require("./Boost")
 local Call = require("./Call")
 local Crate = require("./Crate")
 local Cup = require("./Cup")
-local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local Guide = require("./Guide")
 local Home = require("./Home")
 local Hud = require("./Hud")
-local Jails = require("@game/ReplicatedStorage/Shared/data/Jails")
-local Mess = require("./Mess")
+local Letters = require("./Letters")
 local Net = require("@game/ReplicatedStorage/Shared/Net")
 local Next = require("./Next")
 local Offer = require("./Offer")
@@ -24,17 +22,16 @@ local Pick = require("./Pick")
 local Portrait = require("./Portrait")
 local Prompt = require("./Prompt")
 local Reach = require("./Reach")
-local Rooms = require("@game/ReplicatedStorage/Shared/data/Rooms")
 local Round = require("./Round")
 local Spots = require("./Spots")
 local State = require("./State")
+local Strip = require("./Strip")
 local Talk = require("./Talk")
+local Toast = require("./Toast")
 local Things = require("./Things")
-local Ui = require("./Ui")
 local Write = require("./Write")
 
 local player = Players.LocalPlayer
-local tr = State.tr
 
 --------------------------------------------------------------------- модули боя
 local fight: { any } = {}
@@ -145,10 +142,8 @@ Crate.onBox = function(at: Vector3?)
 end
 
 ---------------------------------------------------------------------- с сервера
-local cage: any = nil -- клетка занята: спросим, как только игрок вернётся на базу
-local tale: number? = nil -- страница истории после босса
 local function update()
-	State.mine = if State.me and State.me.plot then State.me.plot else State.mine
+	State.mine = if State.me then State.me.plot else State.mine -- у гостя базы нет: старый номер забыть
 	Base.sync()
 	Things.place()
 	refresh()
@@ -157,12 +152,9 @@ local function update()
 	if State.screen ~= "base" then
 		Cup.back()
 	else
-		if tale then
-			tale = nil
-			Hud.open("ladder", "page")
-		elseif cage then
-			Hud.open("cage", cage)
-			cage = nil
+		local name, arg = Letters.page()
+		if name then
+			Hud.open(name, arg)
 		elseif Cup.back() then
 			Hud.open("tour")
 		end
@@ -224,88 +216,7 @@ Net.get("Match").OnClientEvent:Connect(function(what: string, a: any)
 	end
 end)
 
-local WHY: { [string]: string } = { bank = "из копилки", chore = "за помощь", daily = "подарок дня", code = "код принят", season = "ступень сезона" }
-Net.get("Tell").OnClientEvent:Connect(function(kind: string, a: any, b: any, ...: any)
-	if kind == "toast" then
-		if a == Round.NEWS and State.me.gen < Round.GEN then
-			return -- идёт обучение
-		end
-		Hud.toast(tr(a, b))
-		State.play("chime", 0.9, 0.5)
-	elseif kind == "reward" and type(a) == "table" then
-		if a.kind == "box" then
-			Crate.deliver(a.slot, a.item)
-			if Hud.page == "buy" then
-				Hud.back()
-			end
-		elseif a.kind == "floor" then
-			State.play("learn")
-			Hud.drop()
-			refresh()
-			Hud.toast(tr("Этаж {n} готов", { n = a.floor }), "floor")
-		elseif a.kind == "room" then
-			State.play("learn")
-			Hud.drop()
-			refresh()
-			Hud.toast(tr("Построено: {name}", { name = tr(Rooms.by[a.key].name) }), "up")
-		elseif a.kind == "gift" and a.from then
-			Hud.toast(tr("{n} дарит всем двойные токены", { n = a.from }), "gift")
-			State.play("chime")
-		elseif a.kind == "wake" then
-			Mess.reveal(a.word)
-		elseif a.kind == "away" then
-			Hud.toast(tr("Пока тебя не было, база накопила {n}", { n = Ui.num(a.tokens) }), "bag")
-		elseif a.kind == "gen" then
-			State.play("learn")
-			Hud.toast(tr("ИИ доучилась до поколения {n}", { n = a.gen }), "learn")
-		elseif a.kind == "model" then
-			State.play("learn")
-			Hud.toast(tr("Новая модель. Токенов теперь на {n} % больше", { n = a.models * 10 }), "up")
-		elseif a.kind == "shop" then
-			State.play("chime")
-			Hud.toast(tr("Спасибо! {name} уже у тебя", { name = tr(Goods.by[a.key].name) }), "check")
-		elseif a.kind == "star" then
-			Hud.toast(tr("Слово «{w}»: звёзд {n} из 5", { w = Hud.word(a.word), n = a.stars }), "star")
-		elseif a.kind == "jail" then
-			State.play("chime")
-			local j = Jails.by[a.key]
-			Hud.toast(tr("Фраза «{w}» теперь у тебя", { w = if State.lang == "ru" then j.ru else j.en }), "shadow")
-		elseif a.kind == "tour" then
-			Cup.won(a)
-			if Hud.page ~= "tour" and a.cups > 0 then -- на странице турнира награда уже видна
-				Hud.toast(tr("Турнир: +{n} к кубкам", { n = a.cups }), "cup")
-			end
-		elseif a.kind == "party" then
-			State.play("chime")
-			Hud.toast(tr(if a.place == "best" then "Лучший боец раунда: +{n} токенов" else "Самый смешной боец: +{n} токенов", { n = a.tokens }), "token")
-		elseif a.kind == "season" and not a.tokens then
-			State.play("chime")
-			Hud.toast(tr("Ступень сезона: награда уже у тебя"), "cup")
-		elseif a.kind ~= "lesson" then -- fight, bank, daily, code, chore, goal и свои у боёв
-			a.why = if a.kind == "goal" then a.text else a.why or WHY[a.kind]
-			tale = a.page or tale
-			Hud.reward(a)
-			if a.record then
-				Hud.toast(tr("Новый рекорд: {n} подряд", { n = a.best }), "cup")
-			end
-		end
-	end
-	State.told(kind, a, b, ...)
-end)
-
-State.tell("say", Hud.toast)
-State.tell("offer", function(o: any)
-	if o.kind == "night" then
-		State.night = o
-		State.version += 1
-		later()
-	elseif o.kind == "cage" then
-		cage = o
-		later()
-	elseif o.kind == "challenge" or o.kind == "live" then
-		Call.show(o)
-	end
-end)
+Letters.start(refresh, later)
 
 ---------------------------------------------------------------------- кнопки экрана
 Home.story = function()
@@ -352,6 +263,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 	for _, m in fight do
 		m.step(dt)
 	end
+	Toast.step(dt)
 	if State.me then
 		Base.step(dt)
 		Guide.step(dt)
@@ -364,6 +276,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Offer.step(dt)
 		Reach.step(dt)
 		Round.step()
+		Strip.step()
 		Call.step()
 	end
 	if puppet then

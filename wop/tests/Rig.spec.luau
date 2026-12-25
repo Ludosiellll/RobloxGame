@@ -333,4 +333,34 @@ return function(t)
 			t.truthy(w == "ледокол" or Materials.get(w) == nil, w)
 		end
 	end)
+
+	t.test("попит лопается от урона, даритель уступает руку мечу, сталкер в своей маске", function()
+		local Anim = Rigs.load("src/client/Anim")
+		local function parts(id: string, kit: { string }?): { [string]: number }
+			local f = Rigs.fighter(Nouns, id)
+			if kit then
+				f.kit = table.clone(f.kit or {})
+				table.move(kit, 1, #kit, #f.kit + 1, f.kit)
+			end
+			local out = {}
+			for _, p in Rig.build(f).pieces do
+				out[p.part] = (out[p.part] or 0) + 1
+			end
+			return out
+		end
+		local function pressed(clip: string, time: number): number
+			local n, pose = 0, Anim.sample("blob", clip, time)
+			for i = 1, 8 do
+				n += if pose["pop" .. i] and pose["pop" .. i][6] < -0.2 then 1 else 0
+			end
+			return n
+		end
+		t.eq(parts("попит").po_pair, 8)
+		t.eq({ pressed("idle", 0.4), pressed("hurt", 0.3), pressed("hurt_big", 0.4), pressed("ko", 0.9) }, { 0, 4, 8, 8 })
+		local giver, armed = parts("даритель"), parts("даритель", { "sword" })
+		t.eq({ giver.cashpack_own, giver.giftbox_own, giver.money }, { 1, 1 })
+		t.eq({ armed.cashpack_own or 0, armed.giftbox_own }, { 0, 1 })
+		local zone = parts("сталкер")
+		t.truthy(zone.hd_stalk and zone.hd_stalk_own and zone.st_pack and not zone.gasmask and not zone.backpack)
+	end)
 end

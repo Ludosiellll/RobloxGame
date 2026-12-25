@@ -1,7 +1,7 @@
 --!strict
 -- Предметы, шары, машины и змеи. Приёмы двуногого, смягчённые под тело без шеи, и свои движения там, где тело другое.
 local Biped = require("./Biped") :: any
-local sin, cos, abs, max, pi = math.sin, math.cos, math.abs, math.max, math.pi
+local sin, cos, abs, max, min, pi = math.sin, math.cos, math.abs, math.max, math.min, math.pi
 
 -- hip, torso — во сколько раз слабее повороты
 local function derive(own: { [string]: any }, hip: number, torso: number): any
@@ -93,6 +93,12 @@ blob.live = function(t: number, P: any, clip: string)
 			P["fin" .. side][3] += d * sin(t * 5) * 14
 			P["fin" .. side][2] += sin(t * 5 - 0.8) * 8
 		end
+	end
+	-- попит: от удара пузыри вдавливаются парами по кругу, от слабого — половина; поднимаются, когда боец приходит в себя
+	local pops = if clip == "hurt" then 4 elseif clip == "hurt_big" or dead or clip == "summon" then 8 else 0
+	for i = 1, pops do
+		local p = max(0, min(1, (t - i * 0.03) * 28))
+		P["pop" .. i][6] -= (p * p * (3 - 2 * p)) * 0.21
 	end
 	P.tail1[2] += if dead then 0 else sin(t * (if go > 0 then 14 else 5)) * (if go > 0 then 26 else 13)
 	for i = 1, 5 do

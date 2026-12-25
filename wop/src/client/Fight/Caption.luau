@@ -8,6 +8,7 @@ local LONG, SHORT, STALE = 1.7, 1.1, 2.6 -- сколько строка стои
 local queue: { Line } = {}
 local now: Line? = nil
 local label: TextLabel? = nil
+local at = 0 -- при какой плашке строку поставили
 Caption.low = 0 -- сколько единиц снизу занято плашкой
 
 -- must — показать, даже если внизу открыта плашка: строка встанет над ней
@@ -50,6 +51,7 @@ local function show(l: Line)
 	t.TextSize = Ui.fit(l.text, w, 24, "black", 18)
 	t.Size = UDim2.fromOffset(w, 34)
 	t.Position = UDim2.fromOffset((W - w) / 2, H - 50 - (if l.must then Caption.low else 0))
+	at = Caption.low
 	t.Visible = true
 	Ui.pop(t, 1.25)
 end
@@ -59,6 +61,10 @@ function Caption.step(dt: number, busy: boolean)
 	local l = now
 	if l then
 		l.age += dt
+		if l.must and label and at ~= Caption.low then -- кнопки открылись под уже стоящей строкой
+			label.Position += UDim2.fromOffset(0, at - Caption.low)
+			at = Caption.low
+		end
 		if l.age > (if #queue > 0 then SHORT else LONG) or busy and not l.must then
 			now = nil
 			if label then

@@ -196,14 +196,21 @@ local function shape(i: number, floors: number, paint: string)
 end
 World.shape = shape
 
--- Пристройки: перестроить, если что-то купили или вырос этаж.
-local function annex(i: number, have: { [string]: boolean })
+-- Пристройки и свой ринг: перестроить, если что-то купили, открылась веха или вырос этаж.
+local function annex(i: number, v: any)
 	local s = sites[i]
+	local have: { [string]: boolean } = if v and v.rooms then table.clone(v.rooms) else {}
+	local ai = v and v.ai and Factions[v.ai]
+	local color = if ai then ai.color else "#ffcf4a"
+	have.ring = if v and v.marks and v.marks.ring then true else nil :: any
 	local list = { tostring(s.floors) }
 	for key in have do
 		table.insert(list, key)
 	end
 	table.sort(list)
+	if have.ring then
+		table.insert(list, `{v.nick} {color}`)
+	end
 	local key = if #list > 1 then table.concat(list, "|") else ""
 	if s.rooms == key then
 		return
@@ -217,7 +224,7 @@ local function annex(i: number, have: { [string]: boolean })
 	if key ~= "" then
 		local f = folder("Annex", s.folder)
 		s.annex = f
-		Annex.build(f, Places.plot(i), s.floors, have, s.paint, { solid = solid, lamp = lamp, stairs = stairs })
+		Annex.build(f, Places.plot(i), s.floors, have, s.paint, { solid = solid, lamp = lamp, stairs = stairs, text = text, nick = if v then v.nick else "", color = color })
 	end
 end
 
@@ -237,7 +244,7 @@ function World.step()
 		local seat = Seat.at(i)
 		local v = seat and seat.sent
 		shape(i, if v then math.clamp(v.floors, 1, Places.FLOORS) else 1, if v and v.looks.base == "gold" then "gold" else PAINT[i])
-		annex(i, if v then v.rooms or {} else {})
+		annex(i, v)
 		local s = sites[i]
 		local key = if v then `{v.nick}|{v.gen}|{v.ai}|{v.looks.name}|{v.floors}` else "free"
 		if s.sign and s.sub and s.key ~= key then

@@ -33,7 +33,7 @@ local function tutorial(player: Player, seat: Seat.Seat)
 	local me = Queue.me(player)
 	me.power = First.POWER[1]
 	Match.begin({
-		kind = "tutorial", place = seat.plot, best = 1, plain = true, write = 45, teach = Bout.teach(0), seed = First.giant,
+		kind = "tutorial", place = Seat.ring(seat), best = 1, plain = true, write = 45, teach = Bout.teach(0), seed = First.giant,
 		sides = { me, { nick = boss.nick, ai = boss.ai, bot = true, prompts = words(boss.prompts, seat.lang), power = First.POWER[2], skill = 0 } },
 		again = function()
 			Story.play(player)
@@ -49,7 +49,7 @@ local function climb(player: Player, seat: Seat.Seat, p: Store.Profile)
 		return
 	end
 	Match.begin({
-		kind = "story", place = seat.plot, rung = s.n, conds = s.conds, teach = Bout.teach(p.fights), jail = Night.own(player), own = true, best = if p.fights < 3 then 1 else 2,
+		kind = "story", place = Seat.ring(seat), rung = s.n, conds = s.conds, teach = Bout.teach(p.fights), jail = Night.own(player), own = true, best = if p.fights < 3 then 1 else 2,
 		sides = { Queue.me(player), { nick = s.foe.nick, ai = s.foe.ai, bot = true, prompts = prompts, power = s.power, skill = s.skill } },
 		over = function(_, _, won)
 			if not won or p.rung ~= rung then
@@ -71,10 +71,10 @@ end
 
 -- Утро: ткань слетела, новый боец с ночным словом. Соперник — тот, кого уже побеждал.
 local function morning(player: Player, seat: Seat.Seat, p: Store.Profile, word: string)
-	local foe = Queue.bot(seat.lang, math.clamp((p.rung - 4) / 40, 0, 1))
+	local foe = Queue.bot(seat.lang, math.clamp((p.rung - 4) / 40, 0, 1), p.rung)
 	foe.power, foe.skill = 0.9, 0.2
 	Match.begin({
-		kind = "story", place = seat.plot, best = 1, plain = true, teach = Bout.teach(p.fights),
+		kind = "story", place = Seat.ring(seat), best = 1, plain = true, teach = Bout.teach(p.fights),
 		sides = { { player = player, nick = Seat.nick(player), ai = p.ai or "gpd", fill = word } :: any, foe },
 		over = function()
 			Train.woke(player)
@@ -170,7 +170,7 @@ local function daily(c: Actions.Ctx)
 	local puzzle = Puzzles.today(d)
 	local at = if seat.lang == "ru" then 1 else 2
 	Match.begin({
-		kind = "daily", place = seat.plot, best = 1, plain = true, teach = Bout.teach(p.fights), rule = { ask = puzzle.ask, text = puzzle.hint, samples = { puzzle.sample } },
+		kind = "daily", place = Seat.ring(seat), best = 1, plain = true, teach = Bout.teach(p.fights), rule = { ask = puzzle.ask, text = puzzle.hint, samples = { puzzle.sample } },
 		sides = { Queue.me(player), { nick = "Задание дня", ai = "deep", bot = true, prompts = { puzzle.foe[at] }, skill = 0.25 } },
 		over = function(x, i, won)
 			if not won then

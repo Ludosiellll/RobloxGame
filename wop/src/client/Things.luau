@@ -14,20 +14,16 @@ local tr = State.tr
 local Things = {}
 
 local EMPTY: { [string]: string } = { compute = "Поставить компьютер", power = "Поставить питание", cool = "Поставить охлаждение", decor = "Украсить" }
-function Things.place()
-	local me, mine = State.me, State.mine
-	if not me or not mine or not me.ai then
-		return
+local function page(name: string, arg: any?): () -> ()
+	return function()
+		Hud.open(name, arg)
 	end
+end
+local function base(me: any, mine: number)
 	local plot = Places.plot(mine)
 	local function at(name: string, up: number, on: boolean, text: string, icon: string, press: () -> (), sub: (() -> string?)?)
 		local cf = if name == "desk" then Places.desk() else Places.spot(name)
 		Spots.set(name, if on then { at = plot * cf * CFrame.new(0, up, 0.6), text = text, icon = icon, press = press, sub = sub, reach = 8 } else nil)
-	end
-	local function page(name: string, arg: any?): () -> ()
-		return function()
-			Hud.open(name, arg)
-		end
 	end
 	local known = me.fights > 0
 	at("desk", 4, known, "Обучение", "learn", page("train"), function()
@@ -65,6 +61,14 @@ function Things.place()
 		Spots.set("slot-" .. id, if item and s.kind ~= "decor" and Hud.improves(id) then { at = plot * Places.slot(s.floor, s.kind, s.n) * CFrame.new(0, 3, 1), text = "Улучшить", icon = "up", press = page("buy", id), reach = 5 } else nil)
 	end
 	Plans.sync()
+end
+function Things.place()
+	local me, mine = State.me, State.mine
+	if not me or not me.ai then
+		return
+	elseif mine then
+		base(me, mine)
+	end
 	-- кольцо соседа: зову на бой хозяина
 	for i = 1, Places.PLOTS do
 		local v = State.plots[i]

@@ -222,6 +222,10 @@ local function scene(stars: { [string]: number }): string?
 	end
 	return best
 end
+-- Облик, который рисует бой: рождение и праздник победы. Обычный — nil.
+local function worn(p: Profile, kind: string): string?
+	return if p.looks[kind] ~= "own" then p.looks[kind] else nil
+end
 -- Рецепт уходит всем, поэтому промпт в нём показной; автору полный возвращают Bout и Boss.
 function Base.recipe(player: Player, prompt: string, hint: string?, human: boolean): Types.Recipe
 	local p = Store.get(player) or Store.fresh()
@@ -230,6 +234,7 @@ function Base.recipe(player: Player, prompt: string, hint: string?, human: boole
 	return Public.recipe({
 		prompt = prompt, hint = hint, ai = p.ai or "gpd", nick = Seat.nick(player), user = player.UserId, bot = false, ghost = false,
 		fav = p.looks.fav :: any, stars = stars, scene = scene(stars), skin = p.looks.skin,
+		birth = worn(p, "birth"), cheer = worn(p, "cheer"),
 		power = if human then 1 else math.min(1.2, 1 + p.up.params * 0.02),
 		accuracy = if human then 0.5 else math.min(1, 0.3 + p.up.accuracy * 0.07),
 		heat = s.hot * (if Base.perk(p, "calm") then 0.5 else 1),

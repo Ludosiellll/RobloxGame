@@ -2,6 +2,7 @@
 -- Числа экономики и прогон-модель: за сколько минут игры открывается каждый этаж.
 local Economy = require("../src/shared/core/Economy")
 local Hardware = require("../src/shared/data/Hardware")
+local Marks = require("../src/shared/data/Marks")
 local Rooms = require("../src/shared/data/Rooms")
 
 local AD, AD_DAY = 0.25, 1 -- как в server/Ads: прибавка к копилке и сколько раз в сутки
@@ -231,6 +232,15 @@ return function(t: any)
 		between(a[4], 3 * 40, 5 * 40 + 5, "4 этаж, минут")
 		between(a[5], 12 * 40, 14 * 40, "5 этаж, минут")
 		between(a[6], 57 * 40, 90 * 40, "6 этаж, минут") -- до пристроек тот же игрок строил его на 55-й день
+		-- большие вехи заполняют пустоту между пятым и шестым этажом
+		for i, day in { 20, 30, 42, 52 } do
+			local m = Marks.list[i]
+			for _, name in { "обычный", "осторожный", "платящий" } do
+				local at = out[name].gens[m.need] / 40 -- need-е обучение закончено
+				print(`{name}: веха {m.key} на {string.format("%.1f", at)} день`)
+				between(at, day - 3, day + 3, m.key)
+			end
+		end
 		between(out["осторожный"].at[6], 70 * 40, 95 * 40, "6 этаж у осторожного, минут") -- было 70
 		between(out["осторожный"].at[5], 12 * 40, 20 * 40 + 5, "5 этаж у осторожного, минут")
 		for _, with in { "с рекламой", "два захода с рекламой", "активный с рекламой" } do -- реклама ускоряет не больше чем на 15 %: при +50 % выходило 21–25

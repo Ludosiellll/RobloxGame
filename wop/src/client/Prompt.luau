@@ -209,6 +209,13 @@ function Prompt.is(kind: string, till: number?): boolean
 	return open ~= nil and open.kind == kind and open.till == till
 end
 
+-- Срок продлили: часы идут дальше, набранное и клавиатура на месте.
+function Prompt.extend(till: number)
+	if open then
+		open.till = till
+	end
+end
+
 -- Экранная клавиатура закрыла низ — лист встаёт на неё.
 function Prompt.step()
 	if tick then

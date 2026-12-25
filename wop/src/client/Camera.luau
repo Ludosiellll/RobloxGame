@@ -58,7 +58,7 @@ local function box(tall: boolean): Frame.Box
 	return { l = -0.84, r = 0.84, b = -0.7, t = 0.72 }
 end
 
-local function body(d: Arena.Duel, i: number, out: { Vector3 }, low: number, high: number, more: number?)
+local function body(d: Arena.Duel, i: number, out: { Vector3 }, low: number, high: number, more: number?, fly: number?)
 	local a = d.A[i]
 	local r = a.r + (more or 0.25)
 	local tall = d.fx["high" .. i] -- над головой что-то важное (звёзды, третий глаз): кадр выше
@@ -67,7 +67,7 @@ local function body(d: Arena.Duel, i: number, out: { Vector3 }, low: number, hig
 	end
 	for _, x in { -r, r } do
 		for _, y in { low, high } do
-			table.insert(out, (d.cf:PointToWorldSpace(V(a.x + x, a.y * 0.7 + a.lift + a.h * y, a.z) * d.u)))
+			table.insert(out, (d.cf:PointToWorldSpace(V(a.x + x, a.y * (fly or 0.7) + a.lift + a.h * y, a.z) * d.u)))
 		end
 	end
 end
@@ -94,7 +94,7 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 		local lean = if s.who == 1 then 0.42 else -0.42
 		return pts, side + lean + s.t * 0.1 * (if s.who == 1 then -1 else 1), 0.03, 36, cut, 6
 	elseif kind == "win" and s then
-		body(d, s.who, pts, 0.36, 1.12, 0.15) -- ноги закрыты итогом, поэтому крупно по пояс
+		body(d, s.who, pts, 0.36, 1.12 + (d.fx.above or 0), 0.15) -- ноги закрыты итогом, поэтому крупно по пояс
 		return pts, side + math.sin(s.t * 0.4) * 0.22, 0.05, 36, false, 4
 	elseif kind == "birth" and not (d.birth and d.birth.t > 1.7) then
 		for i, a in d.A do
@@ -120,6 +120,12 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 		local a = d.A[s.who]
 		table.insert(pts, (d.cf:PointToWorldSpace(V(a.x, a.h + 2, a.z) * d.u)))
 		return pts, side + turn, 0.08, 40, false, 6
+	end
+	if kind == "close" and s then -- обычный обмен крупно: по колено, чуть со стороны победителя
+		table.clear(pts)
+		body(d, 1, pts, 0.16, 1.05, -0.05, 1)
+		body(d, 2, pts, 0.16, 1.05, -0.05, 1)
+		return pts, side + turn * 0.7 + (if s.who == 1 then -0.24 elseif s.who == 2 then 0.24 else 0), 0.05, 33, false, 8
 	end
 	if kind == "ko" and s then
 		return pts, side + turn + (if s.who == 1 then -0.3 else 0.3) * math.min(1, s.t), 0.06, 38, false, 5
@@ -297,8 +303,9 @@ function Camera.step(dt: number)
 			Fx.studio(d.cf, d.u, d.cam)
 		end
 		local k = if still then 0.12 else 1
-		vel += d.kick * 5.5 * d.u * 0.6 * k
-		tiltv += d.shake * (if clock % 0.02 < 0.01 then 0.5 else -0.5) * k
+		-- отдача: камеру толкает назад и в сторону удара, пружина возвращает. На телефоне без качки набок
+		vel += (d.kick * 3.3 - now.LookVector * math.min(1.6, d.shake) * 4.2) * d.u * k
+		tiltv += if State.touch then 0 else d.shake * (if clock % 0.02 < 0.01 then 0.5 else -0.5) * k
 		d.kick, d.shake = Vector3.zero, 0
 	else
 		-- первый раунд пишем: на пустом кольце ждёт место боя

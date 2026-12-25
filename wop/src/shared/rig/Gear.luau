@@ -5,6 +5,8 @@ local Kits = require("../data/Kits") :: { [string]: any }
 local Things = require("../data/Things") :: { [string]: any }
 local V = Vector3.new
 local rad = math.rad
+-- вещи, которые тело держит само (look.wear); словами их не зовут, поэтому в Kits их нет
+local WORN: { [string]: string } = { cashpack = "hand", giftbox = "hand2" }
 
 local Gear = {}
 local ON: { [string]: { string } } = { skull = { "top" }, hands = { "hand", "hand2" }, behind = { "back" }, mount = { "back" }, ear = { "earR", "earL" }, shoulder = { "shoulderR", "shoulderL" }, feet = { "footR", "footL" } }
@@ -71,7 +73,7 @@ end
 
 local function hang(Build: any, B: any, name: string, worn: any)
 	local e, old = Kit[name], Kits[name]
-	local on = e and e.on or old and old.on
+	local on: string? = e and e.on or old and old.on or WORN[name]
 	if not on or not (e or Kit[name .. "_2"] or Kit[name .. "_own"] or Kit[name .. "_metal"]) then
 		return
 	end
@@ -160,6 +162,19 @@ function Gear.dress(Build: any, B: any)
 			hang(Build, B, name, worn)
 		end
 		skip[name] = true
+	end
+	-- своё в руках: уступает вещи из слов игрока, если рука занята
+	local busy: { [string]: boolean } = {}
+	for _, name in kit do
+		local e = not (B.look.has and table.find(B.look.has, name)) and Kits[name]
+		if e then
+			busy[e.on] = true
+		end
+	end
+	for _, name in B.look.wear or {} do
+		if not busy[WORN[name]] and not busy.hands then
+			hang(Build, B, name, worn)
+		end
 	end
 end
 

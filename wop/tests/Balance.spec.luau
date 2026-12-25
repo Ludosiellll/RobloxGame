@@ -41,9 +41,9 @@ return function(t: any)
 		end
 	end)
 
-	t.test("лестница без стен: обычный игрок от восьми побед из десяти к половине, одно правило слабеет плавно", function()
+	t.test("лестница без стен: обычный игрок от восьми побед из десяти к четырём, одно правило слабеет плавно", function()
 		local was = 1
-		for _, x in { { 6, 0.72, 0.97 }, { 16, 0.6, 0.84 }, { 30, 0.52, 0.8 }, { 46, 0.45, 0.72 } } do
+		for _, x in { { 6, 0.72, 0.97 }, { 16, 0.42, 0.72 }, { 30, 0.38, 0.66 }, { 46, 0.3, 0.56 } } do
 			local v, rule = 0, 0
 			for d = 0, 2 do -- соперники разные, поэтому по три соседних
 				v += Sim.rung(110, x[1] - d, 0.6) / 3
@@ -60,9 +60,30 @@ return function(t: any)
 		t.truthy(Story.rungs[8].before:find("замах"), "и сам объясняет обман")
 	end)
 
-	t.test("обман с приметой: одно правило к четырнадцатой ступени не выше 75 %, кто читает примету — не ниже 85 %", function()
-		local rule, read = Sim.rung(500, 14, "answer"), Sim.rung(200, 14, "read")
-		t.truthy(rule <= 0.78 and read >= 0.85, `на замах {rule}, с приметой {read}`)
+	t.test("привычка врага: кто читает её и примету, берёт 95 → 65 % матчей, одно правило с 24-й не больше половины → трети, наугад не больше четверти", function()
+		for _, x in { { 14, 0.88, 1, 0.8 }, { 24, 0.8, 0.97, 0.58 }, { 36, 0.68, 0.88, 0.5 }, { 48, 0.55, 0.78, 0.42 } } do
+			local v = { read = 0, answer = 0, luck = 0 }
+			for d = 0, 3 do -- у соседних соперников разные привычки
+				for who in v do
+					v[who] += Sim.rung(70, x[1] + (if x[1] == 14 then d else -d), who) / 4
+				end
+			end
+			t.truthy(v.read >= x[2] and v.read <= x[3], `ступень {x[1]}, чтец: {v.read}`)
+			t.truthy(v.answer <= x[4], `ступень {x[1]}, отвечать на замах: {v.answer}`)
+			t.truthy(v.luck <= 0.33, `ступень {x[1]}, наугад: {v.luck}`)
+		end
+	end)
+
+	t.test("стены нет: от восьмой до двадцатой ступени победы убывают понемногу", function()
+		local was: { [any]: number } = {}
+		for rung = 8, 20 do
+			for _, who in { 0.6, "answer" } :: { any } do
+				local v = Sim.rung(1000, rung, who)
+				-- по 4000 матчей падение не больше шести очков; здесь матчей меньше, поэтому запас на случай
+				t.truthy(not was[who] or was[who] - v <= 0.1, `ступень {rung}, {who}: {v} после {was[who]}`)
+				was[who] = v
+			end
+		end
 	end)
 
 	t.test("против обычного бота игра с волей и приметой заметно бьёт случайную", function()
@@ -70,7 +91,7 @@ return function(t: any)
 			local w = 0
 			for _ = 1, 400 do
 				local foe: any = Sim.body()
-				foe.lie = Bot.lies(0.6)
+				foe.lie = 0.5 -- до привычек, как на первых ступенях
 				local F = Sim.fight(Sim.body(), foe, {
 					skill = 0.6,
 					foe = function(F, i)

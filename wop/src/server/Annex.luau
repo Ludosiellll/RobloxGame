@@ -1,9 +1,9 @@
 --!strict
--- Как выглядят пристройки (data/Rooms). Начало координат этажа — середина пола, −Z — к площадке. Крылья слева: контейнер 7 × 11 × 16, вход с балкона.
+-- Как выглядят пристройки (data/Rooms) и свой ринг (data/Marks). Начало координат этажа — середина пола, −Z — к площадке. Крылья слева: контейнер 7 × 11 × 16, вход с балкона.
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Stock = require("./Stock")
 
-type Tools = { solid: (Instance, string, Vector3, CFrame) -> (), lamp: (Instance, CFrame, string, number, number) -> (), stairs: (Folder, CFrame, number) -> () }
+type Tools = { solid: (Instance, string, Vector3, CFrame) -> (), lamp: (Instance, CFrame, string, number, number) -> (), stairs: (Folder, CFrame, number) -> (), text: (BasePart, string, number, number, number, Color3) -> TextLabel, nick: string, color: string }
 type Site = { f: Folder, plot: CFrame, floors: number, roof: CFrame, paint: string, wings: { [number]: boolean }, t: Tools }
 
 local Annex = {}
@@ -167,6 +167,24 @@ local BUILD: { [string]: (Site) -> () } = {
 			part(s.f, Vector3.new(0.3, 0.12, 12), at * CFrame.new(i * 3.1, 0.08, -2), "#ffb02e", Enum.Material.Neon)
 		end
 		s.t.lamp(s.f, at * CFrame.new(0, 6, -3), "#ffb765", 2.6, 18)
+	end,
+	ring = function(s) -- свой ринг: сзади, со стороны Двора, высоко; спереди низко, чтобы не закрывать бой
+		local at, color = s.plot * Places.plot(1):ToObjectSpace(Places.ring(1)), s.t.color
+		for i = -1, 1, 2 do
+			part(s.f, Vector3.new(25.4, 0.2, 0.3), at * CFrame.new(0, 0.05, i * 7.7), color, Enum.Material.Neon)
+			part(s.f, Vector3.new(0.3, 0.2, 15.4), at * CFrame.new(i * 12.7, 0.05, 0), color, Enum.Material.Neon)
+			for _, z in { -7.7, 7.7 } do
+				local high = if z < 0 then 6.6 else 1.5
+				part(s.f, Vector3.new(0.5, high, 0.5), at * CFrame.new(i * 12.7, high / 2, z), "#33393c")
+				part(s.f, Vector3.new(0.9, 0.9, 0.9), at * CFrame.new(i * 12.7, high + 0.3, z), color, Enum.Material.Neon)
+			end
+		end
+		put(s, "garland", at * CFrame.new(0, 5.9, -7.7) * FRONT, { stretch = Vector3.new(0.96, 1, 1) })
+		for i = -1, 1, 2 do -- табло видно и с базы, и со Двора
+			local board = part(s.f, Vector3.new(9, 1.9, 0.2), at * CFrame.new(0, 7.2, -7.7 + i * 0.12) * (if i > 0 then FRONT else CFrame.identity), "#1c2226")
+			s.t.text(board, "Nick", 0.08, 0.84, 60, hex(color)).Text = s.t.nick
+		end
+		s.t.lamp(s.f, at * CFrame.new(0, 6, -6), color, 2.2, 22)
 	end,
 	beacon = function(s)
 		local at = s.roof * CFrame.new(9.4, 0, -3.2)

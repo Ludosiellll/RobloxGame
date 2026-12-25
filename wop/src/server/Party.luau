@@ -1,10 +1,9 @@
 --!strict
--- Общий раунд: в спокойное время раз в круг одна смешная тема на весь сервер. Кто захотел, пишет 25 секунд, бои идут разом на своих кольцах,
+-- Общий раунд: одна смешная тема на весь сервер, дважды за круг (спокойное время и ночь) и по кнопке любого игрока. Кто захотел, пишет 25 секунд, бои идут разом на своих кольцах,
 -- потом каждый на сервере отдаёт голос самому смешному. Пустые места — записи и боты. Дела остальных не прерывает.
 -- Состояния: sign, write, fight, vote, done, few (не зашёл никто). Поля — docs/SERVER.md.
 local Ask = require("@game/ReplicatedStorage/Shared/core/Ask")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
-local Cycle = require("@game/ReplicatedStorage/Shared/core/Cycle")
 local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Themes = require("@game/ReplicatedStorage/Shared/data/Themes")
 
@@ -17,21 +16,29 @@ local Match = require("./Match")
 local Queue = require("./Queue")
 local Rivals = require("./Rivals")
 local Seat = require("./Seat")
+local Shop = require("./Shop")
 local Store = require("./Store")
 
 type Entry = { nick: string, ai: string, kind: string?, user: number, p: string, face: any?, win: boolean, score: number, votes: number, player: Player? }
 local Party = {}
 Party.SIGN, Party.QUICK, Party.WRITE, Party.FIGHT, Party.VOTE, Party.DONE = 15, 5, 25, 70, 12, 10
+Party.NEED, Party.PAUSE = 110, 180 -- столько секунд нужно до босса или турнира; созывать не чаще
+Party.stop = nil :: number? -- до какого времени раунд должен кончиться; nil — идёт босс или турнир. Ставит Yard
+Party.MORE = 15 -- на столько один раз продлеваем письмо ради тех, кто дописывает бой
 Party.SEATS, Party.LEAST = 8, 4 -- мест; меньше четырёх бойцов не бывает
 Party.PAY = { best = 60, funny = 60 } -- токенов лучшему и самому смешному, если это живой игрок
 Party.view = nil :: any
 Party.touch = function() end -- ставит Yard
 local crew: { Player } = {}
 local gone: { [Player]: boolean } = {}
+local soon: { { player: Player, done: number? } } = {} -- записались из боя: придут, когда он кончится; done — когда увидели итог боя
+local came: { [Player]: number } = {} -- когда пришёл из боя
 local texts: { [Player]: string } = {}
 local checking: { [Player]: boolean } = {}
 local list: { Entry } = {}
 local voted: { [Player]: number } = {}
+local recent: { number } = {} -- последние темы: созванный раунд их не повторяет
+local nextCall = 0
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -43,7 +50,10 @@ local function sleep(till: number, ready: (() -> boolean)?)
 end
 local function names()
 	local v = Party.view
-	v.names, v.users, v.ready = {}, {}, {}
+	v.names, v.users, v.ready, v.later = {}, {}, {}, {}
+	for i, x in soon do
+		v.later[i] = { user = x.player.UserId, nick = Seat.nick(x.player) }
+	end
 	for i, x in crew do
 		v.names[i], v.users[i] = Seat.nick(x), x.UserId
 		if texts[x] then
@@ -69,20 +79,74 @@ function Party.funny(entries: { any }): number?
 	return best
 end
 
-function Party.enter(player: Player)
+local function booked(player: Player): number?
+	for i, x in soon do
+		if x.player == player then
+			return i
+		end
+	end
+	return nil
+end
+-- Записан из боя и ещё не пришёл: после боя зовём сюда, а не в следующий бой.
+function Party.waits(player: Player): boolean
+	return booked(player) ~= nil
+end
+-- Свободный — сразу в раунд; из своего боя — «записан, приду». on = false — передумал приходить.
+function Party.enter(player: Player, on: any)
 	local v, seat, p = Party.view, Seat.of(player), Store.get(player)
-	if not v or v.state ~= "sign" or not seat or not p or not p.ai or seat.busy or #crew >= Party.SEATS then
+	local at = booked(player)
+	if on == false then
+		if at then
+			table.remove(soon, at)
+			names()
+		end
+		return
+	end
+	local busy = seat and Bout.inside[player] ~= nil
+	if not v or at or not seat or not p or not p.ai or #crew + #soon >= Party.SEATS or v.state ~= "sign" and not (busy and v.state == "write") or seat.busy and not busy then
 		return
 	elseif p.fights == 0 then
 		Seat.toast(player, "Общий раунд — после первого боя на базе.")
 		return
 	end
-	table.insert(crew, player)
-	gone[player] = nil
-	Seat.busy(player, "party")
+	if busy then
+		table.insert(soon, { player = player })
+		Seat.toast(player, "Ты записан в раунд. Доиграй бой, и позовём.")
+	else
+		table.insert(crew, player)
+		gone[player] = nil
+		Seat.busy(player, "party")
+	end
 	names()
 end
-function Party.leave(player: Player)
+-- Кто доиграл, тот в раунде. Итог боя две секунды на экране, награда уже выдана.
+local function gather()
+	for i = #soon, 1, -1 do
+		local x = soon[i]
+		local seat, d = Seat.of(x.player), Bout.inside[x.player]
+		if d and d.state == "done" then
+			x.done = x.done or now()
+			if now() - x.done :: number >= 2 then
+				Match.leave(x.player, true)
+			end
+		elseif not d then
+			table.remove(soon, i)
+			if seat and not seat.busy then
+				table.insert(crew, x.player)
+				gone[x.player], came[x.player] = nil, now()
+				Seat.busy(x.player, "party")
+			end
+			names()
+		else
+			x.done = nil
+		end
+	end
+end
+function Party.leave(player: Player) -- вышел из игры
+	Party.enter(player, false)
+	Party.out(player)
+end
+function Party.out(player: Player)
 	local i = table.find(crew, player)
 	if not i then
 		return
@@ -154,6 +218,26 @@ local function able(): number
 	return n
 end
 
+-- живой в своём бою, который ещё не ответил: ради него набор идёт до конца
+local function fighting(): boolean
+	for _, s in Seat.list() do
+		local p = Store.get(s.player)
+		if p and p.fights > 0 and Bout.inside[s.player] and not booked(s.player) then
+			return true
+		end
+	end
+	return false
+end
+-- все, кого можно позвать: свободные и те, кто в бою
+local function living(): number
+	local n = 0
+	for _, s in Seat.list() do
+		local p = Store.get(s.player)
+		n += if p and p.ai and p.fights > 0 then 1 else 0
+	end
+	return n
+end
+
 local function collect(pairs_: { Rivals.Pair })
 	list = {}
 	for _, x in pairs_ do
@@ -182,13 +266,13 @@ local function prize(x: Entry?, kind: string)
 	end
 end
 
-local function fight(c: Cycle.Now, theme: Themes.Theme)
+local function fight(stop: number, theme: Themes.Theme)
 	local v = Party.view
 	local people: { Match.Who } = {}
 	for i = #crew, 1, -1 do
 		if not texts[crew[i]] then
 			local player = crew[i]
-			Party.leave(player)
+			Party.out(player)
 			Seat.toast(player, "Не успел написать. В следующий раз выйдет.")
 		end
 	end
@@ -206,7 +290,7 @@ local function fight(c: Cycle.Now, theme: Themes.Theme)
 	for i = #people + 1, count do
 		people[i] = table.remove(rest, 1) or Rivals.fill(theme, 1, if first then first.lang else "ru")[1]
 	end
-	v.state, v.till = "fight", math.min(now() + Party.FIGHT, c.till - Party.VOTE - Party.DONE - 8)
+	v.state, v.till = "fight", math.min(now() + Party.FIGHT, stop - Party.VOTE - Party.DONE - 8)
 	local function show(pairs_: { Rivals.Pair })
 		v.pairs = {}
 		for i, x in pairs_ do
@@ -251,14 +335,73 @@ local function fight(c: Cycle.Now, theme: Themes.Theme)
 	sleep(v.till)
 end
 
-function Party.run(c: Cycle.Now)
-	local theme = Themes.list[c.theme]
-	crew, gone, texts, checking, list, voted = {}, {}, {}, {}, {}, {}
+-- Можно ли созвать раунд и сколько на сервере свободных живых. nil — нельзя: босс, турнир, другой раунд или мало времени.
+function Party.open(): { at: number, till: number, n: number }?
+	local stop = Party.stop
+	if Party.view or not stop or stop - math.max(now(), nextCall) < Party.NEED then
+		return nil
+	end
+	return { at = nextCall, till = stop - Party.NEED, n = living() }
+end
+
+-- Созвать раунд. alone — согласен играть с записями и ботами; key — своя тема из data/Themes, тратит товар theme.
+function Party.call(player: Player, alone: any, key: any)
+	local seat, p = Seat.of(player), Store.get(player)
+	if not seat or not p or not p.ai or seat.busy then
+		return
+	elseif p.fights == 0 then
+		Seat.toast(player, "Общий раунд — после первого боя на базе.")
+		return
+	elseif Party.view then -- кто-то успел раньше
+		Party.enter(player)
+		return
+	end
+	local stop, wait_ = Party.stop, math.ceil(nextCall - now())
+	if not stop or stop - now() < Party.NEED then
+		Seat.toast(player, "Раунд созовёшь, когда закончатся босс и турнир.")
+		return
+	elseif wait_ > 0 then
+		Seat.toast(player, "Раунд недавно созывали. Снова можно через {n} с.", { n = wait_ })
+		return
+	elseif living() < 2 and alone ~= true then
+		Seat.toast(player, "Ты сейчас один. Можно сыграть с записями и ботами.")
+		return
+	end
+	local n: number? = nil
+	if key ~= nil then
+		for i, x in Themes.list do
+			n = if x.key == key then i else n
+		end
+		if not n then
+			return
+		elseif not Shop.take(player, "theme") then
+			Seat.toast(player, "Нужна «Своя тема раунда» из магазина.")
+			return
+		end
+	end
+	while not n do
+		local i = math.random(#Themes.list)
+		n = if table.find(recent, i) then nil else i
+	end
+	nextCall = now() + Party.PAUSE
+	task.spawn(Party.run, n :: number, stop, player, key ~= nil)
+end
+
+-- by — кто созвал: он уже в раунде; own — тему выбрал сам
+function Party.run(n: number, stop: number, by: Player?, own: boolean?)
+	local theme = Themes.list[n]
+	table.insert(recent, 1, n)
+	table.remove(recent, 11)
+	crew, soon, came, gone, texts, checking, list, voted = {}, {}, {}, {}, {}, {}, {}, {}
 	local v: any = {
-		n = c.theme, key = theme.key, text = theme.text, groups = theme.ask.any, state = "sign", till = now() + Party.SIGN,
-		names = {}, users = {}, ready = {}, pairs = {}, fighters = {}, top = {}, voted = 0, max = Party.SEATS,
+		n = n, key = theme.key, text = theme.text, groups = theme.ask.any, state = "sign", till = now() + Party.SIGN,
+		names = {}, users = {}, ready = {}, later = {}, pairs = {}, fighters = {}, top = {}, voted = 0, max = Party.SEATS,
+		by = if by then Seat.nick(by) else nil, own = own or nil,
 	}
 	Party.view = v
+	if by then
+		Party.enter(by)
+	end
 	Party.touch()
 	for _, s in Seat.list() do
 		local p = Store.get(s.player)
@@ -268,23 +411,39 @@ function Party.run(c: Cycle.Now)
 	end
 	local quick = now() + Party.QUICK
 	sleep(v.till, function()
-		return #crew >= Party.SEATS or #crew > 0 and #crew >= able() and now() >= quick
+		gather()
+		return #crew >= Party.SEATS or #crew > 0 and #crew >= able() and now() >= quick and not fighting()
 	end)
-	if #crew > 0 then
+	if #crew + #soon > 0 then
 		v.state, v.till = "write", now() + Party.WRITE
 		Party.touch()
-		sleep(v.till + 0.6, function() -- в последний миг клиент сам шлёт набранное
+		local function all(): boolean
+			gather()
 			for _, player in crew do
 				if not texts[player] then
 					return false
 				end
 			end
-			return true
-		end)
-		fight(c, theme)
+			return #soon == 0
+		end
+		sleep(v.till + 0.6, all) -- в последний миг клиент сам шлёт набранное
+		local waits = #soon > 0
+		for _, player in crew do -- пришёл из боя только что: и ему нужно время
+			waits = waits or not texts[player] and now() - (came[player] or 0) < Party.MORE
+		end
+		if waits and stop - now() - Party.MORE - Party.VOTE - Party.DONE - 8 >= 40 then
+			v.till, v.more = now() + Party.MORE, true
+			Party.touch()
+			sleep(v.till + 0.6, all)
+		end
+		for _, x in table.clone(soon) do
+			Party.enter(x.player, false)
+			Seat.toast(x.player, "Бой затянулся: этот раунд пройдёт без тебя. Ничего не потеряно.")
+		end
+		fight(stop, theme)
 	end
 	for _, player in table.clone(crew) do
-		Party.leave(player)
+		Party.out(player)
 	end
 	if v.state ~= "done" then
 		v.state, v.till = "few", now() + 3

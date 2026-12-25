@@ -166,6 +166,9 @@ function Economy.gift(streak: number, rate: number): number
 	return math.round(80 + 40 * s + rate * (10 + 5 * s))
 end
 
+-- Все слова недели собраны: только теневые монеты. Даже час работы базы в неделю сдвигал пятый этаж на два дня.
+Economy.weekly = { shadow = 8 }
+
 -- Пакет токенов: не меньше tokens и не меньше hours часов работы базы. rate — Economy.nominal, она же пишется в лавке.
 function Economy.pack(tokens: number, hours: number?, rate: number): number
 	return math.max(tokens, math.floor(rate * 60 * (hours or 0)))

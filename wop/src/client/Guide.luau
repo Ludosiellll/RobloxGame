@@ -5,6 +5,7 @@ local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
 local Players = game:GetService("Players")
 
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware") :: any
+local Marks = require("@game/ReplicatedStorage/Shared/data/Marks")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local State = require("./State")
 local Ui = require("./Ui")
@@ -78,7 +79,9 @@ local RULES: { Rule } = {
 Guide.rules = RULES
 function Guide.current(me: any, box: boolean): Rule?
 	for _, r in RULES do
-		if r.when(me, box) then
+		if me.guest and r.world and r.key ~= "walk" then
+			continue -- базы нет: ставить и открывать негде
+		elseif r.when(me, box) then
 			return r
 		end
 	end
@@ -106,6 +109,17 @@ function Guide.allows(what: string): boolean
 end
 
 ----------------------------------------------------------------------- записка
+-- Ближайшая большая веха: за неё не платят, поэтому она важнее долгой копилки.
+function Guide.mark(me: any): Note?
+	for _, m in Marks.list do
+		if me.marks and not me.marks.have[m.key] then
+			return { title = tr(m.name), sub = tr("Ещё обучений: {n}", { n = m.need - me.marks.n }), k = me.marks.n / m.need, act = function()
+				Guide.open("marks")
+			end }
+		end
+	end
+	return nil
+end
 -- Ближайшая цель взрослого игрока: сервер прислал свою — берём её, иначе считаем сами.
 local function goal(): Note
 	local me = State.me
@@ -149,6 +163,10 @@ local function goal(): Note
 	local r = Economy.nextRoom(me.base.rooms or {}, me.base.floors)
 	if r then
 		local poor = r.price > me.tokens
+		local m = if poor and me.base.floors >= 5 then Guide.mark(me) else nil
+		if m then
+			return m
+		end
 		return { title = if poor then tr("Накопи на: {name}", { name = tr(r.name) }) else tr("Построй: {name}", { name = tr(r.name) }), k = if poor then me.tokens / r.price else nil, act = function()
 			Guide.open("rooms")
 		end }
@@ -170,6 +188,11 @@ function Guide.note(): Note?
 	local r = Guide.current(me, Guide.box ~= nil)
 	if r then
 		return { title = tr(r.title), sub = if r.sub then tr(r.sub) else nil, act = r.act }
+	end
+	if me.guest then
+		return { title = tr("Свободных баз пока нет"), sub = tr("нажми: что можно сейчас"), act = function()
+			Guide.open("guest")
+		end }
 	end
 	return goal()
 end

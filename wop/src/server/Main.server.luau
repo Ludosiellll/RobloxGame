@@ -50,21 +50,24 @@ for _, m in modules do
 	call(m, "start")
 end
 
+local GUEST = CFrame.new(0, 4, 38) -- гость стоит у края площадки, лицом к ней
+local function stand(seat: Seat.Seat, character: Model?)
+	if character and character.Parent then
+		character:PivotTo(if seat.plot > 0 then Places.plot(seat.plot) * Places.spot("spawn") else GUEST)
+	end
+end
+Seat.home = function(seat: Seat.Seat)
+	stand(seat, seat.player.Character)
+	Seat.toast(seat.player, "Место освободилось: теперь у тебя есть база!")
+end
+
 local joined: { [Player]: boolean } = {}
 local function join(player: Player)
-	local found = Seat.sit(player)
-	while not found do -- прежний хозяин участка ещё не ушёл
-		task.wait(0.5)
-		if not player.Parent then
-			return
-		end
-		found = Seat.sit(player)
-	end
-	local seat = found :: Seat.Seat
+	local seat = Seat.sit(player) -- базы заняты — войдёт гостем
 	local function place(character: Model)
 		task.wait()
-		if Seat.of(player) == seat and character.Parent then
-			character:PivotTo(Places.plot(seat.plot) * Places.spot("spawn"))
+		if Seat.of(player) == seat then
+			stand(seat, character)
 		end
 	end
 	player.CharacterAdded:Connect(place)
@@ -91,6 +94,9 @@ local function join(player: Player)
 	seat.ready = true
 	if not Store.safe(player) then
 		Seat.toast(player, "Сохранения Roblox не отвечают: сегодня прогресс не запишется.")
+	end
+	if seat.plot == 0 then
+		Seat.toast(player, "Все базы заняты. Дерись и играй раунды, а базу дадим, как только освободится.")
 	end
 	Seat.me(player)
 end

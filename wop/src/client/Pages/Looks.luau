@@ -5,9 +5,9 @@ local State = require("../State")
 local Ui = require("../Ui")
 
 local tr, C = State.tr, Ui.C
-local KINDS = { { "skin", "Корпус ИИ" }, { "cheer", "Победа" }, { "base", "База" }, { "name", "Имя" }, { "title", "Титул" }, { "coat", "Охранник" }, { "fav", "Любимый приказ" } }
+local KINDS = { { "skin", "Корпус ИИ" }, { "birth", "Рождение" }, { "cheer", "Победа" }, { "base", "База" }, { "name", "Имя" }, { "title", "Титул" }, { "coat", "Охранник" }, { "fav", "Любимый приказ" } }
 local ORDERS = { { "hit", "Бей" }, { "guard", "Закройся" }, { "dodge", "Обойди" } }
-local chosen = 1
+local chosen, scroll = 1, 0
 
 local function options(P: any, kind: string): { any }
 	local me = State.me
@@ -22,7 +22,7 @@ local function options(P: any, kind: string): { any }
 		return items
 	end
 	for _, l in Goods.looks do
-		if l.kind == kind then
+		if l.kind == kind and (not l.need or me.owns[l.need] or me.goods[l.need]) then -- чего нет в лавке, того не показываем
 			local has = (not l.need or me.owns[l.need]) and (not l.earn or me.owns[l.earn])
 			table.insert(items, {
 				name = `look-{l.kind}-{l.key}`, text = tr(l.name), colors = l.colors, shut = not has, on = (me.looks[l.kind] or "own") == l.key,
@@ -52,9 +52,13 @@ end
 
 local function draw(P: any)
 	local lw = 236
-	local rh = P.h / #KINDS
+	local rh = math.max(P.h / #KINDS, 60) -- на телефоне восемь строк не помещаются: список едет, нижняя видна наполовину
+	local rail = Ui.make("ScrollingFrame", P.f, { Name = "Kinds", Size = UDim2.fromOffset(lw + 6, P.h), BackgroundTransparency = 1, CanvasSize = UDim2.fromOffset(0, rh * #KINDS - 1), CanvasPosition = Vector2.new(0, scroll), ScrollBarThickness = 4, ScrollBarImageColor3 = C.dim, ScrollingDirection = Enum.ScrollingDirection.Y })
+	rail:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		scroll = rail.CanvasPosition.Y
+	end)
 	for i, k in KINDS do
-		Ui.button(P.f, 0, (i - 1) * rh, lw, rh - 6, tr(k[2]), if i == chosen then "main" else "plain", function()
+		Ui.button(rail, 0, (i - 1) * rh, lw, rh - 6, tr(k[2]), if i == chosen then "main" else "plain", function()
 			chosen = i
 			P.redraw()
 		end, { name = "kind-" .. k[1] })

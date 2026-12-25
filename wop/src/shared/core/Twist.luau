@@ -183,17 +183,17 @@ local JAIL: { [string]: (F: F, me: Who, foe: Who) -> () } = {
 	teacher = function(_, me)
 		me.boost = { n = 1, k = 1.8 }
 	end,
-	oneword = function(_, _, foe)
-		foe.at.oneword = 4
+	oneword = function(F, _, foe)
+		foe.at.oneword = F.clash + 1
 	end,
-	fridge = function(_, me)
-		me.at.fridge = 5
+	fridge = function(F, me)
+		me.at.fridge = F.clash + 2
 	end,
-	grandma = function(_, _, foe)
-		foe.at.sleep = 4
+	grandma = function(F, _, foe)
+		foe.at.sleep = F.clash + 1
 	end,
 	play = function(F, me)
-		me.at.play = 4
+		me.at.play = F.clash + 1
 		State.meter(F, me, 30, 1)
 	end,
 	dragonese = function(F, me, foe)
@@ -248,7 +248,7 @@ local function jail(F: F, me: Who, key: string, luck: number)
 	if ok then
 		JAIL[key](F, me, F.who[3 - me.i])
 	else
-		me.at.cage = 4
+		me.at.cage = F.clash + 1
 		State.push(F, 0.9, "cage", me.i, { on = true })
 	end
 end

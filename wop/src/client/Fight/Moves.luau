@@ -2,7 +2,7 @@
 -- Постановка стычек: для каждой пары приказов несколько вариантов. Здесь только расписание — кто куда идёт, каким клипом бьёт и когда.
 -- Чистые функции без движка, поэтому проверяются тестами. Играет расписание Fight/Duel.
 -- Места — в единицах боя: X вдоль линии боя, Z к камере. Время — от начала развязки.
-export type Body = { x: number, z: number, r: number, h: number, kind: string, far: boolean, still: boolean?, way: number?, blink: boolean? } -- kind: вид приёма; far: бьёт издалека; still: не сходит с места (клетка, сон); way: манера приёма 1…WAYS
+export type Body = { x: number, z: number, r: number, h: number, kind: string, far: boolean, still: boolean?, way: number?, blink: boolean?, front: number? } -- kind: вид приёма; far: бьёт издалека; still: не сходит с места (клетка, сон); way: манера приёма 1…WAYS
 export type Step = { t: number, k: string, who: number, x: number?, z: number?, dur: number?, up: number?, clip: string?, on: number?, main: boolean?, power: number?, kind: string?, back: boolean?, text: string?, hold: boolean?, turns: number? }
 export type Plan = { name: string, steps: { Step }, hit: number, done: number }
 type Make = (S: any, w: number, l: number, W: Body, L: Body, s: number) -> ()
@@ -11,6 +11,8 @@ local Moves = {}
 Moves.X, Moves.Z = 6.2, 1.9
 Moves.CLIP = { melee = "jab", slash = "slash", slam = "slam", kick = "kick", bite = "bite", charge = "charge", shot = "shoot", throw = "throw", beam = "beam", cast = "cast", swarm = "summon", shield = "guard", counter = "jab", heal = "cast" } :: { [string]: string }
 Moves.WAYS = 3
+Moves.POSE = 0.42 -- столько победитель стоит в позе удара
+Moves.GONE = 0.24 -- столько телепортиста не видно
 -- Манера приёма от его имени: один и тот же приём всегда выглядит одинаково, а соседние одного вида — по-разному.
 function Moves.way(name: string): number
 	local n = 0
@@ -51,6 +53,12 @@ local function sheet(b: { Body }): any
 		S.go(t, who, x, z, dur, up, turns)
 		add({ t = t, k = "fall", who = who, dur = dur })
 	end
+	-- пропал здесь, появился там; up — на какой высоте
+	function S.blink(t: number, who: number, x: number, z: number, up: number?)
+		x, z = math.clamp(x, -Moves.X, Moves.X), math.clamp(z, -Moves.Z, Moves.Z)
+		S.at[who] = { x, z }
+		add({ t = t, k = "blink", who = who, x = x, z = z, dur = Moves.GONE, up = up })
+	end
 	function S.act(t: number, k: string, who: number, more: any?)
 		local x: any = more or {}
 		x.t, x.k, x.who = t, k, who
@@ -59,9 +67,13 @@ local function sheet(b: { Body }): any
 	return S
 end
 
--- на расстоянии удара от соперника, со стороны side
+-- сколько места телу на деле: r — без рук и морды, front — с мордой
+local function wide(b: Body): number
+	return b.front or b.r * 1.35
+end
+-- на расстоянии удара от соперника, со стороны side: между телами виден просвет
 local function near(S: any, foe: number, me: number, side: number, gap: number?): number
-	return S.at[foe][1] + side * (S.b[foe].r + S.b[me].r + (gap or 0.15))
+	return S.at[foe][1] + side * (wide(S.b[foe]) + wide(S.b[me]) + (gap or 0.15))
 end
 local function strike(b: Body): string
 	local list = WAY[b.kind]
@@ -103,7 +115,7 @@ local hit: { Make } = {
 		S.act(0, "name", w, { text = "swat" })
 		local x = L.x - s * 2.3
 		S.go(0.02, l, x, 0, 0.42, 2.7, 1)
-		S.go(0, w, x - s * (W.r + L.r + 0.1), 0, 0.3)
+		S.go(0, w, x - s * (wide(W) + wide(L) + 0.1), 0, 0.3)
 		S.clip(0.4, w, if big(W) == "kick" then "kick" else "slam")
 		flourish(S, 0.4, w)
 		S.hit(0.4, w, 1.45)
@@ -113,7 +125,7 @@ local hit: { Make } = {
 	function(S, w, l, W, L, s) -- зашёл за спину, а там пятка
 		S.act(0, "name", w, { text = "heel" })
 		S.go(0, l, W.x, 1.6, 0.26)
-		S.go(0.26, l, W.x - s * (W.r + L.r + 0.2), 0.2, 0.2)
+		S.go(0.26, l, W.x - s * (wide(W) + wide(L) + 0.1), 0.2, 0.2)
 		S.act(0.3, "back", w, { dur = 0.5 }) -- бьёт не глядя
 		S.clip(0.54, w, "kick")
 		S.hit(0.54, w, 1.35)
@@ -155,7 +167,7 @@ local guard: { Make } = {
 		S.go(0, l, near(S, w, l, s), 0, 0.24)
 		S.clip(0.26, l, big(L))
 		S.act(0.26, "block", w, { power = 1 })
-		S.go(0.27, l, W.x + s * (W.r + L.r + 1), 0, 0.2, 0.25)
+		S.go(0.27, l, W.x + s * (wide(W) + wide(L) + 1), 0, 0.2, 0.25)
 		S.go(0.4, w, near(S, l, w, -s), 0, 0.2)
 		S.clip(0.62, w, "kick")
 		S.hit(0.62, w, 1.2)
@@ -169,7 +181,7 @@ local guard: { Make } = {
 		S.act(0.28, "block", w, { power = 1.3 })
 		S.act(0.3, "spin", l, { dur = 0.4, turns = 1.5 })
 		S.hit(0.6, w, 1.1)
-		S.fall(0.62, l, W.x + s * (W.r + L.r + 1.7), 0, 0.4, 0.5)
+		S.fall(0.62, l, W.x + s * (wide(W) + wide(L) + 1.7), 0, 0.4, 0.5)
 		S.clip(0.95, w, "taunt")
 	end,
 	function(S, w, l, W, L, s) -- поймал, поднял и приложил
@@ -180,7 +192,7 @@ local guard: { Make } = {
 		S.act(0.24, "block", w, { power = 0.8 })
 		S.act(0.27, "lift", l, { dur = 0.3, x = W.x, up = W.h + 0.3 })
 		S.clip(0.72, w, "slam")
-		S.act(0.58, "drop", l, { dur = 0.14, x = W.x + s * (W.r + L.r + 0.3) })
+		S.act(0.58, "drop", l, { dur = 0.14, x = W.x + s * (wide(W) + wide(L) + 0.2) })
 		S.hit(0.72, w, 1.5)
 		S.fall(0.74, l, L.x, 0, 0.44, 1)
 	end,
@@ -246,6 +258,28 @@ local dodge: { Make } = {
 		S.fall(0.58, l, L.x + s * 1.1, -1.1, 0.44, 0.9)
 	end,
 }
+-- телепорт: четверть секунды его нет, потом он за спиной или над головой и сразу бьёт
+local blink: { Make } = {
+	function(S, w, l, W, L, s)
+		S.act(0, "name", w, { text = "blink" })
+		S.clip(0.1, l, "guard", true)
+		S.blink(0.04, w, near(S, l, w, s), 0.25)
+		S.clip(0.52, w, big(W))
+		S.hit(0.52, w, 1.25)
+		S.fall(0.52, l, L.x - s * 1.6, -0.3, 0.46, 1, 1)
+		S.go(1, w, L.x + s * 0.6, 0.2, 0.3)
+	end,
+	function(S, w, l, W, L, s)
+		S.act(0, "name", w, { text = "above" })
+		S.clip(0.1, l, "guard", true)
+		S.blink(0.04, w, L.x, 0, L.h + 1.5)
+		S.act(0.32, "drop", w, { dur = 0.14, x = L.x, up = L.h })
+		S.hit(0.46, w, 1.25)
+		S.act(0.46, "squash", l, { power = 1 })
+		S.act(0.48, "bounce", w, { dur = 0.46, x = L.x - s * 3.2, up = 1.8, turns = 1 })
+		S.clip(0.52, l, "stun")
+	end,
+}
 local dodgeFar: { Make } = {
 	function(S, w, l, W, L, s) -- вышел сбоку от щита
 		S.act(0, "name", w, { text = "flank" })
@@ -280,8 +314,8 @@ local same: { [string]: { Make } } = {
 		function(S, w, l, W, L, s) -- удар в удар
 			S.act(0, "name", 0, { text = "clash" })
 			local m = (W.x + L.x) / 2
-			S.go(0, w, m - s * (W.r + 0.3), 0, 0.26)
-			S.go(0, l, m + s * (L.r + 0.3), 0, 0.26)
+			S.go(0, w, m - s * (wide(W) + 0.25), 0, 0.26)
+			S.go(0, l, m + s * (wide(L) + 0.25), 0, 0.26)
 			S.clip(0.3, w, big(W))
 			flourish(S, 0.3, w)
 			S.clip(0.3, l, big(L))
@@ -294,8 +328,8 @@ local same: { [string]: { Make } } = {
 		function(S, w, l, W, L, s) -- одновременно в нос, постояли и упали
 			S.act(0, "name", 0, { text = "cross" })
 			local m = (W.x + L.x) / 2
-			S.go(0, w, m - s * (W.r + 0.1), 0.15, 0.28)
-			S.go(0, l, m + s * (L.r + 0.1), -0.15, 0.28)
+			S.go(0, w, m - s * (wide(W) + 0.1), 0.15, 0.28)
+			S.go(0, l, m + s * (wide(L) + 0.1), -0.15, 0.28)
 			S.clip(0.32, w, "jab", true)
 			S.clip(0.32, l, "jab", true)
 			S.hit(0.32, w, 0.8)
@@ -333,8 +367,8 @@ local same: { [string]: { Make } } = {
 			S.clip(0.1, l, "dodge")
 			S.go(0, w, m + s * 1.7, 1.2, 0.24)
 			S.go(0, l, m - s * 1.7, -1.2, 0.24)
-			S.go(0.26, w, m - s * (W.r + 0.1), 0, 0.2)
-			S.go(0.26, l, m + s * (L.r + 0.1), 0, 0.2)
+			S.go(0.26, w, m - s * (wide(W) + 0.05), 0, 0.2)
+			S.go(0.26, l, m + s * (wide(L) + 0.05), 0, 0.2)
 			S.act(0.46, "bump", 0, { x = m })
 			S.hit(0.46, w, 0.45)
 			S.hit(0.47, l, 0.45)
@@ -346,8 +380,8 @@ local same: { [string]: { Make } } = {
 			local m = (W.x + L.x) / 2
 			S.go(0, w, m, 1.5, 0.22)
 			S.go(0, l, m, -1.5, 0.22)
-			S.go(0.22, w, m - s * (W.r + 0.3), 0.3, 0.22)
-			S.go(0.22, l, m + s * (L.r + 0.3), -0.3, 0.22)
+			S.go(0.22, w, m - s * (wide(W) + 0.2), 0.3, 0.22)
+			S.go(0.22, l, m + s * (wide(L) + 0.2), -0.3, 0.22)
 			S.clip(0.5, w, "jab")
 			S.clip(0.56, l, "jab")
 			S.hit(0.5, w, 0.45)
@@ -459,6 +493,17 @@ local function pool(win: number, orders: { string }, b: { Body }, why: string?):
 	end
 	return if W.far then dodgeFar else dodge, win
 end
+-- Кто выиграл, видно без надписей: победитель замер в позе удара, проигравший отлетел дальше.
+local function part(steps: { Step }, w: number, l: number, x: number, at: number)
+	for _, p in steps do
+		if p.who == w and p.t > at and p.t < at + Moves.POSE and (p.k == "go" or p.k == "clip" or p.k == "blink") then
+			p.t = at + Moves.POSE
+		elseif p.who == l and p.k == "go" and p.t >= at and p.t <= at + 0.2 then
+			p.x = math.clamp(p.x :: number + (if p.x :: number >= x then 1 else -1) * 0.9, -Moves.X, Moves.X)
+			p.up = math.max(p.up or 0, 0.8)
+		end
+	end
+end
 function Moves.count(win: number, orders: { string }, b: { Body }, why: string?): number
 	return #pool(win, orders, b, why)
 end
@@ -466,8 +511,21 @@ function Moves.plan(win: number, orders: { string }, b: { Body }, pick: number, 
 	local list, w = pool(win, orders, b, why)
 	local S = sheet(b)
 	local l = 3 - w
-	local make = if b[w].blink and list == dodge then dodge[pick % 2 * 2 + 1] else list[(pick - 1) % #list + 1] -- телепорту нужен бег: пропал и вышел у врага
-	make(S, w, l, b[w], b[l], if b[l].x >= b[w].x then 1 else -1)
+	list = if b[w].blink and win > 0 and why == nil and not b[w].still then blink else list
+	list[(pick - 1) % #list + 1](S, w, l, b[w], b[l], if b[l].x >= b[w].x then 1 else -1)
+	if win > 0 and why == nil then
+		local x, at = b[w].x, math.huge
+		for _, p in S.steps do
+			at = if p.k == "hit" and p.main and p.who == w then math.min(at, p.t) else at
+		end
+		for _, p in S.steps do
+			x = if p.who == w and p.x and p.t < at and (p.k == "go" or p.k == "blink") then p.x else x
+			if p.who == l and b[l].blink and p.k == "go" and p.t < 0.1 and not p.up then -- его приём тоже телепорт: появился, а его уже ждут
+				p.k, p.dur = "blink", Moves.GONE
+			end
+		end
+		part(S.steps, w, l, x, at)
+	end
 	table.sort(S.steps, function(p: Step, q: Step)
 		return p.t < q.t
 	end)
