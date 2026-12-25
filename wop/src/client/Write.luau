@@ -19,8 +19,7 @@ local function side(f: Frame, x: number, w: number, s: any, mine: boolean, rung:
 	local more = if mine then {} else Ui.RIGHT
 	local name = if mine then tr("Ты") elseif s.bot then tr(s.nick) else s.nick
 	Ui.text(f, x, 6, w, 24, name, Ui.fit(name, w - 2, 20, "black", 16), C.text, "black", more)
-	local ai = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
-	local note = if s.ghost then tr("запись") elseif s.bot and rung then tr("лестница") elseif s.bot then tr("тренировка") else (ai[s.ai] and ai[s.ai].name or "")
+	local note = if s.ghost then tr("запись") elseif s.bot and rung then tr("лестница") elseif s.bot then tr("тренировка") else State.named(s.ai)
 	Ui.note(f, x, 28, w, note, State.color(s.ai), more)
 end
 

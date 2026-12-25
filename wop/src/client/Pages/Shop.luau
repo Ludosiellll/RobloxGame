@@ -6,7 +6,7 @@ local State = require("../State")
 local Ui = require("../Ui")
 
 local tr, C = State.tr, Ui.C
-local ART: { [string]: string } = { double = "double", nightshift = "night", gold = "gold", album = "album", skins = "skins", finishers = "scenes", starter = "starter", tokens1 = "pile1", tokens2 = "pile2", tokens3 = "pile3", train10 = "hurry", train60 = "hurry", train480 = "hurry", night2 = "cloth", bossback = "retry", bossword = "boss", rain = "rain", gift = "gift", plus = "plus" }
+local ART: { [string]: string } = { double = "double", nightshift = "night", gold = "gold", album = "album", skins = "skins", finishers = "scenes", starter = "starter", tokens1 = "pile1", tokens2 = "pile2", tokens3 = "pile3", train10 = "hurry", train60 = "hurry", train480 = "hurry", night2 = "cloth", bossback = "retry", bossword = "boss", rain = "rain", gift = "gift", bank2 = "pile1", plus = "plus" }
 local scroll = 0
 
 local function price(P: any, parent: Instance, it: any, x: number, y: number, w: number, h: number)

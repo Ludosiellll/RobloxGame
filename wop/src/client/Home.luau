@@ -5,6 +5,7 @@ local UserInputService = game:GetService("UserInputService")
 local Gain = require("./Gain")
 local Guide = require("./Guide")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
+local Round = require("./Round")
 local State = require("./State")
 local Ui = require("./Ui")
 
@@ -14,6 +15,8 @@ local base = Ui.layer("Base", 5)
 local home = Ui.frame(base, 0, 0, 0, 0, nil, nil, { Name = "Home", Size = UDim2.fromScale(1, 1) })
 local ticks: { () -> () } = {}
 Home.open = function(_name: string, _arg: any?) end -- ставит Hud
+Home.ad = nil :: number? -- сколько токенов даст ролик; ставит Reach
+Home.watch = function() end
 Home.story = function()
 	State.go("story")
 end
@@ -48,6 +51,13 @@ local function bench(H: number): number
 	local y = H - 132
 	if b.cap > 0 and b.bank >= b.cap * 0.12 and b.bank >= 20 then
 		Ui.button(home, 12, y, 150, 54, tr("Забрать"), "plain", press("collect"), { icon = "bag", name = "collect" })
+		y -= 60
+	end
+	if Home.ad then -- сказано всё сразу: что сделать и что за это будет
+		local text = tr("Посмотри рекламу: +{n} к токенам", { n = Ui.num(Home.ad) })
+		Ui.button(home, 12, y, 62 + Ui.measure(text, 20, "bold"), 54, text, "plain", function()
+			Home.watch()
+		end, { icon = "bag", name = "ad" })
 		y -= 60
 	end
 	local bad = if b.watts > b.power then "power" elseif b.heat > b.cool then "cool" else nil
@@ -93,28 +103,27 @@ end
 
 -- Что сейчас идёт во Дворе: одна плашка, нажал — участвуешь.
 local YARD: { [string]: { string } } = { boss = { "boss", "Босс Двора" }, tour = { "cup", "Турнир" }, night = { "moon", "Торговец" } }
-local rang = false -- на запись уже показали
+local rang = "" -- на что уже показали
 -- Идёт запись на турнир: плашка цветом фракции и крупное время. Не влезла в верхний ряд — встаёт под ним посередине.
-local function signup(x: number, right: number, tour: any)
+local function signup(x: number, right: number, o: { name: string, icon: string, text: string, till: number, act: () -> () })
 	local w, W = 286, Ui.size()
 	local free = right - x - 20
 	local at = if free >= 244 then x + 10 else math.max(12, (W - w) / 2)
 	local y = if free >= 244 then 5 else 68
 	w = if free >= 244 then math.min(w, free) else w
-	local b = Ui.make("TextButton", home, { Name = "yard", Position = UDim2.fromOffset(at, y), Size = UDim2.fromOffset(w, 56), Text = "", AutoButtonColor = false, BackgroundColor3 = State.color(), round = 6 })
-	Ui.icon(b, 12, 13, 30, "cup", C.ink)
+	local b = Ui.make("TextButton", home, { Name = o.name, Position = UDim2.fromOffset(at, y), Size = UDim2.fromOffset(w, 56), Text = "", AutoButtonColor = false, BackgroundColor3 = State.color(), round = 6 })
+	Ui.icon(b, 12, 13, 30, o.icon, C.ink)
 	local clock = Ui.text(b, w - 88, 0, 76, 56, "", 28, C.ink, "black", { TextXAlignment = Enum.TextXAlignment.Right, Name = "Time" })
-	local text = if State.me.busy == "tour" then tr("Ты записан") elseif tour.cup then tr("Кубок") else tr("Турнир")
-	Ui.text(b, 52, 0, w - 144, 56, text, Ui.fit(text, w - 148, 24, "black", 20), C.ink, "black")
+	Ui.text(b, 52, 0, w - 132, 56, o.text, Ui.fit(o.text, w - 136, 24, "black", 20), C.ink, "black")
 	table.insert(ticks, function()
-		clock.Text = Ui.clock(tour.till - State.now())
+		clock.Text = Ui.clock(o.till - State.now())
 	end)
 	b.Activated:Connect(function()
 		State.play("tap")
-		Home.open("tour")
+		o.act()
 	end)
-	if not rang then
-		rang = true
+	if rang ~= o.name then
+		rang = o.name
 		Ui.pop(b, 1.2)
 		State.play("chime")
 	end
@@ -123,12 +132,25 @@ local function yard(x: number, right: number)
 	local y = State.yard
 	local v = y and YARD[y.phase]
 	local tour: any = if y then y.tour else nil
-	rang = rang and tour ~= nil and tour.state == "sign"
+	local call = Round.call()
+	rang = if call or tour and tour.state == "sign" then rang else ""
+	if call then
+		local now = Round.now
+		signup(x, right, { name = "round", icon = if now.state == "vote" then "star" else "pen", text = tr(call), till = now.till, act = function()
+			if now.state == "sign" and not Round.joined() then
+				Round.join()
+			end
+			Home.open("round")
+		end })
+		return
+	end
 	if not y or not v or State.me.gen < (if y.phase == "night" then 5 else 4) then
 		return
 	elseif y.phase == "tour" then
 		if tour and tour.state == "sign" then
-			signup(x, right, tour)
+			signup(x, right, { name = "yard", icon = "cup", text = if State.me.busy == "tour" then tr("Ты записан") elseif tour.cup then tr("Кубок") else tr("Турнир"), till = tour.till, act = function()
+				Home.open("tour")
+			end })
 			return
 		elseif not tour or tour.state == "few" then
 			return -- турнир этого круга уже кончился
@@ -250,35 +272,6 @@ local function keys(W: number, H: number, left: number)
 	end
 end
 
--- Вызов от человека: одна плашка сверху, ответ одним нажатием.
-Home.call = nil :: any -- письмо offer/challenge
-local function call(W: number)
-	local o = Home.call
-	if not o or o.till < State.now() then
-		return
-	end
-	local title = tr("{n} зовёт на бой", { n = o.nick })
-	local w = 480
-	local f = Ui.plate(home, (W - w) / 2, 64, w, 70)
-	f.Name, f.BackgroundTransparency = "Call", 0
-	Ui.frame(f, 0, 0, 7, 70, State.color(o.ai), 3)
-	Ui.text(f, 20, 0, w - 230, 70, title, 20, C.text, "black", { TextWrapped = true })
-	table.insert(ticks, function()
-		if o.till < State.now() then
-			Home.call = nil
-			f.Visible = false
-		end
-	end)
-	Ui.button(f, w - 204, 5, 132, 60, tr("Принять"), "main", function()
-		Home.call = nil
-		State.go("accept", o.user)
-	end, { name = "accept" })
-	Ui.button(f, w - 66, 5, 60, 60, "", "plain", function()
-		Home.call = nil
-		f:Destroy()
-	end, { name = "refuse", icon = "close", size = 18 })
-end
-
 local signs = ""
 local function sign(): string
 	local me = State.me
@@ -286,7 +279,7 @@ local function sign(): string
 	local g = Guide.note()
 	return table.concat({
 		State.screen, me.gen, if me.lessons then 1 else 0, if me.train then me.train.till else 0, b.bank // math.max(1, b.cap // 40), b.compute, b.watts, b.power, b.heat, b.cool, me.rung, me.busy or "", me.fights, me.step,
-		if me.grudge then me.grudge.p else "", if State.yard then State.yard.phase else "", if State.yard and State.yard.tour then State.yard.tour.state else "", if g then g.title .. (g.sub or "") .. tostring(g.k) else "", me.daily.gift,
+		if me.grudge then me.grudge.p else "", if State.yard then State.yard.phase else "", if State.yard and State.yard.tour then State.yard.tour.state else "", Round.call() or "", if g then g.title .. (g.sub or "") .. tostring(g.k) else "", me.daily.gift,
 	}, "|")
 end
 function Home.draw(force: boolean?)
@@ -313,7 +306,6 @@ function Home.draw(force: boolean?)
 	end
 	grudge()
 	note(W)
-	call(W)
 	keys(W, H, left)
 	if Guide.allows("menu") then
 		local gift = State.now() >= State.me.daily.gift

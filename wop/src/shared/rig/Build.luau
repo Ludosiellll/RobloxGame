@@ -8,7 +8,7 @@ local Materials = require("../Materials")
 local Paint = require("./Paint")
 
 export type Look = {
-	plan: string, id: string?, colors: { string }, skin: string?, scale: number?, wide: number?, neck: number?, fly: boolean?, nowings: boolean?, body: string?, eyes: number?,
+	plan: string, id: string?, colors: { string }, skin: string?, scale: number?, wide: number?, neck: number?, mount: any, me: any, clear: number?, fly: boolean?, nowings: boolean?, body: string?, eyes: number?,
 	kit: { string }?, mat: string?, painted: boolean?, headless: string?, derp: boolean?, flip: boolean?, limp: boolean?, headScale: number?, heads: number?, [string]: any,
 }
 export type Leg = { hip: number, knee: number, foot: number, step: string, a: number, b: number, bend: number, rest: Vector3, up: boolean? }
@@ -18,6 +18,7 @@ export type Mount = { node: number, cf: CFrame, k: any } -- k у точки body
 export type Rig = {
 	f: Look, look: any, family: string, nodes: { Node }, index: { [string]: number }, pieces: { Piece }, mounts: { [string]: Mount }, legs: { Leg },
 	height: number, width: number, scale: number, mouths: { [string]: boolean }, jaw: boolean, jawpart: any, mood: string, stance: string, glide: boolean?, wings: { any }?,
+	under: any, ghost: boolean?, -- на ком едет (rig/Ride) и невидимка: тело почти прозрачно, Puppet рисует контур
 }
 export type Builder = { f: Look, look: any, R: Rig, wide: number, paint: { [string]: Color3 }, stuff: { [string]: string }, word: any, glow: Color3?, lit: number }
 export type Opt = { at: CFrame?, k: any, c: any, tag: string?, left: boolean?, mat: string?, only: boolean? }
@@ -45,11 +46,15 @@ function Build.new(f: Look, family: string, near: Rig?): Builder
 	local mood = Looks.rest(f, look, near and near.mood)
 	local paint, word, glow = Paint.of(f)
 	local wide = f.wide or 1
+	if f.me then -- причёска игрока — цвета его волос
+		look = table.clone(look)
+		look.tint = { hair = "c", longhair = "c", bun = "c", curls = "c", mohawk = "c", tuft = "c" }
+	end
 	return {
 		f = f, look = look, wide = wide, word = word, glow = glow, lit = 0,
 		paint = paint,
 		stuff = look.stuff or {},
-		R = { f = f, look = look, family = family, nodes = { { name = "root", p = 0, at = CFrame.identity, k = 1 } }, index = { root = 1 }, pieces = {}, mounts = {}, legs = {}, height = 0, width = 0, scale = f.scale or 1, mouths = {}, jaw = false, jawpart = nil, mood = mood, stance = Looks.stance(f, look, mood, near and near.stance) },
+		R = { f = f, look = look, family = family, nodes = { { name = "root", p = 0, at = CFrame.identity, k = 1 } }, index = { root = 1 }, pieces = {}, mounts = {}, legs = {}, height = 0, width = 0, scale = f.scale or 1, mouths = {}, jaw = false, jawpart = nil, ghost = if word and word.key == "ghost" or f.clear then true else nil, mood = mood, stance = Looks.stance(f, look, mood, near and near.stance) },
 	}
 end
 
@@ -74,10 +79,16 @@ local function one(B: Builder, node: number, name: string, slot: string, o: Opt,
 	slot = (e and e.c or slot) :: string
 	stuff = e and e.mat or stuff or o.mat or B.stuff[slot] or "plastic"
 	local word, glow = B.word, B.glow
+	if word and word.key == "ghost" and (o.tag == "gear" or o.tag == "eye") then -- у невидимки видны глаза и вещи
+		word = nil
+	end
 	local accent = glow and o.tag ~= "gear" and (slot == "c" or o.tag == "eye" and slot ~= "w")
 	-- слово-материал красит всё, кроме глаз, зубов и светящегося
 	local m = if glow then Materials.base(if accent then "neon" else stuff :: string) elseif word and slot ~= "w" and slot ~= "h" and stuff ~= "neon" and stuff ~= "glass" and slot ~= "l" then word else Materials.base(stuff :: string)
 	local clear = if name == "glasses_glass" then 0.88 else m.trans -- за стёклами очков видны глаза
+	if B.R.ghost and o.tag ~= "gear" and o.tag ~= "eye" and not (slot == "w" and o.tag) then -- f.clear из словаря: 0,75 невидимый, 0,5 прозрачный
+		clear = math.max(clear, math.min(0.9, (B.f.clear or 0.75) + 0.13))
+	end
 	if word and word.key == "lava" and slot == "b" then
 		m = Materials.get("coal") or m
 	end

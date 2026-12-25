@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Anim = require("./Anim")
 local Face = require("./Face")
 local Rig = require("@game/ReplicatedStorage/Shared/Rig") :: any
+local Ride = require("./Ride")
 
 type Pose = { [string]: { number } }
 type Act = { clip: string, t: number, speed: number, len: number, stay: boolean }
@@ -14,6 +15,7 @@ export type Puppet = {
 	act: Act?, from: Pose?, fade: number, fadeT: number, pose: Pose, base: Pose, other: Pose, mix: Pose, phase: number, time: number, speed: number, want: number,
 	target: Vector3?, yaw: number, pitch: number, face: any, moodName: string, mouth: string, blink: number, last: Vector3?, leanX: number, leanZ: number,
 	sq: number, sqv: number, shown: number, shownK: number, shaking: number, glow: Highlight?, glowT: number, fly: boolean, free: boolean, gone: boolean, skip: number, seed: number,
+	dist: number, go: Ride.Go, -- путь колёс и шаг верхового
 }
 
 local Puppet = {}
@@ -61,6 +63,23 @@ local function neighbour(parent: Instance, unit: number): any
 	return nil
 end
 
+local function lamp(P: Puppet): Highlight
+	local h = P.glow
+	if not h then
+		local new = Instance.new("Highlight")
+		new.OutlineTransparency, new.DepthMode = 1, Enum.HighlightDepthMode.Occluded
+		new.Adornee = P.model
+		new.Parent = P.model
+		P.glow, h = new, new
+	end
+	return h :: Highlight
+end
+-- у невидимки виден лёгкий контур
+local function outline(P: Puppet)
+	local h = lamp(P)
+	h.FillTransparency, h.OutlineTransparency, h.OutlineColor = 1, 0.35, Color3.fromRGB(214, 238, 255)
+end
+
 function Puppet.new(f: any, unit: number, parent: Instance): Puppet
 	local R = Rig.build(f, neighbour(parent, unit))
 	local kit = ReplicatedStorage:FindFirstChild("Kit")
@@ -76,10 +95,13 @@ function Puppet.new(f: any, unit: number, parent: Instance): Puppet
 		f = f, rig = R, family = R.family, model = model, parts = parts, sizes = sizes, unit = unit * R.scale, unit0 = unit, still = Anim.stance(R.family, R.stance), k = 1, F = {}, at0 = CFrame.identity,
 		act = nil, from = nil, fade = 0, fadeT = 0, pose = {}, base = {}, other = {}, mix = {}, phase = 0, time = seed, speed = 0, want = 0,
 		target = nil, yaw = 0, pitch = 0, face = table.clone(Anim.face(R.mood)), moodName = R.mood, mouth = "", blink = seed % 3 + 1, last = nil, leanX = 0, leanZ = 0,
-		sq = 0, sqv = 0, shown = 9, shownK = 1, shaking = 0, glow = nil, glowT = 0, fly = f.fly == true and Anim.info(R.family, "fly").name == "fly", free = not parent:IsDescendantOf(Workspace), gone = false, skip = 0, seed = seed,
+		sq = 0, sqv = 0, shown = 9, shownK = 1, shaking = 0, glow = nil, glowT = 0, fly = f.fly == true and not R.under and Anim.info(R.family, "fly").name == "fly", free = not parent:IsDescendantOf(Workspace), gone = false, skip = 0, seed = seed, dist = 0, go = {},
 	}
 	Rig.pose(R, {}, P.F)
 	model.Parent = parent
+	if R.ghost then
+		outline(P)
+	end
 	local list = crowd[parent] or {}
 	crowd[parent] = list
 	table.insert(list, P)
@@ -155,17 +177,10 @@ function Puppet.flash(P: Puppet, color: Color3?)
 	if P.gone then
 		return
 	end
-	local h = P.glow
-	if not h then
-		local new = Instance.new("Highlight")
-		new.OutlineTransparency, new.DepthMode = 1, Enum.HighlightDepthMode.Occluded
-		new.Adornee = P.model
-		new.Parent = P.model
-		P.glow, h = new, new
-	end
-	(h :: Highlight).FillColor = color or Color3.new(1, 1, 1);
-	(h :: Highlight).FillTransparency = 0.1;
-	(h :: Highlight).Enabled = true
+	local h = lamp(P)
+	h.FillColor = color or Color3.new(1, 1, 1)
+	h.FillTransparency = 0.1
+	h.Enabled = true
 	P.glowT = 0.14
 end
 
@@ -174,6 +189,10 @@ local function walkPose(P: Puppet, dt: number): Pose
 	local s = P.speed
 	local still = if P.fly then "fly" else P.still
 	local pose = Anim.sample(P.family, still, P.time, P.base)
+	if P.rig.under then -- наездник сидит, шагает верховой
+		P.phase = (P.phase + dt * max(0.6, min(1.7, s * 1.3)) * 1.25) % 1
+		return pose
+	end
 	if s < 0.03 or P.fly or P.rig.glide then
 		P.phase = 0
 		return pose
@@ -262,6 +281,12 @@ function Puppet.step(P: Puppet, at: CFrame, dt: number)
 		end
 	end
 	local pose: Pose = if act then Anim.sample(P.family, act.clip, act.t, P.other) else walkPose(P, dt)
+	if P.rig.under then
+		local go = P.go
+		P.dist += dt * P.speed * 3.2
+		go.speed, go.phase, go.dist, go.time = if act then 0 else P.speed, P.phase, P.dist, P.time
+		pose = Ride.pose(P.rig, if act then act.clip else P.still, if act then act.t else P.time, pose, go)
+	end
 	P.fadeT += dt
 	local from = P.from
 	if from and P.fadeT < P.fade then
@@ -301,8 +326,9 @@ function Puppet.step(P: Puppet, at: CFrame, dt: number)
 		end
 		P.shaking *= exp(-dt * 9)
 	end
-	add(P.pose, "root", 1, P.leanX)
-	add(P.pose, "root", 3, P.leanZ)
+	local base = if P.rig.under then "m:root" else "root"
+	add(P.pose, base, 1, P.leanX)
+	add(P.pose, base, 3, P.leanZ)
 	if P.shaking > 0.01 then
 		add(P.pose, "hip", 4, sin(P.time * 91) * P.shaking * 0.09)
 		add(P.pose, "hip", 6, sin(P.time * 73 + 1) * P.shaking * 0.07)
@@ -311,7 +337,7 @@ function Puppet.step(P: Puppet, at: CFrame, dt: number)
 	if P.glowT > 0 and P.glow then
 		P.glowT -= dt
 		P.glow.FillTransparency = 1 - 0.9 * max(0, P.glowT / 0.14)
-		P.glow.Enabled = P.glowT > 0
+		P.glow.Enabled = P.glowT > 0 or P.rig.ghost == true
 	end
 	P.at0 = at
 

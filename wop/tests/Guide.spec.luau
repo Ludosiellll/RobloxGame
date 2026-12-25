@@ -79,17 +79,11 @@ return function(t: any)
 		t.eq(Stage.button(c, "queue"), nil, "бой с людьми ещё закрыт")
 		t.eq(Stage.button(c, "train"), nil, "обучать пока не на чем")
 		t.truthy(spot(c, "empty-compute"), "плашка у пустого места")
+		-- первый компьютер — одно нажатие: сам прилетел, сам встал
 		c:trigger(spot(c, "empty-compute"))
-		e:run(0.3)
-		press(c, "buy-c_laptop")
-
-		wait(e, c, 3, "Открой коробку")
-		t.truthy(e:run(6, function(): boolean
-			return spot(c, "box") ~= nil
-		end), "коробка упала")
-		c:trigger(spot(c, "box"))
-
-		wait(e, c, 4, "Начни обучение")
+		wait(e, c, 3, "Компьютер уже летит")
+		wait(e, c, 6, "Начни обучение")
+		t.eq(spot(c, "box"), nil)
 		t.truthy(Stage.button(c, "train"), "полоса поколения появилась")
 		c:trigger(spot(c, "desk"))
 		e:run(0.3)

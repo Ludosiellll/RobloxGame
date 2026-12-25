@@ -54,7 +54,7 @@ local function five(root: Frame, W: number, H: number)
 			look(i)
 		end)
 		Ui.frame(f, 0, 0, w, 40, Color3.fromHex(a.color), 8)
-		Ui.text(f, 0, 0, w, 40, a.name, 24, C.ink, "black", Ui.MIDDLE)
+		Ui.text(f, 0, 0, w, 40, State.named(key), 24, C.ink, "black", Ui.MIDDLE)
 		Ui.text(f, 8, 44, w - 14, 78, tr(Minds[key].line), 20, C.ink, "bold", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
 		own(f, 7, 124, w - 14, 54, tr("Выбрать"), key, 22)
 	end
@@ -66,7 +66,7 @@ local function one(root: Frame, W: number, H: number, i: number)
 	local w = math.min(W - 24, 860)
 	local f = Ui.plate(root, (W - w) / 2, H - 172, w, 162)
 	Ui.frame(f, 0, 0, 8, 162, color, 4)
-	Ui.text(f, 26, 8, w - 280, 40, a.name, 32, color, "black", { Name = "Name" })
+	Ui.text(f, 26, 8, w - 280, 40, State.named(key), 32, color, "black", { Name = "Name" })
 	local tw = w - 306
 	for n, line in { m.plus, m.minus } do
 		local y = 52 + (n - 1) * 52

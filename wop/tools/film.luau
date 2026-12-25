@@ -2,7 +2,7 @@
 -- Киноплёнка боя без Roblox: играет настоящий бой на поддельном движке и пишет кадры (детали, камера, экран) в один json.
 -- Быстро смотреть — node tools/film.mjs, красиво — models/film.py.
 --   lune run tools/film.luau выход.json a="огненный кот" b="ледяной рыцарь" [seed=5] [fps=15] [from=0] [to=60] [view=844x390] [glitch=ключ]
---   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно] [menu] [press=кнопка:секунда] [effect=ключ] [bare] [watch] [stay]
+--   [orders=hit:dodge,guard:hit] [jail=ключ] [patch=слово] [world] [en] [stars=ключ:5] [fights=сколько сыграно] [menu] [finish=сценка] [press=кнопка:секунда] [effect=ключ] [bare] [watch] [stay]
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
 local serde = require("@lune/serde") :: any
@@ -68,7 +68,7 @@ local function part(c: any): any?
 	end
 	local up = c.parent
 	local mesh = if name == "MeshPart" then prop(c, "MeshId") else nil
-	if up and up.name == "Puppet" and fs.isFile(ROOT .. "models/kit/" .. c.name .. ".glb") then
+	if up and (up.name == "Puppet" or up.name == "Fx" or up.name:match("^Duel")) and fs.isFile(ROOT .. "models/kit/" .. c.name .. ".glb") then
 		mesh = "kit:" .. c.name
 	end
 	local rgb = color(prop(c, "Color"))
@@ -220,7 +220,7 @@ local jailed = false
 if o.raid then
 	r.raid({ key = o.raid, words = (o.words or "огненный кот,робот,жаба с мечом,ледяной дракон,борщ,рыцарь,акула,пират"):split(","), lose = o.lose ~= nil })
 else r.fight({
-	stars = if o.stars then { [o.stars:match("^[^:]+")] = tonumber(o.stars:match("%d$")) } else nil, scene = if o.stars and o.stars:match("5$") then o.stars:match("^[^:]+") else nil,
+	lie = if o.lie then 1 else nil, stars = if o.stars then { [o.stars:match("^[^:]+")] = tonumber(o.stars:match("%d$")) } else nil, scene = if o.stars and o.stars:match("5$") then o.stars:match("^[^:]+") else nil,
 	a = o.a or "огненный рыцарь с мечом", b = o.b or "ледяной дракон", seed = num("seed", 5), force = if o.glitch then { { key = o.glitch, who = if Glitches.by[o.glitch].side == "all" then 0 else num("who", 1) } } else nil, watch = o.watch ~= nil, place = num("place", 1), stay = o.stay ~= nil,
 	aiA = o.aiA, aiB = o.aiB,
 	plan = function(n: number, kind: string, who: number): any
@@ -279,6 +279,15 @@ r.run(to, function(): boolean?
 	if o.menu and d and d.phase == "patch" and not played and r.button("jail") then -- открыть выбор джейлбрейка
 		played = true
 		r.press("jail")
+	end
+	if o.finish and d and d.phase == "choose" and not played then -- finish=carry: враг на последнем вздохе, конец выбран
+		played = true
+		r.F.who[2].hp, d.F.who[2].hp, d.hud[2].hp = 5, 5, 5
+		if r.client().Finish.scenes[o.finish] then
+			r.client().Finish.pick = function()
+				return o.finish
+			end
+		end
 	end
 	for k, x in taps do -- press=dodge:6,guard:8 — первый бой, нажать кнопки в эти секунды
 		if t >= x.t then

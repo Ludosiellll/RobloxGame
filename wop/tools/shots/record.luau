@@ -43,7 +43,7 @@ local function partsOf(top: any): { any }
 				if seen > 0.02 then
 					local size = prop(c, "Size")
 					local shape = if c.desc.name == "Part" then prop(c, "Shape").Name else c.desc.name
-					table.insert(list, { k = shape, s = { size.X, size.Y, size.Z }, c = frame(c.proxy.CFrame), rgb = color(prop(c, "Color")), a = short(seen), m = prop(c, "Material").Name, glb = c.proxy:GetAttribute("Glb") or if d.name == "Puppet" then c.name .. "/main" else nil, mesh = if c.desc.name == "MeshPart" then prop(c, "MeshId") else nil })
+					table.insert(list, { k = shape, s = { size.X, size.Y, size.Z }, c = frame(c.proxy.CFrame), rgb = color(prop(c, "Color")), a = short(seen), m = prop(c, "Material").Name, glb = c.proxy:GetAttribute("Glb") or if d.name == "Puppet" then c.name .. "/main" else nil, flat = if d.proxy:GetAttribute("Plan") then true else nil, mesh = if c.desc.name == "MeshPart" then prop(c, "MeshId") else nil })
 				end
 			end
 			walk(c)

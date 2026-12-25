@@ -35,7 +35,7 @@ local LIST: { { any } } = {
 	{ "neon", "Neon", 0, 0, false, "electric", { "неон", "светящ", "neon", "glowing" } },
 	{ "electric", "Neon", 0, 0, "#ffe14a", "electric", { "электр", "electric" } },
 	{ "glass", "Glass", 0.18, 0.35, "#d6f1ff", false, { "стекл", "прозрачн", "glass", "transparent" } },
-	{ "ghost", "ForceField", 0, 0.1, "#bfe3ff", "dark", { "невидим", "призрачн", "invisible", "ghostly" } },
+	{ "ghost", "SmoothPlastic", 0, 0.88, "#bfe3ff", "dark", { "невидим", "призрачн", "invisible", "ghostly" } },
 	{ "water", "Glass", 0.1, 0.3, "#4aa8ee", "water", { "водян", "водн", "water" } },
 	{ "rubber", "Rubber", 0, 0, false, false, { "резин", "каучук", "rubber" } },
 	{ "plastic", "Plastic", 0.03, 0, false, false, { "пластик", "пластмасс", "игрушеч", "plastic", "toy" } },

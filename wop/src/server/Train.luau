@@ -106,7 +106,7 @@ local function start(player: Player, p: Profile)
 	if p.train or p.lessons or not p.ai then
 		return
 	end
-	local k = (if p.ai == "deep" then 0.85 else 1) * (if Base.perk(p, "quick") then 0.9 else 1)
+	local k = (if p.ai == "deep" then 0.85 else 1) * (if Base.perk(p, "quick") then 0.9 else 1) * (1 - Economy.rooms(p.rooms, "train"))
 	local t = now()
 	local compute = Base.sum(player).compute
 	local need = Economy.trainTime(p.gen, compute, k)

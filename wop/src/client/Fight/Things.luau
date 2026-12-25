@@ -1,6 +1,9 @@
 --!strict
 -- Вещи сценок: тост, уточка, дверь, клетка… Собраны из деталей запаса, поэтому появляются мгновенно и ничего не весят.
+local Kit = require("@game/ReplicatedStorage/Shared/data/Kit") :: { [string]: any }
 local Pool = require("./Pool")
+local Shot = require("@game/ReplicatedStorage/Shared/core/Shot")
+local Ware = require("./Ware")
 
 type Row = { any } -- форма, размер, место, поворот в градусах, цвет ("c" — цвет сцены), материал?, прозрачность?
 export type Thing = { bits: { { b: Pool.Bit, at: CFrame, size: Vector3 } }, u: number, k: number, at: CFrame }
@@ -56,12 +59,57 @@ table.insert(LIST.cage, { "cyl", v(0.3, 4, 4), v(0, 0.12, 0), v(0, 0, 90), INK }
 table.insert(LIST.cage, { "box", v(0.9, 0.8, 0.4), v(0, 2, 1.85), O, "#ffc52e", M.Metal })
 table.insert(LIST.cage, { "box", v(2.6, 0.7, 0.14), v(0, 3.5, 1.86), O, WHITE })
 
+for name, rows in Ware do
+	LIST[name] = rows
+end
+
+-- Вещь из лепки: как она выглядит, знает core/Shot. Серединой ставим в ноль и приводим к одному росту.
+local MAT: { [string]: Enum.Material } = { metal = M.Metal, neon = M.Neon, glass = M.Glass }
+local function sculpted(name: string): { Row }?
+	local look = Shot.look(name)
+	local low: Vector3, high: Vector3 = v(math.huge, math.huge, math.huge), v(-math.huge, -math.huge, -math.huge)
+	for _, m in look or {} do
+		local e = Kit[m.n]
+		if e then
+			low, high = low:Min(e.at - e.size / 2) :: Vector3, high:Max(e.at + e.size / 2) :: Vector3
+		end
+	end
+	local size = high - low
+	local big = math.max(size.X, size.Y, size.Z)
+	if not look or big <= 0 or big == math.huge then
+		return nil
+	end
+	local rows: { Row } = {}
+	local k = math.min(1.5 / big, 1 / (size.X * size.Y * size.Z) ^ (1 / 3)) -- ядро толще тапка, поэтому меньше в длину
+	for _, m in look do
+		local e = Kit[m.n]
+		if e then
+			table.insert(rows, { "kit:" .. m.n, e.size * k, (e.at - (low + high) / 2) * k, O, m.color or "#ffffff", MAT[m.mat or ""] })
+		end
+	end
+	return rows
+end
+
 local Things = { list = LIST }
+
+-- Ключ лепки для вещи словаря; nil — такой сетки нет. Со знаком «=», чтобы не путать со сборными: skull есть и там, и там.
+function Things.sculpt(name: string): string?
+	local key = "=" .. name
+	if not LIST[key] then
+		local rows = sculpted(name)
+		if not rows then
+			return nil
+		end
+		LIST[key] = rows
+	end
+	return key
+end
 
 -- u — стадов в единице; color — цвет сцены. Вещь сцены создаётся, даже если запас кончился.
 function Things.make(name: string, u: number, color: Color3?): Thing
 	local t: Thing = { bits = {}, u = u, k = 1, at = Pool.AWAY }
-	for _, r in LIST[name] or error(`нет вещи {name}`) do
+	local rows = LIST[name] or error(`нет вещи {name}`)
+	for _, r in rows do
 		local c = if r[5] == "c" then color or Color3.new(1, 1, 1) else Color3.fromHex(r[5])
 		local size: Vector3, turn: Vector3 = r[2], r[4]
 		local b = Pool.take(r[1], size * u, c, r[6], r[7], true) :: Pool.Bit

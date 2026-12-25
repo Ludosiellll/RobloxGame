@@ -18,10 +18,11 @@ local Travel = require("./Travel")
 
 local Queue = {}
 Queue.GEN = 2
-local ASK = 20 -- секунд на ответ вызову
+local ASK, CALL = 20, 10 -- секунд на ответ вызову; на ответ тому, кто пришёл по ссылке
 local line: { { player: Player, at: number, hold: number? } } = {} -- hold: к нему едут, ждём до этого времени
 local asked: { [Player]: { [Player]: number } } = {} -- кого зовут → кто → до какого времени
 local links: { [Player]: number } = {}
+local calls: { [Player]: { host: Player, yes: boolean? } } = {} -- гость по ссылке → кого зовёт и что тот ответил
 local guests: { [Player]: number } = {} -- приехал с другого сервера → к кому
 
 local function now(): number
@@ -70,22 +71,26 @@ function Queue.teach(players: { Player }): { [string]: boolean }?
 		local p = Store.get(player)
 		least = math.min(least, if p then p.fights else 0)
 	end
-	return Bout.teach(if #players > 1 then math.max(2, least) else least)
+	return Bout.teach(if #players > 1 then math.max(if least == 0 then 1 else 2, least) else least) -- гость друга в первом бою: без «Обойди» и джейлбрейков
 end
 
-function Queue.duel(a: Player, b: Player?, foe: Match.Who?, kind: string): Match.Live?
+function Queue.duel(a: Player, b: Player?, foe: Match.Who?, kind: string, over: ((d: any, i: number, won: boolean) -> any)?): Match.Live?
 	local seat = Seat.of(a)
 	if not seat then
 		return nil
 	end
 	local both = if b then { a, b } else { a }
-	local p = Store.get(a)
+	local first = false -- пришёл по ссылке в первый раз: один раунд
+	for _, player in both do
+		local p = Store.get(player)
+		first = first or p ~= nil and p.fights == 0
+	end
 	if foe then
 		foe.skill = Queue.skill(level(a))
 	end
 	return Match.begin({
 		kind = kind, place = if kind == "duel" then 0 else nil, jail = Night.shared(both), teach = Queue.teach(both),
-		best = if p and p.fights == 0 and not b then 1 else 2, -- пришёл по ссылке в первый раз: один раунд
+		over = over, best = if first then 1 else 2,
 		sides = { Queue.me(a), if b then Queue.me(b) else foe or Queue.bot(seat.lang, level(a)) },
 	})
 end
@@ -106,7 +111,27 @@ function Queue.enter(player: Player)
 	end
 end
 
--- Приглашение: боец друга ждёт. true — бой начался.
+-- Пригласивший здесь и свободен: зовём его самого. true — согласился и всё ещё свободен.
+local function call(player: Player, host: Player): boolean
+	local x: { host: Player, yes: boolean? } = { host = host }
+	calls[player] = x
+	local list = asked[host] or {}
+	asked[host] = list
+	local till = now() + CALL
+	list[player] = till
+	local p = Store.get(player)
+	Seat.tell(host, "offer", { kind = "challenge", user = player.UserId, nick = Seat.nick(player), ai = if p then p.ai else nil, till = till, link = true })
+	Seat.toast(player, "Зовём {nick}. Ждём ответа 10 секунд.", { nick = Seat.nick(host) })
+	while x.yes == nil and now() < till and Seat.of(player) and Seat.of(host) do
+		task.wait(0.1)
+	end
+	calls[player] = nil
+	list[player] = nil :: any
+	local seat = Seat.of(host)
+	return x.yes == true and seat ~= nil and (not seat.busy or seat.busy == "queue")
+end
+
+-- Приглашение: дерёмся с другом, если он здесь и ответил, иначе с его записью. true — бой начался.
 function Queue.invited(player: Player): boolean
 	local id, p, seat = links[player], Store.get(player), Seat.of(player)
 	if not id or not p or not p.ai or not seat or seat.busy then
@@ -114,6 +139,22 @@ function Queue.invited(player: Player): boolean
 	end
 	links[player] = nil
 	Seat.busy(player, "friend")
+	local host = Seat.user(id)
+	local hp = if host then Store.get(host.player) else nil
+	if host and host.ready and hp and hp.ai and hp.fights > 0 and (not host.busy or host.busy == "queue") then
+		local yes = call(player, host.player)
+		if Seat.of(player) ~= seat then
+			return true
+		elseif yes then
+			out(host.player)
+			Seat.busy(player, nil)
+			Seat.did(player, "friend")
+			Seat.did(host.player, "friend")
+			return Queue.duel(host.player, player, nil, "friend") ~= nil
+		end
+		Seat.toast(player, "{nick} не смог. Дерёшься с его записью.", { nick = Seat.nick(host.player) })
+	end
+	local busy = host ~= nil and host.busy ~= nil and host.busy ~= "queue"
 	local foe = Ghosts.of(player, id)
 	if Seat.of(player) ~= seat then
 		return true
@@ -122,11 +163,18 @@ function Queue.invited(player: Player): boolean
 	if not foe then
 		return false
 	end
-	local host = Seat.user(id)
+	host = Seat.user(id)
 	if host then
 		Seat.toast(host.player, "{nick} пришёл по твоей ссылке и дерётся с твоим бойцом.", { nick = Seat.nick(player) })
 	end
-	return Queue.duel(player, nil, foe :: any, "friend") ~= nil
+	return Queue.duel(player, nil, foe :: any, "friend", function()
+		local here = Seat.user(id)
+		local x = if here then Store.get(here.player) else nil
+		if busy and here and x then -- друг был занят: теперь можно позвать его самого
+			Seat.tell(player, "offer", { kind = "live", user = id, nick = Seat.nick(here.player), ai = x.ai, till = now() + 60 })
+		end
+		return nil
+	end) ~= nil
 end
 
 local function challenge(c: Actions.Ctx, id: any)
@@ -159,6 +207,10 @@ end
 function Queue.accept(player: Player, from: Player)
 	local list = asked[player]
 	if not list or (list[from] or 0) < now() then
+		return
+	end
+	if calls[from] and calls[from].host == player then
+		calls[from].yes = true
 		return
 	end
 	list[from] = nil
@@ -216,6 +268,15 @@ function Queue.start()
 		local from = if type(id) == "number" then Seat.user(id) else nil
 		if from then
 			Queue.accept(c.player, from.player)
+		end
+	end)
+	Actions.on("decline", function(c, id)
+		local from = if type(id) == "number" then Seat.user(id) else nil
+		local x = if from then calls[from.player] else nil
+		if from and x and x.host == c.player then
+			x.yes = false
+		elseif from and asked[c.player] then
+			asked[c.player][from.player] = nil
 		end
 	end)
 	Actions.on("revenge", revenge)

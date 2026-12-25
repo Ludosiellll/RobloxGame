@@ -8,6 +8,7 @@ local Bosses = require("@game/ReplicatedStorage/Shared/data/Bosses")
 local Net = require("@game/ReplicatedStorage/Shared/Net")
 local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Text = require("@game/ReplicatedStorage/Shared/core/Text")
+local Themes = require("@game/ReplicatedStorage/Shared/data/Themes")
 local Tours = require("@game/ReplicatedStorage/Shared/data/Tours")
 
 local Actions = require("./Actions")
@@ -16,6 +17,7 @@ local Filter = require("./Filter")
 local Match = require("./Match")
 local Moves = require("./Moves")
 local Night = require("./Night")
+local Party = require("./Party")
 local Seat = require("./Seat")
 local Shop = require("./Shop")
 local Tour = require("./Tour")
@@ -26,17 +28,18 @@ local was = "" -- фаза и круг, которые уже начались
 local sent, rain = 0, nil :: { text: string, nick: string, till: number }?
 
 local function cycle(now: number): Cycle.Now
-	return Cycle.at(now, #Bosses.list, 3, #Tours.rules)
+	return Cycle.at(now, #Bosses.list, 3, #Tours.rules, #Themes.list)
 end
 function Yard.view(now: number): any
 	local c = cycle(now)
-	return { phase = c.phase, till = c.till, n = c.n, boss = Boss.view, tour = Tour.view, dealer = if c.phase == "night" then c.dealer else nil, rain = rain, cup = Cycle.cup(now).at }
+	return { phase = c.phase, till = c.till, n = c.n, boss = Boss.view, tour = Tour.view, party = Party.view, dealer = if c.phase == "night" then c.dealer else nil, rain = rain, cup = Cycle.cup(now).at }
 end
 local dirty = true
 local function touch()
 	dirty = true
 end
-Boss.touch, Tour.touch = touch, touch
+Boss.touch, Tour.touch, Party.touch = touch, touch, touch
+local partied = -1 -- круг, в котором общий раунд уже был
 
 function Yard.step(now: number)
 	local c = cycle(now)
@@ -45,6 +48,10 @@ function Yard.step(now: number)
 	if rain and rain.till < now then
 		rain = nil
 		touch()
+	end
+	if c.phase == "calm" and c.t >= Cycle.PARTY and c.t < Cycle.PARTY + 30 and partied ~= c.n then -- сервер открылся позже — ждём следующего круга
+		partied = c.n
+		task.spawn(Party.run, c)
 	end
 	local sign = `{c.n} {c.phase}`
 	if sign == was then
@@ -114,15 +121,21 @@ function Yard.start()
 			Boss.enter(c.player)
 		elseif what == "tour" then
 			Tour.enter(c.player)
+		elseif what == "party" then
+			Party.enter(c.player)
 		end
+	end)
+	Actions.on("vote", function(c, i)
+		Party.vote(c.player, i)
 	end)
 	Actions.on("use", use)
 	table.insert(Moves.words, function(c, text)
-		return Boss.write(c.player, text)
+		return Party.write(c.player, text) or Boss.write(c.player, text)
 	end)
 	table.insert(Moves.leaves, function(c)
 		Boss.leave(c.player)
 		Tour.leave(c.player)
+		Party.leave(c.player)
 	end)
 end
 function Yard.join(player: Player)

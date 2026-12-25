@@ -4,6 +4,7 @@ local LocalizationService = game:GetService("LocalizationService")
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 
+local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Net = require("@game/ReplicatedStorage/Shared/Net")
 local Say = require("@game/ReplicatedStorage/Shared/Say")
@@ -40,6 +41,12 @@ function State.play(name: string, pitch: number?, volume: number?)
 	if State.sound and not State.mute then
 		State.sound(name, pitch, volume)
 	end
+end
+
+-- Имя ИИ на языке игрока. Меняет их все сразу Config.spareNames.
+function State.named(ai: string?): string
+	local a = if ai then Factions[ai] else nil
+	return if not a then "" elseif Config.spareNames then a.spare[State.lang] else a.name
 end
 
 -- Пока ИИ не выбрана, цвет — тёплая лампа контейнера.

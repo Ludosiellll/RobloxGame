@@ -22,6 +22,8 @@ local LIST = { "hit", "guard", "dodge" }
 
 type Badge = { box: Frame, who: number, ticks: { Frame }, shown: number }
 local badges: { Badge } = {}
+local winks: { Badge } = {} -- «подмигнул»: значок приметы до окна, на его место встаёт замах
+local taught = false -- правило приметы сказано
 local buttons: { [string]: TextButton } = {}
 local chosen: string? = nil
 local shaky: { b: TextButton, at: UDim2, t: number }? = nil -- качается нажатая не та кнопка
@@ -64,7 +66,8 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 	local will = d.hud[me].will
 	local star = d.F.who[me].star
 	local look = Lesson.at(State.me.fights)
-	local answer = if look.light then Fight.answer(d.F, me) else nil
+	local answer = if look.light or d.fx.read == b.n then Fight.read(d.F, me) else nil
+	local moves = d.F.who[me].f.moves
 	local open: { string } = {}
 	for _, o in LIST do
 		if d.m.teach == nil or (d.m.teach :: any)[o] then
@@ -72,7 +75,7 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 		end
 	end
 	local gap = 10
-	local w = math.min(226, (W - 24 - gap * 2) / 3)
+	local w = math.min(262, (W - 24 - gap * 2) / 3)
 	local h = 84
 	local x = (W - w * #open - gap * (#open - 1)) / 2
 	for i, o in open do
@@ -86,9 +89,13 @@ local function draw(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 			cost = times(Numbers.tired)
 		end
 		local key = o
+		-- под приказом одна строка: чем ударит. Новичку там же правило, а если вместе не влезли — только правило
+		local rule, name = tr(RULE[o]), if State.lang == "en" then moves[o].en else moves[o].name
+		local both = `{name} · {rule}`
+		local sub = if not look.light then name elseif Ui.measure(both, 16) <= w - 60 then both else rule
 		local button = Ui.button(root, x + (i - 1) * (w + gap), H - h - 12, w, h, tr(Orders.name[o]), if lit then "main" else "plain", function()
 			Orders.press(d, key)
-		end, { icon = Orders.icon[o], size = 24, sub = tr(RULE[o]), name = "order-" .. o })
+		end, { icon = Orders.icon[o], size = 24, sub = sub, name = "order-" .. o })
 		if look.mult and o == star then
 			Ui.icon(button, w - 26, 6, 18, "star", if lit then C.ink else Color3.fromHex("#ffd23c"))
 		end
@@ -196,7 +203,24 @@ function Orders.show(root: Frame, d: D, b: Types.Beat, W: number, H: number)
 		draw(root, d, b, W, H)
 	end
 end
+-- враг выдал себя: два глаза, один закрыт. Первый раз ещё и загорится верная кнопка — та же, что он показывает
+function Orders.cue(root: Frame, d: D, who: number)
+	local f = Ui.frame(root, 0, 0, 64, 44, C.plate, 22, { Name = "Cue", BackgroundTransparency = 0.06, AnchorPoint = Vector2.new(0.5, 1) })
+	local eye = Ui.frame(f, 14, 13, 18, 18, C.text, 9)
+	Ui.frame(eye, 7, 6, 8, 8, C.plate, 4)
+	Ui.frame(f, 38, 21, 16, 5, C.text, 2)
+	Ui.pop(f, 0.5)
+	table.insert(winks, { box = f, who = who, ticks = {} :: { Frame }, shown = -1 })
+	if not taught and d.beat then
+		taught = true
+		d.fx.read = d.beat.n
+	end
+end
 function Orders.clear()
+	for _, b in winks do
+		b.box:Destroy()
+	end
+	table.clear(winks)
 	for _, b in badges do
 		b.box:Destroy()
 	end
@@ -219,13 +243,13 @@ function Orders.step(d: D, left: number, W: number, H: number, from: number, dt:
 		return
 	end
 	local n = math.ceil(math.clamp(left, 0, 1) * N)
-	for _, b in badges do
+	for _, b in if winks[1] then winks else badges do
 		local p = cam:WorldToScreenPoint(Duel.body(d, b.who, 1.12))
 		local k = Ui.unit()
 		local zero = (b.box.Parent :: Frame).AbsolutePosition -- вырез экрана сдвигает слой
 		local half = b.box.Size.X.Offset / 2
 		b.box.Position = UDim2.fromOffset(math.clamp((p.X - zero.X) / k, math.min(half + math.max(8, from), W - half - 8), W - half - 8), math.clamp((p.Y - zero.Y) / k, Words.top + 6 + b.box.Size.Y.Offset, H - 110))
-		if n ~= b.shown then
+		if b.shown >= 0 and n ~= b.shown then
 			for i, t in b.ticks do
 				t.BackgroundTransparency = if i <= n then 0 else 0.85
 			end

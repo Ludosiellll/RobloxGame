@@ -16,6 +16,7 @@ local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Prompt = require("./Prompt")
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Share = require("./Fight/Share")
+local Shout = require("./Fight/Shout")
 local Sound = require("./Sound")
 local State = require("./State")
 local Story = require("./Fight/Story")
@@ -193,8 +194,15 @@ local function event(d: Arena.Duel, k: string, who: number, v: any)
 		beat = v
 		Panels.close()
 		Orders.show(r, d, v, W, H)
+		if d.fx.read == v.n then
+			Caption.push(tr("Выдал себя — жми то же"), State.color(), true)
+		end
 		Bars.news(r, d.mine ~= nil)
 		Words.hush()
+		Shout.clear()
+	elseif k == "cue" and d.mine then
+		beat = d.beat -- по нему значок держится у головы
+		Orders.cue(r, d, who)
 	elseif k == "no" then
 		Orders.no(v.order, v.must)
 	elseif k == "go" then
@@ -316,10 +324,12 @@ function FightUi.step(dt: number)
 		finish(d)
 	end
 	if d or Camera.film then
-		Caption.low = Panels.high
+		Caption.low = if Orders.open() then 132 else Panels.high -- над кнопками и ценниками
+		Shout.step(dt)
 		Caption.step(dt, Orders.open() or Panels.kind ~= "" or Prompt.shown or Panels.loud())
-	elseif Caption.text() then
+	elseif Caption.text() or Shout.text() then
 		Caption.clear()
+		Shout.clear()
 	end
 	timer -= dt
 	if timer <= 0 then

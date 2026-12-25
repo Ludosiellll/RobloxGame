@@ -103,6 +103,7 @@ function Goals.fought(player: Player, r: Over): number
 	if r.kind == "story" and Base.perk(p, "climber") then
 		pay *= 1.25
 	end
+	pay *= 1 + Economy.rooms(p.rooms, "fight")
 	local counted = r.human == true
 	local points = (if counted then Season.human else Season.bot)[if r.win then 1 else 2]
 	if r.foe then -- друг другу подыгрывать весь день невыгодно
@@ -185,7 +186,7 @@ end
 function Goals.step(_: number)
 	for _, seat in Seat.list() do
 		local p = Store.get(seat.player)
-		local price = if p and p.wins >= 2 and not p.goals.offer and not seat.busy then Shop.price(p, "starter") else nil
+		local price = if p and p.wins >= 2 and not p.goals.offer and not seat.busy then Shop.price(seat.player, p, "starter") else nil
 		if p and price then
 			p.goals.offer = 1
 			Seat.tell(seat.player, "offer", { kind = "starter", key = "starter", price = price })

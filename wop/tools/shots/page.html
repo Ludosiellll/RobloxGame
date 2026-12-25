@@ -17,6 +17,7 @@ async function fill(scene,parts,shadow){
  for(const p of parts){let g=G[p.k]??G.Block,M,fit=null;const see=p.a<.98,neon=p.m==='Neon'
   const ref=p.glb?['glb',...p.glb.split('/')]:p.mesh&&p.mesh.startsWith('kit:')?['kit',p.mesh.slice(4)]:null
   if(ref){let f=await file(ref[0],ref[1]);const own=!!f;f??=await file('kit',ref[1]);const x=f&&(f[ref[2]]??Object.values(f)[0]);if(x){g=x.g;fit=x.b;if(x.m.map&&!neon){M=x.m.clone();M.color=lin(own?[1,1,1]:p.rgb)}else if(neon)M=new T.MeshBasicMaterial({vertexColors:!!g.attributes.color,color:own?0xffffff:lin(p.rgb)});else M=new T.MeshStandardMaterial({color:lin(p.rgb),vertexColors:!!g.attributes.color,roughness:.6})}}
+  if(p.flat)M=new T.MeshStandardMaterial({color:lin(p.rgb),roughness:.75})
   M??=neon?new T.MeshBasicMaterial({color:lin(p.rgb)}):new T.MeshStandardMaterial({color:lin(p.rgb),roughness:.75})
   if(see){M.transparent=true;M.opacity=p.a}
   const m=new T.Mesh(g,M),x=mat4(p.c);if(fit){const s=fit.getSize(new T.Vector3()),c=fit.getCenter(new T.Vector3());x.scale(new T.Vector3(p.s[0]/(s.x||1),p.s[1]/(s.y||1),p.s[2]/(s.z||1))).multiply(new T.Matrix4().makeTranslation(-c.x,-c.y,-c.z))}else x.scale(new T.Vector3(...p.s))

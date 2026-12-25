@@ -18,6 +18,7 @@ local Puppet = require("./Puppet") :: any
 local Sound = require("./Sound")
 local State = require("./State")
 local Strikes = require("./Fight/Strikes")
+local Tell = require("./Fight/Tell")
 local Turns = require("./Fight/Turns")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 require("./Fight/Legend")
@@ -147,7 +148,12 @@ local function tells(d: Duel, b: Types.Beat)
 		local order = t.order or (if d.mine == i then d.F.tell[i] else nil)
 		if order and not a.still and not a.gone then
 			a.busy = 0
-			Actor.play(a, "tell_" .. order, { fade = 0.12, hold = true })
+			-- выдал себя: замах начнёт чуть позже, чтобы лицо успели разглядеть
+			Duel.cue(d, if t.cue and i ~= d.mine then Tell.LONG - Tell.LEAD else 0, function()
+				if d.beat == b and d.phase == "choose" then
+					Actor.play(a, "tell_" .. order, { fade = 0.12, hold = true })
+				end
+			end)
 			Fx.puff(Duel.point(d, a.x, 0.1, a.z), 3, Color3.fromHex("#efe6d6"), d.u, 0.6)
 		end
 	end
@@ -183,6 +189,17 @@ function Arena.beat(id: number, at: number)
 			Duel.on(d, "clash", 0, b)
 		end)
 		if b.close > b.open then
+			for i, t in b.tells do
+				if t.cue and i ~= d.mine then -- замах ложный: выдаёт себя до окна
+					local key = t.cue
+					Duel.cue(d, math.max(wait + 1, after + b.open) - Tell.LEAD, function()
+						if d.beat == b then
+							Tell.cue(d, i, key)
+							Duel.on(d, "cue", i, key)
+						end
+					end)
+				end
+			end
 			Duel.cue(d, math.max(wait + 1, after + b.open), function()
 				if d.beat == b then
 					tells(d, b)

@@ -21,7 +21,7 @@ local function under(p: Vector3, up: number, half: number): number
 		return 0
 	end
 	local s = cam:WorldToViewportPoint(p)
-	return math.clamp((Words.top + 4) * Ui.unit() + half - (s.Y - up), 0, 260)
+	return if s.Z > 0 then math.max(0, (Words.top + 4) * Ui.unit() + half - (s.Y - up)) else 0 -- высокий боец верхом уходит за верх кадра целиком: сдвиг не ограничен
 end
 
 ------------------------------------------------------------------------- цифры
@@ -277,6 +277,15 @@ function Words.start()
 	end
 	for i = 1, 18 do
 		tags[i] = tag()
+	end
+end
+
+-- после камеры: она тряслась от удара, и цифра могла заехать на полосы
+function Words.settle()
+	for _, f in floats do
+		if f.left > 0 then
+			place(f)
+		end
 	end
 end
 

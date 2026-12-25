@@ -238,7 +238,7 @@ local function finish(b: Bosses.Boss, won: boolean)
 		local p = Store.get(player)
 		if p and f.dealt > 0 then
 			-- половина всем поровну, половина по вкладу
-			local k = 0.5 + 0.5 * math.min(2, f.dealt * n / sum)
+			local k = (0.5 + 0.5 * math.min(2, f.dealt * n / sum)) * (1 + Economy.rooms(p.rooms, "fight"))
 			local tokens = Base.pay(player, Economy.fight("boss", won, nil, Base.sum(player).rate) * k, "boss")
 			local shadow = if won then 2 + (if f == best then 1 else 0) else 0
 			p.shadow += shadow

@@ -11,7 +11,7 @@ local Widths = require("./Widths")
 local Ui = {}
 local hex = Color3.fromHex
 Ui.C = {
-	plate = hex("#2b363c"), plate2 = hex("#475660"), shelf = hex("#82929a"), veil = hex("#33414a"), line = hex("#687a84"),
+	plate = hex("#2b363c"), plate2 = hex("#475660"), shelf = hex("#82929a"), bench = hex("#d3e2e8"), veil = hex("#33414a"), line = hex("#687a84"),
 	text = hex("#f6f3ec"), dim = hex("#d3dad8"), ink = hex("#15181a"), soft = hex("#4b504d"),
 	paper = hex("#f0e2b4"), label = hex("#f2efe8"), label2 = hex("#d9d5cb"), tape = hex("#dfe3df"),
 	bad = hex("#ff6b57"), good = hex("#7ddc8c"), wood = hex("#a8713f"),

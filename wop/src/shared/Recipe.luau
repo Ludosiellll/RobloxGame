@@ -11,13 +11,21 @@ local Recipe = {}
 local cache: { [string]: Fighter }, count = {}, 0
 function Recipe.build(r: Types.Recipe): Fighter
 	local code: number? = (r :: any).code -- число вместо незнакомых слов, если промпт чужой
-	local key = `{r.prompt}\0{r.hint or ""}\0{code or ""}`
+	local me: boolean? = (r :: any).me -- боец — сам игрок («я с мечом»), слова «я» в чужом промпте нет
+	local a = (r :: any).avatar -- вид игрока: только для «я»
+	local key = `{r.prompt}\0{r.hint or ""}\0{code or ""}\0{me or ""}`
+	if a then
+		key ..= `\0{a.skin or ""}{a.hair or ""}\0{a.shirt or ""}\0{a.pants or ""}\0{a.style or ""}`
+	end
 	local f = cache[key]
 	if not f then
 		if count >= 200 then
 			cache, count = {}, 0
 		end
-		f = Rules.fighter(Public.fighter(r.prompt, code, r.hint))
+		f = Rules.fighter(Public.fighter(r.prompt, code, r.hint, me))
+		if (f :: any).me then
+			(f :: any).avatar = a
+		end
 		cache[key] = f
 		count += 1
 	end

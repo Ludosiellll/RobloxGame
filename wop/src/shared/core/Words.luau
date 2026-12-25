@@ -2,6 +2,7 @@
 -- Поиск слова в словаре: точно, по началу, по списку других имён, с опечаткой и слитно. Что слово значит в промпте, решает Lexicon.
 local Aliases = require("../data/Aliases")
 local Nouns = require("../data/Nouns")
+local Shots = require("../data/Shots")
 local Text = require("./Text")
 local Traits = require("../data/Traits")
 
@@ -39,7 +40,16 @@ end
 for _, e in Traits.ends do
 	END[e] = true
 end
+local FLY = Text.set("throw shot swarm")
+local function arm(a: any?, id: string) -- чем летит приём
+	if a and FLY[a.kind] then
+		a.thing = a.thing or Shots.by[`{id} {a.name}`] or Shots.by[a.name]
+	end
+end
 for _, e in Nouns do
+	for _, a in e.attacks do
+		arm(a, e.id)
+	end
 	byId[e.id] = e
 	add(e.id:gsub("ё", "е"), "noun", e)
 	for _, s in e.stems do
@@ -47,6 +57,7 @@ for _, e in Nouns do
 	end
 end
 for _, t in Traits.all do
+	arm(t.move, t.id)
 	for _, s in t.stems do
 		if s ~= "" then
 			add(s, if t.slot == "item" then "item" else "trait", t)

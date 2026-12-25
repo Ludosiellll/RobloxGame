@@ -2,15 +2,22 @@
 -- Числа экономики и прогон-модель: за сколько минут игры открывается каждый этаж.
 local Economy = require("../src/shared/core/Economy")
 local Hardware = require("../src/shared/data/Hardware")
+local Rooms = require("../src/shared/data/Rooms")
 
+local AD, AD_DAY = 0.25, 1 -- как в server/Ads: прибавка к копилке и сколько раз в сутки
 local ROOM = { 4, 6, 6, 6, 6, 6 }
 local GOALS = { { 1.25, 60 }, { 2, 40 }, { 4, 60 }, { 7, 60 }, { 10, 100 }, { 25, 100 }, { 35, 150 } } -- когда примерно сделано дело первого дня и сколько за него
 
-type Who = { name: string, day: number, visits: number, win: number, pass: boolean, pack: number, all: boolean?, spree: boolean? }
--- day — минут игры в сутки, visits — на сколько заходов разбиты, pass — «Двойные токены» и «Ночная смена», pack — раз в столько дней покупает коробку токенов, all — каждый день все три пакета
+type Who = { name: string, day: number, visits: number, win: number, pass: boolean, pack: number, all: boolean?, spree: boolean?, ads: boolean?, shy: boolean? }
+-- day — минут игры в сутки, visits — на сколько заходов разбиты, pass — «Двойные токены» и «Ночная смена», pack — раз в столько дней покупает коробку токенов, all — каждый день все три пакета, ads — смотрит рекламу на каждом заходе, но не чаще AD_DAY раз в сутки, shy — копит на этаж, а железо берёт, только если окупится за несколько часов
 local WHO: { Who } = {
 	{ name = "обычный", day = 40, visits = 1, win = 0.5, pass = false, pack = 0 },
 	{ name = "активный", day = 120, visits = 3, win = 0.58, pass = false, pack = 0 },
+	{ name = "осторожный", day = 40, visits = 1, win = 0.5, pass = false, pack = 0, shy = true },
+	{ name = "с рекламой", day = 40, visits = 1, win = 0.5, pass = false, pack = 0, ads = true },
+	{ name = "два захода", day = 40, visits = 2, win = 0.5, pass = false, pack = 0 },
+	{ name = "два захода с рекламой", day = 40, visits = 2, win = 0.5, pass = false, pack = 0, ads = true },
+	{ name = "активный с рекламой", day = 120, visits = 3, win = 0.58, pass = false, pack = 0, ads = true },
 	{ name = "платящий", day = 40, visits = 1, win = 0.5, pass = true, pack = 7 },
 	{ name = "все пакеты каждый день", day = 40, visits = 1, win = 0.5, pass = true, pack = 0, all = true },
 }
@@ -21,7 +28,13 @@ local function play(who: Who, days: number): any
 	local first: number? = nil
 	local at: { [number]: number }, gens: { [number]: number } = {}, {}
 	local mult = if who.pass then 2 else 1
-	local extra = { night = who.pass }
+	local rooms: { [string]: boolean } = {}
+	local extra = { night = who.pass, rooms = rooms }
+	local notable: { { day: number, what: string } } = {} -- что видно с Двора: этаж, пристройка, железо новой ступени
+	local best: { [string]: number } = {}
+	local function seen(what: string)
+		table.insert(notable, { day = minute / who.day, what = what })
+	end
 	local sum = Economy.base(slots, extra)
 	local trainLeft, win = 0, 0
 
@@ -88,17 +101,36 @@ local function play(who: Who, days: number): any
 		for _ = 1, 40 do
 			local floor = Economy.floorPrice(floors)
 			local plan, payback = choose()
+			local room: any = nil -- самая дешёвая пристройка; из редких комнат — первая
+			for _, r in Rooms.list do
+				if r.floor <= floors and not rooms[r.key] and not (r.pick and (rooms.lab or rooms.vault or rooms.gym)) and (not room or r.price < room.price) then
+					room = r
+				end
+			end
 			-- на этаж копит, когда до него ближе, чем окупится покупка
 			local wait = if floor then math.max(0, floor - tokens) / ((sum.rate * (1 + 120 / who.day) + 15) * mult) else math.huge
 			if floor and tokens >= floor then
 				tokens -= floor
 				floors += 1
 				at[floors] = minute
-			elseif plan and tokens >= plan.cost and (payback < wait * 1.2 or not first) then
+				seen(`этаж {floors}`)
+			elseif plan and tokens >= plan.cost and (payback / (if who.shy then 1 else 1 + 120 / who.day) < wait * 1.2 or not first) then
 				tokens -= plan.cost
+				for _, id in plan.slots do
+					local it = Hardware.byId[id]
+					if (best[it.kind] or 0) < it.tier then
+						best[it.kind] = it.tier
+						seen(it.id)
+					end
+				end
 				slots = plan.slots
 				sum = Economy.base(slots, extra)
 				first = first or minute
+			elseif room and tokens >= room.price then
+				tokens -= room.price
+				rooms[room.key] = true
+				sum = Economy.base(slots, extra)
+				seen(room.key)
 			else
 				return
 			end
@@ -117,7 +149,8 @@ local function play(who: Who, days: number): any
 	local fightIn, choreIn = 1.25, 5
 	for day = 1, days do
 		if day > 1 then -- пока игрока не было: копилка до предела, обучение, подарок
-			tokens += who.visits * math.min(sum.cap, sum.rate * 1440 / who.visits) * mult
+			local ads = if who.ads then math.min(who.visits, AD_DAY) * AD else 0
+			tokens += (who.visits + ads) * math.min(sum.cap, sum.rate * 1440 / who.visits) * mult
 			tokens += Economy.gift(day, sum.rate) * mult
 			trainLeft -= 1440 - who.day
 			if who.pack > 0 and day % who.pack == 0 then
@@ -158,7 +191,7 @@ local function play(who: Who, days: number): any
 			end
 			if trainLeft <= 0 and minute > 1.5 then
 				gens[gen] = minute
-				trainLeft = Economy.trainTime(gen, sum.compute) / 60
+				trainLeft = Economy.trainTime(gen, sum.compute, 1 - Economy.rooms(rooms, "train")) / 60
 				gen += 1
 			end
 			if spent or minute % 5 == 0 then
@@ -166,7 +199,7 @@ local function play(who: Who, days: number): any
 			end
 		end
 	end
-	return { first = first, at = at, rate = sum.rate, compute = sum.compute, gen = gen, gens = gens, tokens = tokens, floors = floors }
+	return { notable = notable, first = first, at = at, rate = sum.rate, compute = sum.compute, gen = gen, gens = gens, tokens = tokens, floors = floors }
 end
 
 return function(t: any)
@@ -179,6 +212,11 @@ return function(t: any)
 			for f = 2, 6 do
 				line ..= if r.at[f] then `; {f} этаж {math.round(r.at[f])} мин ({string.format("%.1f", r.at[f] / who.day)} дн.)` else `; {f} этаж — нет`
 			end
+			local list = ""
+			for _, x in r.notable do
+				list ..= ` {x.what}@{string.format("%.1f", x.day)}`
+			end
+			print(who.name .. ":" .. list)
 			print(line .. `; через 100 дней {math.round(r.rate)} в мин; поколение 5 на {r.gens[5]}, 8 на {r.gens[8]}, 10 на {r.gens[10]}, всего {r.gen}`)
 		end
 		local spree = play({ name = "за раз", day = 40, visits = 1, win = 0.5, pass = true, pack = 0, spree = true }, 1)
@@ -189,10 +227,34 @@ return function(t: any)
 		local a = out["обычный"].at
 		between(out["обычный"].first, 0, 2, "вторая карта")
 		between(a[2], 12, 18, "2 этаж, минут")
-		between(a[3], 90, 150, "3 этаж, минут")
+		between(a[3], 80, 150, "3 этаж, минут")
 		between(a[4], 3 * 40, 5 * 40 + 5, "4 этаж, минут")
-		between(a[5], 17 * 40, 25 * 40, "5 этаж, минут")
-		between(a[6], 60 * 40, 90 * 40, "6 этаж, минут")
+		between(a[5], 12 * 40, 14 * 40, "5 этаж, минут")
+		between(a[6], 57 * 40, 90 * 40, "6 этаж, минут") -- до пристроек тот же игрок строил его на 55-й день
+		between(out["осторожный"].at[6], 70 * 40, 95 * 40, "6 этаж у осторожного, минут") -- было 70
+		between(out["осторожный"].at[5], 12 * 40, 20 * 40 + 5, "5 этаж у осторожного, минут")
+		for _, with in { "с рекламой", "два захода с рекламой", "активный с рекламой" } do -- реклама ускоряет не больше чем на 15 %: при +50 % выходило 21–25
+			local plain = out[if with == "с рекламой" then "обычный" else (with:gsub(" с рекламой", ""))].at
+			for f = 4, 6 do
+				local part = out[with].at[f] / plain[f]
+				print(`{with}: {f} этаж за {string.format("%.2f", part)} обычного срока`)
+				t.truthy(part >= 0.85 and part <= 1.02, `{with}, {f} этаж: {part}`)
+			end
+		end
+		local n, last, gap, late = 0, 0, 0, 0
+		for _, x in out["обычный"].notable do
+			n += if x.day * 40 > a[4] and x.day * 40 < a[5] then 1 else 0
+			if last > 0 and last < 20 then
+				gap = math.max(gap, x.day - last)
+			elseif last > 0 and x.day * 40 <= a[6] then
+				late = math.max(late, x.day - last)
+			end
+			last = x.day
+		end
+		t.truthy(n >= 6, `покупок между 4 и 5 этажом {n}`)
+		t.truthy(gap <= 3, `до 20-го дня пусто {gap} дн.`)
+		t.truthy(late <= 14, `потом пусто {late} дн.`)
+		print(`между 4 и 5 этажом {n} заметных покупок, до 20-го дня самый долгий перерыв {string.format("%.1f", gap)} дн., потом {string.format("%.1f", late)}`)
 		between(out["платящий"].at[6], 14 * 40, 40 * 40, "6 этаж за деньги, минут")
 		between(out["все пакеты каждый день"].at[6], 5 * 40, 40 * 40, "6 этаж, если каждый день покупать всё, минут")
 		between(out["активный"].at[6], 20 * 120, 45 * 120, "6 этаж у активного, минут")

@@ -7,6 +7,7 @@ local serde = require("@lune/serde") :: any
 local Rigs = require("../tests/Rigs") :: any
 local Rig, Anim, Nouns = Rigs.load("src/shared/Rig"), Rigs.load("src/client/Anim"), Rigs.load("src/shared/data/Nouns")
 local Face = Rigs.load("src/client/Face")
+local Ride = Rigs.load("src/client/Ride")
 
 local out = {}
 local last: any = nil
@@ -22,6 +23,22 @@ for i = 2, #process.args do
 			f.heads = tonumber(n)
 			continue
 		end
+		local key, value = flag:match("^(%w+)=(.+)$")
+		if key == "mount" then -- mount=scooter, mount=лошад, mount=лошад+longears:#8d8f96:#d9d4cc:#3a3a40
+			local bits = value:split(":")
+			f.mount = if value:find("[+:]") then Rigs.fighter(Nouns, bits[1]) else value
+			if #bits > 1 then
+				f.mount.colors = table.move(bits, 2, #bits, 1, {})
+			end
+			continue
+		elseif key == "me" then -- me=кожа:волосы:причёска:верх:низ
+			local b = value:split(":")
+			f.me = { skin = b[1], hair = b[2], style = b[3], shirt = b[4], pants = b[5] }
+			continue
+		elseif key == "speed" then
+			f.speed = tonumber(value)
+			continue
+		end
 		f[flag] = if flag == "headless" then "toaster" elseif flag == "headScale" then 1.6 else true
 	end
 	local R = Rig.build(f, last)
@@ -31,6 +48,9 @@ for i = 2, #process.args do
 		clip = Anim.stance(R.family, R.stance)
 	end
 	local pose = if clip == "тихо" then {} else Anim.sample(R.family, clip, t)
+	if R.under then
+		Ride.pose(R, clip, t, pose, { speed = f.speed or 0, phase = t % 1, dist = t * 3, time = t })
+	end
 	Face.apply(R, pose, Anim.face(if a[4] and a[4] ~= "" then a[4] else Anim.mood(R.family, clip, t) or R.mood), 0, 0)
 	local F = Rig.pose(R, pose)
 	local parts = {}

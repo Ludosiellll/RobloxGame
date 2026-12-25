@@ -8,7 +8,7 @@ local Text = require("@game/ReplicatedStorage/Shared/core/Text")
 local Ui = require("./Ui")
 
 local tr, C = State.tr, Ui.C
-export type Options = { kind: string, title: string, words: number, limit: number, till: number?, send: (string) -> (), back: (() -> ())?, button: string?, text: string? }
+export type Options = { kind: string, title: string, words: number, limit: number, till: number?, send: (string) -> (), back: (() -> ())?, button: string?, text: string?, keep: ((string) -> ())? }
 
 local Prompt = {}
 Prompt.shown = false
@@ -41,7 +41,7 @@ function Prompt.close()
 end
 
 local function build(o: Options)
-	local root = Ui.layer("Prompt", 8)
+	local root = Ui.layer("Prompt", 11)
 	layer = root
 	local W, H = Ui.size()
 	local w = math.min(W - 16, 900)
@@ -170,6 +170,8 @@ local function build(o: Options)
 		end
 		if o.kind == "word" then
 			Prompt.draft = input.Text
+		elseif o.keep then
+			o.keep(input.Text)
 		end
 		look()
 		deal()

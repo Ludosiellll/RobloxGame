@@ -1,7 +1,8 @@
 --!strict
--- Последний удар и победа: замедление, боец рассыпается на свои слова, победитель празднует.
+-- Последний удар и победа: замедление, смешной конец по приёму (Finish) или россыпь слов, победитель празднует.
 local Actor = require("./Actor")
 local Duel = require("./Duel")
+local Finish = require("./Finish")
 local Fx = require("../Fx")
 local Play = require("./Play")
 local Puppet = require("../Puppet") :: any
@@ -20,7 +21,7 @@ Play.ko = function(d: D, who: number, dir: Vector3)
 	end
 	if d.near then
 		Duel.freeze(d, 0.14)
-		Duel.slowly(d, 0.2, 1.5) -- последний удар тянется
+		Duel.slowly(d, 0.2, 1) -- последний удар тянется
 		Duel.look(d, "ko", who, 2)
 		Fx.tint(0.02, 0.22, -0.35, nil, 14)
 	end
@@ -31,8 +32,22 @@ Play.ko = function(d: D, who: number, dir: Vector3)
 			return
 		end
 		local mid = Duel.body(d, who, 0.5)
-		a.gone = true
 		Fx.say(a, nil)
+		local name = if d.near then Finish.pick(d.fx.last) else nil
+		if name then
+			Fx.star(mid, WHITE, 3 * d.u, 12)
+			Duel.punch(d, dir, 1.4)
+			Duel.sound(d, "boom", 1.1, 0.8)
+			d.fx.finale = d.t + Finish.play(d, who, name, d.fx.last, dir)
+			if d.fx["chest" .. who] then
+				d.fx["chest" .. who]:Destroy()
+				d.fx["chest" .. who] = nil
+			end
+			Duel.show(d, { t = 0, k = "ko", who = who, v = {} })
+			return
+		end
+		a.gone = true
+		d.fx.finale = d.t + 1.6
 		local parts = Puppet.shatter(a.P)
 		local words = d.words[who]
 		if d.near then
@@ -57,6 +72,13 @@ Play.ko = function(d: D, who: number, dir: Vector3)
 end
 
 function Ending.win(d: D, who: number, v: any)
+	local till = d.fx.finale
+	if till and d.t < till then -- сначала досмотрим конец
+		Duel.cue(d, till - d.t, function()
+			Ending.win(d, who, v)
+		end)
+		return
+	end
 	if d.near then
 		Fx.tint(0, 0, 0)
 	end

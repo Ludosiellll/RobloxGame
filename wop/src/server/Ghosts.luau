@@ -3,14 +3,16 @@
 -- Свежие лежат в MemoryStore (все серверы видят), последний боец каждого игрока — в DataStore, для приглашений по ссылке. Нет хранилищ — хватает этого сервера.
 local MemoryStoreService = game:GetService("MemoryStoreService")
 
+local Look = require("@game/ReplicatedStorage/Shared/core/Avatar")
 local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 
+local Avatar = require("./Avatar")
 local Filter = require("./Filter")
 local Seat = require("./Seat")
 local Store = require("./Store")
 
-type Ghost = { u: number, nick: string, ai: string, ps: { string }, lang: string }
-export type Who = { nick: string, ai: string, user: number, ghost: boolean, prompts: { string }, skill: number }
+type Ghost = { u: number, nick: string, ai: string, ps: { string }, lang: string, avatar: Look.Look? } -- avatar: вид хозяина, если среди промптов есть «я»
+export type Who = { nick: string, ai: string, user: number, ghost: boolean, prompts: { string }, skill: number, avatar: Look.Look? }
 
 local Ghosts = {}
 Ghosts.KEYS = 150 -- ключей в MemoryStore всегда столько: новый боец пишется поверх старого, и квота не зависит от числа игроков
@@ -25,6 +27,7 @@ local function valid(x: any): Ghost?
 	if type(x) ~= "table" or type(x.u) ~= "number" or type(x.nick) ~= "string" or type(x.ai) ~= "string" or type(x.ps) ~= "table" or type(x.ps[1]) ~= "string" then
 		return nil
 	end
+	x.avatar = Look.clean(x.avatar)
 	return x
 end
 local function add(g: Ghost)
@@ -43,12 +46,14 @@ local function clean(player: Player, g: Ghost): Ghost
 	local out = table.clone(g)
 	out.ps = {}
 	for i, text in g.ps do
-		out.ps[i] = Filter.stored(player, text)
+		out.ps[i] = Look.keep(text, function(s)
+			return Filter.stored(player, s)
+		end)
 	end
 	return out
 end
 local function who(g: Ghost): Who
-	return { nick = g.nick, ai = g.ai, user = g.u, ghost = true, prompts = g.ps, skill = 0.35 }
+	return { nick = g.nick, ai = g.ai, user = g.u, ghost = true, prompts = g.ps, skill = 0.35, avatar = g.avatar }
 end
 
 -- side — сторона матча: её промпты прошли фильтр
@@ -57,18 +62,20 @@ function Ghosts.save(player: Player, side: any)
 	if not seat or #side.texts == 0 then
 		return
 	end
-	local ps = {}
+	local ps, face = {}, nil :: Look.Look?
 	for _, full in side.texts do
-		local text = Public.text(full) -- храним только то, что можно показать
-		if #Public.words(text) > 0 and not table.find(ps, text) and #ps < 3 then
+		local text = Look.keep(full, Public.text) -- храним только то, что можно показать
+		local seen = Look.face(text, Avatar.of(player))
+		if (seen or #Public.words(text) > 0) and not table.find(ps, text) and #ps < 3 then
 			table.insert(ps, text)
+			face = face or seen
 		end
 	end
 	if #ps == 0 then
 		return
 	end
 	local id = player.UserId
-	local g: Ghost = { u = id, nick = Seat.nick(player), ai = side.ai, ps = ps, lang = seat.lang }
+	local g: Ghost = { u = id, nick = Seat.nick(player), ai = side.ai, ps = ps, lang = seat.lang, avatar = face }
 	add(g)
 	last[id] = g
 	waiting[id] = true

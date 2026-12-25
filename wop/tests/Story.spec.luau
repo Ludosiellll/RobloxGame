@@ -7,6 +7,7 @@ local Lines = require("../src/shared/data/Lines") :: any
 local Puzzles = require("../src/shared/data/Puzzles") :: any
 local Story = require("../src/shared/data/Story") :: any
 local Text = require("../src/shared/core/Text") :: any
+local Themes = require("../src/shared/data/Themes") :: any
 local Tours = require("../src/shared/data/Tours") :: any
 local enStory = require("../src/shared/data/en/Story") :: any
 local enLines = require("../src/shared/data/en/Lines") :: any
@@ -97,6 +98,28 @@ return function(t: any)
 			t.truthy(not days[i])
 			days[i] = true
 		end
+	end)
+	t.test("темы общего раунда: не меньше 40, у каждой четыре годных бойца на двух языках, подсказка и перевод", function()
+		local enParty = require("../src/shared/data/en/Party") :: any
+		t.truthy(#Themes.list >= 40)
+		local bad, seen = {}, {}
+		for _, x in Themes.list do
+			t.truthy(not seen[x.key] and enParty[x.text], x.key)
+			seen[x.key] = true
+			t.eq(#x.prompts, 4, x.key)
+			for _, p in x.prompts do
+				known(p, x.key, bad)
+				for _, s in p do
+					if not Ask.fits(x.ask, s) then
+						table.insert(bad, `{x.key}: «{s}» мимо темы`)
+					end
+				end
+			end
+			t.eq((Themes.hint(x, "ru") == nil), x.ask.any == nil)
+			t.eq((Themes.hint(x, "en") == nil), x.ask.any == nil)
+		end
+		t.eq(table.concat(bad, "\n"), "")
+		t.eq({ Ask.fits({ any = { "food", "fire" } }, "робот"), Ask.fits({ any = { "food", "fire" } }, "дракон"), Ask.fits({ any = { "food" } }, "злой суп") }, { false, true, true })
 	end)
 	t.test("проверки ловят нарушения", function()
 		for _, x in {

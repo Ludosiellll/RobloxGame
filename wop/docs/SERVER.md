@@ -100,9 +100,15 @@ Train.waking(player): string?                                     -- утрен�
 | `goods` | что можно купить сейчас: `{ [ключ] = { price, tokens? } }`. `tokens` — живое число: сколько придёт именно этому игроку (у `tokens1…3` растёт с базой: `Economy.pack` от ставки без временных прибавок), его и писать крупно на товаре. Нет ключа — не показывать. Имена и описания — data/Goods. Цену лично для игрока клиент может уточнить сам (`GetProductInfoAsync`) |
 | `credits` | купленное и не потраченное: `night2, bossback, bossword, rain` |
 | `owns` | пропуска и заслуженное: `war` (корона недели), `starter` |
+| `base.rooms` | пристройки: `{ [ключ data/Rooms] = true }`; цена с учётом замены редкой комнаты — `Economy.roomPrice(rooms, key)`, ближайшая — `Economy.nextRoom(rooms, floors)` |
+| `push` | true — уведомления настроены, можно просить согласие (client/Reach) |
+| `ad` | `{ tokens }` — сколько добавит ролик; кнопку показывать, только если `GetAdAvailabilityNowAsync` сказал «можно» |
 | `guards` | места охранников в альбоме, до трёх; `guard` — первый |
 | `models` | сколько раз сделана «Новая модель», +10 % к токенам за каждую; действие `model()`, когда `rung` = 48 |
+| `avatar` | мой вид для бойца «я»: `{ skin?, shirt?, pants?, style? }`; нет — Roblox ещё не ответил. Своим промптам отдавать в `Portrait.prompt(…, { avatar })` |
 | `strict` | случайное за деньги этому игроку нельзя |
+
+Вид «я»: `server/Avatar` при входе спрашивает `Players:GetHumanoidDescriptionFromUserIdAsync` (три попытки, вход и бой не ждут) и держит до выхода. Цвета волос и одежды там нет, только номера моделей: шлём кожу, лысину и цвет тела вместо пустых футболки и штанов. Поле есть только у промптов с «я»: `avatar` в рецепте боя и в записи, `face` у бойцов общего раунда и участка, `fa`, `fb` у пар турнира; пустая таблица — «я», но вид неизвестен.
 
 `stars` — звёзды по ключу словаря: `Lexicon.parse(слово).main.id`. `boost` — до какого времени у Двора двойные токены. `look("fav", "hit" | "guard" | "dodge")` — какой приказ получает звезду. `Plot` тоже несёт `guards`.
 
@@ -123,6 +129,45 @@ Train.waking(player): string?                                     -- утрен�
 - Действие `endless()`: один раунд, проиграл или вышел — назад до вехи (каждые 5). Когда лестница пройдена, `story()` ведёт сюда же.
 - Помост у площадки: `Vip` раз в 0,2 с возвращает к ступенькам всех, кто без «Золотого контейнера».
 - Пять звёзд слова: `Recipe.scene` = ключ слова (`Lexicon` id). Бойцу с ним — своя сцена рождения, её видят все.
+
+## Пристройки
+
+`data/Rooms` — двенадцать, с четвёртого и пятого этажа; действие `room(key)`, награда `Tell ("reward", { kind = "room", key })`, у всех видно в `Plot.rooms`. Считает `Economy.rooms(rooms, "rate" | "cool" | "cap" | "train" | "fight")`, строит `World` → `Annex`. `lab`, `vault`, `gym` — одна на базу: новая сменяет прежнюю, половина её цены возвращается. Прогон `tests/Economy.spec` следит, чтобы до 20-го дня не было трёх пустых дней подряд.
+
+## Причины вернуться
+
+Всё молчит, пока владелец не впишет номера: `data/Push` (id строк), `data/Badges` (номера значков), `bank2` в `store/ids.json` (товар за рекламу).
+
+- `Push` — прямые запросы Open Cloud. На выходе ставит «слово выучено» к концу ночи и «сезон кончается завтра» за 30 часов (только тем, кто в нём играл), на входе снимает; «бойца забрали» — сразу, если хозяина нет (`Inbox.heard`), не чаще раза в 12 часов. Перед отправкой спрашивает согласие, чужих имён и слов не пишет. Пять отказов подряд — десять минут тишины. Вход по уведомлению — событие `push_<ключ>`.
+  Правила: [уведомления](https://create.roblox.com/docs/production/promotion/experience-notifications), [Open Cloud](https://create.roblox.com/docs/cloud/guides/experience-notifications), [отложенная отправка](https://devforum.roblox.com/t/game-notifications-scheduled-sends-and-new-analytics/5033731).
+- `Badges` — десять вех, условия смотрят на сохранение: значок догонит тех, кто дошёл раньше. Правила: [значки](https://create.roblox.com/docs/production/publishing/badges).
+- `Ads` — действие `ad()`: ещё +25 % к тому, что база накопила за отлучку от 30 минут, раз в сутки. Доля и частота — от цели «ежедневный зритель быстрее не больше чем на 15 %» (`tests/Economy.spec`): +50 % давали 21–25. Токены выдаёт только чек `bank2`, рекламный или обычный. Правила: [реклама за награду](https://create.roblox.com/docs/production/promotion/rewarded-video-ads), [требования к рекламе](https://en.help.roblox.com/hc/en-us/articles/13722260778260-Advertising-Standards).
+
+Руками владельца:
+
+1. Уведомления: Creator Dashboard → Engagement → Notifications — три строки из `data/Push`; ключ Open Cloud с правами `user.user-notification:read` и `:write`; секрет `API_KEY` для `apis.roblox.com` в Secrets; в Studio разрешить HTTP-запросы. Игре нужно от 100 посещений.
+2. Значки: Engagement → Badges — десять из `store/badges.json`: картинки 512 × 512 в `store/img/badge_<ключ>.png` и `python3 tools/store.py badges` (ключу Open Cloud нужны права `legacy-universe.badge:manage-and-spend-robux` и `legacy-badge:manage`). Пять в сутки бесплатно, платных команда не создаёт: повторить на следующий день.
+3. Реклама: публичная игра, в среднем от 2 000 разных посетителей в месяц, анкета зрелости; аккаунт 13+ с подтверждённой личностью и двухшаговым входом; Monetization → Ads → Settings, включить показ; товар `bank2` из `store/goods.json`.
+
+## Общий раунд и вызов по ссылке
+
+Раз в круг, через 200 с от его начала, в спокойное время: набор до 15 с → 25 с на слово → бои до 70 с → голоса 12 с → итог 10 с. Открыто после первого боя, занятых не трогает.
+
+`State.yard.party` (вне раунда nil):
+
+| Поле | Что |
+| --- | --- |
+| `state`, `till` | `sign` набор, `write` пишем, `fight` бои, `vote` голоса, `done` итог, `few` никто не зашёл |
+| `text`, `n`, `key` | тема (русская строка, перевод через `tr`), её номер в `data/Themes`; что засчитаем — `Themes.hint(Themes.list[n], lang)`, у части тем nil |
+| `names`, `users`, `max` | кто записался, сколько мест (8); `ready` — UserId сдавших |
+| `pairs` | как у турнира: `{ a, b, ka?, kb?, aa, ab, win?, place?, id? }`; `ka`, `kb` — "ghost" или "bot", `aa`, `ab` — ИИ. Нет `id` — бой без живых, сосчитан сразу |
+| `fighters` | с `vote`: все бойцы, лучшие первыми: `{ nick, ai, kind?, user, p, win, score, votes? }`. `p` — показной промпт, `votes` приходят только в `done` |
+| `top` | номера трёх лучших в `fighters`: для больших экранов |
+| `voted`, `funny` | сколько голосов отдано; номер самого смешного (нет голосов — nil) |
+
+Действия: `join("party")` в `sign`, `word(text)` в `write` (не по теме — toast с подсказкой, пишет ещё), `vote(номер в fighters)` в `vote`: один голос, не за себя, голосуют и зрители, `leave()`. У записавшегося `me.busy = "party"`, бой — обычный `Match` с `kind = "party"`. Награда: `Tell ("reward", { kind = "party", place = "best" | "funny", tokens })`; за сам бой — обычная `fight`.
+
+Гость по ссылке друга: если друг здесь и свободен, другу приходит `Tell ("offer", { kind = "challenge", user, nick, ai, till, link = true })` на 10 с. Ответ — `accept(user)` или `decline(user)`; `decline` годится и для обычного вызова. Отказ и молчание — бой с записью. Друг был занят — гостю после боя с записью `Tell ("offer", { kind = "live", user, nick, ai, till })`: кнопка «Теперь вживую» шлёт `challenge(user)`.
 
 ## Проверки
 

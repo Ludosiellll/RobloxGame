@@ -27,7 +27,9 @@ def mat(q):
     l.new(out,b.inputs['Base Color'])
     if q['mat']=='Neon': l.new(out,b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=2.2
     if q['mat']=='CrackedLava': b.inputs['Emission Color'].default_value=(1,.2,.02,1); b.inputs['Emission Strength'].default_value=.35
-    if q['trans']>0: b.inputs['Alpha'].default_value=1-q['trans']*.85
+    if q['trans']>.8: # невидимка: в игре контур рисует Highlight, здесь — край формы
+        w=n.new('ShaderNodeLayerWeight'); w.inputs[0].default_value=.5; pw=n.new('ShaderNodeMapRange'); pw.inputs[1].default_value=.55; pw.inputs[2].default_value=1; pw.inputs[3].default_value=.1; pw.inputs[4].default_value=.75; l.new(w.outputs['Facing'],pw.inputs[0]); l.new(pw.outputs[0],b.inputs['Alpha'])
+    elif q['trans']>0: b.inputs['Alpha'].default_value=1-q['trans']*.85
     return m
 C=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
 def put_figure(f,at,yaw):

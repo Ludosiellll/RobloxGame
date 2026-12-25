@@ -22,7 +22,7 @@ local function set(list: string): { [string]: boolean }
 end
 -- закрытый шлем прячет волосы целиком; под шапкой чуб убран, а причёска примята и видна по бокам
 local HELMET, HAT = set("helmet vikinghelm paperbag"), set("cap policecap hardhat firehat santahat pothat propcap chefhat tophat cowboyhat piratehat wizhat witchhat foilhat")
-local HAIR, CREST = set("hair longhair bun clownhair"), set("mohawk tuft comb")
+local HAIR, CREST = set("hair longhair bun clownhair curls"), set("mohawk tuft comb")
 local PRESSED = V(0.94, 0.68, 0.9)
 -- то, что держится у пасти, а не между глаз; y и z — середина вещи от точки face
 local MUZZLE: { [string]: { number } } = { grillz = { -0.255, 0.03 }, bigteeth = { -0.24, 0.02 } }

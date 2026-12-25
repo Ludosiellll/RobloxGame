@@ -57,14 +57,13 @@ end
 function Climb.at(models: number, rung: number): Step
 	rung = math.clamp(rung, 0, Climb.LAST - 1)
 	local place = Story.rungs[rung + 1]
-	local k = rung / (Climb.LAST - 1)
-	-- трудность — ум бота. Первые семь соперников честные, восьмой (Ксю) первым обманывает замахом, дальше ум растёт плавно до обычного игрока.
+	-- трудность — ум бота. Первые пять соперников честные, шестой изредка обманывает замахом (Bot.lies), восьмой (Ксю) это объясняет, дальше ум растёт плавно до обычного игрока.
 	-- Каждая новая модель закрывает пятую часть остатка до сильного (core/Mind)
 	local wise = if rung < 7 then 0.01 * rung else 0.16 + 0.34 * (rung - 7) / (Climb.LAST - 8)
 	wise += (1 - wise) * math.min(0.8, models * 0.2)
 	return {
 		n = rung + 1, ch = place.ch, boss = place.boss, foe = Climb.order(models)[rung + 1], conds = if models > 0 then conds(models * 1009 + rung * 31) else nil,
-		skill = 0.05 + 0.95 * wise, power = 0.86 + 0.11 * k + math.min(0.03, models * 0.03),
+		skill = 0.05 + 0.95 * wise, power = (if rung < 5 then 0.86 + 0.002 * rung else 0.88 + 0.13 * math.min(1, (rung - 5) / 8) + 0.08 * math.max(0, (rung - 13) / 34)) + math.min(0.03, models * 0.03),
 	}
 end
 

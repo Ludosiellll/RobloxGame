@@ -8,6 +8,7 @@ local StarterGui = game:GetService("StarterGui")
 
 local Base = require("./Base")
 local Boost = require("./Boost")
+local Call = require("./Call")
 local Crate = require("./Crate")
 local Cup = require("./Cup")
 local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
@@ -17,10 +18,14 @@ local Hud = require("./Hud")
 local Jails = require("@game/ReplicatedStorage/Shared/data/Jails")
 local Mess = require("./Mess")
 local Net = require("@game/ReplicatedStorage/Shared/Net")
+local Next = require("./Next")
 local Offer = require("./Offer")
 local Pick = require("./Pick")
 local Portrait = require("./Portrait")
 local Prompt = require("./Prompt")
+local Reach = require("./Reach")
+local Rooms = require("@game/ReplicatedStorage/Shared/data/Rooms")
+local Round = require("./Round")
 local Spots = require("./Spots")
 local State = require("./State")
 local Talk = require("./Talk")
@@ -126,8 +131,12 @@ end
 Crate.onSet = function()
 	Talk.about("part")
 end
-Crate.onFly = function(n: number)
-	Guide.coming += n
+Crate.onFly = function(n: number, auto: boolean)
+	if auto then
+		Guide.meet += n
+	else
+		Guide.coming += n
+	end
 end
 Crate.onBox = function(at: Vector3?)
 	Guide.box = at
@@ -144,6 +153,7 @@ local function update()
 	Things.place()
 	refresh()
 	State.changed()
+	Round.check()
 	if State.screen ~= "base" then
 		Cup.back()
 	else
@@ -193,6 +203,7 @@ Net.get("World").OnClientEvent:Connect(function(what: string, a: any, b: any)
 	elseif what == "yard" then
 		State.yard = a
 		Cup.see(if a then a.tour else nil)
+		Round.see(if a then a.party else nil)
 		State.version += 1
 	elseif what == "week" then
 		State.week = a
@@ -216,6 +227,9 @@ end)
 local WHY: { [string]: string } = { bank = "из копилки", chore = "за помощь", daily = "подарок дня", code = "код принят", season = "ступень сезона" }
 Net.get("Tell").OnClientEvent:Connect(function(kind: string, a: any, b: any, ...: any)
 	if kind == "toast" then
+		if a == Round.NEWS and State.me.gen < Round.GEN then
+			return -- идёт обучение
+		end
 		Hud.toast(tr(a, b))
 		State.play("chime", 0.9, 0.5)
 	elseif kind == "reward" and type(a) == "table" then
@@ -229,6 +243,11 @@ Net.get("Tell").OnClientEvent:Connect(function(kind: string, a: any, b: any, ...
 			Hud.drop()
 			refresh()
 			Hud.toast(tr("Этаж {n} готов", { n = a.floor }), "floor")
+		elseif a.kind == "room" then
+			State.play("learn")
+			Hud.drop()
+			refresh()
+			Hud.toast(tr("Построено: {name}", { name = tr(Rooms.by[a.key].name) }), "up")
 		elseif a.kind == "gift" and a.from then
 			Hud.toast(tr("{n} дарит всем двойные токены", { n = a.from }), "gift")
 			State.play("chime")
@@ -256,6 +275,9 @@ Net.get("Tell").OnClientEvent:Connect(function(kind: string, a: any, b: any, ...
 			if Hud.page ~= "tour" and a.cups > 0 then -- на странице турнира награда уже видна
 				Hud.toast(tr("Турнир: +{n} к кубкам", { n = a.cups }), "cup")
 			end
+		elseif a.kind == "party" then
+			State.play("chime")
+			Hud.toast(tr(if a.place == "best" then "Лучший боец раунда: +{n} токенов" else "Самый смешной боец: +{n} токенов", { n = a.tokens }), "token")
 		elseif a.kind == "season" and not a.tokens then
 			State.play("chime")
 			Hud.toast(tr("Ступень сезона: награда уже у тебя"), "cup")
@@ -280,10 +302,8 @@ State.tell("offer", function(o: any)
 	elseif o.kind == "cage" then
 		cage = o
 		later()
-	elseif o.kind == "challenge" then
-		Home.call = o
-		State.play("chime")
-		Hud.draw(true)
+	elseif o.kind == "challenge" or o.kind == "live" then
+		Call.show(o)
 	end
 end)
 
@@ -291,8 +311,12 @@ end)
 Home.story = function()
 	State.go("story")
 end
-Guide.open = Hud.open
+Guide.open, Next.open, Guide.first = Hud.open, Hud.open, Next.go
 Guide.story = Home.story
+Round.open = Hud.open
+Round.page = function()
+	return Hud.page
+end
 
 -- пульт: X — написать, Y — в бой, B — назад
 ContextActionService:BindActionAtPriority("prompts-pad", function(_, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult?
@@ -338,6 +362,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 		Talk.step(dt)
 		Boost.step(dt)
 		Offer.step(dt)
+		Reach.step(dt)
+		Round.step()
+		Call.step()
 	end
 	if puppet then
 		puppet.flush()

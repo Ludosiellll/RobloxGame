@@ -1,0 +1,58 @@
+--!strict
+-- Имя приёма вспышкой в миг удара: «Тапок!». Одна строка под плашкой, меньше секунды, дальше говорит подпись внизу.
+local Ui = require("../Ui")
+local Words = require("./Words")
+
+local Shout = {}
+local LIFE = 0.95
+local label: TextLabel? = nil
+local left = 0
+
+-- первая буква заглавная, и для русского
+function Shout.big(s: string): string
+	local first = utf8.codepoint(s, 1)
+	local n = utf8.offset(s, 2) or #s + 1
+	local up = if first >= 0x430 and first <= 0x44F then first - 32 elseif first == 0x451 then 0x401 elseif first >= 97 and first <= 122 then first - 32 else first
+	return utf8.char(up) .. s:sub(n)
+end
+function Shout.line(name: string): string
+	local s = Shout.big(name)
+	return if s:match("[!?…%.]$") then s else s .. "!"
+end
+
+-- side: чей приём, −1 слева, 1 справа: имя встаёт над своим бойцом и не лезет на цифру урона
+function Shout.show(text: string, color: Color3, side: number)
+	local l = label
+	if not l then
+		local new = Ui.text(Ui.layer("Shout", 8), 0, 0, 0, 0, "", 46, nil, "black", { Name = "Shout", TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None })
+		Ui.make("UIStroke", new, { Color = Ui.C.plate, Thickness = 4 })
+		label, l = new, new
+	end
+	local x = l :: TextLabel
+	local W = Ui.size()
+	x.Text, x.TextColor3 = text, color
+	x.TextSize = Ui.fit(text, W * 0.35, 46, "black", 26)
+	x.Position, x.Size = UDim2.fromOffset(W * (if side < 0 then 0.1 else 0.36), Words.top + 6), UDim2.fromOffset(W * 0.46, 54)
+	x.Visible = true
+	Ui.pop(x, 1.5)
+	left = LIFE
+end
+function Shout.text(): string?
+	return if label and left > 0 then label.Text else nil
+end
+function Shout.clear()
+	left = 0
+	if label then
+		label.Visible = false
+	end
+end
+function Shout.step(dt: number)
+	if left > 0 then
+		left -= dt
+		if left <= 0 then
+			Shout.clear()
+		end
+	end
+end
+
+return Shout

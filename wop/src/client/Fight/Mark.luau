@@ -201,37 +201,64 @@ local ONCE: { [string]: { dur: number, look: Look } } = {
 			tint(d, who, Fx.color("water"), 0.55)
 		end
 	end },
-	wind = { dur = 1.8, look = function(x, d, who) -- вихрь поднимает и закручивает жёлтые искры в бойца
-		local u, list = d.u, {}
-		for i = 1, 22 do
-			list[i] = x.bit("box", V(1, 1, 1), if i % 4 == 0 then GOLD else Fx.color("wind"), M.Neon, if i % 4 == 0 then 0 else 0.25)
+	wind = { dur = 1.8, look = function(x, d, who) -- закрученный вихрь: две ленты винтом, шире кверху, и мусор внутри
+		local u, tape, dust = d.u, {}, {}
+		for i = 1, 28 do
+			tape[i] = x.bit("box", V(1, 1, 1), if i % 2 == 0 then WHITE else Fx.color("wind"), M.SmoothPlastic, 0.12)
+		end
+		for i = 1, 8 do
+			dust[i] = x.bit(if i % 2 == 0 then "wedge" else "ball", V(1, 1, 1), if i % 3 == 0 then GOLD else Color3.fromHex("#c9b79c"), M.SmoothPlastic)
 		end
 		return function(t: number, k: number)
-			for i, b in list do
-				local y = (i / 22 + t * 0.7) % 1
-				local s = (if i % 4 == 0 then 0.35 else 1.3) * u * k + 0.02
-				Acts.size(b, V(0.14 * u, 0.14 * u + 0.02, s))
-				Acts.move(b, skin(d, who, i * 1.9 - t * 9, y * 1.15, 0.35 + y * 0.9))
+			local a = d.A[who]
+			for i, b in tape do
+				local y = math.floor((i - 1) / 2) / 13
+				local out = 0.15 + y * 1.25
+				local wide = (a.r + out) * 0.62 * u * k + 0.02
+				Acts.size(b, V(0.1 * u * k + 0.02, (0.24 + y * 0.2) * u * k + 0.02, wide))
+				Acts.move(b, skin(d, who, y * 7.5 + i % 2 * math.pi - t * 12, y * 1.2, out) * turn(0.2, 0, -0.35))
+			end
+			for i, b in dust do
+				local y = (i / 8 + t * 0.7) % 1
+				local s = (0.18 + i % 3 * 0.07) * u * k + 0.02
+				Acts.size(b, V(s, s, s))
+				Acts.move(b, skin(d, who, i * 2.2 - t * 15, y * 1.2, 0.5 + y * 1.3) * turn(t * 9, i, 0))
 			end
 		end
 	end },
-	metal = { dur = 2.4, look = function(x, d, who) -- стальные плиты слетаются и защёлкиваются на теле
-		local a, u, list, shut = d.A[who], d.u, {}, false
-		for i = 1, 12 do
-			list[i] = x.bit("box", V(0.16, 1, 1), Color3.fromHex(if i % 2 == 0 then "#aab4bd" else "#dfe6ea"), M.Metal)
+	metal = { dur = 2.4, look = function(x, d, who) -- болты ввинчиваются со всех сторон, осколки стали отлетают
+		local a, u, bolts, shards, shut = d.A[who], d.u, {}, {}, false
+		for i = 1, 8 do
+			shards[i] = x.bit("wedge", V(1, 1, 1), Color3.fromHex(if i % 2 == 0 then "#c3ccd4" else "#7f8b96"), M.Metal)
+		end
+		for i = 1, 9 do
+			local steel = Color3.fromHex(if i % 2 == 0 then "#aab4bd" else "#dfe6ea")
+			bolts[i] = { x.bit("cyl", V(1, 1, 1), steel, M.Metal), x.bit("cyl", V(1, 1, 1), Color3.fromHex("#6d7883"), M.Metal), x.bit("box", V(1, 1, 1), Color3.fromHex("#3a4049"), M.Metal) }
 		end
 		return function(t: number, k: number)
-			local q = math.clamp(t / 0.4, 0, 1) ^ 2
+			local q = math.clamp(t / 0.36, 0, 1) ^ 2
 			if q >= 1 and not shut then
 				shut = true
 				Duel.sound(d, "hit_metal", 0.8, 0.9)
 				Puppet.squash(a.P, 0.6)
 				Fx.star(Duel.body(d, who, 0.55), WHITE, 2 * u, 8)
+				Fx.throw(Fx.chip("wedge", M.Metal, V(0.3, 0.5, 0.36), { grav = 24, up = 7, speed = 8, life = 1, spin = 9 }), Duel.body(d, who, 0.6), V(0, 1, 0), 14, Color3.fromHex("#c3ccd4"), u)
 			end
-			for i, b in list do
-				local row = (i - 1) // 6
-				Acts.size(b, V(0.16 * u, a.h * 0.3 * u, a.r * 0.95 * u) * k + V(0.02, 0.02, 0.02))
-				Acts.move(b, skin(d, who, i * math.pi / 3 + row * 0.5, 0.3 + row * 0.34, 0.12 + (1 - q) * 4))
+			for i, b in shards do -- рваные осколки торчат между болтами
+				local s = u * k
+				Acts.size(b, V(0.22 * s, (0.9 + i % 3 * 0.3) * s, 0.5 * s) + V(0.02, 0.02, 0.02))
+				Acts.move(b, skin(d, who, i * 2.4 + 1.1, 0.16 + (i % 5) * 0.17, 0.1 + (1 - q) * 3) * turn(0, 0, -1.1 - i % 2 * 0.5))
+			end
+			for i, b in bolts do
+				local s = u * k
+				-- шляпка наружу, ножка в теле, на шляпке шлиц
+				local root = skin(d, who, i * 2.4, 0.22 + (i % 4) * 0.21, 0.02 + (1 - q) * 4) * turn(t * 16 * (1 - q), 0, 0)
+				Acts.size(b[1], V(0.22 * s, 0.56 * s, 0.56 * s) + V(0.02, 0.02, 0.02))
+				Acts.move(b[1], root * cf(0.12 * u, 0, 0))
+				Acts.size(b[2], V(0.7 * s, 0.24 * s, 0.24 * s) + V(0.02, 0.02, 0.02))
+				Acts.move(b[2], root * cf(-0.3 * u, 0, 0))
+				Acts.size(b[3], V(0.1 * s, 0.44 * s, 0.1 * s) + V(0.02, 0.02, 0.02))
+				Acts.move(b[3], root * cf(0.21 * u, 0, 0))
 			end
 		end
 	end },

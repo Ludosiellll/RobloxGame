@@ -40,6 +40,11 @@ local function draw(P: any)
 		box(tower, (n - i) * (bh + 5), lw - 30, bh, i, i <= have, i == have + 1)
 	end
 	local x, w = lw + 20, P.w - lw - 30
+	if have >= 4 then -- с четвёртого этажа базу растят ещё и пристройки
+		Ui.button(P.f, x + w - 160, P.h - 82, 160, 72, tr("Пристройки"), "plain", function()
+			P.open("rooms")
+		end, { name = "rooms", size = 20 })
+	end
 	if not price then
 		Ui.text(P.f, x, P.h / 2 - 40, w, 80, tr("Все этажи построены. Выше только облака."), 26, C.text, "black", Ui.WRAP)
 		return
@@ -50,7 +55,7 @@ local function draw(P: any)
 		Ui.text(P.f, x + 42, 54 + (i - 1) * 42, w - 42, 36, tr(r[2]), 20, C.text, "bold")
 	end
 	local poor = price > me.tokens
-	Ui.button(P.f, x, P.h - 82, math.min(w, 380), 72, tr("Построить за {n}", { n = Ui.num(price) }), "main", function()
+	Ui.button(P.f, x, P.h - 82, math.min(if have >= 4 then w - 170 else w, 380), 72, tr("Построить за {n}", { n = Ui.num(price) }), "main", function()
 		if poor then
 			State.told("say", tr("Не хватает токенов: {n}", { n = Ui.num(price - me.tokens) }))
 		else

@@ -10,6 +10,7 @@ local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 local Actions = require("./Actions")
+local Avatar = require("./Avatar")
 local Log = require("./Log")
 local Seat = require("./Seat")
 local Shop = require("./Shop")
@@ -56,7 +57,7 @@ end
 -- Сколько токенов в пакете для этого игрока прямо сейчас: столько и написано в лавке.
 function Base.pack(player: Player, item: Goods.Item): number
 	local p = Store.get(player)
-	return Economy.pack(item.tokens or 0, item.hours, if p then Economy.nominal(p.slots, Base.perk(p, "miner")) else 0)
+	return Economy.pack(item.tokens or 0, item.hours, if p then Economy.nominal(p.slots, Base.perk(p, "miner"), p.rooms) else 0)
 end
 function Base.spend(player: Player, tokens: number, reason: string): boolean
 	local p = Store.get(player)
@@ -78,7 +79,7 @@ local function measure(player: Player, p: Profile): Economy.Sum
 	local t = now()
 	return Economy.base(p.slots, {
 		miner = Base.perk(p, "miner"), wide = Base.perk(p, "wide"), night = Shop.has(player, "nightshift"),
-		prisoner = p.prisoner ~= nil and p.prisoner.till > t, cooled = p.cooled > t,
+		prisoner = p.prisoner ~= nil and p.prisoner.till > t, cooled = p.cooled > t, rooms = p.rooms,
 	})
 end
 
@@ -233,8 +234,8 @@ function Base.recipe(player: Player, prompt: string, hint: string?, human: boole
 		accuracy = if human then 0.5 else math.min(1, 0.3 + p.up.accuracy * 0.07),
 		heat = s.hot * (if Base.perk(p, "calm") then 0.5 else 1),
 		patches = if human then 3 else 3 + p.up.patches,
-		seed = math.random(1, 2 ^ 30),
-	})
+		seed = math.random(1, 2 ^ 30), avatar = Avatar.of(player) :: any,
+	} :: any)
 end
 
 ---------------------------------------------------------------------------- жизнь модуля
@@ -282,7 +283,7 @@ function Base.start()
 		local s = Base.sum(player)
 		me.base = {
 			floors = p.floors, slots = p.slots, compute = s.compute, power = s.power, watts = s.watts, heat = s.heat, cool = s.cool,
-			bank = p.bank, at = p.bankAt, rate = s.rate, cap = s.cap, off = s.off, hot = s.hot, free = p.free,
+			bank = p.bank, at = p.bankAt, rate = s.rate, cap = s.cap, off = s.off, hot = s.hot, free = p.free, rooms = p.rooms,
 		}
 		for key, x in me.goods do -- Shop дописывает goods раньше: он стартует первым
 			local item = Goods.by[key]
@@ -294,6 +295,11 @@ function Base.start()
 	end)
 end
 
+-- Сколько база накопила, пока хозяина не было, и за сколько минут.
+function Base.away(player: Player): (number, number)
+	local was = entry[player]
+	return if was then was.got else 0, if was then was.away else 0
+end
 function Base.join(player: Player, _seat: Seat.Seat, p: Profile)
 	local had, at = p.bank, p.bankAt
 	Base.sum(player)

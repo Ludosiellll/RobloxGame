@@ -2,6 +2,7 @@
 -- Боец на сцене: где стоит, куда идёт, чем занят. Места — в единицах боя, перевод в мир делает кольцо.
 local Anim = require("../Anim")
 local Fx = require("../Fx")
+local Pool = require("./Pool")
 local Puppet = require("../Puppet") :: any
 local Rig = require("@game/ReplicatedStorage/Shared/Rig") :: any
 
@@ -11,6 +12,8 @@ export type Actor = {
 	path: Path?, busy: number, down: boolean, still: boolean, hidden: boolean, gone: boolean, twist: number, spin: { t: number, dur: number, turns: number }?,
 	turned: { z: number, till: number, back: boolean }?, side: number, sway: number, skin: { [string]: any }, held: boolean,
 	trail: Trail?, tip: Part?, cut: number, lift: number, float: number, over: number,
+	twin: { { b: Pool.Bit, at: CFrame } }, -- вещь во второй руке («с двумя пистолетами»)
+	vanish: number, -- столько секунд его не видно: телепорт
 	stance: string, ease: number, tilt: number, -- hot пританцовывает и наступает, calm стоит ровно
 }
 type Ring = { cf: CFrame, u: number, folder: Folder }
@@ -27,6 +30,33 @@ local function measure(a: Actor)
 	a.family = R.family
 	a.h = math.clamp((if R.height > 0 then R.height else 3) * k, 1.2, 9)
 	a.r = math.clamp((if R.width > 0 then R.width else 1.6) * k * 0.36, 0.45, if k > 2.2 then 2.6 else 1.7)
+end
+
+-- f.pair: чертёж держит вещь одной рукой, вторую такую же ведём сами
+local function untwin(a: Actor)
+	for _, x in a.twin do
+		Pool.give(x.b)
+	end
+	a.twin = {}
+end
+local function twin(a: Actor)
+	untwin(a)
+	local pair, R = a.f.pair, a.P.rig
+	local one, two = R.mounts.hand, R.mounts.hand2
+	if not pair or not one or not two then
+		return
+	end
+	local k = a.P.unit * a.P.k
+	for _, q in R.pieces do
+		if q.node == two.node and (q.part == pair or q.part:sub(1, #pair + 1) == pair .. "_") then
+			untwin(a) -- чертёж уже дал обе
+			return
+		elseif q.node == one.node and (q.part == pair or q.part:sub(1, #pair + 1) == pair .. "_") then
+			local at = one.cf:Inverse() * q.cf
+			local b = Pool.take("kit:" .. q.part, q.size * k, q.color, (Enum.Material :: any)[q.mat], q.trans, true) :: Pool.Bit
+			table.insert(a.twin, { b = b, at = CFrame.new(at.Position * k) * at.Rotation })
+		end
+	end
 end
 
 local function trail(a: Actor, ring: Ring)
@@ -55,10 +85,11 @@ function Actor.new(i: number, f: any, ring: Ring): Actor
 		i = i, f = f, own = f, P = nil, family = "biped", x = s * 4.6, y = 0, z = 0, yaw = -s * math.pi / 2, speed = 0, r = 0.8, h = 3,
 		path = nil, busy = 0, down = false, still = false, hidden = true, gone = false, twist = 0, spin = nil, turned = nil, side = s, sway = i * 2.1, skin = {}, held = false,
 		trail = nil, tip = nil, cut = 0, lift = 0, float = 0, over = 0,
-		stance = "calm", ease = 0, tilt = 0,
+		twin = {}, vanish = 0, stance = "calm", ease = 0, tilt = 0,
 	}
 	measure(a)
 	a.P = Puppet.new(f, ring.u, ring.folder)
+	twin(a)
 	a.stance = if HOT[a.P.moodName] then "hot" else "calm"
 	trail(a, ring)
 	return a
@@ -89,10 +120,12 @@ function Actor.dress(a: Actor, ring: Ring, key: string, changes: any?)
 	end
 	Puppet.destroy(a.P)
 	a.P = Puppet.new(f, ring.u, ring.folder)
+	twin(a)
 	measure(a)
 end
 
 function Actor.destroy(a: Actor)
+	untwin(a)
 	if not a.gone then
 		a.gone = true
 		Puppet.destroy(a.P)
@@ -134,8 +167,12 @@ end
 -- home: куда тянет, когда боец ничем не занят; cam: с какой стороны камера (+1 или -1)
 function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: Ring, dt: number)
 	if a.gone then
+		if a.twin[1] then
+			untwin(a)
+		end
 		return
 	end
+	a.vanish = math.max(0, a.vanish - dt)
 	local flip = 0
 	local p = a.path
 	if p then
@@ -207,7 +244,7 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 		local mid = a.h * 0.5 * u
 		at *= CFrame.new(0, mid, 0) * CFrame.Angles(flip, 0, roll) * CFrame.new(0, -mid, 0)
 	end
-	if a.hidden then
+	if a.hidden or a.vanish > 0 then
 		at = CFrame.new(0, -500 - a.i * 20, 0)
 	else
 		at = ring.cf * at
@@ -215,6 +252,12 @@ function Actor.step(a: Actor, foe: Actor, home: { number }, cam: number, ring: R
 	-- шагает, пока сам идёт; в рывке бежит
 	Puppet.move(a.P, if a.busy > 0 and not p or a.y > 0.4 then 0 else math.min(2, a.speed / 2.4))
 	Puppet.step(a.P, at, dt)
+	if a.twin[1] then
+		local hand = Puppet.at(a.P, "hand2")
+		for _, x in a.twin do
+			Pool.move(x.b, hand * x.at)
+		end
+	end
 	if a.trail then
 		a.cut = math.max(0, a.cut - dt)
 		local on = a.cut > 0

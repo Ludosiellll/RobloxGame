@@ -68,6 +68,7 @@ local function body(ai: string?): any
 	return Recipe.new(one(NAMES), { ai = ai or one(AI) })
 end
 -- доля побед первого
+Sim.fight, Sim.body = fight, body
 local function rate(n: number, make: () -> (any, any, Options?)): number
 	local w = 0
 	for _ = 1, n do
@@ -294,7 +295,7 @@ function Sim.rung(n: number, rung: number, who: any): number
 		local best = if rung <= 3 then 1 else 2
 		while score[1] < best and score[2] < best do
 			round += 1
-			local foe = Recipe.new(s.foe.prompts[(round - 1) % #s.foe.prompts + 1][1], { ai = s.foe.ai, power = s.power })
+			local foe = Recipe.new(s.foe.prompts[(round - 1) % #s.foe.prompts + 1][1], { ai = s.foe.ai, power = s.power, lie = Bot.lies(s.skill) })
 			local F = fight(body(), foe, {
 				more = { kind = "story", round = round, score = table.clone(score), teach = if rung <= 1 then { hit = true, guard = true, glitch = true, patch = true } else nil },
 				foe = function(F, i)
@@ -305,7 +306,7 @@ function Sim.rung(n: number, rung: number, who: any): number
 					if F.kind ~= "clash" then
 						return nil
 					end
-					return { order = if who == "tell" then F.tell[i] else F.ask[3 - i].order and N.counter[F.ask[3 - i].order] or F.tell[i] }
+					return { order = if who == "read" then Fight.read(F, i) elseif who == "tell" then F.tell[i] else F.ask[3 - i].order and N.counter[F.ask[3 - i].order] or F.tell[i] }
 				end,
 			})
 			score[F.win] += 1

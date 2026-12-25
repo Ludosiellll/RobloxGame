@@ -1,11 +1,12 @@
 --!strict
 -- Все деньги и сроки игры. Чистые функции: ими считает сервер, показывает клиент и проверяет прогон в tests/Economy.spec.
 local Hardware = require("../data/Hardware")
+local Rooms = require("../data/Rooms")
 
 local Economy = {}
 
 -- Этажи: сколько стоит каждый и какую ступень железа пускает.
-Economy.floors = { 0, 800, 6500, 12000, 350000, 5000000 }
+Economy.floors = { 0, 800, 6500, 12000, 45000, 12000000 }
 function Economy.floorPrice(have: number): number?
 	return Economy.floors[have + 1]
 end
@@ -18,8 +19,40 @@ Economy.sell = 0.5 -- доля цены при продаже и замене
 Economy.desk = 5
 Economy.bankMinutes, Economy.bankNight = 120, 600
 
-export type Extra = { miner: boolean?, wide: boolean?, night: boolean?, prisoner: boolean?, cooled: boolean? }
+export type Extra = { miner: boolean?, wide: boolean?, night: boolean?, prisoner: boolean?, cooled: boolean?, rooms: { [string]: boolean }? }
 export type Sum = { compute: number, power: number, watts: number, heat: number, cool: number, hot: number, rate: number, cap: number, fame: number, off: { [string]: boolean } }
+
+-- Сколько дают пристройки вместе: what — rate, cool, cap, train или fight.
+function Economy.rooms(have: { [string]: boolean }?, what: string): number
+	local n = 0
+	for key in have or {} :: { [string]: boolean } do
+		local r = Rooms.by[key]
+		n += if r then (r :: any)[what] or 0 else 0
+	end
+	return n
+end
+
+-- Сколько стоит пристройка и какую из того же ряда она сменит.
+function Economy.roomPrice(have: { [string]: boolean }, key: string): (number, string?)
+	local r = Rooms.by[key]
+	for _, old in Rooms.list do
+		if r.pick and old.pick == r.pick and old.key ~= key and have[old.key] then
+			return r.price - math.floor(old.price * Economy.sell), old.key
+		end
+	end
+	return r.price, nil
+end
+
+-- Самая дешёвая пристройка, которую уже пускает этаж. Редкая комната есть — остальные из её ряда не зовут.
+function Economy.nextRoom(have: { [string]: boolean }, floors: number): Rooms.Room?
+	local best: Rooms.Room? = nil
+	for _, r in Rooms.list do
+		if r.floor <= floors and not have[r.key] and not select(2, Economy.roomPrice(have, r.key)) and (not best or r.price < best.price) then
+			best = r
+		end
+	end
+	return best
+end
 
 -- Что даёт база с такими местами. Не хватает света — самые слабые вычислители стоят выключенными (off).
 function Economy.base(slots: { [string]: string }, extra: Extra?): Sum
@@ -51,14 +84,15 @@ function Economy.base(slots: { [string]: string }, extra: Extra?): Sum
 			s.off[m.slot] = true
 		end
 	end
+	s.cool = math.round(s.cool * (1 + Economy.rooms(x.rooms, "cool")))
 	if x.cooled then
 		s.heat = math.round(s.heat * 0.8)
 	end
 	s.hot = math.clamp((s.heat - s.cool) / s.cool, 0, 1)
 	s.compute = math.max(1, math.round(tf * (1 - 0.5 * s.hot))) -- перегрев съедает до половины
-	s.rate = Economy.rate(s.compute) * (if x.miner then 1.1 else 1) * (if x.prisoner then 1.3 else 1)
+	s.rate = Economy.rate(s.compute) * (if x.miner then 1.1 else 1) * (if x.prisoner then 1.3 else 1) * (1 + Economy.rooms(x.rooms, "rate"))
 	s.rate = math.round(s.rate * 10) / 10
-	s.cap = math.round(s.rate * ((if x.night then Economy.bankNight else Economy.bankMinutes) + (if x.wide then 60 else 0)))
+	s.cap = math.round(s.rate * ((if x.night then Economy.bankNight else Economy.bankMinutes) + (if x.wide then 60 else 0) + Economy.rooms(x.rooms, "cap")))
 	return s
 end
 
@@ -137,8 +171,8 @@ function Economy.pack(tokens: number, hours: number?, rate: number): number
 	return math.max(tokens, math.floor(rate * 60 * (hours or 0)))
 end
 -- Ставка базы без всего временного: без пленника, прохлады после уборки и подарка Двору.
-function Economy.nominal(slots: { [string]: string }, miner: boolean?): number
-	return Economy.base(slots, { miner = miner }).rate
+function Economy.nominal(slots: { [string]: string }, miner: boolean?, rooms: { [string]: boolean }?): number
+	return Economy.base(slots, { miner = miner, rooms = rooms }).rate
 end
 
 -- Мастерство слова: очки → звёзды.

@@ -27,7 +27,7 @@ local function draw(P: any)
 		Ui.frame(P.f, 0, y, lw, rh - 6, C.plate2, 4)
 		local bar = Ui.frame(P.f, 0, y, math.max(150, lw * k), rh - 6, Color3.fromHex(a.color), 4)
 		bar.BackgroundTransparency = if own then 0 else 0.35
-		Ui.text(P.f, 14, y, 130, rh - 6, a.name, 22, C.ink, "black")
+		Ui.text(P.f, 14, y, 130, rh - 6, State.named(ai), 22, C.ink, "black")
 		if own then
 			Ui.text(P.f, lw - 120, y, 108, rh - 6, tr("твоя"), 20, if k > 0.8 then C.ink else C.text, "bold", Ui.RIGHT)
 		end

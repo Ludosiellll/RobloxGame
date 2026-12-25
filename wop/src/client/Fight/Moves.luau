@@ -2,7 +2,7 @@
 -- Постановка стычек: для каждой пары приказов несколько вариантов. Здесь только расписание — кто куда идёт, каким клипом бьёт и когда.
 -- Чистые функции без движка, поэтому проверяются тестами. Играет расписание Fight/Duel.
 -- Места — в единицах боя: X вдоль линии боя, Z к камере. Время — от начала развязки.
-export type Body = { x: number, z: number, r: number, h: number, kind: string, far: boolean, still: boolean? } -- kind: вид приёма; far: бьёт издалека; still: не сходит с места (клетка, сон)
+export type Body = { x: number, z: number, r: number, h: number, kind: string, far: boolean, still: boolean?, way: number?, blink: boolean? } -- kind: вид приёма; far: бьёт издалека; still: не сходит с места (клетка, сон); way: манера приёма 1…WAYS
 export type Step = { t: number, k: string, who: number, x: number?, z: number?, dur: number?, up: number?, clip: string?, on: number?, main: boolean?, power: number?, kind: string?, back: boolean?, text: string?, hold: boolean?, turns: number? }
 export type Plan = { name: string, steps: { Step }, hit: number, done: number }
 type Make = (S: any, w: number, l: number, W: Body, L: Body, s: number) -> ()
@@ -10,6 +10,17 @@ type Make = (S: any, w: number, l: number, W: Body, L: Body, s: number) -> ()
 local Moves = {}
 Moves.X, Moves.Z = 6.2, 1.9
 Moves.CLIP = { melee = "jab", slash = "slash", slam = "slam", kick = "kick", bite = "bite", charge = "charge", shot = "shoot", throw = "throw", beam = "beam", cast = "cast", swarm = "summon", shield = "guard", counter = "jab", heal = "cast" } :: { [string]: string }
+Moves.WAYS = 3
+-- Манера приёма от его имени: один и тот же приём всегда выглядит одинаково, а соседние одного вида — по-разному.
+function Moves.way(name: string): number
+	local n = 0
+	for i = 1, #name do
+		n = (n * 31 + name:byte(i)) % 65521
+	end
+	return n % Moves.WAYS + 1
+end
+-- клип второй и третьей манеры ближнего удара; нет строки — тот же клип
+local WAY: { [string]: { string } } = { melee = { "jab", "jab", "slash" }, slam = { "slam", "slam", "kick" }, slash = { "slash", "slash", "slash" }, kick = { "kick", "kick", "slam" }, bite = { "bite", "bite", "charge" }, charge = { "charge", "kick", "charge" } }
 Moves.FAR = { shot = true, throw = true, beam = true, cast = true, swarm = true } :: { [string]: boolean }
 
 ----------------------------------------------------------------- запись расписания
@@ -53,7 +64,19 @@ local function near(S: any, foe: number, me: number, side: number, gap: number?)
 	return S.at[foe][1] + side * (S.b[foe].r + S.b[me].r + (gap or 0.15))
 end
 local function strike(b: Body): string
-	return Moves.CLIP[b.kind] or "jab"
+	local list = WAY[b.kind]
+	return if list then list[b.way or 1] else Moves.CLIP[b.kind] or "jab"
+end
+-- манера: 2 — серия из двух, 3 — с разворота
+local function flourish(S: any, t: number, who: number)
+	local b: Body = S.b[who]
+	if WAY[b.kind] and t >= 0.24 then
+		if b.way == 2 then
+			S.act(t - 0.13, "tap", who, { on = 3 - who })
+		elseif b.way == 3 then
+			S.act(t - 0.22, "twirl", who, { dur = 0.22 })
+		end
+	end
 end
 local function big(b: Body): string -- удар ближнего боя для тех, кто обычно стреляет
 	return if b.far or b.kind == "heal" or b.kind == "shield" or b.kind == "counter" then "kick" else strike(b)
@@ -71,6 +94,7 @@ local hit: { Make } = {
 		S.act(0, "name", w, { text = "catch" })
 		S.go(0, l, L.x - s * 2.2, -1.5, 0.42)
 		S.clip(0.46, w, big(W))
+		flourish(S, 0.46, w)
 		S.go(0.06, w, near(S, l, w, -s), -1.1, 0.34)
 		S.hit(0.46, w, 1.25)
 		S.fall(0.46, l, L.x + s * 1.6, -0.3, 0.5, 1.1, 1)
@@ -81,6 +105,7 @@ local hit: { Make } = {
 		S.go(0.02, l, x, 0, 0.42, 2.7, 1)
 		S.go(0, w, x - s * (W.r + L.r + 0.1), 0, 0.3)
 		S.clip(0.4, w, if big(W) == "kick" then "kick" else "slam")
+		flourish(S, 0.4, w)
 		S.hit(0.4, w, 1.45)
 		S.act(0.42, "slam", l, { dur = 0.09 }) -- камнем вниз
 		S.fall(0.56, l, L.x + s * 0.3, 0, 0.42, 0.8)
@@ -102,6 +127,7 @@ local hitFar: { Make } = {
 		S.go(0, l, L.x - s * 0.5, -1.6, 0.24)
 		S.go(0.24, l, L.x - s * 1.4, 1.5, 0.34)
 		S.clip(0.16, w, strike(W))
+		flourish(S, 0.16, w)
 		if not beam then
 			S.act(0.08, "stray", w, { dur = 0.28, x = L.x + s * 2.5, z = -0.7, kind = W.kind })
 			S.act(0.2, "stray", w, { dur = 0.28, x = L.x + s * 2.5, z = 0.9, kind = W.kind })
@@ -114,6 +140,7 @@ local hitFar: { Make } = {
 		S.act(0, "name", w, { text = "skeet" })
 		S.go(0.04, l, L.x - s * 1.8, 0, 0.5, 2.9, 1)
 		S.clip(0.2, w, strike(W))
+		flourish(S, 0.2, w)
 		send(S, 0.26, w, 0.2)
 		S.hit(0.46, w, 1.4)
 		S.fall(0.48, l, L.x + s * 1.9, 0, 0.6, 2.2, 2)
@@ -178,6 +205,7 @@ local guardFar: { Make } = {
 		S.act(0.24, "block", w, { power = 0.6 })
 		S.act(0.42, "block", w, { power = 0.6 })
 		S.clip(0.74, w, big(W))
+		flourish(S, 0.74, w)
 		S.hit(0.74, w, 1.3)
 		S.fall(0.74, l, L.x + s * 1.4, 0, 0.46, 1.1)
 	end,
@@ -192,6 +220,7 @@ local dodge: { Make } = {
 		S.go(0, w, L.x - s * 0.6, 1.6, 0.26, 0, 1)
 		S.go(0.26, w, near(S, l, w, s), 0.2, 0.16)
 		S.clip(0.56, w, big(W))
+		flourish(S, 0.56, w)
 		S.hit(0.56, w, 1.15)
 		S.fall(0.56, l, L.x - s * 0.9, -0.5, 0.36, 0.5)
 		S.go(0.86, w, L.x - s * 3.4, 0.2, 0.42, L.h + 0.9, 1) -- перепрыгнул обратно
@@ -212,6 +241,7 @@ local dodge: { Make } = {
 		S.act(0.1, "turn", l, { dur = 0.5, z = -1.4 }) -- щит повёрнут не туда
 		S.go(0.24, w, near(S, l, w, -s, 0.1), 1.1, 0.2)
 		S.clip(0.58, w, big(W))
+		flourish(S, 0.58, w)
 		S.hit(0.58, w, 1.2)
 		S.fall(0.58, l, L.x + s * 1.1, -1.1, 0.44, 0.9)
 	end,
@@ -222,6 +252,7 @@ local dodgeFar: { Make } = {
 		S.clip(0.1, l, "guard", true)
 		S.go(0, w, L.x - s * 2.4, 1.8, 0.36, 0, 1)
 		S.clip(0.46, w, strike(W))
+		flourish(S, 0.46, w)
 		send(S, 0.44, w, 0.18)
 		S.hit(0.62, w, 1.15)
 		S.fall(0.62, l, L.x + s * 0.7, -1.4, 0.44, 0.8)
@@ -231,6 +262,7 @@ local dodgeFar: { Make } = {
 		S.clip(0.1, l, "guard", true)
 		S.go(0, w, W.x - s * 0.4, 0, 0.3, 1.8)
 		S.clip(0.26, w, strike(W))
+		flourish(S, 0.26, w)
 		if W.kind == "beam" or W.kind == "swarm" then
 			send(S, 0.3, w, 0.36)
 		else
@@ -251,6 +283,7 @@ local same: { [string]: { Make } } = {
 			S.go(0, w, m - s * (W.r + 0.3), 0, 0.26)
 			S.go(0, l, m + s * (L.r + 0.3), 0, 0.26)
 			S.clip(0.3, w, big(W))
+			flourish(S, 0.3, w)
 			S.clip(0.3, l, big(L))
 			S.act(0.3, "clash", 0, { x = m, power = 1.4 })
 			S.hit(0.31, w, 0.6)
@@ -341,6 +374,7 @@ local bothFar: { Make } = {
 	function(S, w, l, W, L, s) -- попали оба
 		S.act(0, "name", 0, { text = "trade" })
 		S.clip(0.14, w, strike(W))
+		flourish(S, 0.14, w)
 		S.clip(0.2, l, strike(L))
 		send(S, 0.14, w, 0.3)
 		send(S, 0.2, l, 0.3)
@@ -358,6 +392,7 @@ local rushFar: { Make } = { -- один бежит, другой стреляе�
 		S.go(0, w, near(S, l, w, -s), 0, 0.42)
 		S.hit(0.3, l, 0.6)
 		S.clip(0.46, w, big(W))
+		flourish(S, 0.46, w)
 		S.hit(0.46, w, 0.8)
 		S.fall(0.46, l, L.x + s, 0, 0.42, 0.7)
 		S.go(0.6, w, W.x, 0, 0.42, 0.5)
@@ -369,10 +404,12 @@ local free: { Make } = {
 		S.act(0, "name", w, { text = "free" })
 		if W.far then
 			S.clip(0.4, w, strike(W))
+			flourish(S, 0.4, w)
 			send(S, 0.36, w, 0.24)
 		else
 			S.go(0, w, near(S, l, w, -s), 0, 0.36)
 			S.clip(0.6, w, strike(W))
+			flourish(S, 0.6, w)
 		end
 		S.hit(0.6, w, 1.3)
 		S.fall(0.6, l, L.x + s * 1.2, 0, 0.5, 0.9)
@@ -384,6 +421,7 @@ local through: { Make } = {
 	function(S, w, l, W, L, s)
 		S.act(0, "name", w, { text = "through" })
 		S.clip(0.36, w, big(W))
+		flourish(S, 0.36, w)
 		S.go(0.04, w, L.x + s * 1.9, 0, 0.44)
 		S.act(0.3, "pass", l, { dur = 0.4 })
 		S.act(0.5, "say", w, { text = "?" })
@@ -428,7 +466,7 @@ function Moves.plan(win: number, orders: { string }, b: { Body }, pick: number, 
 	local list, w = pool(win, orders, b, why)
 	local S = sheet(b)
 	local l = 3 - w
-	local make = list[(pick - 1) % #list + 1]
+	local make = if b[w].blink and list == dodge then dodge[pick % 2 * 2 + 1] else list[(pick - 1) % #list + 1] -- телепорту нужен бег: пропал и вышел у врага
 	make(S, w, l, b[w], b[l], if b[l].x >= b[w].x then 1 else -1)
 	table.sort(S.steps, function(p: Step, q: Step)
 		return p.t < q.t

@@ -93,7 +93,7 @@ local function done(P: any, now: Cup.Now)
 	local lw = math.min(380, P.w * 0.45)
 	local floor = Ui.frame(P.f, 0, 0, lw, P.h, State.deep(s.ai), 6, { ClipsDescendants = true, Name = "Champ" })
 	if s.prompt then
-		Portrait.prompt(floor, s.prompt, s.ai or "gpd", 0, 0, lw, P.h, { live = true })
+		Portrait.prompt(floor, s.prompt, s.ai or "gpd", 0, 0, lw, P.h, { live = true, face = s.face })
 	else
 		Bracket.face(floor, (lw - 150) / 2, (P.h - 150) / 2, 150, s)
 	end

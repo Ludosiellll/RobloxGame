@@ -137,7 +137,11 @@ return function(t: any)
 			local theirs = d.F.tell[2]
 			for _, o in ORDERS do
 				local b = button(r, o)
-				t.truthy(text(b):find(rule[o], 1, true), text(b))
+				if fights < 5 then -- пока светится ответ, на кнопке есть правило; потом только чем ударит
+					t.truthy(text(b):find(rule[o], 1, true), text(b))
+				else
+					t.truthy(text(b):find(d.F.who[1].f.moves[o].name, 1, true) and not text(b):find(rule[o], 1, true), text(b))
+				end
 				t.eq(b.Cap.BackgroundColor3 == green, fights < 5 and o == N.counter[theirs], `бой {fights}, {o}`)
 				t.eq(text(b):find("×", 1, true) ~= nil, fights >= 13 and o == d.F.tell[1], `бой {fights}, {o}: {text(b)}`)
 			end
@@ -220,7 +224,7 @@ return function(t: any)
 		t.truthy(next(seen), "эффекты в настоящем бою")
 	end)
 	t.test("добивание: ни одна надпись не ложится на другую и на полосы жизни", function()
-		for _, pair in { { "огненный рыцарь с мечом", "ледяной дракон" }, { "кот", "очень злой деревянный пират с большим молотом" }, { "огромный робот с лазером", "мышь" } } do
+		for _, pair in { { "огненный рыцарь с мечом", "ледяной дракон" }, { "кот", "очень злой деревянный пират с большим молотом" }, { "огромный робот с лазером", "мышь" }, { "рыцарь на акуле", "ниндзя верхом на драконе" } } do
 			for _, size in { { 844, 390 }, { 390, 844 } } do
 				local r = Ring.new({ w = size[1], h = size[2] })
 				r.fight({ a = pair[1], b = pair[2], seed = 3, stay = true })

@@ -49,7 +49,7 @@ function Birth.start(d: D, after: number)
 		local ai = Factions[r.ai]
 		local color = Color3.fromHex(if ai then ai.color else "#f2c14e")
 		local thing = Things.make("screen", d.u * 0.86, color)
-		local on = d.cf * CFrame.new(V(s * 5.5, 2.5, -d.cam * 3) * d.u) * CFrame.Angles(0, if d.cam > 0 then -s * 0.5 else math.pi + s * 0.5, 0)
+		local on = d.cf * CFrame.new(V(s * 5.9, 2.7, -d.cam * 2.6) * d.u) * CFrame.Angles(0, if d.cam > 0 then -s * 0.5 else math.pi + s * 0.5, 0)
 		local board = Instance.new("Part")
 		board.Name = "Screen"
 		board.Anchored, board.CanCollide, board.CanQuery, board.CanTouch, board.Transparency, board.CastShadow = true, false, false, false, 1, false
@@ -68,7 +68,7 @@ function Birth.start(d: D, after: number)
 			table.insert(half.items, { word = w, at = 0.45 + (k - 1) * gap, tag = nil, from = Vector3.zero, done = false, gold = if k == top then gold else nil, fly = if k == top then 0.5 else FLY })
 		end
 		halves[i] = half
-		a.x, a.z, a.hidden, a.still = s * 3.4, 0, true, true
+		a.x, a.z, a.hidden, a.still = s * 2.3, 0, true, true
 	end
 	d.birth = { t = -after, halves = halves, signs = false }
 	d.busy = d.t + after + 3
@@ -167,6 +167,7 @@ function Birth.step(d: D, dt: number)
 				if x.tag then
 					local w = x.word
 					local to = if w.kit and not a.hidden then Actor.at(a, Kits[w.kit] and Kits[w.kit].on or "chest").Position else Duel.body(d, i, 0.55)
+					to = V(to.X, Duel.body(d, i, 1).Y + 1.1 * d.u, to.Z) -- слово гаснет над головой, а не поперёк бойца
 					local e = q * q * (3 - 2 * q)
 					Words.put(x.tag, x.from:Lerp(to, e) + V(0, math.sin(q * math.pi) * 1.4 * d.u, 0))
 					if x.gold and d.near then

@@ -1,6 +1,7 @@
 --!strict
 -- Первые минуты: одна строка на записке и стрелка к цели. Шаг не запоминаем, а выводим из того, что у игрока уже есть.
 local Climb = require("@game/ReplicatedStorage/Shared/core/Climb")
+local Economy = require("@game/ReplicatedStorage/Shared/core/Economy")
 local Players = game:GetService("Players")
 
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware") :: any
@@ -16,6 +17,8 @@ export type Step = { key: string, title: string, sub: string?, world: (() -> Vec
 local Guide = {}
 Guide.box = nil :: Vector3? -- где лежит неоткрытая коробка (ставит Base)
 Guide.coming = 0 -- сколько коробок ещё в воздухе
+Guide.meet = 0 -- летит первый компьютер: он встанет сам
+Guide.first = function() end -- ставит Main: купить первый компьютер
 Guide.open = function(_name: string, _arg: any?) end -- ставит Main: страница базы
 Guide.story = function() end
 
@@ -30,13 +33,16 @@ local CHEAP = math.huge -- самый дешёвый компьютер
 for _, it in Hardware.list do
 	CHEAP = if it.kind == "compute" then math.min(CHEAP, it.price) else CHEAP
 end
-type Rule = { n: number, key: string, when: (me: any, box: boolean) -> boolean, title: string, sub: string?, world: (() -> Vector3?)?, ui: string? }
+type Rule = { n: number, key: string, when: (me: any, box: boolean) -> boolean, title: string, sub: string?, world: (() -> Vector3?)?, ui: string?, act: (() -> ())? }
 local RULES: { Rule } = {
 	{ n = 1, key = "pick", title = "Вставь ИИ в компьютер", when = function(me)
 		return me.ai == nil
 	end },
 	{ n = 2, key = "word", title = "Напиши, кого создать", ui = "story", when = function(me)
 		return me.fights == 0
+	end },
+	{ n = 4, key = "meet", title = "Компьютер уже летит", when = function()
+		return Guide.meet > 0
 	end },
 	{ n = 4, key = "box", title = "Открой коробку", world = function()
 		return Guide.box
@@ -46,7 +52,9 @@ local RULES: { Rule } = {
 	{ n = 2, key = "earn", title = "Заработай на компьютер", sub = "токены дают за бой", ui = "story", when = function(me)
 		return me.gen <= 2 and next(me.base.slots) == nil and me.tokens < CHEAP -- проиграл первый бой
 	end },
-	{ n = 3, key = "buy", title = "Поставь первый компьютер", sub = "пустое место у стены", world = spot(Places.slot(1, "compute", 1), 3.4), when = function(me)
+	{ n = 3, key = "buy", title = "Поставь первый компьютер", sub = "нажми, и он прилетит", act = function()
+		Guide.first()
+	end, world = spot(Places.slot(1, "compute", 1), 3.4), when = function(me)
 		return me.gen <= 2 and next(me.base.slots) == nil
 	end },
 	{ n = 7, key = "lesson", title = "Выбери урок", ui = "train", when = function(me)
@@ -137,6 +145,14 @@ local function goal(): Note
 			end
 		end
 	end
+	-- железо стоит везде — ближайшая пристройка
+	local r = Economy.nextRoom(me.base.rooms or {}, me.base.floors)
+	if r then
+		local poor = r.price > me.tokens
+		return { title = if poor then tr("Накопи на: {name}", { name = tr(r.name) }) else tr("Построй: {name}", { name = tr(r.name) }), k = if poor then me.tokens / r.price else nil, act = function()
+			Guide.open("rooms")
+		end }
+	end
 	if me.rung >= Climb.LAST then
 		return { title = tr("Побей свой рекорд"), act = function()
 			Guide.open("endless")
@@ -153,7 +169,7 @@ function Guide.note(): Note?
 	end
 	local r = Guide.current(me, Guide.box ~= nil)
 	if r then
-		return { title = tr(r.title), sub = if r.sub then tr(r.sub) else nil }
+		return { title = tr(r.title), sub = if r.sub then tr(r.sub) else nil, act = r.act }
 	end
 	return goal()
 end

@@ -4,7 +4,7 @@
 export type Trait = {
 	id: string, slot: string, stems: { string }, tags: string, -- slot: color size count mat char move place item misc
 	color: string?, color2: string?, scale: number?, wide: number?, fly: boolean?, element: string?, kit: { string }, order: string?, move: any?,
-	mat: string?, stuff: string?, mood: string?, lean: { hit: number, guard: number, dodge: number }?, place: string?, count: number?, verb: boolean?, heads: number?, eyes: number?,
+	mat: string?, stuff: string?, mood: string?, lean: { hit: number, guard: number, dodge: number }?, place: string?, count: number?, verb: boolean?, heads: number?, eyes: number?, clear: number?, -- clear: насколько тело прозрачно, 0…1
 }
 local all: { Trait } = {}
 local function row(slot: string, id: string, words: string, tags: string, more: any?): Trait
@@ -33,7 +33,8 @@ for _, c in {
 	row("color", c[1], c[2], "", { color = c[3] })
 end
 row("color", "rainbow", "радужн разноцветн цветн пестр rainbow colorful colourful multicolored multicolor tiedye rgb", "shiny", { color = "#ff5b7f", color2 = "#62e0ff", element = "light" })
-row("color", "invisible", "прозрачн невидим invisible transparent unseen see-through", "ghost", { color = "#dff2ff" })
+row("color", "invisible", "невидим незаметн невидимк invisible invisable invisibl unseen", "ghost", { clear = 0.75 })
+row("color", "transparent", "прозрачн полупрозрачн transparent translucent see-through", "ghost", { clear = 0.5 })
 row("color", "neon", "неонов светящ сияющ neon glowing glow shiny shining sparkly sparkling sparkle glitter glittery блестящ сверкающ блестк", "shiny", { mat = "neon", stuff = "electric" })
 
 -- Размер и число
@@ -44,7 +45,7 @@ row("size", "thin", "худой худая тощ тонк стройн thin ski
 row("size", "long", "длинн высок long longest tall taller", "tall", { scale = 1.12, wide = 0.85 })
 row("count", "two", "два две двумя двух двое двух двойн 2 two double twin twins dual pair both", "many", { count = 2 })
 row("count", "three", "три трое трех тремя тройн 3 three triple", "many", { count = 3 })
-row("count", "many", "много стая рой толпа толп орда арми куча десять сто тысяч миллион миллиард легион 4 5 6 7 8 9 10 20 50 67 69 99 100 200 500 1000 9000 10000 many lots bunch army horde swarm pack legion crowd gang squad team hundred hundreds thousand thousands million millions billion infinite infinity bazillion several multiple four five six seven eight nine ten bunch flock group", "many", { count = 5 })
+row("count", "many", "много стая рой толпа толп орда арми куча десять сто тысяч миллион миллиард легион 4 5 6 7 8 9 10 20 50 69 99 100 200 500 1000 9000 10000 many lots bunch army horde swarm pack legion crowd gang squad team hundred hundreds thousand thousands million millions billion infinite infinity bazillion several multiple four five six seven eight nine ten bunch flock group", "many", { count = 5 })
 
 -- Несколько голов у одного бойца: рисует rig/Heads
 for n, words in { [2] = "двуглав двухголов двухглав две-голов двумя-голов 2-голов two-heads two-head 2-heads two-headed 2-headed double-headed", [3] = "трехглав трехголов три-голов тремя-голов 3-голов three-heads three-head 3-heads three-headed 3-headed triple-headed", [4] = "четырехглав четырехголов четыр-голов 4-голов four-heads four-headed 4-heads 4-headed", [5] = "пятиглав пятиголов пять-голов 5-голов многоголов многоглав много-голов five-heads five-headed 5-heads 5-headed many-heads many-headed multi-headed" } do
@@ -185,7 +186,7 @@ misc("undead", "мертв дохл zombified undead dead", "undead", {})
 misc("ghostly", "призрачн ghostly phantom spectral", "ghost", { element = "dark" })
 misc("dark", "темн тенев тень мрачн dark darkness shadow shadowy gloomy void пустот corrupted corrupt cursed проклят", "dark", { element = "dark", kit = { "shadow" } })
 misc("light", "светл солнечн light bright radiant solar sunny", "", { element = "light" })
-misc("poison", "ядовит токсичн отравлен poison poisonous toxic venomous venom acid waste acidic кислотн infected заражен", "", { element = "poison", kit = { "ooze" } })
+misc("poison", "ядовит ядом яду токсичн отравлен poison poisonous toxic venomous venom acid waste acidic кислотн infected заражен", "", { element = "poison", kit = { "ooze" } })
 misc("storm", "ветрян ураганн штормов грозов windy stormy storm thunder thunderous lightning молни", "loud", { element = "electric", kit = { "sparks" } })
 misc("wind", "ветрен ветряной wind breeze airy", "air", { element = "wind", kit = { "swirl" } })
 misc("naked", "человекоподобн голый голая humanoid", "human", {})
@@ -206,7 +207,7 @@ misc("electricity", "ток током заряжен charged powered supercharg
 misc("nature", "природн natural nature vegan organic", "plant", { element = "nature", kit = { "sprouts" } })
 
 -- Вещи: kit — деталь из data/Kits, order — какому приказу помогает, приём меняет этот приказ
-local NO_KIT = { tail = true, belt = true, limbs = true } :: { [string]: boolean }
+local NO_KIT = { shuriken = true, tail = true, belt = true, limbs = true } :: { [string]: boolean }
 local function item(kit: string, words: string, order: string?, tags: string?, name: string?, en: string?, kind: string?, el: string?)
 	local x: any = { kit = if NO_KIT[kit] then {} else { kit }, order = order }
 	if name then
@@ -269,6 +270,7 @@ item("rod", "удочк кнут хлыст цеп fishing-rod whip chain chains
 item("mask", "маск маске mask balaclava", nil, "sly")
 item("eyepatch", "повязк повязкой eyepatch eye-patch", nil, "pirate")
 item("bigteeth", "зуб зубами зубы клык клыки клыками teeth fangs tusks", "hit", "predator", "укус", "bite", "bite")
+item("shuriken", "сюрикен сюрикены сюрикенами сюрикеном shuriken shurikens throwing-star throwing-stars ninja-star ninja-stars", "dodge", "armed ninja sharp", "сюрикен", "shuriken", "throw", "metal")
 item("belt", "ремн ремень поясом belt", "hit", "", "ремень", "belt whip", "slash")
 item("limbs", "рук руками руки ног ногами ноги лап лапы arms arm hands legs leg feet long-legs", nil, "")
 item("tail", "хвост хвостом tail", nil, "")
@@ -318,7 +320,7 @@ gear("fish", "рыбин рыб-в-рук fish-slap trout", "hit", "armed funny 
 gear("chicken", "резинов-куриц rubber-chicken", "hit", "armed funny loud", "писк", "rubber squeak", "melee", nil, "happy 5 2 3")
 gear("kettlebell", "гир гантел штанг kettlebell dumbbell barbell weights", "hit", "armed heavy sport strong", "гиря", "kettlebell", "slam", nil, "angry 6 3 1")
 gear("torch", "факел torch", "hit", "armed hot flame lamp", "факел", "torch swing", "beam", "fire", "angry 5 3 2")
-gear("slipper", "тапк-в-рук flip-flop chancla", "hit", "armed shoe parent", "тапок", "flying slipper", "throw", nil, "angry 6 2 2")
+gear("slipper", "тапк-в-рук тапком тапочком шлепанцем flip-flop chancla", "hit", "armed shoe parent", "тапок", "flying slipper", "throw", nil, "angry 6 2 2")
 gear("lidshield", "щит-крышк крышк lid-shield trash-lid pot-lid lid", "guard", "armed metal trash", "крышка", "lid block", "shield", nil, "scared 2 6 2")
 gear("angelwings", "ангельск-крыл крыл-ангел angel-wings angel-wing", "guard", "flying holy", "заслон из перьев", "feather guard", "shield", "light", "happy 2 5 3")
 gear("batwings", "крыл-летуч-мыш bat-wings bat-wing devil-wings demon-wings", "dodge", "flying vampire", "ночное пике", "night dive", "charge", "dark", "sly 3 2 5")
@@ -354,12 +356,15 @@ move("dance", "танцу танцев танцует танец пляш dance 
 move("bite", "куса кусач грызет грызущ bite bites biting chomping chews chewing", "hit", "bite", "укус", "bite", nil, "predator")
 move("eat", "ест поеда жрет пожира жует eat eats eating devours devouring consumes swallows swallowing drinks drinking пьет", "hit", "bite", "сожрать", "devour", nil, "predator")
 move("fly", "летит лета летает fly flies soaring", "dodge", "charge", "пике", "dive", "wind", "flying")
+all[#all].fly = true
 move("jump", "прыга скач jump jumps jumping hopping leaping hops", "dodge", "slam", "прыжок", "jump", nil, "jumper")
 move("run", "бежит бега run runs sprinting racing chases chasing гоняет", "dodge", "charge", "рывок", "sprint", nil, "runner")
 move("kick", "пинает пина kick kicks kicking karate каратэ карате kungfu kung-fu taekwondo martial", "hit", "kick", "вертушка", "roundhouse kick", nil, "fighter")
 move("punch", "бьет дерет драка дерущ punch punches punching hits fighting fights fight fighter slaps slapping slap boxing beats", "hit", "melee", "двойка", "one-two punch", nil, "fighter")
 move("slash", "режет рубит slash slashes slashing cuts cutting slices slicing stabs stabbing", "hit", "slash", "порез", "slash", nil, "sharp")
 move("smash", "крушит ломает давит топчет smash smashes smashing crush crushing stomp stomps stomping destroys destroying destroyer разруш уничтож wrecking breaks", "hit", "slam", "раздавить", "smash", nil, "heavy")
+move("kill", "убива убьет убьют убить убил прикончи побежда победи kill kills killing slays slaying murders defeats defeat wins winning", "hit", "melee", "решающий удар", "finishing blow", nil, "strong")
+move("sixseven", "six-seven sixseven 6-7 67 шесть-семь сикс-севен сиксевен сикссевен", "guard", "cast", "ладони вверх-вниз", "hands up and down", nil, "internet funny")
 move("spinmove", "крутит кружит вертит spins twirling", "dodge", "slam", "волчок", "spin attack")
 move("firebreath", "дышит огнедыш изрыга breathes breathing breath fire-breathing firebreathing", "hit", "beam", "огненное дыхание", "fire breath", "fire", "hot")
 move("lasereyes", "лазерн глаз-лазер лазер-из-глаз луч-из-глаз лучами-из-глаз лазер-в-глаз lasers-from-eyes laser-from-eyes lasers-for-eyes laser-eyes laser-eye eye-lasers laser-beam laser-beams beam beams", "dodge", "beam", "лучи из глаз", "laser eyes", "electric")
@@ -367,7 +372,8 @@ move("freeze", "замораж freezes freeze", "guard", "beam", "замороз
 move("burnmove", "сжига поджига burns melts melting плавит", "hit", "beam", "поджог", "burn", "fire", "hot")
 move("shock", "бьет-током zaps zap electrocutes", "hit", "beam", "разряд", "zap", "electric")
 move("heal", "лечит исцеля heal heals healing healer regenerates regenerating regeneration", "guard", "heal", "лечение", "healing", "light")
-move("teleport", "телепорт teleport teleports teleporting teleportation blinks", "dodge", "charge", "телепорт", "teleport", nil, "magic")
+move("teleport", "телепорт телепортир teleport teleports teleporting teleportation blinks", "dodge", "charge", "телепорт", "teleport", nil, "magic")
+all[#all].move.blink = true -- исчезает и появляется рядом
 move("time", "останавливает-время time-stop time-stopping time-travel time-traveling", "guard", "cast", "стоп, время", "time stop", nil, "time")
 move("mind", "гипно телекине телепат hypnosis hypnotizing telekinesis telekinetic telepathic psychic mind-control brainwashing psionic", "guard", "cast", "сила мысли", "mind power", nil, "magic")
 move("clone", "клонир раздваива clones cloning multiplies multiplying duplicates duplicating splits splitting", "guard", "swarm", "двойники", "clones", nil, "many")

@@ -10,6 +10,7 @@ local Goods = require("@game/ReplicatedStorage/Shared/data/Goods")
 local Hardware = require("@game/ReplicatedStorage/Shared/data/Hardware")
 local Lessons = require("@game/ReplicatedStorage/Shared/data/Lessons")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
+local Rooms = require("@game/ReplicatedStorage/Shared/data/Rooms")
 local Types = require("@game/ReplicatedStorage/Shared/Types")
 
 export type Page = { p: string, n: number, w: number, ai: string }
@@ -18,6 +19,7 @@ export type Profile = {
 	v: number, ai: string?, aiWeek: number, tokens: number, shadow: number, fame: number, models: number,
 	gen: number, train: Economy.Train?, rush: number, lessons: { Types.Card }?, up: { context: number, params: number, accuracy: number, patches: number }, perks: { string },
 	night: { word: string, till: number, more: string? }?, nights: number, wakes: { string }, -- wakes: утренние бойцы ждут бесплатного боя
+	rooms: { [string]: boolean }, -- пристройки: data/Rooms
 	floors: number, slots: { [string]: string }, free: Counts, bank: number, bankAt: number, cooled: number, -- free: железо из набора, продать нельзя
 	album: { Page }, guards: { string }, words: Counts, wordDay: { day: number, n: Counts },
 	prisoner: { p: string, ai: string, nick: string, till: number }?, grudge: { p: string, nick: string, foe: string, ai: string, till: number }?,
@@ -49,7 +51,7 @@ function Store.fresh(): Profile
 	return {
 		v = VERSION, ai = nil, aiWeek = 0, tokens = 0, shadow = 0, fame = 0, models = 0,
 		gen = 1, train = nil, rush = 0, lessons = nil, up = { context = 0, params = 0, accuracy = 0, patches = 0 }, perks = {},
-		night = nil, nights = 0, wakes = {}, floors = 1, slots = {}, free = {}, bank = 0, bankAt = now(), cooled = 0,
+		night = nil, nights = 0, wakes = {}, floors = 1, rooms = {}, slots = {}, free = {}, bank = 0, bankAt = now(), cooled = 0,
 		album = {}, guards = {}, words = {}, wordDay = { day = 0, n = {} }, prisoner = nil, grudge = nil,
 		rung = 0, story = 0, wins = 0, fights = 0, cups = 0, week = 0, points = 0, warred = 0, foes = { day = 0, n = {} },
 		jails = {}, daily = { day = 0, streak = 0, gift = 0 }, looks = {}, got = {}, credits = {}, goals = {}, codes = {}, receipts = {},
@@ -139,6 +141,11 @@ function Store.sanitize(raw: any): Profile
 			if at and it and at.floor <= out.floors and at.kind == it.kind then
 				out.slots[id] = item
 			end
+		end
+	end
+	for _, r in Rooms.list do
+		if type(raw.rooms) == "table" and raw.rooms[r.key] == true and r.floor <= out.floors and not select(2, Economy.roomPrice(out.rooms, r.key)) then
+			out.rooms[r.key] = true
 		end
 	end
 	if type(raw.album) == "table" then

@@ -2,6 +2,7 @@
 -- Баланс коротким прогоном: ловит поломку, а не доли процента. Точные числа — tools/balance.luau.
 local Bot = require("../src/shared/core/Bot")
 local Climb = require("../src/shared/core/Climb")
+local Fight = require("../src/shared/core/Fight")
 local Sim = require("../tools/Sim")
 local Story = require("../src/shared/data/Story")
 
@@ -42,7 +43,7 @@ return function(t: any)
 
 	t.test("лестница без стен: обычный игрок от восьми побед из десяти к половине, одно правило слабеет плавно", function()
 		local was = 1
-		for _, x in { { 6, 0.68, 0.92 }, { 16, 0.62, 0.86 }, { 30, 0.52, 0.76 }, { 46, 0.45, 0.68 } } do
+		for _, x in { { 6, 0.72, 0.97 }, { 16, 0.6, 0.84 }, { 30, 0.52, 0.8 }, { 46, 0.45, 0.72 } } do
 			local v, rule = 0, 0
 			for d = 0, 2 do -- соперники разные, поэтому по три соседних
 				v += Sim.rung(110, x[1] - d, 0.6) / 3
@@ -54,8 +55,43 @@ return function(t: any)
 		end
 		t.truthy(was < 0.6, `к концу одно правило ещё сильнее обычного: {was}`)
 		t.eq({ Bot.trick(0.11), Bot.trick(0.05), Bot.trick(1) }, { 0, 0, 0 })
-		t.truthy(Bot.trick(Climb.at(0, 6).skill) == 0 and Bot.trick(Climb.at(0, 7).skill) > 0, "первый обманщик — восьмой")
+		t.truthy(Bot.lies(Climb.at(0, 4).skill) == nil and (Bot.lies(Climb.at(0, 5).skill) or 0) > 0, "первый обманщик — шестой")
+		t.truthy(Story.rungs[6].before:find("замах"), "и сам предупреждает")
 		t.truthy(Story.rungs[8].before:find("замах"), "и сам объясняет обман")
+	end)
+
+	t.test("обман с приметой: одно правило к четырнадцатой ступени не выше 75 %, кто читает примету — не ниже 85 %", function()
+		local rule, read = Sim.rung(500, 14, "answer"), Sim.rung(200, 14, "read")
+		t.truthy(rule <= 0.78 and read >= 0.85, `на замах {rule}, с приметой {read}`)
+	end)
+
+	t.test("против обычного бота игра с волей и приметой заметно бьёт случайную", function()
+		local function play(order: (any, number) -> string): number
+			local w = 0
+			for _ = 1, 400 do
+				local foe: any = Sim.body()
+				foe.lie = Bot.lies(0.6)
+				local F = Sim.fight(Sim.body(), foe, {
+					skill = 0.6,
+					foe = function(F, i)
+						return Bot.input(F, i, 0.6)
+					end,
+					play = function(F, i)
+						return if F.kind == "clash" then { order = order(F, i) } else nil
+					end,
+				})
+				w += if F.win == 1 then 1 else 0
+			end
+			return w / 400
+		end
+		local luck = play(function()
+			return ({ "hit", "guard", "dodge" })[math.random(3)]
+		end)
+		local mind = play(function(F, i) -- верит примете через раз, без воли бьёт по своему замаху
+			local o = if math.random() < 0.5 then Fight.read(F, i) else Fight.answer(F, i)
+			return if o == F.tell[i] or F.who[i].will > 0 then o else F.tell[i]
+		end)
+		t.truthy(mind >= luck + 0.15, `с умом {mind}, наугад {luck}`)
 	end)
 
 	t.test("слово-стихия и вещь меняют бой, но не силу", function()

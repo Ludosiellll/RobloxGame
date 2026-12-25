@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 
 local Ask = require("@game/ReplicatedStorage/Shared/core/Ask")
+local Bot = require("@game/ReplicatedStorage/Shared/core/Bot")
 local Cards = require("@game/ReplicatedStorage/Shared/Cards")
 local Config = require("@game/ReplicatedStorage/Shared/Config")
 local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
@@ -18,7 +19,8 @@ local Store = require("./Store")
 -- Кто дерётся: игрок, запись (ghost) или бот. prompts — чем дерётся бот по раундам; power и skill — его сила и ум
 export type Who = {
 	player: Player?, nick: string, ai: string, user: number?, bot: boolean?, ghost: boolean?, prompts: { string }?, power: number?, skill: number?,
-	accuracy: number?, heat: number?, fill: string?, -- fill: промпт игрока, если промолчит (утренний боец)
+	accuracy: number?, heat: number?, fill: string?, given: string?, -- fill: промпт игрока, если промолчит (утренний боец); given: уже сдан (общий раунд)
+	avatar: any?, -- вид хозяина записи (core/Avatar)
 }
 export type Side = Who & {
 	lang: string, text: string?, recipe: Types.Recipe?, last: string?, body: string?, lost: boolean, bodies: { string }, texts: { string }, -- bodies, texts: чем дрался по раундам
@@ -171,7 +173,9 @@ function Bout.write(d: Live)
 		s.kept = d.keep == i
 		s.text = if s.kept then s.last else nil
 		s.ready, s.swapped, s.acted, s.checking = false, false, false, false
-		if not s.player or s.auto then
+		if s.given and d.round == 1 then
+			s.text, s.ready, s.acted = s.given, true, true
+		elseif not s.player or s.auto then
 			s.text = s.text or botText(d, s)
 			s.ready = true
 		end
@@ -203,7 +207,14 @@ local function recipe(d: Live, s: Side): Types.Recipe
 		local used: { string } = if p and type(p.more.bodies) == "table" then p.more.bodies :: any else {}
 		r.fresh = body ~= nil and not table.find(used, body)
 	else
-		r = Recipe.new(text, { ai = s.ai, nick = s.nick, user = s.user or 0, bot = s.bot == true, ghost = s.ghost == true, power = s.power or 1, accuracy = s.accuracy or 0.5, heat = s.heat or 0, seed = math.random(1, 2 ^ 30) })
+		-- обманные замахи с приметой: не раньше шестого боя игрока
+		local foe = d.sides[if s == d.sides[1] then 2 else 1].player
+		local p = if foe then Store.get(foe) else nil
+		local lie = if d.o.teach or p and p.fights < 5 then nil else Bot.lies(s.skill or 0.4)
+		r = Recipe.new(text, { avatar = s.avatar, lie = lie, ai = s.ai, nick = s.nick, user = s.user or 0, bot = s.bot == true, ghost = s.ghost == true, power = s.power or 1, accuracy = s.accuracy or 0.5, heat = s.heat or 0, seed = math.random(1, 2 ^ 30) })
+		if s.ghost then -- в записи осталось слово «я»: показывать его нельзя
+			r = Public.recipe(r)
+		end
 	end
 	return r
 end

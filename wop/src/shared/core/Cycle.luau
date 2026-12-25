@@ -5,6 +5,7 @@ local Rng = require("./Rng")
 export type Now = {
 	n: number, t: number, phase: string, till: number, -- номер круга, секунда круга, фаза и когда она кончится
 	boss: number, weak: number, -- кто выходит в этом круге и которая из его слабостей
+	theme: number, -- тема общего раунда
 	rule: number, dealer: number, -- правило турнира, место торговца
 }
 export type Fact = { key: string, chance: number, change: number } -- доли; change: насколько шанс стал другим со вчера
@@ -13,6 +14,7 @@ local Cycle = {}
 Cycle.LENGTH = 720
 Cycle.BOSS, Cycle.TOUR, Cycle.NIGHT = 0, 360, 570
 Cycle.DEALERS = 6
+Cycle.PARTY = 200 -- общий раунд: в спокойное время, когда босс уже убран; кончается до турнира
 local PARTS = { { 180, "boss" }, { 360, "calm" }, { 570, "tour" }, { 720, "night" } } :: { { any } }
 
 -- число от 0 до count - 1: одинаковое у всех, но без видимого порядка
@@ -44,7 +46,7 @@ local function turn(n: number, salt: number, count: number): number
 end
 
 -- bosses, weaks, rules: сколько их в data/Bosses и data/Tours
-function Cycle.at(now: number, bosses: number?, weaks: number?, rules: number?): Now
+function Cycle.at(now: number, bosses: number?, weaks: number?, rules: number?, themes: number?): Now
 	local n = math.floor(now / Cycle.LENGTH)
 	local t = now - n * Cycle.LENGTH
 	local phase, till = "night", Cycle.LENGTH
@@ -57,7 +59,7 @@ function Cycle.at(now: number, bosses: number?, weaks: number?, rules: number?):
 	return {
 		n = n, t = t, phase = phase, till = n * Cycle.LENGTH + till,
 		boss = turn(n, 11, bosses or 8), weak = pick(n, 23, weaks or 3) + 1,
-		rule = turn(n, 37, rules or 8), dealer = turn(n, 41, Cycle.DEALERS),
+		rule = turn(n, 37, rules or 8), theme = turn(n, 53, themes or 40), dealer = turn(n, 41, Cycle.DEALERS),
 	}
 end
 

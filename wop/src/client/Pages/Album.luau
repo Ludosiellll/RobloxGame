@@ -20,7 +20,7 @@ local function draw(P: any)
 	local lw = math.min(330, P.w * 0.4)
 	local floor = Ui.frame(P.f, 0, 0, lw, P.h - 74, C.plate2, 6, { ClipsDescendants = true })
 	Ui.frame(floor, 0, P.h - 112, lw, 40, C.plate)
-	Portrait.prompt(floor, a.p, a.ai, 0, 0, lw, P.h - 106, { live = true })
+	Portrait.prompt(floor, a.p, a.ai, 0, 0, lw, P.h - 106, { live = true, avatar = me.avatar })
 	Ui.text(floor, 0, P.h - 112, lw, 38, tr("побед {w} из {n}", { n = a.n, w = a.w }), 20, C.text, "bold", Ui.MIDDLE)
 	local guards = me.guards or {}
 	local on = table.find(guards, chosen) ~= nil

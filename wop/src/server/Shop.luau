@@ -147,14 +147,21 @@ function Shop.leave(player: Player)
 	owns[player], known[player], strict[player], joined[player] = nil, nil, nil, nil
 end
 
+-- Товар, который продаётся не всегда: fn решает, есть ли он сейчас.
+local gates: { [string]: (Player) -> boolean } = {}
+function Shop.gate(key: string, fn: (Player) -> boolean)
+	gates[key] = fn
+end
+
 -- Можно ли показать и продать этому игроку прямо сейчас. «Доучить» — только пока учится: тогда три карточки, что придут следом, уже видны (Me.next).
-local function sells(p: Store.Profile, item: Goods.Item): boolean
-	return Goods.id(item.key) ~= nil and not closed[item.key] and not (item.once and p.got[item.key]) and not (item.skip and not p.train)
+local function sells(player: Player, p: Store.Profile, item: Goods.Item): boolean
+	local gate = gates[item.key]
+	return (not gate or gate(player)) and Goods.id(item.key) ~= nil and not closed[item.key] and not (item.once and p.got[item.key]) and not (item.skip and not p.train)
 end
 -- nil — сейчас не продаётся
-function Shop.price(p: Store.Profile, key: string): number?
+function Shop.price(player: Player, p: Store.Profile, key: string): number?
 	local item = Goods.by[key]
-	return if sells(p, item) then prices[key] or item.price else nil
+	return if sells(player, p, item) then prices[key] or item.price else nil
 end
 
 local function prompt(player: Player, item: Goods.Item)
@@ -256,7 +263,7 @@ end
 function Shop.start()
 	Actions.on("shop", function(c, key)
 		local item = if type(key) == "string" then Goods.by[key] else nil
-		if item and sells(c.p, item) and not Shop.has(c.player, item.key) then
+		if item and sells(c.player, c.p, item) and not Shop.has(c.player, item.key) then
 			prompt(c.player, item)
 		end
 	end)
@@ -283,7 +290,7 @@ function Shop.start()
 			if Shop.has(player, item.key) then
 				me.owns[item.key] = true
 			end
-			if sells(p, item) then
+			if sells(player, p, item) then
 				me.goods[item.key] = { price = prices[item.key] or item.price }
 			end
 		end

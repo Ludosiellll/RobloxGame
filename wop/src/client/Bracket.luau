@@ -1,7 +1,6 @@
 --!strict
 -- Сетка турнира: половина пар слева, половина справа, финал посередине. Победитель пары переезжает на следующее место, свой путь — цветом фракции.
 local Cup = require("./Cup")
-local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
 local Portrait = require("./Portrait")
 local State = require("./State")
 local Ui = require("./Ui")
@@ -14,7 +13,7 @@ type Spot = { x: number, y: number }
 function Bracket.face(parent: Instance, x: number, y: number, size: number, s: Cup.Seat)
 	local f = Ui.frame(parent, x, y, size, size, if s.prompt then State.deep(s.ai) else State.color(s.ai or "gpd"), 5, { ClipsDescendants = true, Name = "Face" })
 	if s.prompt then
-		Portrait.prompt(f, s.prompt, s.ai or "gpd", 0, 0, size, size)
+		Portrait.prompt(f, s.prompt, s.ai or "gpd", 0, 0, size, size, { face = s.face })
 	else
 		Ui.icon(f, size * 0.16, size * 0.16, size * 0.68, "compute", State.deep(s.ai or "gpd"))
 	end
@@ -31,15 +30,14 @@ local function card(parent: Instance, at: Spot, w: number, h: number, s: Cup.Sea
 	local size = h - foot - 6
 	Bracket.face(f, 5, 5, size, s)
 	local x = size + 13
-	local a = if s.ai then Factions[s.ai] else nil
 	local mark = if s.mine then tr("ты") elseif s.kind == "ghost" then tr("запись") elseif s.kind == "bot" then tr("бот") else nil
 	local y = 4
 	if mark then
 		Ui.note(f, x, y, w - x - 4, mark, ink).FontFace = Ui.font.bold
 		y += 20
 	end
-	if a then
-		Ui.note(f, x, y, w - x - 4, a.name, if s.mine then C.ink else C.dim)
+	if s.ai then
+		Ui.note(f, x, y, w - x - 4, State.named(s.ai), if s.mine then C.ink else C.dim)
 	end
 	Ui.text(f, 8, h - foot - 1, w - 12, foot, s.nick, 20, ink, "bold", { Name = "Nick", TextWrapped = two })
 	return f

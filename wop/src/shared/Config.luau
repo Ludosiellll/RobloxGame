@@ -1,6 +1,7 @@
 --!strict
 -- Время и пределы. Деньги — core/Economy, товары — data/Goods.
 return {
+	spareNames = false, -- запасные имена ИИ (data/Factions, spare) вместо обычных везде сразу: на случай жалобы на имена
 	plots = 8,
 	prompt = 90, words = 8, patch = 40, freeWords = 30, -- знаков и слов; freeWords — свой сервер подписчика
 	queue = 8, -- секунд ждём живого, потом запись

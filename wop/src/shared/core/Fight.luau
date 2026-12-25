@@ -4,6 +4,7 @@
 local Bot = require("./Bot")
 local Clash = require("./Clash")
 local Effect = require("./Effect")
+local Cues = require("../data/Cues") :: { [string]: any }
 local N = require("../data/Numbers")
 local Recipe = require("../Recipe")
 local Rng = require("./Rng")
@@ -30,7 +31,7 @@ function Fight.new(m: Types.Match): F
 			f = f, i = i, ai = x.ai, hp = max, max = max, meter = (if (x :: any).fresh then N.fresh else 0) + (if f.words <= 3 then N.short else 0), will = N.will,
 			star = x.fav or f.star, mood = f.mood, el = f.element, adv = 0, last = {}, habit = { 0.35, 0.25, 0.1, 0.3 }, power = x.power or 1,
 			shield = 0, grow = 1, quick = 1, help = 0, half = if x.ai == "gem" then N.ai.gemHalf else 0, green = 0, wall = false, plus = true,
-			stars = false, clone = 0, cap = N.why.cap, legends = 0, lost = 0, dealt = 0, at = {}, skip = x.bot or x.ghost,
+			stars = false, clone = 0, cap = N.why.cap, legends = 0, lost = 0, dealt = 0, at = {}, skip = x.bot or x.ghost, lie = (x :: any).lie, lied = false, fake = false,
 		}
 	end
 	local F: F = {
@@ -70,6 +71,19 @@ local function tell(F: F, me: Who): Order
 	return "hit"
 end
 
+-- Обман бота решён до окна приказа, и почти всегда его видно: перед ложным замахом боец делает своё (data/Cues). Изредка примета врёт сама.
+local function cue(F: F, me: Who): string?
+	me.fake = false
+	local k = me.lie or 0
+	if k <= 0 or not me.skip then
+		return nil
+	end
+	local r = State.aside(F, 900 + me.i)
+	local lies, seen = r(), r()
+	me.fake = me.will > 0 and lies < k * (if me.lied then 0.5 else 1.2)
+	return if seen < (if me.fake then N.bot.cue else N.bot.slip) then (if Cues[me.mood] then me.mood else "calm") else nil
+end
+
 -- первый бой, первые стычки: сервер ждёт только верную кнопку
 local function led(F: F): boolean
 	return F.m.teach ~= nil and (F.m.teach :: any).led == true and F.clash <= N.led
@@ -93,7 +107,7 @@ local function clash(F: F): Types.Beat
 			hide = hide or g.hide == true
 			mute = mute or g.key == "loading" and F.clash == 3
 		end
-		tells[i] = { order = if hide then nil else F.tell[i], will = me.will, star = me.star }
+		tells[i] = { order = if hide then nil else F.tell[i], will = me.will, star = me.star, cue = if hide then nil else cue(F, me), lied = me.lied }
 	end
 	F.ask = tells
 	Clash.jabs(F)
@@ -208,6 +222,12 @@ function Fight.answer(F: F, who: number): Order?
 		end
 	end
 	return nil
+end
+
+-- То же, но с приметой: враг выдал обман — отвечать надо не на замах, а на то, что он сделает. Это всегда та же кнопка, что он показывает.
+function Fight.read(F: F, who: number): Order?
+	local seen = F.kind == "clash" and F.ask[3 - who] or nil
+	return if seen and seen.cue and seen.order and open(F.m, seen.order) then seen.order else Fight.answer(F, who)
 end
 
 -- Единственная кнопка, которую сейчас примет сервер: первые стычки первого боя. nil — годится любая открытая.

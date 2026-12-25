@@ -3,7 +3,9 @@
 local Base = require("./Base")
 local Guide = require("./Guide")
 local Hud = require("./Hud")
+local Next = require("./Next")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
+local Plans = require("./Plans")
 local Spots = require("./Spots")
 local State = require("./State")
 local Ui = require("./Ui")
@@ -53,13 +55,16 @@ function Things.place()
 		local id = empty[kind]
 		local on = id and (kind == "compute" or next(me.base.slots) ~= nil)
 		local s = if id then Places.parse(id) :: any else nil
-		Spots.set("empty-" .. kind, if on and s then { at = plot * Places.slot(s.floor, s.kind, s.n) * CFrame.new(0, 3, 1), text = text, icon = (if kind == "decor" then "star" else kind) :: string, press = page("buy", id), reach = 7 } else nil)
+		Spots.set("empty-" .. kind, if on and s then { at = plot * Places.slot(s.floor, s.kind, s.n) * CFrame.new(0, 3, 1), text = text, icon = (if kind == "decor" then "star" else kind) :: string, press = if kind == "compute" and Next.first() then function()
+			Next.go()
+		end else page("buy", id), reach = 7 } else nil)
 	end
 	for _, id in Places.slots(6) do
 		local item = me.base.slots[id]
 		local s = Places.parse(id) :: any
 		Spots.set("slot-" .. id, if item and s.kind ~= "decor" and Hud.improves(id) then { at = plot * Places.slot(s.floor, s.kind, s.n) * CFrame.new(0, 3, 1), text = "Улучшить", icon = "up", press = page("buy", id), reach = 5 } else nil)
 	end
+	Plans.sync()
 	-- кольцо соседа: зову на бой хозяина
 	for i = 1, Places.PLOTS do
 		local v = State.plots[i]

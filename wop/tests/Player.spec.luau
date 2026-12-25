@@ -412,7 +412,7 @@ return function(t: any)
 			t.truthy(a and b and a.id == b.id, `{w} — {en[w]}`)
 		end
 		local root = ((debug.info(1, "s") :: string):gsub("^%[string \"", ""):gsub("\"%]$", ""):gsub("tests/Player%.spec%.?l?u?a?u?$", ""))
-		for _, name in { "server/Base", "server/Chores", "server/Daily", "server/Filter", "server/Goals", "server/Main.server", "server/Vip", "shared/data/Season", "server/Shop", "server/Train", "shared/data/Goods", "shared/data/Lessons" } do
+		for _, name in { "server/Base", "server/Chores", "server/Daily", "server/Filter", "server/Goals", "server/Main.server", "server/Ads", "server/Rooms", "shared/data/Rooms", "server/Vip", "shared/data/Season", "server/Shop", "server/Train", "shared/data/Goods", "shared/data/Lessons" } do
 			for line in (fs.readFile(`{root}src/{name}.luau`) :: string):gmatch("[^\n]+") do
 				line = line:gsub("%s*%-%- .*$", "")
 				if not line:find("warn%(") and not line:find("print%(") then

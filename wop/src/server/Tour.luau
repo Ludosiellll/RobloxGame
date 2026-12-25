@@ -2,25 +2,23 @@
 -- Турнир Двора: восемь мест, одно правило, три круга по одному раунду, бои идут разом на разных кольцах. Записался один живой — четыре места и два круга.
 -- Пустые места занимают записи, потом боты с лестницы; бой, где живых нет, считаем сразу. Набор до 40 секунд; записались все, кто может, — 8.
 -- Состояния: sign, few (не записался никто), fight, done.
-local Ask = require("@game/ReplicatedStorage/Shared/core/Ask")
 local Cycle = require("@game/ReplicatedStorage/Shared/core/Cycle")
-local Fight = require("@game/ReplicatedStorage/Shared/core/Fight")
 local Public = require("@game/ReplicatedStorage/Shared/core/Public")
-local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
 local Tours = require("@game/ReplicatedStorage/Shared/data/Tours")
-local Ladder = require("@game/ReplicatedStorage/Shared/data/Story")
 
+local Avatar = require("./Avatar")
 local Bout = require("./Bout")
 local Daily = require("./Daily")
-local Ghosts = require("./Ghosts")
 local Goals = require("./Goals")
 local Match = require("./Match")
 local Night = require("./Night")
 local Queue = require("./Queue")
+local Rivals = require("./Rivals")
 local Seat = require("./Seat")
 local Store = require("./Store")
 
-type Pair = { a: Match.Who, b: Match.Who, live: Match.Live?, win: number? }
+type Pair = Rivals.Pair
+local kind = Rivals.kind
 local Tour = {}
 Tour.GEN, Tour.SIGN, Tour.SEATS, Tour.NEED, Tour.WRITE, Tour.QUICK = 4, 40, 8, 1, 14, 8
 local CUPS, ALONE = { 25, 12, 5 }, { 10, 5, 2 } -- победителю, второму, полуфиналистам; ALONE — живой был один
@@ -108,108 +106,44 @@ function Tour.seats(people: { Match.Who }, rest: { Match.Who }): { Match.Who }
 	end
 	return out
 end
-local function fill(rule: Tours.Rule, n: number, lang: string): { Match.Who }
-	local out: { Match.Who } = {}
-	local function fits(prompt: string): boolean
-		return Ask.fits(rule.ask, prompt)
-	end
-	while #out < n and signed[1] do
-		local g = Ghosts.pick(signed[1], fits)
-		if not g then
-			break
-		end
-		g.prompts = { g.prompts[1] }
-		table.insert(out, g :: any)
-	end
-	local nicks = Cycle.some(math.random(1, 1e6), n, #Ladder.rungs)
-	local prompts = Cycle.some(math.random(1, 1e6), n, #rule.prompts)
-	while #out < n do
-		local i = #out + 1
-		local r = Ladder.rungs[nicks[i]]
-		table.insert(out, { nick = r.nick, ai = r.ai, bot = true, prompts = { rule.prompts[prompts[i]][if lang == "ru" then 1 else 2] }, skill = 0.2 + math.random() * 0.3 })
-	end
-	return out
-end
 
--- бой без живых: считаем сразу, показывать некому
-function Tour.quick(a: Match.Who, b: Match.Who): number
-	local function recipe(w: Match.Who): any
-		return Recipe.new((w.prompts :: { string })[1], { ai = w.ai, nick = w.nick, accuracy = 0.5 })
-	end
-	local F = Fight.new({ id = 0, place = 0, kind = "tour", cond = nil, seed = math.random(1, 2 ^ 30), round = 1, best = 1, score = { 0, 0 }, a = recipe(a), b = recipe(b), jail = {}, teach = nil })
-	for _ = 1, 40 do
-		if Fight.beat(F).kind == "over" then
-			break
-		end
-		Fight.go(F, { Fight.bot(F, 1, a.skill or 0.5), Fight.bot(F, 2, b.skill or 0.5) })
-	end
-	return F.win or 1
-end
-
--- метка у имени: запись, бот или никакой
-local function kind(w: Match.Who): string?
-	return if w.ghost then "ghost" elseif w.bot then "bot" else nil
-end
 -- Боец пары для сетки. Кто выиграл и пойдёт дальше, того не показываем: следующий соперник подобрал бы ответ заранее.
-local function seen(x: Pair, i: number, last: boolean): string?
+local function seen(x: Pair, i: number, last: boolean): (string?, any)
 	local w = if i == 1 then x.a else x.b
 	local text = if x.live and x.live.sides[i].last then x.live.sides[i].last elseif w.prompts then (w.prompts :: { string })[1] else nil
-	return if text and x.win and (last or x.win ~= i) then Public.text(text) else nil
+	if text and x.win and (last or x.win ~= i) then
+		return Public.portrait(text, if w.player then Avatar.of(w.player) else w.avatar)
+	end
+	return nil, nil
 end
 local function show(pairs_: { Pair })
 	local v = Tour.view
 	v.pairs = {}
 	for i, x in pairs_ do
-		v.pairs[i] = { a = x.a.nick, b = x.b.nick, ka = kind(x.a), kb = kind(x.b), aa = x.a.ai, ab = x.b.ai, pa = seen(x, 1, #pairs_ == 1), pb = seen(x, 2, #pairs_ == 1), win = x.win, place = if x.live then x.live.place else nil, id = if x.live then x.live.id else nil }
+		local pa, fa = seen(x, 1, #pairs_ == 1)
+		local pb, fb = seen(x, 2, #pairs_ == 1)
+		v.pairs[i] = { a = x.a.nick, b = x.b.nick, ka = kind(x.a), kb = kind(x.b), aa = x.a.ai, ab = x.b.ai, pa = pa, pb = pb, fa = fa, fb = fb, win = x.win, place = if x.live then x.live.place else nil, id = if x.live then x.live.id else nil }
 	end
 	Tour.touch()
 end
 
 local function round(rule: Tours.Rule, list: { Match.Who }, till: number): { Match.Who }
-	local pairs_: { Pair } = {}
 	local people = {}
 	for _, w in list do
 		if w.player then
 			table.insert(people, w.player)
 		end
 	end
-	for i = 1, #list, 2 do
-		local x: Pair = { a = list[i], b = list[i + 1] }
-		for k, w in { x.a, x.b } do
-			if w.player and gone[w.player] then
-				x.win = x.win or 3 - k
-			end
-		end
-		if x.win == nil and (x.a.player or x.b.player) then
-			-- первый бой с живым — на площадке, под большими экранами
-			Match.closed[0] = false
-			x.live = Match.begin({
-				kind = "tour", best = 1, plain = true, place = 0, rule = ask(rule), write = Tour.WRITE, limit = till - 6, done = 1.5, hold = true,
-				jail = Night.shared(people), teach = Queue.teach(people), sides = { x.a, x.b }, again = function() end,
-			})
-			Match.closed[0] = true
-			x.win = if x.live then nil else (if x.a.player then 2 else 1)
-		elseif x.win == nil then
-			x.win = Tour.quick(x.a, x.b)
-		end
-		table.insert(pairs_, x)
-	end
-	show(pairs_)
-	local open = true
-	while open do
-		open = false
-		for _, x in pairs_ do
-			if x.live and not x.win then
-				if x.live.win then
-					x.win = x.live.win
-					show(pairs_)
-				else
-					open = true
-				end
-			end
-		end
-		task.wait(0.1)
-	end
+	local pairs_ = Rivals.fight(list, gone, function(x)
+		-- первый бой с живым — на площадке, под большими экранами
+		Match.closed[0] = false
+		local d = Match.begin({
+			kind = "tour", best = 1, plain = true, place = 0, rule = ask(rule), write = Tour.WRITE, limit = till - 6, done = 1.5, hold = true,
+			jail = Night.shared(people), teach = Queue.teach(people), sides = { x.a, x.b }, again = function() end,
+		})
+		Match.closed[0] = true
+		return d
+	end, show)
 	sleep(now() + 4.5) -- прочесть карточку итога и увидеть ход в сетке; за это время матчи закрываются
 	local out = {}
 	for _, x in pairs_ do
@@ -276,7 +210,7 @@ function Tour.run(c: Cycle.Now)
 		end
 		local count = #people
 		local rounds = if count > 1 then 3 else 2
-		local list = Tour.seats(people, fill(rule, 2 ^ rounds - count, if first then first.lang else "ru"))
+		local list = Tour.seats(people, Rivals.fill(rule, 2 ^ rounds - count, if first then first.lang else "ru", signed[1]))
 		v.state, v.solo, v.prize = "fight", count < 2, Tour.prize(1, cup, count)
 		local semi: { Match.Who }, last: { Match.Who } = {}, {}
 		for n = 1, rounds do

@@ -2,6 +2,7 @@
 -- Что можно показать другим игрокам. Свободный текст Roblox разрешает показывать с 16 лет, поэтому чужим видны только слова словаря, предлоги,
 -- артикли и союзы, остальное — «…». Ни цифр, ни букв по одной, ни местоимений, число — одно на строку: телефон так не передать.
 -- Бой тоже считают по показанному (Recipe.build): и у автора, и у зрителя боец один.
+local Avatar = require("./Avatar")
 local Lexicon = require("./Lexicon")
 local Rng = require("./Rng")
 local Text = require("./Text")
@@ -98,7 +99,7 @@ local function idle(w: string): boolean
 		return true
 	end
 	local p = Lexicon.parse(w)
-	return p.known == 0 and #p.unknown == 0 and not p.main
+	return p.known == 0 and #p.unknown == 0 and (not p.main or p.me == true)
 end
 local function number(w: string): boolean
 	local f = Words.look(w, true)
@@ -111,6 +112,8 @@ local function one(w: string, en: boolean, deep: boolean): string?
 		return w
 	elseif w == "2" or w == "3" then
 		return if en then (if w == "2" then "two" else "three") else (if w == "2" then "два" else "три")
+	elseif w == "67" then -- мем, а не число
+		return if en then "six-seven" else "шесть-семь"
 	elseif w:match("^%d+$") then
 		return if en then "many" else "много"
 	elseif Words.emoji[w] then
@@ -182,11 +185,11 @@ local function show(text: string, extra: ((string) -> string?)?): string
 	end
 	local out, last = "", ""
 	local counted, letter = false, false -- число уже было; прошлое слово из одной буквы
-	local function push(s: string, tight: boolean)
+	local function push(s: string, tight: boolean, free: boolean?)
 		for part in s:gmatch("%S+") do
 			local w = Text.tokens(part)[1]
 			if w and number(w) then
-				if counted then
+				if counted and not free then
 					part = GAP
 				end
 				counted = true
@@ -208,10 +211,11 @@ local function show(text: string, extra: ((string) -> string?)?): string
 	while i <= #list do
 		local f, size = Words.phrase(ws, i)
 		size = if f then size else 1
+		local meme = f and f.trait and f.trait.id == "sixseven" and not counted
 		for k = i, i + size - 1 do
 			local x = list[k]
 			local s = if x.w == GAP or f and not x.w:find("%d") then x.w else extra and extra(x.w) or one(x.w, en, true) or GAP
-			push(if s == x.w then x.raw else s, x.tight or f ~= nil and k > i and Text.len(list[k - 1].w) == 1)
+			push(if s == x.w then x.raw else s, x.tight or f ~= nil and k > i and Text.len(list[k - 1].w) == 1, meme)
 		end
 		i += size
 	end
@@ -265,10 +269,17 @@ end
 function Public.code(prompt: string): number
 	return Rng.hash(table.concat(Text.tokens(prompt), " ")) % 10000
 end
+-- Слова для портрета и вид игрока, если боец — он сам.
+function Public.portrait(prompt: string, avatar: Avatar.Look?): (string, Avatar.Look?)
+	local s, face = Public.text(prompt), Avatar.face(prompt, avatar)
+	return if s == "" and face then GAP else s, face
+end
 -- рецепт, который можно показать всем
 function Public.recipe(r: Types.Recipe): Types.Recipe
 	local out: any = table.clone(r)
 	out.prompt = Public.text(r.prompt)
+	out.me = Lexicon.parse(r.prompt).me -- «я с мечом»: слова «я» никто не увидит, но боец — сам игрок
+	out.avatar = Avatar.face(r.prompt, out.avatar)
 	if out.prompt == "" then
 		out.prompt = GAP
 	end
@@ -280,10 +291,14 @@ end
 
 -- Разбор для боя: показанные слова, а вместо «…» — слоги, которых нет в словаре. Латиница, чтобы английский промпт остался английским.
 local ODD = { "qx", "zq", "jq", "qz", "xq", "vq", "qv", "jx", "xj", "qj" }
-function Public.fighter(prompt: string, code: number?, hint: string?): any
+function Public.fighter(prompt: string, code: number?, hint: string?, me: boolean?): any
 	local text = Public.text(prompt)
-	local odd = text == "" or text:find(GAP, 1, true) ~= nil
+	me = me or Lexicon.parse(prompt).me
 	local spell = text
+	if me and not Lexicon.parse((text:gsub(GAP, " "))).main then
+		spell = Text.trim((text:gsub(GAP, " ")) .. " " .. if Text.latin((prompt:gsub("%A", ""))) and prompt:find("%a") then "man" else "человек")
+	end
+	local odd = text == "" and spell == "" or text:find(GAP, 1, true) ~= nil and not (me and text == GAP)
 	if odd then
 		local n = code or Public.code(prompt)
 		for _ = 1, 4 do
@@ -292,6 +307,7 @@ function Public.fighter(prompt: string, code: number?, hint: string?): any
 		end
 	end
 	local f = Lexicon.fromWords(spell, hint)
+	f.me = me or nil
 	f.name = if prompt == "" then f.name else Text.trim(prompt)
 	if odd then
 		f.unknown = Lexicon.parse(prompt).unknown[1] or GAP

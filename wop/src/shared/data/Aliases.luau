@@ -236,6 +236,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 рэпер: rappers rap drake kanye travis-scott travis eminem kendrick snoop snoop-dogg 6ix9ine ice-spice playboi-carti carti rocker punk emo-kid metalhead singer singers pop-star popstar musician-man dj djs michael-jackson mj taylor-swift taylor billie-eilish beyonce elvis freddie-mercury drummer guitarist k-pop kpop bts band marshmello-dj deadmau5 conductor beatboxer рэперш певец певиц певец-рок диджей гитарист барабанщик рокеры моргенштерн баст музыкант панк металлист солист оркестр
 бабушк: grandmas grannies grandmother nana nanna old-lady old-woman gran grandmom abuela babushka gramma granma карг старух старушк бабка бабуся баба бабай-бабк бабулечк уборщиц вахтерш консьержк
 дедушк: grandpas granpa grandad granddad gramps old-man oldman old-guy abuelo elder-man pensioner uncle-iroh up-guy carl дедуля дедок старичок пенсионер деда ветеран
+человек: людей люди людям людьми
 мам: moms mama mommy momma mothers mum mummy-mom mamma mami step-mom stepmom madre tung-mama мамк мамочк мачех матушк маман тещ свекров
 мам angry: karen karens карен manager soccer-mom
 пап: dads daddy papa pop-dad fathers homer homer-simpson peter-griffin peter-griffin-dad padre stepdad step-dad dad-guy uncle папк папочк папаш батек отчим дядя дяд дядьк гомер
@@ -317,8 +318,9 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 экскаватор: digger backhoe steamroller steam-roller crane-truck forklift fork-lift cement-mixer construction-vehicle loader wrecking-ball каток погрузчик кран подъемный-кран бетономешалк экскаваторы самосвал
 такси: taxis cab uber lyft taxi-driver яндекс-такси
 скор: ambulances скорая-помощ скорую
-мотоцикл: motorbike motor-bike dirt-bike dirtbike motorcycles harley-davidson bicycle bicycles bikes cycle quad-bike atv quad bycicle велик велосипед мотик квадроцикл моцик
-мотоцикл wood: hoverboard hover-board surfboard snowboard sled heelys сноуборд гироскутер роликов санки сани лыжи серф
+мотоцикл: motorbike motor-bike dirt-bike dirtbike motorcycles harley-davidson quad-bike atv quad мотик квадроцикл моцик
+скейт wood: hoverboard hover-board surfboard snowboard сноуборд гироскутер серф
+мотоцикл wood: sled heelys роликов санк сани санях лыж
 корабл: ships boats pirate-ship sailboat yacht titanic cruise-ship battleship warship aircraft-carrier canoe kayak raft speedboat ferry galleon viking-ship gondola tugboat flying-dutchman корабли линкор авианосец титаник катер плот байдарк каноэ паром корабль-призрак кораблик пароход баржа
 подлодк: submarines u-boat yellow-submarine подводн-лодк подводная-лодк подводн-лодка
 самолёт: planes airplanes aeroplane aircraft jets jet-plane fighter-jet fighterjet jetfighter fighter-plane f16 f-16 f22 f-22 f35 f-35 su-57 bomber b2 b-2 stealth-bomber airbus boeing 747 glider jumbo-jet private-jet war-plane ww2-plane истребители бомбардировщик самолеты кукурузник боинг су-57 миг аэробус планер
@@ -342,7 +344,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 тыкв: pumpkins pumkin jack-o-lantern jackolantern jack-o squash halloween-pumpkin pumpkin-man pumpkin-king eggplant aubergine zucchini тыквенн баклажан кабачок кабачк хэллоуин-тыкв свекл редиска
 гриб: mushrooms shroom shrooms fungus fungi toad-mario goomba mooshroom truffle mushrom musroom грибок грибочек поганк подберезовик боровик опят шампиньон
 бургер: burgers cheeseburger hamburgers cheeseburgers big-mac bigmac mcdonalds whopper burger-king krabby-patty krabbypatty borger buger mcburger patty-burger happy-meal бигмак крабсбургер макдональдс макдак бургеркинг вкусно-и-точк двойной-чизбургер
-кур meat: chicken-nugget chicken-nuggets nugget nuggets chicken-nugets mcnugget mcnuggets fried-chicken chicken-wing chicken-wings chicken-leg drumstick kfc-chicken roast-chicken wingstop наггетс нагетс крылыш крылышк окорочок куриная-ножк кфс
+кур meat: fried-chicken chicken-wing chicken-wings chicken-leg drumstick kfc-chicken roast-chicken wingstop крылыш крылышк окорочок куриная-ножк кфс
 шаурм: shawerma kebabs doner gyro burritos taco tacos quesadilla enchilada nachos nacho burito wrap taco-bell fajita steak steaks meatball meatballs meat beef beefsteak ribs rib bbq barbecue meatloaf стейк шашлык мясо котлет котлетк фрикадельк тефтел шаурмечн шавух шаверм тако начос буррито кебаб люля-кебаб
 хот-дог: hot-dog hotdogs hot-dogs glizzy glizzys hod-dog хотдоги
 суши: sushis sashimi california-roll maki nigiri onigiri rice rice-ball tofu wasabi sushi-roll fish-and-chips суши-рол рис рисов роллы онигири васаби плов ролл
@@ -364,7 +366,7 @@ goofy: goofy-ahh goofy-ah derp derpy-looking
 шоколад: chocolates chocolate-bar kitkat kit-kat snickers hershey hersheys twix mars-bar nutella reeses reese milky-way-bar choclate choco-bar wonka-bar шоколадка сникерс твикс марс-батончик баунти нутелл милка аленк киткат
 шоколад soft: peanut-butter peanutbutter peanut-butter-jelly peanut-butter-and-jelly pbj peanut peanuts pb-and-j nut nuts walnut almond cashew арахис орех орешек орешк арахисов-паст семечк семк миндал фундук
 конфет: candies candy-cane candycane gummy gummies gumball skittles skittle lollipops jelly-bean jellybean jellybeans jawbreaker sour-patch sour-patch-kids sourpatch m-and-m jolly-rancher gum-drop taffy caramel-candy sugar-cube mentos bubble-gum-candy конфетк карамельк чупа-чупс чупачупс мармелад мармеладк ириск жвачк жвачка жевательн-резинк жува скитлс рафаэлк
-кол: soda-can sodas coca-cola cocacola coke-can pepsi sprite-soda fanta dr-pepper drpepper mountain-dew mtn-dew mtndew root-beer lemonade juice juice-box juicebox orange-juice apple-juice prime prime-bottle prime-drink gatorade capri-sun koolaid kool-aid kool-aid-man soda-bottle soup-can bottle bottles water-bottle can-of-soda газиров кока-кол кокакол пепси спрайт фанта лимонадик квас сок соки морс компот бутылк банка байкал-лимонад дюшес тархун буратино-лимонад добрый-кол
+кол: пиво пива пивом пивко beer beers лимонад лимонада лимонадом soda-can sodas coca-cola cocacola coke-can pepsi sprite-soda fanta dr-pepper drpepper mountain-dew mtn-dew mtndew root-beer lemonade juice juice-box juicebox orange-juice apple-juice prime prime-bottle prime-drink gatorade capri-sun koolaid kool-aid kool-aid-man soda-bottle soup-can bottle bottles water-bottle can-of-soda газиров кока-кол кокакол пепси спрайт фанта лимонадик квас сок соки морс компот бутылк банка байкал-лимонад дюшес тархун буратино-лимонад добрый-кол
 молок: milk-carton milks yogurt yoghurt yogourt whipped-cream cream butter mayo mayonnaise mayonaise sour-cream-milk mustard-bottle ranch hot-sauce sauce sriracha tabasco молочко йогурт ряженк сметан сливк масло майонез майонезик соус горчиц сгущенк кефирчик айран простокваш
 дерев: trees willow maple bonsai redwood sequoia palm-tree palmtree oak-tree whomping-willow ent-tree bamboo-tree log logs stump wood-log bush bushes branch branches stick sticks twig plank planks wooden-stick деревья пальма ива клен осин ясень рябин бревн полено полен пенек пень куст кустик палка палк ветк ветка доска досок дубин-дерев баобаб дровин дров
 дерев angry: evil-tree

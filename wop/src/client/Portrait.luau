@@ -7,7 +7,7 @@ local Recipe = require("@game/ReplicatedStorage/Shared/Recipe") :: any
 local Ui = require("./Ui")
 
 local Portrait = {}
-export type Options = { live: boolean?, dark: boolean?, turn: number?, near: number? }
+export type Options = { live: boolean?, dark: boolean?, bright: boolean?, turn: number?, near: number?, face: any?, avatar: any? } -- face: чужой боец «я» и его вид; avatar: мой вид для своих промптов
 
 local Puppet: any = nil
 local function puppet(): any
@@ -18,9 +18,9 @@ local function puppet(): any
 	return Puppet
 end
 
-local function window(parent: Instance, x: number, y: number, w: number, h: number, dark: boolean?): (ViewportFrame, Camera)
+local function window(parent: Instance, x: number, y: number, w: number, h: number, dark: boolean?, bright: boolean?): (ViewportFrame, Camera)
 	local v = Ui.make("ViewportFrame", parent, {
-		Name = "Portrait", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Ambient = Color3.fromHex(if dark then "#0b0d10" else "#8d8b93"), LightColor = Color3.fromHex(if dark then "#20262c" else "#fff0dc"), LightDirection = Vector3.new(-0.6, -1, -0.9),
+		Name = "Portrait", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Ambient = Color3.fromHex(if dark then "#0b0d10" elseif bright then "#d6d8de" else "#8d8b93"), LightColor = Color3.fromHex(if dark then "#20262c" elseif bright then "#ffffff" else "#fff0dc"), LightDirection = Vector3.new(-0.6, -1, -0.9),
 	})
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 24
@@ -99,7 +99,8 @@ function Portrait.window(parent: Instance, recipe: any, x: number, y: number, w:
 end
 -- Из слов: альбом, охранник, пленный.
 function Portrait.prompt(parent: Instance, prompt: string, ai: string, x: number, y: number, w: number, h: number, o: Options?): ViewportFrame
-	return Portrait.window(parent, { prompt = prompt, ai = ai, nick = "", user = 0, bot = true, ghost = false, power = 1, accuracy = 1, heat = 0, patches = 0, seed = 1 }, x, y, w, h, o)
+	local face = o and o.face
+	return Portrait.window(parent, { me = if face then true else nil, avatar = face or o and o.avatar, prompt = prompt, ai = ai, nick = "", user = 0, bot = true, ghost = false, power = 1, accuracy = 1, heat = 0, patches = 0, seed = 1 }, x, y, w, h, o)
 end
 
 ---------------------------------------------------------------------------- вещи
@@ -149,7 +150,7 @@ function Portrait.thing(id: string): Model
 end
 function Portrait.item(parent: Instance, id: string, x: number, y: number, w: number, h: number, o: Options?): ViewportFrame
 	local opt: Options = o or {}
-	local v, cam = window(parent, x, y, w, h, opt.dark)
+	local v, cam = window(parent, x, y, w, h, opt.dark, opt.bright)
 	local m = Portrait.thing(id)
 	m.Parent = v
 	frame(cam, m, w, h, opt.near or 1.04, CFrame.Angles(0, opt.turn or 0.6, 0) * CFrame.Angles(-0.12, 0, 0))

@@ -1,7 +1,9 @@
 --!strict
 -- Кто за каким участком и чем занят. Отсюда же снимки: Me хозяину, участок всем.
+local Avatar = require("@game/ReplicatedStorage/Shared/core/Avatar")
 local Net = require("@game/ReplicatedStorage/Shared/Net")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
+local Public = require("@game/ReplicatedStorage/Shared/core/Public")
 local Say = require("@game/ReplicatedStorage/Shared/Say")
 local Store = require("./Store")
 
@@ -145,10 +147,6 @@ local function send(s: Seat, p: Store.Profile)
 		grudge = table.clone(grudge)
 		grudge.foe = Seat.clean(player, grudge.foe)
 	end
-	local guards = {}
-	for i, prompt in p.guards do
-		guards[i] = Seat.clean(player, prompt)
-	end
 	s.cups.Value, s.gen.Value = p.cups, p.gen
 	local me: any = {
 		ready = true, plot = s.plot, lang = s.lang, busy = s.busy, ai = p.ai, tokens = p.tokens, shadow = p.shadow, fame = p.fame,
@@ -161,9 +159,15 @@ local function send(s: Seat, p: Store.Profile)
 		fn(player, p, me)
 	end
 	Net.get("Me"):FireClient(player, me)
+	local guards, faces = {}, {}
+	for i, prompt in p.guards do
+		guards[i], faces[i] = Public.portrait(Avatar.keep(prompt, function(s)
+			return Seat.clean(player, s)
+		end), me.avatar)
+	end
 	local plot = {
-		user = player.UserId, nick = Seat.nick(player), ai = p.ai, gen = p.gen, floors = p.floors, slots = table.clone(p.slots), looks = table.clone(p.looks),
-		guard = guards[1], guards = guards, prisoner = if caught then caught.p else nil, fame = me.fame, busy = s.busy,
+		user = player.UserId, nick = Seat.nick(player), ai = p.ai, gen = p.gen, floors = p.floors, slots = table.clone(p.slots), looks = table.clone(p.looks), rooms = table.clone(p.rooms),
+		guard = guards[1], face = faces[1], prisoner = if caught then caught.p else nil, fame = me.fame, busy = s.busy,
 	}
 	if not same(plot, s.sent) then
 		s.sent = plot

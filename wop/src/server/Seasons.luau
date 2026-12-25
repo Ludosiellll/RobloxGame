@@ -37,7 +37,7 @@ local function give(player: Player, p: Profile, step: number, plus: boolean)
 	elseif r.kind == "shadow" then
 		out.shadow = r.value
 	else
-		out.tokens = Base.pay(player, Season.tokens(step, Economy.nominal(p.slots, Base.perk(p, "miner"))), "season")
+		out.tokens = Base.pay(player, Season.tokens(step, Economy.nominal(p.slots, Base.perk(p, "miner"), p.rooms)), "season")
 	end
 	p.shadow += out.shadow or 0
 	Seat.tell(player, "reward", out)

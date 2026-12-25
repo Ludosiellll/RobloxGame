@@ -12,6 +12,7 @@ local Fx = require("./Fx")
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Prompt = require("./Prompt")
 local State = require("./State")
+local Words = require("./Fight/Words")
 
 local Camera = {}
 Camera.film = false -- режим съёмки: без интерфейса, под вертикальный ролик
@@ -99,12 +100,27 @@ local function want(d: Arena.Duel, tall: boolean): ({ Vector3 }, number, number,
 		for i, a in d.A do
 			local x = a.side * (if tall then 4.4 else 5.4)
 			table.insert(pts, (d.cf:PointToWorldSpace(V(x, 0, 0) * d.u)))
-			table.insert(pts, (d.cf:PointToWorldSpace(V(x, 4, -d.cam * 1.2) * d.u)))
+			table.insert(pts, (d.cf:PointToWorldSpace(V(x, math.max(4, a.h + 0.5), -d.cam * 1.2) * d.u)))
 		end
 		return pts, side + turn * 0.75 + sway * 0.5, rise, 42, false, 4
 	end
+	if kind == "finish" and s then -- победитель и то, что стало с проигравшим
+		body(d, s.who, pts, 0, 1.15)
+		for _, p in d.fx.focus or {} do
+			for _, x in { -1.3, 1.3 } do
+				table.insert(pts, p + V(0, x * d.u, 0))
+				table.insert(pts, (p + d.cf:VectorToWorldSpace(V(x * d.u, 0, 0))))
+			end
+		end
+		return pts, side + turn + (if s.who == 1 then 0.2 else -0.2) * math.min(1, s.t), 0.07, 38, false, 4.5
+	end
 	body(d, 1, pts, 0, 1.12)
 	body(d, 2, pts, 0, 1.12)
+	if kind == "patch" and s then -- над бойцом растёт вещь: она вся в кадре, ниже верхней плашки
+		local a = d.A[s.who]
+		table.insert(pts, (d.cf:PointToWorldSpace(V(a.x, a.h + 2, a.z) * d.u)))
+		return pts, side + turn, 0.08, 40, false, 6
+	end
 	if kind == "ko" and s then
 		return pts, side + turn + (if s.who == 1 then -0.3 else 0.3) * math.min(1, s.t), 0.06, 38, false, 5
 	elseif kind == "tell" then
@@ -305,6 +321,7 @@ function Camera.step(dt: number)
 	cam.FieldOfView = fov - math.min(3, vel.Magnitude * 0.12) + (if rate < 0.4 then -1 else 0)
 	focus(d ~= nil, lastDist, 9)
 	cam.Focus = CFrame.new(cam.CFrame.Position + cam.CFrame.LookVector * lastDist)
+	Words.settle()
 end
 
 -- Съёмка: прячет интерфейс, на телефоне поворачивает экран. Выход — касание.

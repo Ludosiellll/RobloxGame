@@ -3,6 +3,7 @@
 local fs = require("@lune/fs") :: any
 local process = require("@lune/process") :: any
 local Kit = require("../../tests/PlayKit") :: any
+local Themes = require("../../src/shared/data/Themes") :: any
 
 local RICH: any = {
 	ai = "claw", gen = 6, tokens = 4310, shadow = 9, floors = 2, rung = 7, story = 1, fights = 31, wins = 19, cups = 84, points = 14, step = 60,
@@ -174,6 +175,12 @@ return function(scene: string, x: any)
 		home(c)
 		x.shoot(c, "base")
 		client(c, function(need)
+			need("Home").ad = 1240
+			need("Home").draw(true)
+		end)
+		e:run(0.2)
+		x.shoot(c, "base_ad")
+		client(c, function(need)
 			need("Hud").reward({ tokens = 420, why = "из копилки" })
 			need("Hud").toast(need("State").tr("Поставь первое железо"), "check")
 		end)
@@ -326,6 +333,59 @@ return function(scene: string, x: any)
 		end)
 		e:run(1.5)
 		x.shoot(c, "tour_ghost")
+	elseif scene == "round" then -- общий раунд и живой вызов
+		save(1)
+		local c = join("Den", 1)
+		home(c)
+		local N = { "Den", "Kira_plays", "bober", "SleepyFox", "maxxx2014" }
+		local function F(open: boolean): { any }
+			local function v(n: number): number?
+				return if open then n else nil
+			end
+			return {
+				{ nick = "Kira_plays", ai = "gem", user = 7, p = if en then "shark with a fork" else "акула с вилкой", win = true, score = 180, votes = v(1) },
+				{ nick = "Den", ai = "claw", user = 1, p = if en then "angry soup in a hat" else "злой борщ в шляпе", win = true, score = 150, votes = v(3) },
+				{ nick = "bober", ai = "grok", user = 8, p = if en then "ninja cheese" else "сыр ниндзя", win = false, score = 60, votes = v(0) },
+			}
+		end
+		local function tell(m: any, name: string)
+			client(c, function(need)
+				local S = need("State")
+				local th = Themes.list[3]
+				local v = { n = 3, key = th.key, text = th.text, state = "sign", till = S.now() + 12, names = N, users = { 1, 7, 8, 9, 10 }, ready = {}, pairs = {}, fighters = {}, top = { 1, 2, 3 }, voted = 0, max = 8 } :: any
+				for k, y in m do
+					v[k] = y
+				end
+				S.yard = { phase = "calm", till = S.now() + 180, party = v }
+				need("Round").see(v)
+				need("Round").check()
+				need("Hud").draw(true)
+			end)
+			e:run(1)
+			x.shoot(c, name)
+		end
+		tell({ names = {}, users = {} }, "round_home")
+		client(c, function(need)
+			need("Hud").open("round")
+		end)
+		tell({}, "round_sign")
+		tell({ state = "write", ready = { 7 } }, "round_write")
+		tell({ state = "write", ready = { 1, 7, 8 } }, "round_wait")
+		tell({ state = "vote", fighters = F(false) }, "round_vote")
+		client(c, function(need)
+			need("Round").vote(1)
+		end)
+		tell({ state = "vote", fighters = F(false) }, "round_voted")
+		tell({ state = "done", fighters = F(true), funny = 2 }, "round_done")
+		client(c, function(need)
+			need("Hud").back()
+			need("Round").now = nil
+			local S = need("State")
+			S.yard = nil
+			S.told("offer", { kind = "challenge", user = 9, nick = "Kira_plays", ai = "gem", till = S.now() + 10, link = true })
+		end)
+		e:run(1.5)
+		x.shoot(c, "call")
 	elseif scene == "talk" then
 		save(1, { credits = { bossword = 1, bossback = 2, rain = 1 } })
 		local c = join("Den", 1)
@@ -343,6 +403,38 @@ return function(scene: string, x: any)
 		end)
 		e:run(0.6)
 		x.shoot(c, "bossdown")
+	elseif scene == "annex" then -- пристройки: страница и вид с Двора
+		local all: any = { lights = true, tank = true, hangar = true, lab = true, terrace = true, masts = true }
+		local five = table.clone(all)
+		five.neon, five.club, five.pier, five.beacon, five.lab, five.vault = true, true, true, true, nil, true
+		save(1, { floors = 4, rooms = {}, tokens = 23000 })
+		save(2, { floors = 4, rooms = all })
+		save(3, { floors = 5, rooms = five, ai = "gem" })
+		local c = join("Den", 1)
+		home(c)
+		join("Kira", 2)
+		join("Max", 3)
+		e:run(4)
+		page(c, "floor", nil, nil, "annex_floor")
+		page(c, "rooms", nil, nil, "annex_page")
+		client(c, function()
+			local list = c.world.playerGui.proxy:FindFirstChild("List", true)
+			list.CanvasPosition = x.Data.v2(720, 0)
+		end)
+		e:run(0.3)
+		x.shoot(c, "annex_page2")
+		client(c, function(need)
+			need("Hud").back()
+			need("State").screen = "none"
+			need("Ui").show("Base", false)
+		end)
+		for _, v in { { "annex4", V.new(-34, 30, 14), V.new(-24, 24, 68) }, { "annex5", V.new(2, 36, 6), V.new(17, 30, 68) }, { "annex_wing", V.new(4, 34, 44), V.new(3, 30, 68) }, { "annex_roof", V.new(-10, 62, 40), V.new(-20, 46, 68) }, { "annex_low", V.new(0, 8, 20), V.new(4, 24, 68) } } :: { any } do
+			client(c, function()
+				eye(c, v[2], v[3])
+			end)
+			e:run(0.3)
+			x.shoot(c, v[1])
+		end
 	elseif scene == "room" then -- верстак вблизи: ядро ИИ, доска, предмет с плашкой
 		save(1)
 		local c = join("Den", 1)

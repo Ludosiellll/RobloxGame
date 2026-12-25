@@ -60,7 +60,7 @@ end
 
 ------------------------------------------------------------------ живые: охранник, пленный
 local Puppet: any = nil
-local function fighter(prompt: string, unit: number, parent: Instance): any
+local function fighter(prompt: string, unit: number, parent: Instance, face: any?): any
 	if not Puppet then
 		local m = script.Parent:FindFirstChild("Puppet")
 		Puppet = if m then (require :: any)(m) else false
@@ -69,7 +69,7 @@ local function fighter(prompt: string, unit: number, parent: Instance): any
 		return nil
 	end
 	local ok, p = pcall(function()
-		return Puppet.new(Recipe.build(Recipe.new(prompt)), unit, parent)
+		return Puppet.new(Recipe.build(Recipe.new(prompt, { me = if face then true else nil, avatar = face })), unit, parent)
 	end)
 	return if ok then p else nil
 end
@@ -151,9 +151,11 @@ function Base.sync()
 		-- пока игрок выбирает ИИ, на полке стоят все пять
 		brain(p, if mine and State.screen == "pick" then nil else v.ai, v.looks.skin or "own")
 		local g, c = v.guard or "", v.prisoner or ""
-		if g ~= p.guardKey then
+		local a: any = (v :: any).face -- охранник — сам игрок
+		local key = if a then `{g} {a.skin or ""} {a.shirt or ""} {a.pants or ""} {a.style or ""}` else g
+		if key ~= p.guardKey then
 			drop(p.guard)
-			p.guardKey, p.guard = g, if g ~= "" then fighter(g, 1.5, p.folder) else nil
+			p.guardKey, p.guard = key, if g ~= "" then fighter(g, 1.5, p.folder, a) else nil
 		end
 		if c ~= p.prisonerKey then
 			drop(p.prisoner)

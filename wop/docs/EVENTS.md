@@ -39,7 +39,7 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 
 Окно остаётся открытым: кнопки снова нажимаются, верная (`must`) светится. Нажал верную — `go` приходит сразу, не дожидаясь `beat.close`. До `beat.open` − 0,4 с нажатия не считаются, ответа на них нет.
 
-`beat.tells[i]`: `{ order, will, star }`. `order == nil` — замах скрыт. Своему игроку свой замах показывать всегда: он в `F.tell[i]`.
+`beat.tells[i]`: `{ order, will, star, cue?, lied }`. `cue` — примета обмана, ключ `data/Cues` (по-русски и по-английски): показать до окна, правило в `FIGHT.md`. `lied` — в прошлый раз сделал не то, что показал. `order == nil` — замах скрыт. Своему игроку свой замах показывать всегда: он в `F.tell[i]`.
 
 `F.why`: все причины, самая сильная первой: `{ text, who, v, kind }`. `text` — русская строка для `State.tr`, `v` — доля (0,1 = «+10 %»), `kind` — `link, el, mat, cond`. На оживлении две подписи: `Fight.signs(F)`. Причина для итога: `Fight.reason(F)` или `v.why` у события `win`; nil — причин не было, победили приказами.
 
@@ -54,7 +54,7 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 | `move` | кто бьёт | `move = "jab"` | обычный удар на сближении (из `Fight.beat`) |
 | `will` | кто | `v` осталось | приказ против замаха |
 | `legend` | кто | `el, body` (id тела), `name, order, long` | полная шкала; сцена 2,5 с, повтор (`long = false`) 1,2 с, остальные события сдвинуты за неё |
-| `strike` | кто | `order, move` (таблица приёма), `power` (1,4 по замаху, 1, 0,3), `told, star, el, legend` | оба бойца начали приказ |
+| `strike` | кто | `order, move` (таблица приёма), `power` (1,4 по замаху, 1, 0,3), `told, star, el, legend`, `why` — ключ `data/Clashes`, у каждого бойца свой | оба бойца начали приказ |
 | `block` | кто закрылся | — | «Закройся» погасил «Бей» |
 | `counter` | кто ответил | `move` (таблица приёма) | сразу за `block` |
 | `miss` | кто промахнулся | `why`: `dodge` обошли, `ghosting` прошёл сквозь | |
@@ -77,7 +77,7 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 
 ## Приём (`f.moves.hit | guard | dodge`)
 
-`{ key, kind, el, name, en, item? }`: у каждого приказа свой, от тела, вещи (`item`) или слова. Слово-стихия переименовывает приёмы тела и меняет их `el`: «огненный выдох» → «ледяное дыхание», «когти» → «когти со льдом». `name` — по-русски, перевод знает `Say`. `kind` — вид движения:
+`{ key, kind, el, name, en, item?, thing?, blink? }`: `thing` — чем летит (`FIGHT.md`), `blink` — исчезнуть и появиться у врага. У каждого приказа свой, от тела, вещи (`item`) или слова. Слово-стихия переименовывает приёмы тела и меняет их `el`: «огненный выдох» → «ледяное дыхание», «когти» → «когти со льдом». `name` — по-русски, перевод знает `Say`. `kind` — вид движения:
 
 `melee slash slam kick bite charge shot throw beam cast swarm shield heal counter`
 
@@ -101,6 +101,10 @@ local events = Fight.go(F, { inputA, inputB })   -- развязка; t — от
 | `char, mood` | характер (`angry, coward, sly…`) и лицо для `Puppet.mood`: `calm angry sly happy hurt scared sleepy dizzy shout mad goofy proud kind` |
 | `place` | место рождения: `hell heaven space ocean jungle desert north city school kitchen dump future past dream game` или nil |
 | `heads` | сколько голов назвал игрок (2–5) или nil |
+| `mount` | на ком или на чём едет: id тела из `Nouns` или `"broom"`; облик бойца от этого не меняется |
+| `clear` | прозрачность тела 0–1: «невидимый» 0,75, «прозрачный» 0,5 |
+| `pair` | вещь из `kit`, которую держит в обеих руках: «с двумя пистолетами» |
+| `me` | боец — сам игрок («я на драконе»): цвет кожи взять у хозяина |
 | `gift` | польза вещи: `volley edge cover lift` или nil, правила — `FIGHT.md` |
 | `count` | 1; 2 и больше — «два кота», «армия уток»: рисуй помощников поменьше |
 | `unknown` | незнакомое слово: написать на груди. `guess = true` — не узнали само тело |

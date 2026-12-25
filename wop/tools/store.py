@@ -2,12 +2,15 @@
 python3 tools/store.py goods [on]      создать или обновить всё из store/goods.json, записать store/ids.json; без on — снято с продажи
 python3 tools/store.py icon a.png      значок игры
 python3 tools/store.py thumbs a.png …  обложки страницы и главной
-python3 tools/store.py about           название и описание из store/about.json"""
-import json,os,subprocess,sys,time
+python3 tools/store.py about           название и описание из store/about.json
+python3 tools/store.py badges          значки из store/badges.json с картинками store/img/badge_<ключ>.png (512 × 512, без текста, важное внутри круга);
+  платных не создаёт: пять в сутки бесплатно, остальные — тем же запуском на следующий день; номера пишет в store/badges.json и data/Badges.luau
+  поля запроса: create.roblox.com/docs/cloud/reference/features/badges"""
+import json,os,re,subprocess,sys,time,uuid
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); U,P,O=10794145442,104224348793130,"1407395033"
 A="https://apis.roblox.com/"
 def call(m,u,*form,data=None):
-    a=["curl","-sS","-m","90","-X",m,"-w","\n%{http_code}",A+u]
+    a=["curl","-sS","-m","90","-X",m,"-w","\n%{http_code}",u if u.startswith("https:") else A+u]
     for f in form: a+=f
     if data is not None: a+=["-H","content-type: application/json","-d",json.dumps(data)]
     o=subprocess.run(a,capture_output=True,text=True); b,_,c=o.stdout.rpartition("\n")
@@ -60,4 +63,24 @@ def thumbs(*ps):
     if home: print(call("POST",T+"personalization/create",data={"homepageThumbnailIds":home[:5]}))
 def about():
     print(call("PATCH",f"cloud/v2/universes/{U}/places/{P}?updateMask=displayName,description,serverSize",data=json.load(open(R+"/store/about.json"))))
+def badges():
+    f,lua=R+"/store/badges.json",R+"/src/shared/data/Badges.luau"; B=json.load(open(f)); have,cur={}, ""
+    while True:
+        ok,j=call("GET",f"https://badges.roblox.com/v1/universes/{U}/badges?limit=100"+(f"&cursor={cur}" if cur else ""))
+        if not ok or "data" not in j: sys.exit("список не прочитан, ничего не создаю")
+        for b in j["data"]: have[b["name"]]=b["id"]
+        cur=j.get("nextPageCursor")
+        if not cur: break
+    for b in B:
+        img=f"{R}/store/img/badge_{b['key']}.png"; i=b["id"] or have.get(b["name"])
+        if not i and not os.path.exists(img): print(b["key"],"нет картинки:",b["picture"]); continue
+        if not i: # expectedCost=0: платный значок Roblox не создаст; ключ повтора не даст завести второй, если ответ потерялся
+            once=uuid.uuid5(uuid.NAMESPACE_URL,f"{U}/{b['key']}/{b['name']}/{b['desc']}")
+            ok,j=call("POST",f"legacy-badges/v1/universes/{U}/badges",["--form-string",f"name={b['name']}"],["--form-string",f"description={b['desc']}"],["--form-string","paymentSourceType=1"],["--form-string","expectedCost=0"],["--form-string","isActive=true"],["--form-string",f"idempotencyKey={once}"],["-F",f"files=@{img};type=image/png"])
+            i=ok and j.get("id")
+            if not i: sys.exit(f"{b['key']} не создан; код 18 — бесплатные на сегодня кончились, повтори завтра")
+        b["id"]=i; open(f,"w").write("[\n"+",\n".join(" "+json.dumps(x,ensure_ascii=False,separators=(",",":")) for x in B)+"\n]\n")
+        s=open(lua).read(); open(lua,"w").write(re.sub(rf'(key = "{b["key"]}", id = )\d+',rf"\g<1>{i}",s))
+        ok,_=call("PATCH",f"legacy-game-internationalization/v1/badges/{i}/name-description/language-codes/ru",data={"name":b["ru"],"description":b["ruDesc"]})
+        print(b["key"],i,"ok" if ok else "создан, но без русского текста"); time.sleep(.5)
 if __name__=="__main__": globals()[sys.argv[1]](*sys.argv[2:])

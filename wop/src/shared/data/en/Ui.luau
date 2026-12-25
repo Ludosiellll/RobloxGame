@@ -128,5 +128,19 @@ local en: { [string]: string } = {
 	["Это запись боя, а не живой игрок. Приз остался во Дворе."] = "It's a recording, not a live player. The prize stays in the Yard.", ["Это бот. Приз остался во Дворе."] = "It's a bot. The prize stays in the Yard.",
 	["Ты дошёл до финала: +{n} к кубкам"] = "You reached the final: +{n} cups", ["Ты дошёл до полуфинала: +{n} к кубкам"] = "You reached the semifinal: +{n} cups", ["Турнир: +{n} к кубкам"] = "Tournament: +{n} cups",
 	["Никто не записался. Следующий турнир через круг."] = "Nobody signed up. The next tournament is one round away.",
+
+	-- польза железа и первая покупка
+	["+{n} токенов в минуту"] = "+{n} tokens a minute", ["учёба быстрее в {n} раз"] = "training {n}x faster", ["учёба быстрее в {n} раза"] = "training {n}x faster", ["учёба быстрее на {n} %"] = "training {n}% faster",
+	["потянет компьютеров: {n}, сейчас {was}"] = "runs {n} computers, now {was}", ["Компьютер уже летит"] = "Your computer is on its way", ["нажми, и он прилетит"] = "tap and it flies in",
+	-- общий раунд и живой вызов
+	["Общий раунд"] = "Everyone's round", ["Раунд"] = "Round", ["Ты в раунде"] = "You're in", ["Пиши промпт"] = "Write a prompt", ["Кто смешнее?"] = "Who's funnier?", ["Засчитаем: {list}"] = "These count: {list}",
+	["Тема одна на всех. Самого смешного выбираем голосами."] = "One theme for everyone. The funniest wins by votes.", ["Ждём остальных"] = "Waiting for the others",
+	["Бои ещё идут. Потом выберем самого смешного."] = "Fights are still on. Then we pick the funniest.", ["Итог раунда"] = "Round results", ["Голос принят. Считаем."] = "Vote counted. Tallying up.",
+	["Кто самый смешной?"] = "Who's the funniest?", ["Самый смешной"] = "Funniest", ["Лучший боец"] = "Best fighter", ["твой боец"] = "your fighter", ["Твой голос"] = "Your vote", ["Этот смешнее"] = "This one",
+	["Посмотри рекламу: +{n} к токенам"] = "Watch an ad: +{n} tokens", ["Рекламы сейчас нет. Загляни позже"] = "No ads right now. Check back later",
+	["Пристройки"] = "Add-ons", ["Построй: {name}"] = "Build: {name}", ["Построено: {name}"] = "Built: {name}", ["Уже стоит"] = "Built", ["Вместо комнаты «{name}», одна на базу"] = "Replaces {name}, one per base",
+	["{n} голос"] = "{n} vote", ["{n} голоса"] = "{n} votes", ["{n} голосов"] = "{n} votes", ["Никто не зашёл. Следующий раунд через круг."] = "Nobody joined. The next round is one cycle away.",
+	["Лучший боец раунда: +{n} токенов"] = "Best fighter of the round: +{n} tokens", ["Самый смешной боец: +{n} токенов"] = "Funniest fighter: +{n} tokens",
+	["Потом"] = "Later", ["Вживую"] = "Live", ["освободился: дерёмся?"] = "is free now: fight?", ["пришёл по твоей ссылке"] = "came by your link", ["зовёт на бой"] = "wants to fight",
 }
 return en

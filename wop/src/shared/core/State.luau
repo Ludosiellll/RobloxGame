@@ -15,6 +15,7 @@ export type Who = {
 	stars: boolean, boost: { n: number, k: number }?, clone: number, cap: number, legends: number, lost: number, dealt: number,
 	at: { [string]: number }, -- состояние джейлбрейка → до какой стычки держится: cage sleep oneword play fridge
 	burn: { el: string, n: number }?, used: boolean?, -- горит или отравлен; вещь уже ударила
+	lie: number?, lied: boolean, fake: boolean, -- доля обманных замахов бота; обманул в прошлой стычке; обманет в этой
 	skip: boolean, -- бот или запись: решает Fight.bot
 }
 export type F = {

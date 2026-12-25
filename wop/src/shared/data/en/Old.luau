@@ -13,7 +13,7 @@ local en: { [string]: string } = {
 	["{ai} {v}, кубков: {c}"] = "{ai} {v}, cups: {c}", ["выбирает ИИ"] = "choosing an AI", ["Свободно"] = "Free desk", ["Здесь может сидеть твой друг."] = "A friend of yours could sit here.", ["новая папка (3)"] = "new folder (3)",
 	["слов в контексте: {n}"] = "words of context: {n}", ["> жду промпт"] = "> waiting for a prompt", ["> оба пишут промпты"] = "> both are typing", ["раунд {n}"] = "round {n}", ["бой промптов"] = "prompt fight", ["Кто следующий?"] = "Who's next?",
 	["Встань на красные ступеньки и нажми кнопку."] = "Stand on the red steps and press the button.", ["До двух побед. У обоих поровну слов."] = "First to two wins. Same number of words for both.",
-	["Кем будет твоя ИИ?"] = "Who will your AI be?", ["chatGPD всё знает. Иногда даже правильно."] = "chatGPD knows everything. Sometimes correctly.", ["Clawde сначала поблагодарит за вопрос."] = "Clawde will thank you for the question first.",
+	["Кем будет твоя ИИ?"] = "Who will your AI be?",
 	["Кого создать?"] = "Create what?", ["слов: {n} из {m}"] = "words: {n} of {m}",
 	-- выбор и мастерская
 	["Плюс: "] = "Good: ", ["Минус: "] = "Bad: ", ["Попугай. Уверен во всём, даже когда выдумывает."] = "A parrot. Sure of everything, even when making it up.", ["бьёт на 4 % сильнее"] = "hits 4% harder", ["чаще галлюцинирует"] = "hallucinates more",

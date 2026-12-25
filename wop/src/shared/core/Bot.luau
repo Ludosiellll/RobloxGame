@@ -37,6 +37,10 @@ local function guess(F: State.F, foe: State.Who, skill: number): { [string]: num
 			q[o] += h[1] * lean[o] / (lean.hit + lean.guard + lean.dodge)
 		end
 	end
+	local seen = F.ask[foe.i].cue
+	if told and seen then -- примету обычный игрок замечает, но верит ей не всегда
+		q[N.counter[N.counter[told]]] += h[1] * N.bot.notice * wise
+	end
 	q[N.counter[F.tell[3 - foe.i]]] += h[2]
 	if foe.last[1] then
 		q[foe.last[1]] += h[3]
@@ -109,15 +113,31 @@ function Bot.trick(skill: number): number
 	return N.bot.trick * math.clamp((skill - 0.12) / 0.2, 0, 1) * math.clamp((0.75 - skill) / 0.4, 0, 1)
 end
 
+-- Доля обманных замахов у бота с таким умом: первые пять ступеней лестницы честные, на шестой обман редкий, к четырнадцатой — чаще, чем через раз
+function Bot.lies(skill: number): number?
+	return if skill < 0.095 then nil else 0.2 + 0.4 * math.clamp((skill - 0.0975) / 0.15, 0, 1)
+end
+
 function Bot.order(F: State.F, who: number, skill: number): Order?
 	local r = State.aside(F, who * 31)
 	local teach = F.m.teach
+	local me = F.who[who]
+	if me.lie and me.lie > 0 then -- обман решён заранее и виден по примете (Fight.cue); честный замах умный бот тоже держит не всегда
+		if me.fake then
+			return N.counter[N.counter[F.tell[who]]] :: Order
+		elseif skill > 0.6 and r() < (skill - 0.6) / 0.4 then
+			return pick(r(), Mind.odds(F, who))
+		elseif r() > skill * N.bot.stray then
+			return F.tell[who]
+		end
+		return pick(r(), plain(F, who, skill))
+	end
 	-- пока открыты не все приказы, бот не обманывает
 	if teach and not (teach.hit and teach.guard and teach.dodge) or r() > 0.4 + skill * 0.7 then -- новичок согласен с замахом, а то и вовсе не успел нажать
 		return if r() < 0.3 + skill * 0.4 then F.tell[who] else nil
 	end
 	-- простой обман: замах одним, а удар тем, что бьёт ответ на этот замах. Первые соперники лестницы так не умеют
-	if F.who[who].will > 0 and r() < Bot.trick(skill) then
+	if not me.lie and me.will > 0 and r() < Bot.trick(skill) then
 		return N.counter[N.counter[F.tell[who]]] :: Order
 	end
 	if skill > 0.6 and r() < (skill - 0.6) / 0.4 then

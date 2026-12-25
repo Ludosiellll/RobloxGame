@@ -7,6 +7,7 @@ local Text = require("./Text")
 export type Ask = {
 	most: number?, least: number?, exact: number?, -- слов без предлогов
 	group: string?, both: string?, -- есть слово из группы; из второй группы тоже
+	any: { string }?, -- хотя бы одно слово из любой группы или стихии
 	none: { string }?, -- ни одного слова из этих групп и стихий
 	el: string?, plain: boolean?, -- нужная стихия; никаких стихий
 	short: number?, long: number?, -- все слова не длиннее; хотя бы одно не короче
@@ -101,6 +102,15 @@ function Ask.fits(a: Ask, text: string): boolean
 	end
 	if a.group and not has(ws, a.group) or a.both and not has(ws, a.both) or a.giant and not has(ws, "giant") or a.tiny and not has(ws, "tiny") then
 		return false
+	end
+	if a.any then
+		local ok = false
+		for _, name in a.any do
+			ok = ok or has(ws, name) or ELEMENT[name] and own(text) == name
+		end
+		if not ok then
+			return false
+		end
 	end
 	for _, name in a.none or {} do
 		if has(ws, name) or ELEMENT[name] and own(text) == name then

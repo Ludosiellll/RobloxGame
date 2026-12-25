@@ -5,11 +5,14 @@ local Acts = require("./Acts")
 local Duel = require("./Duel")
 local Extras = require("./Extras")
 local Fx = require("../Fx")
+local Items = require("./Items")
 local Jails = require("@game/ReplicatedStorage/Shared/data/Jails")
 local Lexicon = require("@game/ReplicatedStorage/Shared/core/Lexicon") :: any
 local Puppet = require("../Puppet") :: any
 local Recipe = require("@game/ReplicatedStorage/Shared/Recipe")
+local Shout = require("./Shout")
 local State = require("../State")
+local Strikes = require("./Strikes")
 local Things = require("./Things")
 local Words = require("./Words")
 
@@ -107,8 +110,36 @@ local PATCH: { [string]: (d: D, who: number, v: any) -> () } = {
 		Duel.sound(d, "boot", 1.3)
 	end,
 }
+-- Перелом боя: названная вещь вырастает над бойцом больше него самого и сразу бьёт. land — боец уже переодет, done — удар дошёл.
+local GROW, HANG, SWING = 0.34, 0.2, 0.2
+local function giant(d: D, who: number, item: Items.Item, done: () -> ())
+	local foe, struck = 3 - who, false
+	Fx.ring(Duel.point(d, d.A[who].x, 0.1, d.A[who].z), ai(d, who), 3 * d.u, 0.4)
+	Duel.sound(d, "boot", 0.55, 1)
+	Duel.look(d, "patch", who, GROW + HANG + SWING + 0.5)
+	Acts.add(d, GROW + HANG + SWING + 0.45, function(x)
+		local t = x.thing(item.key, 1, item.color)
+		return function(time: number)
+			local k = math.min(1, time / GROW)
+			local size = 2.4 * (1 + 2.7 * (k - 1) ^ 3 + 1.7 * (k - 1) ^ 2) -- с перелётом, как пружина
+			local up = at(d, who, 1.2, d.A[who].h * 0.9 + 0.7, 0)
+			local q = math.clamp((time - GROW - HANG) / SWING, 0, 1)
+			local shake = if k >= 1 and q <= 0 then math.sin(time * 60) * 0.06 else 0
+			local after = math.max(0, time - GROW - HANG - SWING)
+			if q >= 1 and not struck then
+				struck = true
+				done()
+			end
+			local to = at(d, foe, 0, d.A[foe].h * 0.62, 0)
+			local p = up.Position:Lerp(to.Position, q * q) + V(0, math.sin(q * math.pi) * 0.9 + after * 7 - after * after * 16, 0) * d.u
+			local lean = -d.A[who].side * (q * 2.2 - (1 - q) * k * 0.45)
+			Acts.put(t, CFrame.new(p) * up.Rotation * turn(0, 0, -lean + shake), math.max(0.02, size * math.clamp(1 - (after - 0.22) / 0.2, 0, 1)))
+		end
+	end)
+end
+
 local function patch(d: D, who: number, v: any)
-	local a = d.A[who]
+	local a, foe = d.A[who], 3 - who
 	if d.fx.wordTill and d.t < d.fx.wordTill then -- два слова сразу не прочесть: второе летит следом
 		local wait = d.fx.wordTill - d.t
 		Duel.cue(d, wait, function()
@@ -116,11 +147,15 @@ local function patch(d: D, who: number, v: any)
 		end)
 		return
 	end
-	d.fx.wordTill = d.t + 0.42
+	local item = if v.kind == "help" then nil else Items.of({ thing = v.kit, name = v.text })
+	local hits = v.kind == "strike" or v.kind == "element" -- урон от ядра: цифра ждёт удара на экране
+	d.fx.wordTill = d.t + 1.3 -- вторая дописка ждёт, пока первая ударит
+	d.fx["blow" .. foe] = d.t + 0.3 + (if item then GROW + HANG + SWING else 0.3)
 	Duel.sound(d, "word", 0.9)
+	Duel.slowly(d, 0.75, 0.5)
 	Extras.fling(d, v.text, at(d, who, -2.6, 4.6, 0.4).Position, function()
-		return Duel.body(d, who, 0.6)
-	end, 0.38, 0.85, ai(d, who), function()
+		return Duel.body(d, who, 1) + V(0, d.u, 0)
+	end, 0.3, 1.25, ai(d, who), function()
 		if a.gone then
 			return
 		end
@@ -138,12 +173,43 @@ local function patch(d: D, who: number, v: any)
 		if next(look) then
 			Actor.dress(a, d, "patch", look)
 		end
-		Fx.star(Duel.body(d, who, 0.6), WHITE, 1.8 * d.u, 9)
+		Fx.star(Duel.body(d, who, 0.9), ai(d, who), 2.6 * d.u, 11)
 		Fx.puff(Duel.body(d, who, 0.5), 6, hex("#fbf3e4"), d.u)
 		Puppet.squash(a.P, 0.8)
-		Actor.play(a, "taunt", { fade = 0.1 })
-		if PATCH[v.kind] then
+		local function blow()
+			if d.near and (d.mine or d.main) then
+				Shout.show(Shout.line(v.text), ai(d, who), if who == 1 and d.cam > 0 or who == 2 and d.cam < 0 then -1 else 1)
+			end
+			if d.A[foe].gone then
+				return
+			end
+			local P = d.A[foe]
+			local p = Duel.body(d, foe, 0.6)
+			Fx.star(p, WHITE, 3 * d.u, 12)
+			Fx.element(v.el or a.f.element or "normal", p, V(0, 0.6, 0), 1.6, d.u)
+			Puppet.squash(P.P, 1.2)
+			Puppet.flash(P.P)
+			Puppet.shake(P.P, 1)
+			Duel.freeze(d, 0.08)
+			Duel.punch(d, V(-a.side, -0.4, 0), 1.1)
+			Duel.sound(d, "heavy", 0.9, 0.9)
+			if not P.still then
+				Actor.play(P, "hurt_big", { fade = 0.05 })
+			end
+		end
+		Actor.play(a, if item then "slam" else "taunt", { fade = 0.1, speed = if item then 0.6 else 1 })
+		if item then
+			giant(d, who, item, blow)
+		elseif hits then
+			Strikes.wave(v.el or a.f.element or "normal", Duel.body(d, who, 0), function()
+				return Duel.body(d, foe, 0.3)
+			end, 0.3, d.u, d.floor)
+			Duel.cue(d, 0.3, blow)
+		end
+		if PATCH[v.kind] and v.kind ~= "strike" then
 			PATCH[v.kind](d, who, v)
+		elseif v.kind == "strike" and not item then
+			PATCH.strike(d, who, v)
 		end
 	end)
 end

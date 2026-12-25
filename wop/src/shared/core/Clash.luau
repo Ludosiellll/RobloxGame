@@ -166,6 +166,33 @@ local function land(F: F, me: Who, foe: Who, d: number, t: number, v: any, lost:
 	return d
 end
 
+-- Почему так вышло для бойца i: ключ data/Clashes. Сначала редкое, потом обман, потом слабый приказ, потом сам расклад
+local function why(F: F, i: number, order: { Order }, k: { number }, win: number): string
+	local me, foe = F.who[i], F.who[3 - i]
+	local mine, his = order[i], order[3 - i]
+	local lied, tricked = mine ~= F.tell[i], his ~= F.tell[3 - i]
+	if win > 0 and N.beats[order[win]] ~= order[3 - win] then
+		return if win == i then "sleeping" else "asleep"
+	elseif win > 0 and order[win] == "hit" and F.who[3 - win].wall then
+		return if win == i then "through" else "ghost"
+	elseif win == 0 then
+		return "draw_" .. mine
+	elseif win == i then
+		if lied and his == N.counter[F.tell[i]] then
+			return "fooled"
+		end
+		return if tricked and foe.skip then "caught" else "win_" .. mine
+	end
+	if tricked and mine == N.counter[F.tell[3 - i]] then
+		return "tricked"
+	elseif k[i] <= N.tired then
+		return if me.will == 0 and lied then "tired" else "lose_" .. mine
+	elseif me.last[1] == mine and me.last[2] == mine then
+		return "bored"
+	end
+	return "lose_" .. mine
+end
+
 function Clash.go(F: F, inputs: { Types.Input })
 	local a, b = F.who[1], F.who[2]
 	local order: { Order }, k, legend = {} :: any, { 0, 0 }, { false, false }
@@ -174,7 +201,7 @@ function Clash.go(F: F, inputs: { Types.Input })
 		mute = mute or d.key == "loading" and F.clash == 3
 	end
 	if mute then -- стычка без приказов
-		State.push(F, 0, "draw", 0, { mute = true })
+		State.push(F, 0, "draw", 0, { mute = true, why = "mute" })
 		return
 	end
 	local t = 0
@@ -205,16 +232,16 @@ function Clash.go(F: F, inputs: { Types.Input })
 			State.push(F, t, "meter", i, { v = 0, d = -100 })
 		end
 	end
-	local pow, add = {}, {}
-	for i, me in F.who do
-		pow[i], add[i] = Clash.power(F, me, order[i])
-		State.push(F, t, "strike", i, { order = order[i], power = k[i], told = order[i] == F.tell[i], star = me.stars or order[i] == me.star, el = (me.f.moves :: any)[order[i]].el, move = (me.f.moves :: any)[order[i]], legend = legend[i] })
-	end
 	local win = if N.beats[order[1]] == order[2] then 1 elseif N.beats[order[2]] == order[1] then 2 else 0
 	for i in F.who do -- по спящему бьют без ответа
 		if held(F, F.who[3 - i], "sleep") and not held(F, F.who[i], "sleep") then
 			win = i
 		end
+	end
+	local pow, add = {}, {}
+	for i, me in F.who do
+		pow[i], add[i] = Clash.power(F, me, order[i])
+		State.push(F, t, "strike", i, { order = order[i], power = k[i], told = order[i] == F.tell[i], star = me.stars or order[i] == me.star, el = (me.f.moves :: any)[order[i]].el, move = (me.f.moves :: any)[order[i]], legend = legend[i], why = why(F, i, order, k, win) })
 	end
 	if win > 0 and order[win] == "hit" and F.who[3 - win].wall then -- «Бей» прошёл сквозь
 		F.who[3 - win].wall = false
@@ -274,6 +301,7 @@ function Clash.go(F: F, inputs: { Types.Input })
 			me.habit[h] *= if h == 4 then 0.33 elseif want[h] == order[i] then 0.7 else 0.15
 		end
 		me.last = { order[i], me.last[1] }
+		me.lied = order[i] ~= F.tell[i]
 		if me.boost and me.boost.n > 0 then
 			me.boost.n -= 1
 		end

@@ -5,6 +5,7 @@ local Build = require("./rig/Build")
 local Biped = require("./rig/Biped")
 local Animals = require("./rig/Animals")
 local Others = require("./rig/Others")
+local Ride = require("./rig/Ride")
 
 export type Look = Build.Look
 export type Node = Build.Node
@@ -22,8 +23,55 @@ local FAMILY: { [string]: (Build.Builder) -> () } = {
 local rad = math.rad
 local NOLEGS: { [string]: string } = { slouch = "hang", sneak = "shrink" }
 
+-- Человек, похожий на игрока: f.me = { skin, hair, style, shirt, pants } — цвета строками "#rrggbb", чего нет, остаётся от слова.
+-- f.me = true ставит словарь, тогда цвета ждём в f.avatar. Другой герой («я ниндзя») берёт только кожу и волосы, зверь — ничего.
+local STYLE: { [string]: string } = { short = "hair", long = "longhair", bun = "bun", curly = "curls", mohawk = "mohawk", tuft = "tuft", bald = "" }
+Rig.styles = STYLE
+local function likeMe(f: Look): Look
+	local m, c = if type(f.me) == "table" then f.me else f.avatar, f.colors
+	local plain = f.id == nil or f.id == "человек"
+	if type(m) ~= "table" or not plain and not f.skin then
+		return f
+	end
+	local out = table.clone(f)
+	out.skin = m.skin or f.skin or "#e8b98f"
+	if not plain then
+		out.colors = { c[1], c[2], m.hair or c[3] }
+		return out
+	end
+	out.id, out.plan, out.painted = "человек", "biped", true
+	out.colors = { m.shirt or c[1], m.pants or c[2] or c[1], m.hair or c[3] or "#3a2418" }
+	local kit: { string } = {}
+	local style = STYLE[m.style or "short"] or "hair"
+	if style ~= "" then
+		table.insert(kit, style)
+	end
+	for _, x in f.kit or {} do
+		local hair = false
+		for _, s in STYLE do
+			hair = hair or s == x
+		end
+		if not hair then
+			table.insert(kit, x)
+		end
+	end
+	out.kit = kit
+	return out
+end
+
 -- near — чертёж соседа: лицо и стойка будут другими
-function Rig.build(f: Look, near: Rig?): Rig
+function Rig.build(from: Look, near: Rig?): Rig
+	local f = if from.me or from.avatar then likeMe(from) else from
+	if f.kit and Ride.thing(f) == "broom" then -- на метле уже сидят, вторая в руке не нужна
+		f = table.clone(f)
+		local kit: { string } = {}
+		for _, x in f.kit :: { string } do
+			if x ~= "broom" then
+				table.insert(kit, x)
+			end
+		end
+		f.kit = kit
+	end
 	local family = if FAMILY[f.plan] then f.plan else "blob"
 	local B = Build.new(f, family, near)
 	FAMILY[family](B)
@@ -34,7 +82,7 @@ function Rig.build(f: Look, near: Rig?): Rig
 			R.stance = if R.stance == "hang" then "stately" else "hang"
 		end
 	end
-	return R
+	return if f.mount then Ride.join(Build, R, f, Rig.build) else R
 end
 
 -- Места узлов без движения.
@@ -134,12 +182,30 @@ local function clear(F: { CFrame }, w: any)
 	F[w.tip] += Vector3.new(0, -low, 0)
 end
 
+-- Верховой: своя поза под именами «m:…», потом место седла — от него считается наездник.
+-- «m:follow» — насколько наездник наклоняется вместе со зверем: 0 сидит прямо, 1 падает с ним.
+local function carry(R: Rig, U: any, pose: Pose, F: { CFrame }): CFrame
+	local G = Rig.pose(U.R, pose, U.F)
+	local k: number, from: number = U.k, U.from
+	for i, cf in G do
+		F[from + i] = CFrame.new(cf.Position * k) * cf.Rotation
+	end
+	local s = G[U.node] * U.at
+	local follow = pose["m:follow"]
+	return CFrame.new(s.Position * k) * CFrame.identity:Lerp(s.Rotation, if follow then follow[1] else 0.5) * U.sit
+end
+
 -- Поза → места всех узлов относительно ступней. out переиспользуется каждый кадр.
 function Rig.pose(R: Rig, pose: Pose, out: { CFrame }?): { CFrame }
 	local F = out or {}
+	local U = R.under
+	local base = if U then carry(R, U, pose, F) else CFrame.identity
 	for i, n in R.nodes do
+		if U and i > U.from then
+			break
+		end
 		if not n.leg then
-			local at = if n.p == 0 then n.at else F[n.p] * n.at
+			local at = if n.p == 0 then base * n.at else F[n.p] * n.at
 			local v = pose[n.name]
 			F[i] = if v then at * turned(v) else at
 		elseif n.leg.hip == i then

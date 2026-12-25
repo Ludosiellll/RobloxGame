@@ -25,6 +25,7 @@ local looks: { [string]: any } = {
 	["вирус"] = { body = "so_ball", eyec = "r" },
 	["картошк"] = { body = "so_spud", has = { "spots" } },
 	["пельмен"] = { body = "so_dump" },
+	["наггетс"] = { body = "so_nugget" },
 	["пузыр"] = { body = "so_ball", stuff = { a = "bubble" } },
 	-- рыбы
 	["рыб"] = { kind = "fish", head = "fi_fish", finc = "b", has = { "fishtail" } },
@@ -51,6 +52,7 @@ local looks: { [string]: any } = {
 	["экскаватор"] = { body = "ca_excav", tracks = 0.46, boom = true, has = { "scoop", "chimney" } },
 	["такси"] = { onbody = { { "ca_taxi_2", "b" } }, arm = arms },
 	["скор"] = { onbody = { { "ca_medic_2", "#2fb56a" } }, arm = arms, has = { "cabin" } },
+	["велосипед"] = { body = "ca_bike", y = 0.45, arm = { 0.4, 0.46, 0.66, 1.15 } },
 	["мотоцикл"] = { body = "ca_moto", arm = { 0.24, 0.62, 0.3, 1.05 }, place = { spoiler = { 0.42, -0.62, 0.5 } } },
 	["корабл"] = { body = "sh_boat", y = 0.12, arm = { 0.6, 0.6, 0.45, 1.2 }, has = { "sail" }, stuff = { a = "wood", b = "cloth" } },
 	["подлодк"] = { body = "sh_sub", y = 0.35, arm = { 0.48, 0.3, 0.45, 1.15 }, rotors = { { "pr_back", 0, 0.42, -1.05, 1 } }, has = { "propeller" } },

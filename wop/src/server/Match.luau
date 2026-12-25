@@ -197,7 +197,7 @@ function Match.begin(o: Options): Live?
 	nextId += 1
 	local d: Live = {
 		id = nextId, place = Match.ring(o.place, o.sides), kind = o.kind, cond = o.cond or o.conds and o.conds[1], state = "cond", till = 0, round = 0, best = o.best or 2, score = { 0, 0 }, sides = sides,
-		began = Bout.now(), o = o, jail = o.jail or {}, guesses = {}, F = nil, beat = nil, at = 0, log = {}, keep = nil, human = humans == 2 or o.kind == "daily" or o.kind == "duel" or o.kind == "tour" or o.kind == "friend" or o.kind == "revenge", win = nil,
+		began = Bout.now(), o = o, jail = o.jail or {}, guesses = {}, F = nil, beat = nil, at = 0, log = {}, keep = nil, human = humans == 2 or o.kind == "daily" or o.kind == "duel" or o.kind == "tour" or o.kind == "party" or o.kind == "friend" or o.kind == "revenge", win = nil,
 	}
 	if not d.cond and not o.plain then
 		d.cond = Conds.list[math.random(#Conds.list)].key
@@ -223,6 +223,10 @@ function Match.begin(o: Options): Live?
 	return d
 end
 
+-- идёт ли ещё этот бой
+function Match.runs(d: Live): boolean
+	return Bout.live[d.id] == d
+end
 function Match.of(player: Player): Live?
 	return Bout.inside[player]
 end

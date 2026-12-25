@@ -45,7 +45,7 @@ local function draw(P: any)
 		end, { name = "ai-" .. key })
 		local cap = b:FindFirstChild("Cap") :: Frame
 		Ui.frame(cap, 0, 0, 8, 49, Color3.fromHex(a.color), 4)
-		Ui.text(cap, 20, 0, 116, 49, a.name, 20, if own then C.ink else C.text, "black")
+		Ui.text(cap, 20, 0, 116, 49, State.named(key), 20, if own then C.ink else C.text, "black")
 		Ui.text(cap, 140, 0, rw - 146, 49, tr(Minds[key].line), 20, if own then C.ink else C.text, "body")
 	end
 end

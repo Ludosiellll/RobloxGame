@@ -166,7 +166,7 @@ local function draw(P: any)
 		end, { name = "model", icon = "up", size = 24 })
 		return
 	end
-	local k = (if me.ai == "deep" then 0.85 else 1) * (if table.find(me.perks, "quick") then 0.9 else 1)
+	local k = (if me.ai == "deep" then 0.85 else 1) * (if table.find(me.perks, "quick") then 0.9 else 1) * (1 - Economy.rooms(me.base.rooms, "train"))
 	local time = Economy.trainTime(me.gen, me.base.compute, k)
 	P.title(tr("Обучение"))
 	Ui.text(P.f, x, 0, w, 36, tr("Поколение {n} будет готово через", { n = me.gen + 1 }), 22, C.text, "bold", Ui.MIDDLE)

@@ -17,7 +17,15 @@ local readers: { (player: Player, list: { Item }) -> () } = {}
 function Inbox.read(fn: (player: Player, list: { Item }) -> ())
 	table.insert(readers, fn)
 end
+-- Кто-то отсутствующий получит весть: Push может позвать его раньше.
+local ears: { (id: number, item: Item) -> () } = {}
+function Inbox.heard(fn: (id: number, item: Item) -> ())
+	table.insert(ears, fn)
+end
 function Inbox.send(id: number, item: Item)
+	for _, fn in ears do
+		fn(id, item)
+	end
 	if #box < 100 then
 		table.insert(box, { id = id, item = item })
 	end

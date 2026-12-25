@@ -17,10 +17,34 @@ Engine.Instances.class("Player").IsFriendsWithAsync = function(d: any, id: numbe
 	local me = d.props.UserId
 	return (d.world.engine.options.friends or {})[`{math.min(me, id)}-{math.max(me, id)}`] == true
 end
+-- options.avatars: UserId → { свойства HumanoidDescription, цвета строками, has = { "Hair", … } }; нет в списке — Roblox отвечает ошибкой. options.avatarWait — секунд до ответа
+local worn: { [any]: { string } } = setmetatable({}, { __mode = "k" }) :: any
+Engine.Instances.class("Players").GetHumanoidDescriptionFromUserIdAsync = function(d: any, id: number): any
+	local o = d.world.engine.options
+	d.world.engine.avatarAsked = (d.world.engine.avatarAsked or 0) + 1
+	Scheduler.sleep(d.world, coroutine.running(), o.avatarWait or 0.2, false)
+	coroutine.yield()
+	local a = (o.avatars or {})[id] or error("HTTP 429 (Too Many Requests)", 0)
+	local made = Engine.Instances.make(d.world, "HumanoidDescription")
+	for key, v in a do
+		if key ~= "has" then
+			made.proxy[key] = if type(v) == "string" and v:sub(1, 1) == "#" then d.world.globals.Color3.fromHex(v) else v
+		end
+	end
+	worn[made] = a.has or {}
+	return made.proxy
+end
+Engine.Instances.class("HumanoidDescription").GetAccessories = function(d: any, _rigid: boolean): any
+	local list = {}
+	for i, name in worn[d] or {} do
+		list[i] = { AccessoryType = (d.world.globals.Enum.AccessoryType :: any)[name], AssetId = i }
+	end
+	return list
+end
 
 return function(t: any): any
 	local k = Kit(t)
-	k.WITH = { "Bout", "Match", "Moves", "Prize", "Capture", "Ghosts", "Queue", "Night", "Story", "Endless", "Vip", "Yard", "Boss", "Tour", "Friends", "Inbox", "Travel" }
+	k.WITH = { "Bout", "Match", "Moves", "Prize", "Capture", "Ghosts", "Queue", "Night", "Story", "Endless", "Vip", "Yard", "Boss", "Tour", "Party", "Rivals", "Friends", "Inbox", "Travel" }
 
 	-- o.at — секунда круга, с которой живёт сервер
 	function k.arena(o: any?): any

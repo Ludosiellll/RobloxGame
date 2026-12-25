@@ -4,6 +4,7 @@ local Lighting = game:GetService("Lighting")
 
 local Places = require("@game/ReplicatedStorage/Shared/Places")
 local Factions = require("@game/ReplicatedStorage/Shared/data/Factions") :: any
+local Annex = require("./Annex")
 local Roof = require("./Roof")
 local Seat = require("./Seat")
 local Stock = require("./Stock")
@@ -13,7 +14,7 @@ local rad, hex = math.rad, Color3.fromHex
 local W, H, D = Places.FLOOR.X, Places.FLOOR.Y, Places.FLOOR.Z
 local PAINT = { "teal", "rust", "navy", "teal", "navy", "rust", "teal", "rust" } -- у соседей разный цвет
 
-type Site = { folder: Folder, floors: number, paint: string, levels: { Folder }, top: Folder?, sign: TextLabel?, sub: TextLabel?, main: TextLabel?, term: TextLabel?, key: string }
+type Site = { folder: Folder, floors: number, paint: string, levels: { Folder }, top: Folder?, sign: TextLabel?, sub: TextLabel?, main: TextLabel?, term: TextLabel?, key: string, annex: Folder?, rooms: string }
 local sites: { [number]: Site } = {}
 local root = Instance.new("Folder")
 root.Name = "World"
@@ -127,8 +128,7 @@ local function level(site: Site, plot: CFrame, n: number): Folder
 end
 
 -- Марш с этажа n на n + 1.
-local function stairs(site: Site, plot: CFrame, n: number)
-	local f = site.levels[n + 1]
+local function stairs(f: Folder, plot: CFrame, n: number)
 	local at = plot * Places.floor(n)
 	Stock.put("b_stairs", at, f)
 	local run, rise = 11.5, H
@@ -173,7 +173,7 @@ local function shape(i: number, floors: number, paint: string)
 		s = nil
 	end
 	if not s then
-		local new: Site = { folder = folder(`Base{i}`, root), floors = 0, paint = paint, levels = {}, top = nil, sign = nil, sub = nil, main = nil, term = nil, key = "" }
+		local new: Site = { folder = folder(`Base{i}`, root), floors = 0, paint = paint, levels = {}, top = nil, sign = nil, sub = nil, main = nil, term = nil, key = "", annex = nil, rooms = "" }
 		s = new
 		sites[i] = new
 	end
@@ -188,13 +188,38 @@ local function shape(i: number, floors: number, paint: string)
 	for n = s.floors + 1, floors do
 		s.levels[n] = level(s, plot, n)
 		if n > 1 then
-			stairs(s, plot, n - 1)
+			stairs(s.levels[n], plot, n - 1)
 		end
 	end
 	s.floors = floors
 	top(s, plot)
 end
 World.shape = shape
+
+-- Пристройки: перестроить, если что-то купили или вырос этаж.
+local function annex(i: number, have: { [string]: boolean })
+	local s = sites[i]
+	local list = { tostring(s.floors) }
+	for key in have do
+		table.insert(list, key)
+	end
+	table.sort(list)
+	local key = if #list > 1 then table.concat(list, "|") else ""
+	if s.rooms == key then
+		return
+	end
+	s.rooms = key
+	if s.annex then
+		s.annex:SetAttribute("Gone", true)
+		s.annex:Destroy()
+		s.annex = nil
+	end
+	if key ~= "" then
+		local f = folder("Annex", s.folder)
+		s.annex = f
+		Annex.build(f, Places.plot(i), s.floors, have, s.paint, { solid = solid, lamp = lamp, stairs = stairs })
+	end
+end
 
 function World.start()
 	Stock.load()
@@ -212,6 +237,7 @@ function World.step()
 		local seat = Seat.at(i)
 		local v = seat and seat.sent
 		shape(i, if v then math.clamp(v.floors, 1, Places.FLOORS) else 1, if v and v.looks.base == "gold" then "gold" else PAINT[i])
+		annex(i, if v then v.rooms or {} else {})
 		local s = sites[i]
 		local key = if v then `{v.nick}|{v.gen}|{v.ai}|{v.looks.name}|{v.floors}` else "free"
 		if s.sign and s.sub and s.key ~= key then

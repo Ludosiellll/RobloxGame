@@ -12,6 +12,7 @@ local State = require("./State")
 local Crate = {}
 -- Ждут, пока игрок откроет коробку: место пустое, хотя сервер вещь уже поставил.
 Crate.waiting = {} :: { [string]: string }
+Crate.auto = 0 -- до этого времени заказанная вещь ставится сама: первый компьютер новичка
 Crate.changed = function() end -- ставит Base: перерисовать железо
 local root = Instance.new("Folder")
 root.Name = "Crates"
@@ -28,9 +29,9 @@ local function prop(names: { string }): Body.Body
 	return Body.of(Portrait.thing(names[1]))
 end
 
-type Drop = { slot: string, id: string, state: string, t: number, box: Body.Body, drone: Body.Body?, thing: Body.Body?, to: CFrame? }
+type Drop = { slot: string, id: string, state: string, t: number, box: Body.Body, drone: Body.Body?, thing: Body.Body?, to: CFrame?, auto: boolean }
 local crates: { Drop } = {}
-Crate.onFly = function(_n: number) end -- коробка вылетела (+1) или упала (−1)
+Crate.onFly = function(_n: number, _auto: boolean) end -- коробка вылетела (+1) или упала (−1); auto — откроется сама
 Crate.onSet = function() end -- деталь встала на место
 Crate.onBox = function(_at: Vector3?) end -- где лежит коробка: стрелка обучения и плашка «Открой»
 
@@ -42,7 +43,9 @@ function Crate.deliver(slot: string, id: string)
 		return
 	end
 	Crate.waiting[slot] = id
-	Crate.onFly(1)
+	local auto = Crate.auto > State.now()
+	Crate.auto = 0
+	Crate.onFly(1, auto)
 	local n = #crates + 1
 	local box, drone = prop({ "box_new" }), prop({ "drone" })
 	local s = (Places.parse(slot) :: any)
@@ -51,7 +54,7 @@ function Crate.deliver(slot: string, id: string)
 	if it.kind == "decor" then
 		to = Places.mount(to, it.mount)
 	end
-	table.insert(crates, { slot = slot, id = id, state = "fly", t = 0, box = box, drone = drone, to = to })
+	table.insert(crates, { slot = slot, id = id, state = "fly", t = 0, box = box, drone = drone, to = to, auto = auto })
 	Body.put(box, where(n) * CFrame.new(40, 60, -40))
 	Body.put(drone, where(n) * CFrame.new(40, 66, -40))
 	Body.show(box, root)
@@ -112,15 +115,17 @@ function Crate.step(clock: number, dt: number)
 			if h == 0 then
 				c.state, c.t = "wait", 0
 				State.play("land")
-				Crate.onFly(-1)
+				Crate.onFly(-1, c.auto)
 				Mess.dust(at.Position)
-				Crate.onBox(at.Position + Vector3.new(0, 3, 0))
+				if not c.auto then
+					Crate.onBox(at.Position + Vector3.new(0, 3, 0))
+				end
 			end
 		elseif c.state == "wait" then
 			-- лёгкое подпрыгивание зовёт нажать
 			local k = math.max(0, math.sin(clock * 2.2 + n)) ^ 8
 			Body.put(c.box, at * CFrame.new(0, k * 0.5, 0) * CFrame.Angles(0, 0, math.sin(clock * 30) * 0.03 * k))
-			if c.t > 90 then
+			if c.t > (if c.auto then 0.3 else 90) then
 				Crate.unbox()
 			end
 		elseif c.state == "open" and c.thing and c.to then

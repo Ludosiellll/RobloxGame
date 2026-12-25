@@ -7,12 +7,14 @@ local Places = { "compute", "cool", "power", "decor" }
 local Stage = require("./Stage") :: any
 local process = require("@lune/process") :: any
 
-local IDS = { plus = "EXP-1", double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 21, tokens1 = 22, tokens2 = 23, tokens3 = 24, train10 = 25, train60 = 26, night2 = 27, bossback = 28, bossword = 29, rain = 30, gift = 31 }
-local PRODUCTS = { "starter", "tokens1", "tokens2", "tokens3", "train10", "train60", "night2", "bossback", "bossword", "rain", "gift" }
+local IDS = { plus = "EXP-1", double = 11, nightshift = 12, gold = 13, album = 14, skins = 15, finishers = 16, starter = 21, tokens1 = 22, tokens2 = 23, tokens3 = 24, train10 = 25, train60 = 26, night2 = 27, bossback = 28, bossword = 29, rain = 30, gift = 31, bank2 = 32 }
+local PRODUCTS = { "starter", "tokens1", "tokens2", "tokens3", "train10", "train60", "night2", "bossback", "bossword", "rain", "gift", "bank2" }
 local WORDS = { "огненный", "злой", "гигантская", "кот", "пицца", "дракон", "робот", "с", "мечом", "ice", "duck", "tank", "badword", "абракадабра", "щит", "лечение", "!!!", "42", "без", "ракета", "котопёс", "слонопотам" }
+-- бойцы особого вида: верхом, невидимый, сам игрок
+local ODD = { "кот верхом на драконе", "рыцарь на самокате", "a knight riding a horse", "невидимый кот", "invisible dragon", "я", "я с мечом", "я на скейте", "me with a sword", "невидимый я верхом на коте" }
 local NAMES = {
-	"pick", "word", "swap", "order", "patch", "jail", "fix", "story", "daily", "queue", "challenge", "accept", "revenge", "join", "guess", "again", "leave", "buy", "sell", "floor", "collect", "train", "lesson",
-	"night", "wake", "guard", "cage", "deal", "chores", "gift", "code", "look", "shop", "step", "use", "model", "endless", "start", "нет такого",
+	"pick", "word", "swap", "order", "patch", "jail", "fix", "story", "daily", "queue", "challenge", "accept", "decline", "vote", "revenge", "join", "guess", "again", "leave", "buy", "sell", "floor", "collect", "train", "lesson",
+	"night", "wake", "guard", "cage", "deal", "chores", "gift", "code", "look", "shop", "step", "use", "model", "endless", "room", "ad", "start", "нет такого",
 }
 local STUCK = 420 -- дольше не длится ни бой, ни турнир, ни босс
 
@@ -24,6 +26,9 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 		return list[r:NextInteger(1, math.max(1, #list))]
 	end
 	local function text(): string
+		if r:NextNumber() < 0.3 then
+			return one(ODD)
+		end
 		local s = {}
 		for i = 1, r:NextInteger(1, 5) do
 			s[i] = one(WORDS)
@@ -48,17 +53,17 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 		end
 		return one({
 			{ "queue", true }, { "queue", true }, { "queue", r:NextNumber() < 0.5 }, { "story" }, { "story" }, { "daily" }, { "revenge" }, { "again" }, { "challenge", 100 + r:NextInteger(1, o.players) }, { "accept", 100 + r:NextInteger(1, o.players) },
-			{ "join", if yard.phase == "tour" then "tour" else "boss" }, { "join", "tour" }, { "join", "boss" }, { "guess", r:NextInteger(1, 2) }, { "word", text() }, { "swap", one(WORDS), one(WORDS) }, { "patch", text() }, { "order", one({ "hit", "guard", "dodge" }) },
+			{ "join", if yard.phase == "tour" then "tour" else "boss" }, { "join", "tour" }, { "join", "boss" }, { "join", "party" }, { "vote", r:NextInteger(1, 9) }, { "decline", r:NextInteger(100, 108) }, { "guess", r:NextInteger(1, 2) }, { "word", text() }, { "swap", one(WORDS), one(WORDS) }, { "patch", text() }, { "order", one({ "hit", "guard", "dodge" }) },
 			{ "fix", r:NextNumber() < 0.5 }, { "jail", next(me.jails or {}) or "forget" }, { "leave" },
 			{ "buy", `{floor}-{kind}-{r:NextInteger(1, 6)}`, one(items) or "c_laptop" }, { "buy", `{floor}-compute-{r:NextInteger(1, 6)}`, "c_laptop" }, { "sell", (next(me.base.slots)) }, { "floor" }, { "collect" }, { "train" }, { "lesson", r:NextInteger(1, 3) },
 			{ "night", one(me.nightPick or { "кот" }) }, { "wake" }, { "guard", r:NextInteger(1, math.max(1, #me.album)) }, { "cage", r:NextNumber() < 0.5 }, { "deal", one({ "forget", "please", "fridge", "norules" }) },
 			{ "chores", if me.chore then me.chore.id else 0 }, { "gift" }, { "code", one({ "WAR", "ROOFTOP", "x" }) }, { "look", "skin", one({ "gold", "war", "own" }) }, { "shop", one(PRODUCTS) }, { "use", one({ "bossword", "rain", "bossback" }), text() },
-			{ "pick", one({ "gpd", "claw", "deep", "gem", "grok" }) }, { "model" }, { "endless" }, { "endless" }, { "look", "title", one({ "fuse", "zero" }) },
+			{ "pick", one({ "gpd", "claw", "deep", "gem", "grok" }) }, { "model" }, { "endless" }, { "endless" }, { "look", "title", one({ "fuse", "zero" }) }, { "room", one({ "lights", "tank", "hangar", "lab", "vault", "gym", "masts", "neon" }) },
 		})
 	end
 
 	t.test(`случайная игра: игроков {o.players}, семя {seed}`, function()
-		local e = k.arena({ at = o.at, fps = 10, published = true, owns = { ["EXP-1"] = true }, patch = { ["src/shared/data/Ids.luau"] = function()
+		local e = k.arena({ avatars = { [101] = { HeadColor = "#7c5c46", TorsoColor = "#3355ff", has = { "Hair" } }, [102] = { HeadColor = "#ffcc99" } }, avatarWait = 3, at = o.at, fps = 10, published = true, owns = { ["EXP-1"] = true }, patch = { ["src/shared/data/Ids.luau"] = function()
 			local s = ""
 			for key, id in IDS do
 				s ..= if type(id) == "string" then `{key} = "{id}", ` else `{key} = {id}, `
@@ -160,7 +165,8 @@ return function(t: any, o: { players: number, seed: number, seconds: number, at:
 				elseif dice < (if busy then 0.4 else 0.8) then
 					local yard = k.yard(c)
 					local open = yard.tour and yard.tour.state == "sign" -- набор в турнир короткий: идём чаще
-					local w = if open and not busy and r:NextNumber() < 0.5 then { "join", "tour" } else wish(c)
+					local party = yard.party and yard.party.state == "sign"
+					local w = if open and not busy and r:NextNumber() < 0.5 then { "join", "tour" } elseif party and not busy and r:NextNumber() < 0.5 then { "join", "party" } else wish(c)
 					if w[1] ~= "leave" or r:NextNumber() < 0.15 then
 						sent[w[1]] = (sent[w[1]] or 0) + 1
 						k.send(c, table.unpack(w))

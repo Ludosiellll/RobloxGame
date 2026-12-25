@@ -1,5 +1,6 @@
 --!strict
 -- Запас деталей для эффектов: берём и возвращаем, ничего не создаём посреди боя. Все движения кадра уходят одним вызовом.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Pool = {}
@@ -11,19 +12,37 @@ folder.Name = "Fx"
 folder.Parent = workspace
 Pool.folder = folder
 
-export type Shape = "box" | "ball" | "cyl" | "wedge" | "ring"
+export type Shape = string -- box, ball, cyl, wedge, ring или kit:имя — деталь из набора лепки, у каждой свой запас
 export type Bit = { part: BasePart, shape: Shape, at: CFrame, size: Vector3, used: boolean, mesh: SpecialMesh?, color: Color3 }
 
 local free: { [string]: { Bit } } = { box = {}, ball = {}, cyl = {}, wedge = {}, ring = {} }
 local parts: { BasePart }, frames: { CFrame } = {}, {}
 Pool.count = 0
+local KEEP, spare = 20, 0 -- столько деталей лепки ждёт следующего броска (рой из двух сеток — 18), лишние удаляем: запас не растёт
 
 -- кольцо: старая сетка самого Roblox, размер снят с файла
 local RING, RING_SIZE = "rbxassetid://3270017", Vector3.new(1.115, 1.115, 0.8)
 
+-- деталь лепки: копия из набора, а пока его нет — шар того же размера
+local function sculpt(name: string): BasePart
+	local kit = ReplicatedStorage:FindFirstChild("Kit")
+	local from = kit and kit:FindFirstChild(name)
+	if from and from:IsA("BasePart") then
+		return from:Clone()
+	end
+	local p = Instance.new("Part")
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	return p
+end
+
 local function new(shape: Shape): Bit
 	local p: BasePart
-	if shape == "wedge" then
+	if shape:sub(1, 4) == "kit:" then
+		p = sculpt(shape:sub(5))
+		p.Name = shape:sub(5)
+	elseif shape == "wedge" then
 		p = Instance.new("WedgePart")
 	else
 		local q = Instance.new("Part")
@@ -36,7 +55,9 @@ local function new(shape: Shape): Bit
 	end
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	if p:IsA("Part") or p:IsA("WedgePart") then
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	end
 	p.Size = Vector3.one
 	p.CFrame = Pool.AWAY
 	local mesh: SpecialMesh? = nil
@@ -88,12 +109,15 @@ end
 
 -- Запас кончился — nil: мелочь просто не появится. must — создать ещё, это крупная вещь сцены.
 function Pool.take(shape: Shape, size: Vector3, color: Color3, material: Enum.Material?, trans: number?, must: boolean?): Bit?
+	free[shape] = free[shape] or {}
 	local b = table.remove(free[shape])
 	if not b then
 		if not must then
 			return nil
 		end
 		b = new(shape)
+	elseif shape:sub(1, 4) == "kit:" then
+		spare -= 1
 	end
 	local x = b :: Bit
 	x.used = true
@@ -104,6 +128,14 @@ end
 function Pool.give(b: Bit)
 	if b.used then
 		b.used = false
+		if b.shape:sub(1, 4) == "kit:" then
+			if spare >= KEEP then
+				Pool.count -= 1
+				b.part:Destroy()
+				return
+			end
+			spare += 1
+		end
 		Pool.move(b, Pool.AWAY)
 		table.insert(free[b.shape], b)
 	end

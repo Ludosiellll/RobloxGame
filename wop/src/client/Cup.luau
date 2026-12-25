@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 
 local State = require("./State")
 
-export type Seat = { nick: string, ai: string?, kind: string?, prompt: string?, won: boolean?, mine: boolean, live: boolean }
+export type Seat = { nick: string, ai: string?, kind: string?, prompt: string?, face: any?, won: boolean?, mine: boolean, live: boolean }
 export type Now = {
 	tour: any, -- последнее письмо yard.tour
 	size: number?, -- сколько всего кругов
@@ -66,7 +66,7 @@ function Cup.seat(level: number, i: number): Seat?
 		local a = i % 2 == 1
 		local kind, nick = if a then p.ka else p.kb, if a then p.a else p.b
 		return {
-			nick = nick, ai = if a then p.aa else p.ab, kind = kind, prompt = if a then p.pa else p.pb, mine = kind == nil and nick == me(),
+			nick = nick, ai = if a then p.aa else p.ab, kind = kind, prompt = if a then p.pa else p.pb, face = if a then p.fa else p.fb, mine = kind == nil and nick == me(),
 			won = if p.win then (p.win == 1) == a else nil, live = p.id ~= nil and p.win == nil,
 		}
 	end
